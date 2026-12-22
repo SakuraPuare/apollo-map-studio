@@ -276,14 +276,12 @@ describe('cold source update helpers', () => {
 
     expect(source.setDataCalls).toHaveLength(1);
     expect(source.setDataCalls[0]![0]).toEqual({ type: 'FeatureCollection', features: [] });
-    expect(source.setDataCalls[0]![1]).toBe(true);
     expect(source.updateDataCalls).toHaveLength(2);
     expect((source.updateDataCalls[0]![0] as { add: GeoJSON.Feature[] }).add).toHaveLength(4000);
     expect((source.updateDataCalls[1]![0] as { add: GeoJSON.Feature[] }).add).toHaveLength(1);
     expect(
       (source.updateDataCalls[0]![0] as { add: GeoJSON.Feature[] }).add[0]!.properties,
     ).toMatchObject({ id: 'entity-1', featureId: 'feature-0' });
-    expect(source.updateDataCalls.every((call) => call[1] === true)).toBe(true);
   });
 
   it('rebuildColdSourceFromCache does not emit an empty trailing chunk', async () => {
@@ -335,8 +333,7 @@ describe('cold source update helpers', () => {
     await applyColdDeltaToSource(source as never, previous, [{ id: 'entity-1', features: [next] }]);
 
     expect(source.updateDataCalls).toHaveLength(2);
-    expect(source.updateDataCalls[0]).toEqual([{ remove: ['old-shape', 'promoted-old'] }, true]);
-    expect(source.updateDataCalls[1]![1]).toBe(true);
+    expect(source.updateDataCalls[0]).toEqual([{ remove: ['old-shape', 'promoted-old'] }]);
     expect((source.updateDataCalls[1]![0] as { add: GeoJSON.Feature[] }).add).toEqual([
       { ...next, properties: { id: 'entity-1', featureId: 'new-shape' } },
     ]);
@@ -371,7 +368,6 @@ describe('cold source update helpers', () => {
     expect(source.updateDataCalls).toHaveLength(2);
     expect((source.updateDataCalls[0]![0] as { add: GeoJSON.Feature[] }).add).toHaveLength(4000);
     expect((source.updateDataCalls[1]![0] as { add: GeoJSON.Feature[] }).add).toHaveLength(1);
-    expect(source.updateDataCalls.every((call) => call[1] === true)).toBe(true);
   });
 });
 
@@ -411,9 +407,7 @@ describe('cold layer sync internals', () => {
 
     expect(bridgeSend).toHaveBeenCalledWith({ type: 'SYNC', entities: [entity] });
     expect(ctx.refs.entityFeatureCacheRef.current.get('lane-1')).toEqual([feature]);
-    expect(source.setDataCalls).toEqual([
-      [{ type: 'FeatureCollection', features: [feature] }, true],
-    ]);
+    expect(source.setDataCalls).toEqual([[{ type: 'FeatureCollection', features: [feature] }]]);
     expect(useTaskProgressStore.getState().activeTask).toBeNull();
   });
 
@@ -505,7 +499,7 @@ describe('cold layer sync internals', () => {
     });
 
     expect(ctx.refs.entityFeatureCacheRef.current.get('lane-1')).toEqual([next]);
-    expect(source.updateDataCalls[0]).toEqual([{ remove: ['old-feature'] }, true]);
+    expect(source.updateDataCalls[0]).toEqual([{ remove: ['old-feature'] }]);
     expect((source.updateDataCalls[1]![0] as { add: GeoJSON.Feature[] }).add[0]).toMatchObject({
       properties: { id: 'lane-1', featureId: 'new-feature' },
     });
@@ -535,7 +529,6 @@ describe('cold layer sync internals', () => {
           type: 'FeatureCollection',
           features: [{ ...feature, properties: { id: 'lane-2', featureId: 'ready-feature' } }],
         },
-        true,
       ],
     ]);
     expect(source.updateDataCalls).toEqual([]);
@@ -662,8 +655,8 @@ describe('cold layer sync internals', () => {
       removed: [],
     });
     expect(ctx.refs.entityFeatureCacheRef.current.get('lane-2')).toEqual([feature]);
-    expect(source.setDataCalls[0]).toEqual([{ type: 'FeatureCollection', features: [] }, true]);
-    expect(source.updateDataCalls[0]).toEqual([{ add: [feature] }, true]);
+    expect(source.setDataCalls[0]).toEqual([{ type: 'FeatureCollection', features: [] }]);
+    expect(source.updateDataCalls[0]).toEqual([{ add: [feature] }]);
   });
 
   it('syncColdLayer returns early when unloaded, source is missing, or entities are unchanged', async () => {

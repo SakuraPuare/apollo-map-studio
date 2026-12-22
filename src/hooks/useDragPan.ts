@@ -1,5 +1,5 @@
 import { useRef, useEffect } from 'react';
-import type maplibregl from 'maplibre-gl';
+import type * as maplibregl from 'maplibre-gl';
 import type { ActorRefFrom } from 'xstate';
 import type { editorMachine } from '@/core/fsm/editorMachine';
 import { getDragCenter } from '@/components/map/entityMutations';

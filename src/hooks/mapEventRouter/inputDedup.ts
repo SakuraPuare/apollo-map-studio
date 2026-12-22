@@ -1,4 +1,4 @@
-import type maplibregl from 'maplibre-gl';
+import type * as maplibregl from 'maplibre-gl';
 
 const DBLCLICK_PX_TOLERANCE = 4;
 const DBLCLICK_MS_WINDOW = 350;
