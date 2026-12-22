@@ -28,29 +28,35 @@ import {
   diffLaneFormAgainstEntity,
   shouldPersistLaneForm,
 } from '../InspectorForms';
-import { applyAreaFormValuesToEntity, areaFormValuesFromEntity } from '../InspectorForms/area';
+import {
+  applyAreaFormValuesToEntity,
+  areaFormValuesFromEntity,
+} from '../InspectorForms/areaFormModel';
 import {
   applyBarrierGateFormValuesToEntity,
   barrierGateFormValuesFromEntity,
-} from '../InspectorForms/barrierGate';
+} from '../InspectorForms/barrierGateFormModel';
 import {
   applyJunctionFormValuesToEntity,
   junctionFormValuesFromEntity,
-} from '../InspectorForms/junction';
+} from '../InspectorForms/junctionFormModel';
 import {
   applyParkingSpaceFormValuesToEntity,
   parkingSpaceFormValuesFromEntity,
-} from '../InspectorForms/parkingSpace';
-import { applyRoadFormValuesToEntity, roadFormValuesFromEntity } from '../InspectorForms/road';
+} from '../InspectorForms/parkingSpaceFormModel';
+import {
+  applyRoadFormValuesToEntity,
+  roadFormValuesFromEntity,
+} from '../InspectorForms/roadFormModel';
 import {
   applySignalFormValuesToEntity,
   applySignalSubsignalTypeToEntity,
   signalFormValuesFromEntity,
-} from '../InspectorForms/signal';
+} from '../InspectorForms/signalFormModel';
 import {
   applyStopSignFormValuesToEntity,
   stopSignFormValuesFromEntity,
-} from '../InspectorForms/stopSign';
+} from '../InspectorForms/stopSignFormModel';
 import type {
   AreaEntity,
   BarrierGateEntity,

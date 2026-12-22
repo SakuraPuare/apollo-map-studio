@@ -70,20 +70,6 @@ function usePromptRegistration(
   }, [registerPromptActivation, setError, setOpen]);
 }
 
-function useEscapeClose(open: boolean, onClose: () => void) {
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [open, onClose]);
-}
-
 function useTextareaFocus(open: boolean, textareaRef: RefObject<HTMLTextAreaElement | null>) {
   useEffect(() => {
     if (!open) return undefined;
@@ -158,7 +144,6 @@ export function ActivationDialog() {
   }, [busy]);
 
   usePromptRegistration(registerPromptActivation, setOpen, setError);
-  useEscapeClose(open, handleClose);
   useTextareaFocus(open, textareaRef);
 
   const { handleActivate, handleCopy } = useActivationActions({
@@ -202,8 +187,28 @@ export function ActivationDialog() {
 }
 
 function DialogFrame({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) dialog.showModal();
+    return () => {
+      if (dialog?.open) dialog.close();
+    };
+  }, []);
+
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center">
+    <dialog
+      ref={dialogRef}
+      className="hidden open:flex fixed inset-0 m-0 h-full w-full max-w-none max-h-none items-center justify-center border-0 bg-transparent p-0 text-inherit backdrop:bg-transparent"
+      aria-labelledby="activation-dialog-title"
+      aria-describedby="activation-dialog-status"
+      data-testid="activation-dialog"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
       <button
         type="button"
         tabIndex={-1}
@@ -211,17 +216,10 @@ function DialogFrame({ children, onClose }: { children: React.ReactNode; onClose
         onClick={onClose}
         aria-label="Close dialog"
       />
-      <div
-        className="relative w-full max-w-xl bg-zinc-900 border border-white/10 rounded-xl shadow-2xl overflow-hidden"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="activation-dialog-title"
-        aria-describedby="activation-dialog-status"
-        data-testid="activation-dialog"
-      >
+      <div className="relative w-full max-w-xl bg-zinc-900 border border-white/10 rounded-xl shadow-2xl overflow-hidden">
         {children}
       </div>
-    </div>
+    </dialog>
   );
 }
 

@@ -6,23 +6,23 @@ import { useMapStore } from '@/store/mapStore';
 import { useUIStore } from '@/store/uiStore';
 import type { Curve, JunctionEntity, LaneEntity, RoadEntity, RSUEntity } from '@/types/apollo';
 import type { GeoPoint, MapEntity, PolylineEntity } from '@/types/entities';
+import { LayerTree } from '../LayerTree';
 import {
   createLayerTreeRoad,
   createLayerTreeRSU,
   layerTreeDisableDrag,
   layerTreeDisableDrop,
-  LayerTree,
   moveLayerTreeEntity,
   selectLayerTreeNode,
-} from '../LayerTree';
+} from '../LayerTree/model';
+import { Node } from '../LayerTree/Node';
 import {
   deleteLayerTreeEntity,
   detachLayerTreeEntity,
-  Node,
   selectOrToggleLayerTreeNode,
   toggleLayerTreeGroupLocked,
   toggleLayerTreeGroupVisible,
-} from '../LayerTree/Node';
+} from '../LayerTree/nodeModel';
 import { buildTree } from '../LayerTree/treeBuilder';
 import type { TreeNode } from '../LayerTree/types';
 

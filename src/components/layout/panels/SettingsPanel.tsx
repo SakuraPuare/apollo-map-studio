@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FaXmark } from 'react-icons/fa6';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
@@ -280,6 +280,24 @@ function ActionSetting({ entry }: { entry: ActionSettingEntryDef }) {
   );
 }
 
+function SettingsPanelHeader({ label, onClose }: { label: string; onClose: () => void }) {
+  return (
+    <div className="flex h-12 items-center justify-between border-b border-white/10 px-5">
+      <div>
+        <h2 className="text-sm font-medium text-zinc-200">{label}</h2>
+      </div>
+      <button
+        type="button"
+        onClick={onClose}
+        className="rounded p-1 text-zinc-500 transition-colors hover:bg-white/10 hover:text-zinc-300"
+        aria-label="Close settings"
+      >
+        <FaXmark className="size-4" />
+      </button>
+    </div>
+  );
+}
+
 export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
   // Gate: the body mounts fresh every time the panel opens, so its state
   // (drafts seeded from the live store, active tab) is initialized once per
@@ -295,16 +313,16 @@ function SettingsPanelBody({ onClose }: { onClose: () => void }) {
   const [drafts, setDrafts] = useState<Record<string, string>>(() =>
     buildInitialDrafts(tabs, settings),
   );
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
   const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? tabs[0];
 
-  const onCloseEvent = useEffectEvent(onClose);
   useEffect(() => {
-    const handler = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onCloseEvent();
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) dialog.showModal();
+    return () => {
+      if (dialog?.open) dialog.close();
     };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
   }, []);
 
   if (!activeTab) return null;
@@ -314,7 +332,15 @@ function SettingsPanelBody({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="settings-dialog-title"
+      className="hidden open:flex fixed inset-0 m-0 h-full w-full max-w-none max-h-none items-center justify-center border-0 bg-transparent p-0 text-inherit backdrop:bg-transparent"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
       <button
         type="button"
         tabIndex={-1}
@@ -322,12 +348,7 @@ function SettingsPanelBody({ onClose }: { onClose: () => void }) {
         onClick={onClose}
         aria-label="Close settings"
       />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="settings-dialog-title"
-        className="relative grid h-[min(34rem,82vh)] w-[min(44rem,calc(100vw-2rem))] grid-cols-[10rem_minmax(0,1fr)] overflow-hidden rounded-xl border border-white/10 bg-zinc-900 shadow-2xl"
-      >
+      <div className="relative grid h-[min(34rem,82vh)] w-[min(44rem,calc(100vw-2rem))] grid-cols-[10rem_minmax(0,1fr)] overflow-hidden rounded-xl border border-white/10 bg-zinc-900 shadow-2xl">
         <aside className="border-r border-white/10 bg-zinc-950/40 px-2 py-3">
           <div id="settings-dialog-title" className="mb-3 px-2 text-sm font-medium text-zinc-200">
             Settings
@@ -345,19 +366,7 @@ function SettingsPanelBody({ onClose }: { onClose: () => void }) {
         </aside>
 
         <div className="min-w-0">
-          <div className="flex h-12 items-center justify-between border-b border-white/10 px-5">
-            <div>
-              <h2 className="text-sm font-medium text-zinc-200">{activeTab.label}</h2>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded p-1 text-zinc-500 transition-colors hover:bg-white/10 hover:text-zinc-300"
-              aria-label="Close settings"
-            >
-              <FaXmark className="size-4" />
-            </button>
-          </div>
+          <SettingsPanelHeader label={activeTab.label} onClose={onClose} />
 
           <ScrollArea className="h-[calc(min(34rem,82vh)-3rem)]" viewportClassName="px-5 py-4">
             <div className="space-y-6">
@@ -374,6 +383,6 @@ function SettingsPanelBody({ onClose }: { onClose: () => void }) {
           </ScrollArea>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

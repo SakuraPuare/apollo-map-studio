@@ -12,6 +12,7 @@ import type {
 import { deepClone, isRecord, str } from './detect';
 import { patchMetaClassic, patchMetaOpenScenario } from './metaPatch';
 import { classicTypeToKind, isModeledRawEvent } from './parse';
+import { buildState, buildTrafficLight } from './serializeTrafficLight';
 
 /** 归一 kind → classic `agent.type` 字面量（classicTypeToKind 的逆）。 */
 const KIND_TO_CLASSIC: Record<ScenarioObstacle['kind'], string> = {
@@ -988,26 +989,4 @@ function patchOneTrafficLight(raw: Record<string, unknown>, tl: ScenarioTrafficL
   } else if (tl.stateGroup.length > 0) {
     raw.stateGroup = tl.stateGroup.map(buildState);
   }
-}
-
-function buildTrafficLight(tl: ScenarioTrafficLight): Record<string, unknown> {
-  const out: Record<string, unknown> = {
-    id: tl.signalId,
-    location: { x: tl.location.x, y: tl.location.y },
-    initialState: {
-      color: tl.initialColor,
-      ...(tl.initialBlink !== undefined ? { blink: tl.initialBlink } : {}),
-    },
-    stateGroup: tl.stateGroup.map(buildState),
-  };
-  if (tl.triggerType !== 'NA') out.triggerType = tl.triggerType;
-  if (tl.triggerValue !== undefined) out.triggerValue = tl.triggerValue;
-  return out;
-}
-
-function buildState(st: ScenarioTrafficLight['stateGroup'][number]): Record<string, unknown> {
-  const out: Record<string, unknown> = { color: st.color };
-  if (st.keepTime !== undefined) out.keepTime = st.keepTime;
-  if (st.blink !== undefined) out.blink = st.blink;
-  return out;
 }

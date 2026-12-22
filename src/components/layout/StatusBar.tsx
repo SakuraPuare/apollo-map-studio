@@ -48,10 +48,9 @@ export function StatusBar({ mode = 'idle', entityCount = 0 }: StatusBarProps) {
   const isDrawing = appMode === 'drawing' && mode.startsWith('draw');
 
   return (
-    <div
-      className="h-6 bg-ams-bg-base border-t border-ams-border-subtle flex items-center px-2 text-[10px] text-ams-text-muted shrink-0"
+    <fieldset
+      className="m-0 min-w-0 h-6 bg-ams-bg-base border-x-0 border-b-0 border-t border-ams-border-subtle p-0 flex items-center px-2 text-[10px] text-ams-text-muted shrink-0"
       data-testid="status-bar"
-      role="group"
       aria-label="Application status"
     >
       <StatusLeft
@@ -72,7 +71,7 @@ export function StatusBar({ mode = 'idle', entityCount = 0 }: StatusBarProps) {
         currentZoom={currentZoom}
         windowState={windowState}
       />
-    </div>
+    </fieldset>
   );
 }
 

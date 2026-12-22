@@ -1,4 +1,4 @@
-import { expect, test as base, type Locator, type Page } from '@playwright/test';
+import { expect, test as base, type Page } from '@playwright/test';
 import { AmsE2EApp } from './helpers/app';
 import { installConsoleGuard, type ConsoleGuard } from './helpers/consoleGuard';
 import { AMS_STORAGE_PREFIX, AMS_WEB_LICENSE_KEY } from './helpers/storage';
@@ -288,10 +288,6 @@ async function clickViewAction(page: Page, actionId: string) {
   await expect(item).toBeEnabled();
   await item.click();
   await expect(item).toHaveCount(0);
-}
-
-function sidebar(page: Page): Locator {
-  return page.locator(selectors.workspace.panel('sidebar'));
 }
 
 async function expectPanel(page: Page, id: PanelId) {

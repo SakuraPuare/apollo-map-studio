@@ -4,22 +4,9 @@ import { Section, Select, Value } from '@/components/ui/form-fields';
 import { junctionSchema, junctionTypeOptions, type JunctionFormValues } from '@/lib/schemas';
 import { useMapStore } from '@/store/mapStore';
 import type { JunctionEntity } from '@/types/apollo';
-import { useEntityFormSync, shouldSkipOptionalEnumWrite } from './formSync';
+import { useEntityFormSync } from './formSync';
 import { zodResolverZ4 } from './resolver';
-
-const JUNCTION_TYPE_FALLBACK: JunctionFormValues['type'] = 'UNKNOWN';
-
-export function junctionFormValuesFromEntity(entity: JunctionEntity): JunctionFormValues {
-  return { type: entity.type ?? JUNCTION_TYPE_FALLBACK };
-}
-
-export function applyJunctionFormValuesToEntity(
-  entity: JunctionEntity,
-  value: Partial<JunctionFormValues>,
-): JunctionEntity | null {
-  if (shouldSkipOptionalEnumWrite(value.type, entity.type, JUNCTION_TYPE_FALLBACK)) return null;
-  return { ...entity, type: value.type };
-}
+import { applyJunctionFormValuesToEntity, junctionFormValuesFromEntity } from './junctionFormModel';
 
 export function JunctionForm({ entity }: { entity: JunctionEntity }) {
   const updateEntity = useMapStore((s) => s.updateEntity);

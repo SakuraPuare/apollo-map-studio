@@ -190,29 +190,7 @@ function createUIActions(set: UISet, get: UIGet): CoreUIActions {
   const preferenceActions = createPreferenceActions(set, get);
 
   return {
-    setAppMode(mode) {
-      set((s) =>
-        mode === 'scene'
-          ? {
-              appMode: mode,
-              connectMode: { active: false, firstLaneId: null },
-              boundaryBrush: { ...s.boundaryBrush, active: false },
-            }
-          : { appMode: mode },
-      );
-    },
-    toggleAppMode() {
-      set((s) =>
-        s.appMode === 'drawing'
-          ? {
-              appMode: 'scene',
-              connectMode: { active: false, firstLaneId: null },
-              boundaryBrush: { ...s.boundaryBrush, active: false },
-            }
-          : { appMode: 'drawing' },
-      );
-    },
-
+    ...createAppModeActions(set),
     ...preferenceActions,
 
     setLayerVisible(type, visible) {
@@ -274,6 +252,33 @@ function createUIActions(set: UISet, get: UIGet): CoreUIActions {
       set((s) => ({ connectMode: { ...s.connectMode, firstLaneId: id } }));
     },
     ...viewportActions,
+  };
+}
+
+function createAppModeActions(set: UISet): Pick<UIActions, 'setAppMode' | 'toggleAppMode'> {
+  return {
+    setAppMode(mode) {
+      set((s) =>
+        mode === 'scene'
+          ? {
+              appMode: mode,
+              connectMode: { active: false, firstLaneId: null },
+              boundaryBrush: { ...s.boundaryBrush, active: false },
+            }
+          : { appMode: mode },
+      );
+    },
+    toggleAppMode() {
+      set((s) =>
+        s.appMode === 'drawing'
+          ? {
+              appMode: 'scene',
+              connectMode: { active: false, firstLaneId: null },
+              boundaryBrush: { ...s.boundaryBrush, active: false },
+            }
+          : { appMode: 'drawing' },
+      );
+    },
   };
 }
 

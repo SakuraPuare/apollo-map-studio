@@ -395,7 +395,7 @@ async function runMenuAction(page: Page, menu: string, actionId: string): Promis
 
 async function expectAboutDialogContent(page: Page): Promise<void> {
   const dialog = aboutDialog(page);
-  await expect(dialog).toHaveAttribute('role', 'dialog');
+  await expect(dialog).toHaveJSProperty('tagName', 'DIALOG');
   await expect(dialog.getByRole('heading', { name: 'Apollo Map Studio' })).toBeVisible();
   await expect(dialog.getByTestId('about-version-value-version')).toHaveText(/^v(?!\.\.\.).+/);
   await expect(dialog.getByTestId('about-version-value-runtime')).toHaveText('Web');

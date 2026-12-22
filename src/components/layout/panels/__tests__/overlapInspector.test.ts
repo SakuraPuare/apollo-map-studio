@@ -15,14 +15,14 @@ import {
   removePassageFromGroup,
   removePassageGroup,
   updatePassageInGroup,
-} from '../InspectorForms/pncJunction';
+} from '../InspectorForms/pncJunctionModel';
 import {
   applyLaneMergeOverride,
   describeObject,
   pinRegionOverlaps,
   releaseLaneMergeOverride,
   releaseRegionOverlaps,
-} from '../InspectorForms/overlap';
+} from '../InspectorForms/overlapModel';
 import {
   withOverride,
   clearOverride,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shouldEmitVitePressLeanChunk } from './config';
+import { shouldEmitVitePressLeanChunk } from './leanChunk';
 
 describe('VitePress lean chunk emission guard', () => {
   it('accepts original markdown entry chunks', () => {

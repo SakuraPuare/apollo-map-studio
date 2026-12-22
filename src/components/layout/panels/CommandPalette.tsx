@@ -105,12 +105,18 @@ export function CommandPalette({
           </Command.List>
         </ScrollArea>
 
-        <div className="border-t border-white/10 px-4 py-2 flex items-center gap-4 text-[10px] text-zinc-600">
-          <span>↑↓ Navigate</span>
-          <span>↵ Select</span>
-          <span>ESC Close</span>
-        </div>
+        <CommandPaletteFooter />
       </Command>
+    </div>
+  );
+}
+
+function CommandPaletteFooter() {
+  return (
+    <div className="border-t border-white/10 px-4 py-2 flex items-center gap-4 text-[10px] text-zinc-600">
+      <span>↑↓ Navigate</span>
+      <span>↵ Select</span>
+      <span>ESC Close</span>
     </div>
   );
 }

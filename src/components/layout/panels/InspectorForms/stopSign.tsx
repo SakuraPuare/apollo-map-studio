@@ -4,24 +4,9 @@ import { Section, Select, Value } from '@/components/ui/form-fields';
 import { stopSignSchema, stopSignTypeOptions, type StopSignFormValues } from '@/lib/schemas';
 import { useMapStore } from '@/store/mapStore';
 import type { StopSignEntity } from '@/types/apollo';
-import { useEntityFormSync, shouldSkipOptionalEnumWrite } from './formSync';
+import { useEntityFormSync } from './formSync';
 import { zodResolverZ4 } from './resolver';
-
-const STOP_SIGN_TYPE_FALLBACK: StopSignFormValues['type'] = 'UNKNOWN_STOP_SIGN';
-
-export function stopSignFormValuesFromEntity(entity: StopSignEntity): StopSignFormValues {
-  return { type: entity.type ?? STOP_SIGN_TYPE_FALLBACK };
-}
-
-export function applyStopSignFormValuesToEntity(
-  entity: StopSignEntity,
-  value: Partial<StopSignFormValues>,
-): StopSignEntity | null {
-  if (shouldSkipOptionalEnumWrite(value.type, entity.type, STOP_SIGN_TYPE_FALLBACK)) {
-    return null;
-  }
-  return { ...entity, type: value.type };
-}
+import { applyStopSignFormValuesToEntity, stopSignFormValuesFromEntity } from './stopSignFormModel';
 
 export function StopSignForm({ entity }: { entity: StopSignEntity }) {
   const updateEntity = useMapStore((s) => s.updateEntity);

@@ -78,19 +78,6 @@ export function ProjPickerDialog() {
   }
   prevPendingRef.current = pending;
 
-  // ESC dismisses
-  useEffect(() => {
-    if (!pending) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        resolve(null);
-      }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [pending, resolve]);
-
   if (!pending) return null;
 
   const { mode, preset, zone, hemisphere, custom } = state;
@@ -130,8 +117,26 @@ export function ProjPickerDialog() {
 }
 
 function DialogShell({ children, onCancel }: { children: React.ReactNode; onCancel: () => void }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) dialog.showModal();
+    return () => {
+      if (dialog?.open) dialog.close();
+    };
+  }, []);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="projection-dialog-title"
+      className="hidden open:flex fixed inset-0 m-0 h-full w-full max-w-none max-h-none items-center justify-center border-0 bg-transparent p-0 text-inherit backdrop:bg-transparent"
+      onCancel={(event) => {
+        event.preventDefault();
+        onCancel();
+      }}
+    >
       <button
         type="button"
         tabIndex={-1}
@@ -139,15 +144,10 @@ function DialogShell({ children, onCancel }: { children: React.ReactNode; onCanc
         onClick={onCancel}
         aria-label="Close dialog"
       />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="projection-dialog-title"
-        className="relative w-full max-w-lg bg-zinc-900 border border-white/10 rounded-xl shadow-2xl overflow-hidden"
-      >
+      <div className="relative w-full max-w-lg bg-zinc-900 border border-white/10 rounded-xl shadow-2xl overflow-hidden">
         {children}
       </div>
-    </div>
+    </dialog>
   );
 }
 

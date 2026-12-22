@@ -75,17 +75,7 @@ export function ToolboxPanelView({
 
   return (
     <ScrollArea className="h-full bg-zinc-950/60 text-xs text-zinc-300">
-      <div className="border-b border-white/[0.07] p-3">
-        <div className="mb-2 flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-          <FaChartSimple className="size-3.5" />
-          <span>工具箱</span>
-        </div>
-        <div className="grid grid-cols-3 gap-1.5">
-          <Metric label="实体" value={stats.entityCount} />
-          <Metric label="曲线" value={stats.curveCount} />
-          <Metric label="点数" value={stats.pointCount} />
-        </div>
-      </div>
+      <ToolboxStatsHeader stats={stats} />
 
       <ToolSection title="道路点数下采样">
         <div className="grid grid-cols-[minmax(0,1fr)_5.5rem] items-end gap-2">
@@ -145,6 +135,22 @@ export function ToolboxPanelView({
         </div>
       )}
     </ScrollArea>
+  );
+}
+
+function ToolboxStatsHeader({ stats }: { stats: ToolboxPanelViewProps['stats'] }) {
+  return (
+    <div className="border-b border-white/[0.07] p-3">
+      <div className="mb-2 flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+        <FaChartSimple className="size-3.5" />
+        <span>工具箱</span>
+      </div>
+      <div className="grid grid-cols-3 gap-1.5">
+        <Metric label="实体" value={stats.entityCount} />
+        <Metric label="曲线" value={stats.curveCount} />
+        <Metric label="点数" value={stats.pointCount} />
+      </div>
+    </div>
   );
 }
 

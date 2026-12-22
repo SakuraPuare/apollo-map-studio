@@ -10,18 +10,10 @@ import { useMapStore } from '@/store/mapStore';
 import type { BarrierGateEntity } from '@/types/apollo';
 import { useEntityFormSync } from './formSync';
 import { zodResolverZ4 } from './resolver';
-
-export function barrierGateFormValuesFromEntity(entity: BarrierGateEntity): BarrierGateFormValues {
-  return { type: entity.type };
-}
-
-export function applyBarrierGateFormValuesToEntity(
-  entity: BarrierGateEntity,
-  value: Partial<BarrierGateFormValues>,
-): BarrierGateEntity | null {
-  if (!value.type || value.type === entity.type) return null;
-  return { ...entity, type: value.type };
-}
+import {
+  applyBarrierGateFormValuesToEntity,
+  barrierGateFormValuesFromEntity,
+} from './barrierGateFormModel';
 
 export function BarrierGateForm({ entity }: { entity: BarrierGateEntity }) {
   const updateEntity = useMapStore((s) => s.updateEntity);

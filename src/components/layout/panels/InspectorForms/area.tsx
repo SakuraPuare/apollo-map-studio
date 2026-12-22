@@ -4,29 +4,9 @@ import { Input, Section, Select, Value } from '@/components/ui/form-fields';
 import { areaSchema, areaTypeOptions, type AreaFormValues } from '@/lib/schemas';
 import { useMapStore } from '@/store/mapStore';
 import type { AreaEntity } from '@/types/apollo';
+import { applyAreaFormValuesToEntity, areaFormValuesFromEntity } from './areaFormModel';
 import { useEntityFormSync } from './formSync';
 import { zodResolverZ4 } from './resolver';
-
-export function areaFormValuesFromEntity(entity: AreaEntity): AreaFormValues {
-  return { type: entity.type, name: entity.name ?? '' };
-}
-
-export function applyAreaFormValuesToEntity(
-  entity: AreaEntity,
-  value: Partial<AreaFormValues>,
-): AreaEntity | null {
-  const nextType = value.type;
-  const rawName = (value.name ?? '').trim();
-  const nextName = rawName.length > 0 ? rawName : undefined;
-  const typeChanged = nextType !== undefined && nextType !== entity.type;
-  const nameChanged = nextName !== entity.name;
-  if (!typeChanged && !nameChanged) return null;
-  return {
-    ...entity,
-    type: typeChanged ? (nextType as AreaEntity['type']) : entity.type,
-    name: nextName,
-  };
-}
 
 export function AreaForm({ entity }: { entity: AreaEntity }) {
   const updateEntity = useMapStore((s) => s.updateEntity);

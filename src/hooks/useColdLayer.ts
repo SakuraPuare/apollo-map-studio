@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type * as maplibregl from 'maplibre-gl';
-import type { GeoJSONFeatureId, GeoJSONSourceDiff } from 'maplibre-gl';
+import type { GeoJSONFeatureId } from 'maplibre-gl';
 import type { ActorRefFrom } from 'xstate';
 import type { editorMachine } from '@/core/fsm/editorMachine';
 import { useMapStore } from '@/store/mapStore';
@@ -11,6 +11,13 @@ import { filterVisibleEntities, selectedInteractiveEntityId } from '@/lib/layerS
 import type { SpatialWorkerBridge } from '@/core/workers/spatialBridge';
 import type { EntityFeatureGroup, SerializedEntity } from '@/core/workers/protocol';
 import { COLD_LAYER_IDS, buildColdLayerFilter } from '@/components/map/coldLayerConfig';
+import {
+  bucketNeedsPromotedFeatureIds,
+  featureId,
+  setColdSourceData,
+  updateColdSourceChunk,
+  withPromotedFeatureId,
+} from './coldLayerSource';
 
 type EntitySnapshot = Map<string, SerializedEntity>;
 const SOURCE_UPDATE_CHUNK_SIZE = 4_000;
@@ -45,41 +52,6 @@ export function groupsToFeatureMap(groups: EntityFeatureGroup[]): Map<string, Ge
   const out = new Map<string, GeoJSON.Feature[]>();
   for (const group of groups) out.set(group.id, group.features);
   return out;
-}
-
-function featureId(feature: GeoJSON.Feature): GeoJSONFeatureId | null {
-  if (typeof feature.id === 'string' || typeof feature.id === 'number') return feature.id;
-  const promoted = feature.properties?.featureId;
-  if (typeof promoted === 'string' || typeof promoted === 'number') return promoted;
-  return null;
-}
-
-function withPromotedFeatureId(feature: GeoJSON.Feature): GeoJSON.Feature {
-  const id = featureId(feature);
-  if (id == null || feature.properties?.featureId === id) return feature;
-  return { ...feature, properties: { ...feature.properties, featureId: id } };
-}
-
-function bucketNeedsPromotedFeatureIds(features: GeoJSON.Feature[]): boolean {
-  for (const feature of features) {
-    const id = featureId(feature);
-    if (id != null && feature.properties?.featureId !== id) return true;
-  }
-  return false;
-}
-
-function setColdSourceData(
-  src: maplibregl.GeoJSONSource,
-  features: GeoJSON.Feature[],
-): Promise<unknown> | maplibregl.GeoJSONSource {
-  return src.setData({ type: 'FeatureCollection', features: features.map(withPromotedFeatureId) });
-}
-
-function updateColdSourceChunk(
-  src: maplibregl.GeoJSONSource,
-  diff: GeoJSONSourceDiff,
-): Promise<unknown> | maplibregl.GeoJSONSource {
-  return src.updateData(diff);
 }
 
 export function flattenEntityFeatures(

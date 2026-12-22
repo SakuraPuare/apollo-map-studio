@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   FaBookOpen,
   FaCheck,
@@ -235,9 +235,7 @@ function AboutFooter({ onClose }: Pick<AboutDialogProps, 'onClose'>) {
 
 export function AboutDialog({ open, onClose }: AboutDialogProps) {
   const [info, setInfo] = useState<AppRuntimeInfo | null>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
-
-  const onCloseEvent = useEffectEvent(onClose);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -246,22 +244,17 @@ export function AboutDialog({ open, onClose }: AboutDialogProps) {
 
   useEffect(() => {
     if (!open) return undefined;
-    const timer = setTimeout(() => dialogRef.current?.focus(), 50);
-    return () => clearTimeout(timer);
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) dialog.showModal();
+    return () => {
+      if (dialog?.open) dialog.close();
+    };
   }, [open]);
 
   useEffect(() => {
-    if (!open) return;
-
-    const handler = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onCloseEvent();
-      }
-    };
-
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
+    if (!open) return undefined;
+    const timer = setTimeout(() => dialogRef.current?.focus(), 50);
+    return () => clearTimeout(timer);
   }, [open]);
 
   if (!open) return null;
@@ -269,7 +262,17 @@ export function AboutDialog({ open, onClose }: AboutDialogProps) {
   const runtimeInfo = info ?? LOADING_RUNTIME_INFO;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center">
+    <dialog
+      ref={dialogRef}
+      className="hidden open:flex fixed inset-0 m-0 h-full w-full max-w-none max-h-none items-center justify-center border-0 bg-transparent p-0 text-inherit backdrop:bg-transparent"
+      tabIndex={-1}
+      aria-labelledby="about-dialog-title"
+      data-testid="about-dialog"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
       <button
         type="button"
         tabIndex={-1}
@@ -277,15 +280,7 @@ export function AboutDialog({ open, onClose }: AboutDialogProps) {
         onClick={onClose}
         aria-label="Close dialog"
       />
-      <div
-        ref={dialogRef}
-        className="relative w-full max-w-2xl bg-zinc-900 border border-white/10 rounded-lg shadow-2xl overflow-hidden"
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="about-dialog-title"
-        data-testid="about-dialog"
-      >
+      <div className="relative w-full max-w-2xl bg-zinc-900 border border-white/10 rounded-lg shadow-2xl overflow-hidden">
         <header className="flex items-center justify-between px-5 py-3 border-b border-white/10">
           <div>
             <h2 id="about-dialog-title" className="text-sm font-medium text-zinc-200">
@@ -308,6 +303,6 @@ export function AboutDialog({ open, onClose }: AboutDialogProps) {
         <LicenseDetails />
         <AboutFooter onClose={onClose} />
       </div>
-    </div>
+    </dialog>
   );
 }

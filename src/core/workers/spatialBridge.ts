@@ -97,8 +97,20 @@ export class SpatialWorkerBridge {
       excludeId: request.excludeId,
     } satisfies Extract<WorkerRequest, { type: 'SYNC_BEGIN' }>);
 
-    await Promise.resolve();
-    for (const chunk of chunkArray(request.entities, SYNC_ENTITY_CHUNK_SIZE)) {
+    const chunks = chunkArray(request.entities, SYNC_ENTITY_CHUNK_SIZE);
+    const postChunk = async (index: number): Promise<void> => {
+      const chunk = chunks[index];
+      if (!chunk) {
+        if (!this.isCurrentStateRequest(requestId)) {
+          this.rejectPending(requestId, new Error(`Worker request ${requestId} superseded`));
+          return;
+        }
+        this.worker.postMessage({
+          type: 'SYNC_FINISH',
+          requestId,
+        } satisfies Extract<WorkerRequest, { type: 'SYNC_FINISH' }>);
+        return;
+      }
       if (!this.isCurrentStateRequest(requestId)) {
         this.rejectPending(requestId, new Error(`Worker request ${requestId} superseded`));
         return;
@@ -111,16 +123,10 @@ export class SpatialWorkerBridge {
         total,
       } satisfies Extract<WorkerRequest, { type: 'SYNC_CHUNK' }>);
       await this.yieldToMain();
-    }
+      await postChunk(index + 1);
+    };
 
-    if (!this.isCurrentStateRequest(requestId)) {
-      this.rejectPending(requestId, new Error(`Worker request ${requestId} superseded`));
-      return;
-    }
-    this.worker.postMessage({
-      type: 'SYNC_FINISH',
-      requestId,
-    } satisfies Extract<WorkerRequest, { type: 'SYNC_FINISH' }>);
+    await postChunk(0);
   }
 
   private isCurrentStateRequest(requestId: string): boolean {

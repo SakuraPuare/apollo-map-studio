@@ -12,6 +12,7 @@ import {
   GitChangelog,
   GitChangelogMarkdownSection,
 } from '@nolebase/vitepress-plugin-git-changelog/vite';
+import { shouldEmitVitePressLeanChunk } from './leanChunk';
 import {
   enSidebarApi,
   enSidebarArchitecture,
@@ -47,24 +48,6 @@ const SOCIAL = [
 ];
 
 const VITEPRESS_STATIC_BLOCK_RE = /['"`]__VP_STATIC_START__[^]*?__VP_STATIC_END__['"`]/g;
-
-interface LeanChunkCandidate {
-  type: string;
-  isEntry?: boolean;
-  facadeModuleId?: string | null;
-  fileName: string;
-}
-
-export function shouldEmitVitePressLeanChunk(chunk: LeanChunkCandidate): boolean {
-  return (
-    chunk.type === 'chunk' &&
-    chunk.isEntry === true &&
-    Boolean(chunk.facadeModuleId?.endsWith('.md')) &&
-    chunk.fileName.startsWith('assets/') &&
-    chunk.fileName.endsWith('.js') &&
-    !chunk.fileName.endsWith('.lean.js')
-  );
-}
 
 const emitVitePressLeanChunksForRolldown = (): Plugin => ({
   name: 'ams:vitepress-rolldown-lean-chunks',

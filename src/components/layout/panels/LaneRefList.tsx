@@ -10,29 +10,12 @@
 import { clsx } from 'clsx';
 import { useEditorActor } from '@/context/EditorContext';
 import { useMapStore } from '@/store/mapStore';
+import { laneRefDisplayLabel, selectLaneRef } from './laneRefModel';
 
 interface LaneRefListProps {
   ids: readonly string[];
   /** Show short prefix only (e.g. last 6 chars) to avoid wrapping the row. */
   short?: boolean;
-}
-
-interface LaneRefSelectionActor {
-  send: (event: { type: 'SELECT_ENTITY'; id: string }) => void;
-}
-
-export function laneRefDisplayLabel(id: string, short = true): string {
-  return short && id.length > 12 ? `…${id.slice(-6)}` : id;
-}
-
-export function selectLaneRef(
-  id: string,
-  actorRef: LaneRefSelectionActor,
-  entities: ReadonlyMap<string, unknown> = useMapStore.getState().entities,
-): boolean {
-  if (!entities.has(id)) return false;
-  actorRef.send({ type: 'SELECT_ENTITY', id });
-  return true;
 }
 
 export function LaneRefList({ ids, short = true }: LaneRefListProps) {
