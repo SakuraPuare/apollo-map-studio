@@ -1,4 +1,4 @@
-import proj4 from 'proj4';
+import proj4, { type Converter } from 'proj4';
 
 const WGS84 = '+proj=longlat +datum=WGS84 +no_defs';
 
@@ -26,7 +26,7 @@ export interface Projection {
   fromLonLat(p: PointXY): PointXY;
 }
 
-function convertPoint(transform: proj4.Converter, p: PointXY): PointXY {
+function convertPoint(transform: Converter, p: PointXY): PointXY {
   const [x, y] = transform.forward([p.x, p.y]);
   return p.z === undefined ? { x, y } : { x, y, z: p.z };
 }
