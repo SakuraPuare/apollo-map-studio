@@ -1,4 +1,4 @@
-import type maplibregl from 'maplibre-gl';
+import type * as maplibregl from 'maplibre-gl';
 import { LANE_ARROW_COLOR } from '@/config/mapConstants';
 import { COLD_LAYER_FILTERS } from '@/components/map/coldLayerConfig';
 import { MAP_ICON_PX } from '@/lib/mapIcons';

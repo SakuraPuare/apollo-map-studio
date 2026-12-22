@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import type maplibregl from 'maplibre-gl';
+import type * as maplibregl from 'maplibre-gl';
 import { useScenarioStore } from '@/store/scenarioStore';
 import { useSceneToolStore } from '@/store/sceneToolStore';
 import { useUIStore } from '@/store/uiStore';
