@@ -1,5 +1,5 @@
 import { test } from 'vitest';
-import type { BenchFnOptions } from 'vitest';
+import type { BenchRunOptions } from 'vitest';
 
 /**
  * Registers a Vitest 5 benchmark as a test. Vitest 5 removed the top-level
@@ -8,10 +8,9 @@ import type { BenchFnOptions } from 'vitest';
 export function benchCase(
   name: string,
   fn: () => void | Promise<void>,
-  options?: BenchFnOptions,
+  options?: BenchRunOptions,
 ): void {
   test(name, async ({ bench }) => {
-    const registration = options ? bench(name, options, fn) : bench(name, fn);
-    await registration.run();
+    await bench(name, fn).run(options);
   });
 }
