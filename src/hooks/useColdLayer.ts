@@ -72,17 +72,14 @@ function setColdSourceData(
   src: maplibregl.GeoJSONSource,
   features: GeoJSON.Feature[],
 ): Promise<unknown> | maplibregl.GeoJSONSource {
-  return src.setData(
-    { type: 'FeatureCollection', features: features.map(withPromotedFeatureId) },
-    true,
-  );
+  return src.setData({ type: 'FeatureCollection', features: features.map(withPromotedFeatureId) });
 }
 
 function updateColdSourceChunk(
   src: maplibregl.GeoJSONSource,
   diff: GeoJSONSourceDiff,
 ): Promise<unknown> | maplibregl.GeoJSONSource {
-  return src.updateData(diff, true);
+  return src.updateData(diff);
 }
 
 export function flattenEntityFeatures(
