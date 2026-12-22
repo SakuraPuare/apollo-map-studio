@@ -28,10 +28,9 @@ function loadBudgets() {
 
 /**
  * Walk the vitest bench json tree and collect every { name, p99 } leaf.
- * Vitest 4's `--outputJson` shape:
- *   { files: [{ groups: [{ benchmarks: [{ name, p99, ... }] }] }] }
- * p99 is in milliseconds. We recurse generically so future nesting changes
- * still find leaves.
+ * Vitest 5's JSON reporter shape carries each benchmark result under the
+ * `benchmarks` field of its test case. p99 is in milliseconds. We recurse
+ * generically so future nesting changes still find leaves.
  */
 function collectBenches(report) {
   const benches = [];

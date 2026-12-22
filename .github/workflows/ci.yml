@@ -81,7 +81,7 @@ jobs:
         run: pnpm install --frozen-lockfile --prefer-offline
 
       - name: Run benchmarks
-        run: pnpm bench --outputJson bench-results.json
+        run: pnpm bench --reporter=json --outputFile=bench-results.json
 
       - name: Perf budget guard
         continue-on-error: true

@@ -1,4 +1,5 @@
-import { bench, describe } from 'vitest';
+import { describe } from 'vitest';
+import { benchCase } from '@/test/benchCase';
 import { applySnap } from '../mapEventRouter/snap';
 import { useMapStore } from '@/store/mapStore';
 import { useUIStore } from '@/store/uiStore';
@@ -24,7 +25,7 @@ describe('snap integration path', () => {
     const entities = buildPerfEntityMap(scale.count, 5);
     const actor = makeActor('editingPoint');
 
-    bench(`snap applySnap ${scale.label} entities — editingPoint`, () => {
+    benchCase(`snap applySnap ${scale.label} entities — editingPoint`, () => {
       useMapStore.setState({ entities });
       useUIStore.setState({ snapEnabled: true, currentSnapTarget: null });
       applySnap(map as never, actor as never, [116.40002, 39.90001]);

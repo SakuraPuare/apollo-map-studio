@@ -1,4 +1,5 @@
-import { bench, describe } from 'vitest';
+import { describe } from 'vitest';
+import { benchCase } from '@/test/benchCase';
 import { buildFeatureCollection, featureGroupsForState } from '../spatialFeatures';
 import { createSpatialState, syncEntities } from '../spatialState';
 import { handleRequest } from '../spatialRequests';
@@ -15,24 +16,24 @@ describe('spatial worker cold pipeline', () => {
     syncEntities(syncedState, entities);
     buildFeatureCollection(syncedState);
 
-    bench(`spatial ${scale.label} — syncEntities`, () => {
+    benchCase(`spatial ${scale.label} — syncEntities`, () => {
       const state = createSpatialState();
       syncEntities(state, entities);
     });
 
-    bench(`spatial ${scale.label} — buildFeatureCollection full`, () => {
+    benchCase(`spatial ${scale.label} — buildFeatureCollection full`, () => {
       buildFeatureCollection(syncedState);
     });
 
-    bench(`spatial ${scale.label} — buildFeatureCollection incremental 1 lane`, () => {
+    benchCase(`spatial ${scale.label} — buildFeatureCollection incremental 1 lane`, () => {
       buildFeatureCollection(syncedState, null, new Set(['lane_0']));
     });
 
-    bench(`spatial ${scale.label} — featureGroupsForState`, () => {
+    benchCase(`spatial ${scale.label} — featureGroupsForState`, () => {
       featureGroupsForState(syncedState);
     });
 
-    bench(`spatial ${scale.label} — HIT_TEST dense query`, () => {
+    benchCase(`spatial ${scale.label} — HIT_TEST dense query`, () => {
       handleRequest(
         syncedState,
         { type: 'HIT_TEST', requestId: 'hit', point: [116.4002, 39.90001], radius: 0.01 },
@@ -41,7 +42,7 @@ describe('spatial worker cold pipeline', () => {
     });
 
     const updatedLane = makePerfLane('lane_0', 0, 8);
-    bench(`spatial ${scale.label} — INCREMENTAL request 1 dirty lane`, () => {
+    benchCase(`spatial ${scale.label} — INCREMENTAL request 1 dirty lane`, () => {
       let response: WorkerResponse | null = null;
       handleRequest(
         syncedState,

@@ -5,7 +5,8 @@
  * derives pred/succ/neighbour/junction state. The incremental path still
  * builds indices, but the affected set should stay local to the dirty lanes.
  */
-import { bench, describe } from 'vitest';
+import { describe } from 'vitest';
+import { benchCase } from '@/test/benchCase';
 import { reconcileLaneTopology, reconcileLaneTopologyIncremental } from '../laneTopology';
 import type { LaneEntity } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
@@ -101,12 +102,12 @@ for (const scale of SCALES) {
     const lanes = buildLinearChain(scale.count);
     const map = makeMap(lanes);
 
-    bench(`topology ${scale.label} — full reconcile`, () => {
+    benchCase(`topology ${scale.label} — full reconcile`, () => {
       reconcileLaneTopology(map);
     });
 
     const incremental = makeIncrementalMaps(scale.count);
-    bench(`topology ${scale.label} — incremental (1 dirty lane)`, () => {
+    benchCase(`topology ${scale.label} — incremental (1 dirty lane)`, () => {
       reconcileLaneTopologyIncremental(incremental.current, {
         dirtyIds: incremental.dirtyIds,
         previousEntities: incremental.previous,

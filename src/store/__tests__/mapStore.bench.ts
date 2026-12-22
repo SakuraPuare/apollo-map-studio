@@ -1,4 +1,5 @@
-import { bench, describe } from 'vitest';
+import { describe } from 'vitest';
+import { benchCase } from '@/test/benchCase';
 import { useLicenseStore } from '@/store/licenseStore';
 import { useMapStore } from '../mapStore';
 import { buildPerfEntityMap, makePerfLane } from '@/test/fixtures/perfEntities';
@@ -32,7 +33,7 @@ describe('map store write transactions', () => {
   ]) {
     const entities = buildPerfEntityMap(scale.count);
 
-    bench(
+    benchCase(
       `mapStore ${scale.label} — update lane transaction`,
       () => {
         seedStore(entities);
@@ -41,7 +42,7 @@ describe('map store write transactions', () => {
       { iterations: 10 },
     );
 
-    bench(
+    benchCase(
       `mapStore ${scale.label} — remove lane transaction`,
       () => {
         seedStore(entities);
@@ -50,7 +51,7 @@ describe('map store write transactions', () => {
       { iterations: 10 },
     );
 
-    bench(
+    benchCase(
       `mapStore ${scale.label} — batchImport transaction`,
       () => {
         seedStore(new Map());

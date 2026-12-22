@@ -1,4 +1,5 @@
-import { bench, describe } from 'vitest';
+import { describe } from 'vitest';
+import { benchCase } from '@/test/benchCase';
 import { findLaneBoundaryPaintHit, paintLaneBoundaryTypeAtPoint } from '../laneBoundaryPaint';
 import { buildPerfEntities, makeLongLane } from '@/test/fixtures/perfEntities';
 import type { LaneEntity } from '@/types/apollo';
@@ -16,7 +17,7 @@ describe('lane boundary brush hit testing', () => {
   ]) {
     const laneSet = lanes(scale.count, 12);
 
-    bench(`boundary brush ${scale.label} lanes — find paint hit`, () => {
+    benchCase(`boundary brush ${scale.label} lanes — find paint hit`, () => {
       findLaneBoundaryPaintHit(laneSet, [116.40002, 39.90001]);
     });
   }
@@ -24,7 +25,7 @@ describe('lane boundary brush hit testing', () => {
   for (const count of [100, 1_000]) {
     const lane = makeLongLane(`paint_lane_${count}`, count);
 
-    bench(`boundary brush ${count} pts — paint lane type`, () => {
+    benchCase(`boundary brush ${count} pts — paint lane type`, () => {
       paintLaneBoundaryTypeAtPoint(lane, [116.40002, 39.90001], 'CURB');
     });
   }

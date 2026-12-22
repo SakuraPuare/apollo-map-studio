@@ -13,7 +13,8 @@
  *
  * 用法：`npm run bench`（vitest bench）
  */
-import { bench, describe } from 'vitest';
+import { describe } from 'vitest';
+import { benchCase } from '@/test/benchCase';
 import type { CrosswalkEntity, Curve, JunctionEntity, LaneEntity } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
 import { reconcileOverlaps } from '../reconcile';
@@ -150,7 +151,7 @@ for (const scale of SCALES) {
     clearLaneArcLengthCache();
     getSharedSpatialIndex().syncFromEntities(map);
 
-    bench(
+    benchCase(
       `overlap ${scale.label} — full mode (cold)`,
       () => {
         resetSharedSpatialIndex();
@@ -160,7 +161,7 @@ for (const scale of SCALES) {
       { iterations: 3 },
     );
 
-    bench(
+    benchCase(
       `overlap ${scale.label} — incremental (1 dirty lane, warm index)`,
       () => {
         const firstLaneId = `Lane_0_0`;
@@ -172,7 +173,7 @@ for (const scale of SCALES) {
       { iterations: 200 },
     );
 
-    bench(
+    benchCase(
       `overlap ${scale.label} — incremental (1 dirty crosswalk, warm index)`,
       () => {
         reconcileOverlaps(map, {
@@ -183,7 +184,7 @@ for (const scale of SCALES) {
       { iterations: 200 },
     );
 
-    bench(
+    benchCase(
       `overlap ${scale.label} — syncDirty (1 dirty)`,
       () => {
         getSharedSpatialIndex().syncDirty(map, new Set(['Lane_0_0']));

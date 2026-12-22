@@ -1,4 +1,5 @@
-import { bench, describe } from 'vitest';
+import { describe } from 'vitest';
+import { benchCase } from '@/test/benchCase';
 import { buildTree } from '../LayerTree/treeBuilder';
 import { computeStats, searchEntities } from '../panelData';
 import { buildPerfEntityMap } from '@/test/fixtures/perfEntities';
@@ -10,15 +11,15 @@ describe('panel entity data builders', () => {
   ]) {
     const entities = buildPerfEntityMap(scale.count);
 
-    bench(`panel ${scale.label} — build layer tree`, () => {
+    benchCase(`panel ${scale.label} — build layer tree`, () => {
       buildTree(entities);
     });
 
-    bench(`panel ${scale.label} — compute outline stats`, () => {
+    benchCase(`panel ${scale.label} — compute outline stats`, () => {
       computeStats(entities);
     });
 
-    bench(`panel ${scale.label} — search miss scan`, () => {
+    benchCase(`panel ${scale.label} — search miss scan`, () => {
       searchEntities(entities, 'not-present');
     });
   }

@@ -1,4 +1,5 @@
-import { bench, describe } from 'vitest';
+import { describe } from 'vitest';
+import { benchCase } from '@/test/benchCase';
 import { applyDrag } from '@/components/map/entityMutations';
 import { entityToHotFeatures } from '@/lib/geoJsonHelpers';
 import { buildOverlayFeatures, type OverlayRenderState } from '../useOverlayLayer';
@@ -82,23 +83,23 @@ describe('cold layer main-thread helpers', () => {
     next.set('lane_0', makeLongLane('lane_0', 8));
     next.delete(`lane_${scale.count - 1}`);
 
-    bench(`cold layer ${scale.label} — groupsToFeatureMap`, () => {
+    benchCase(`cold layer ${scale.label} — groupsToFeatureMap`, () => {
       groupsToFeatureMap(groups);
     });
 
-    bench(`cold layer ${scale.label} — flattenEntityFeatures`, () => {
+    benchCase(`cold layer ${scale.label} — flattenEntityFeatures`, () => {
       flattenEntityFeatures(cache);
     });
 
-    bench(`cold layer ${scale.label} — diffEntities one update one remove`, () => {
+    benchCase(`cold layer ${scale.label} — diffEntities one update one remove`, () => {
       diffEntities(previous, next);
     });
 
-    bench(`cold source ${scale.label} — rebuild from cache`, async () => {
+    benchCase(`cold source ${scale.label} — rebuild from cache`, async () => {
       await rebuildColdSourceFromCache(makeSource() as never, cache);
     });
 
-    bench(`cold source ${scale.label} — apply delta 100 changed`, async () => {
+    benchCase(`cold source ${scale.label} — apply delta 100 changed`, async () => {
       await applyColdDeltaToSource(
         makeSource() as never,
         cache.get('entity_0') ?? [],
@@ -112,26 +113,26 @@ describe('hot and overlay builders', () => {
   for (const count of [100, 1_000, 5_000]) {
     const lane = makeLongLane(`long_lane_${count}`, count);
 
-    bench(`hot layer lane ${count} pts — entityToHotFeatures`, () => {
+    benchCase(`hot layer lane ${count} pts — entityToHotFeatures`, () => {
       entityToHotFeatures(lane);
     });
 
-    bench(`hot layer lane ${count} pts — applyDrag and features`, () => {
+    benchCase(`hot layer lane ${count} pts — applyDrag and features`, () => {
       const dragged = applyDrag(lane, 0, 'vertex', [116.401, 39.901]);
       entityToHotFeatures(dragged);
     });
   }
 
   for (const count of [100, 1_000]) {
-    bench(`overlay polyline ${count} pts — buildOverlayFeatures`, () => {
+    benchCase(`overlay polyline ${count} pts — buildOverlayFeatures`, () => {
       buildOverlayFeatures(overlayState('drawPolyline', count));
     });
 
-    bench(`overlay catmull ${count} pts — buildOverlayFeatures`, () => {
+    benchCase(`overlay catmull ${count} pts — buildOverlayFeatures`, () => {
       buildOverlayFeatures(overlayState('drawCatmullRom', count));
     });
 
-    bench(`overlay bezier ${count} anchors — buildOverlayFeatures`, () => {
+    benchCase(`overlay bezier ${count} anchors — buildOverlayFeatures`, () => {
       buildOverlayFeatures(overlayState('drawBezier', count));
     });
   }
@@ -150,7 +151,7 @@ describe('grid layer builder', () => {
     getZoom: () => 20,
   };
 
-  bench(`grid max-density viewport — buildGrid`, () => {
+  benchCase(`grid max-density viewport — buildGrid`, () => {
     buildGrid(map as never);
   });
 });

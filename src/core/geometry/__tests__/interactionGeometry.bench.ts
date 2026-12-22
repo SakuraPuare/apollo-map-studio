@@ -1,4 +1,5 @@
-import { bench, describe } from 'vitest';
+import { describe } from 'vitest';
+import { benchCase } from '@/test/benchCase';
 import { pointToPolygonDistGeo, pointToPolylineDistGeo } from '../hitTest';
 import { findSnapTarget } from '../snap';
 import { polygonSelfIntersects, wouldSelfIntersect } from '../validation';
@@ -31,7 +32,7 @@ describe('snap mousemove scan', () => {
     const entities = buildPerfEntities(scale.count, 5);
     const target = { x: 116.40002, y: 39.90001 };
 
-    bench(`snap ${scale.label} entities — find target`, () => {
+    benchCase(`snap ${scale.label} entities — find target`, () => {
       findSnapTarget(target, entities, 30);
     });
   }
@@ -41,7 +42,7 @@ describe('hit-test geometry primitives', () => {
   for (const count of [1_000, 5_000]) {
     const polyline = longPolyline(count);
     const query: LngLat = [116.407, 39.90001];
-    bench(`hitTest polyline ${count} segments — distance`, () => {
+    benchCase(`hitTest polyline ${count} segments — distance`, () => {
       pointToPolylineDistGeo(query, polyline, 0.76);
     });
   }
@@ -49,7 +50,7 @@ describe('hit-test geometry primitives', () => {
   for (const count of [1_000, 5_000]) {
     const polygon = ring(count);
     const query: LngLat = [116.412, 39.9];
-    bench(`hitTest polygon ${count} vertices — distance`, () => {
+    benchCase(`hitTest polygon ${count} vertices — distance`, () => {
       pointToPolygonDistGeo(query, polygon, 0.76);
     });
   }
@@ -60,11 +61,11 @@ describe('polygon validation', () => {
     const polygon = ring(count);
     const nextPoint: LngLat = [116.39, 39.91];
 
-    bench(`validation ${count} vertices — append edge`, () => {
+    benchCase(`validation ${count} vertices — append edge`, () => {
       wouldSelfIntersect(polygon, nextPoint);
     });
 
-    bench(`validation ${count} vertices — full self-intersection`, () => {
+    benchCase(`validation ${count} vertices — full self-intersection`, () => {
       polygonSelfIntersects(polygon);
     });
   }

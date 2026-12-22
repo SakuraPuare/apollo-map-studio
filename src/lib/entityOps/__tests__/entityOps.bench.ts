@@ -1,4 +1,5 @@
-import { bench, describe } from 'vitest';
+import { describe } from 'vitest';
+import { benchCase } from '@/test/benchCase';
 import { cascadeDeleteRefsFull } from '../cascadeDeleteRefs';
 import { reparent } from '../reparent';
 import { buildPerfEntityMap, makePerfOverlap, makePerfRoad } from '@/test/fixtures/perfEntities';
@@ -37,18 +38,18 @@ describe('entity reference operations', () => {
     const lane = entities.get('lane_1234');
     if (!lane) throw new Error('missing fixture lane');
 
-    bench(`entityOps ${scale.label} — cascadeDeleteRefsFull one lane`, () => {
+    benchCase(`entityOps ${scale.label} — cascadeDeleteRefsFull one lane`, () => {
       cascadeDeleteRefsFull(new Set(['lane_0']), entities);
     });
 
-    bench(`entityOps ${scale.label} — cascadeDeleteRefsFull 100 lanes`, () => {
+    benchCase(`entityOps ${scale.label} — cascadeDeleteRefsFull 100 lanes`, () => {
       cascadeDeleteRefsFull(
         new Set(Array.from({ length: 100 }, (_, i) => `lane_${i * 10}`)),
         entities,
       );
     });
 
-    bench(`entityOps ${scale.label} — reparent lane to road section`, () => {
+    benchCase(`entityOps ${scale.label} — reparent lane to road section`, () => {
       reparent(
         lane,
         { kind: 'roadSection', roadId: 'road_0', sectionId: 'road_0_section_0' },

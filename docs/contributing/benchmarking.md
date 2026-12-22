@@ -23,7 +23,7 @@ description: vitest bench、scripts/check-bench-budget.mjs、预算文件格式�
 pnpm bench                                              # 稳定门禁模式，单 worker 跑全部
 pnpm bench:fast                                         # 本地尽量使用所有 worker
 pnpm bench src/core/workers                             # 子目录
-pnpm bench --outputJson bench-results.json              # 写 JSON
+pnpm bench --reporter=json --outputFile=bench-results.json  # 写 JSON
 node scripts/check-bench-budget.mjs bench-results.json  # 预算检查
 ```
 
@@ -36,7 +36,7 @@ CI 步骤（[`.github/workflows/ci.yml`](https://github.com/SakuraPuare/apollo-m
 
 ```yaml
 - name: Benchmarks
-  run: pnpm bench --outputJson bench-results.json
+  run: pnpm bench --reporter=json --outputFile=bench-results.json
 
 - name: Perf budget guard
   run: node scripts/check-bench-budget.mjs bench-results.json
@@ -113,7 +113,7 @@ flowchart TD
 ### 第一次
 
 1. 写 `*.bench.ts`。
-2. 本地跑 `pnpm bench --outputJson bench-results.json`。
+2. 本地跑 `pnpm bench --reporter=json --outputFile=bench-results.json`。
 3. 看 `name` 与 `p99` 数。
 4. 在 `scripts/bench-budgets.json` 加一行，**比当前 p99 高 30%** 作为
    缓冲：

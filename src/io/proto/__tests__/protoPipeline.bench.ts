@@ -1,4 +1,5 @@
-import { bench, describe } from 'vitest';
+import { describe } from 'vitest';
+import { benchCase } from '@/test/benchCase';
 import { apolloMapFromLonLat, apolloMapToLonLat } from '../adapter';
 import { computeApolloMapBounds } from '../apolloGeoJson';
 import { decodeMapBin, encodeMapBin } from '../binCodec';
@@ -110,7 +111,7 @@ describe('proto entity bridge and projection', () => {
     const entities = apolloMapToEntities(map);
     const bridgeBenchOptions = scale.count >= 5_000 ? STANDARD_PROTO_BENCH_OPTIONS : undefined;
 
-    bench(
+    benchCase(
       `proto bridge ${scale.label} — apolloMapToEntities`,
       () => {
         apolloMapToEntities(map);
@@ -118,7 +119,7 @@ describe('proto entity bridge and projection', () => {
       bridgeBenchOptions,
     );
 
-    bench(
+    benchCase(
       `proto bridge ${scale.label} — entitiesToApolloMap`,
       () => {
         entitiesToApolloMap(map, entities);
@@ -126,11 +127,11 @@ describe('proto entity bridge and projection', () => {
       bridgeBenchOptions,
     );
 
-    bench(`proto bounds ${scale.label} — computeApolloMapBounds`, () => {
+    benchCase(`proto bounds ${scale.label} — computeApolloMapBounds`, () => {
       computeApolloMapBounds(map as Parameters<typeof computeApolloMapBounds>[0]);
     });
 
-    bench(
+    benchCase(
       `proto projection ${scale.label} — to lonlat`,
       async () => {
         await apolloMapToLonLat(map, PROJ);
@@ -138,7 +139,7 @@ describe('proto entity bridge and projection', () => {
       STANDARD_PROTO_BENCH_OPTIONS,
     );
 
-    bench(
+    benchCase(
       `proto projection ${scale.label} — from lonlat`,
       async () => {
         await apolloMapFromLonLat(map, PROJ);
@@ -155,7 +156,7 @@ describe('proto codecs', async () => {
   const text = await encodeMapText(textMap);
   const roundtripEntities = apolloMapToEntities(map);
 
-  bench(
+  benchCase(
     `proto bin 1k lanes — encode`,
     async () => {
       await encodeMapBin(map);
@@ -163,7 +164,7 @@ describe('proto codecs', async () => {
     STANDARD_PROTO_BENCH_OPTIONS,
   );
 
-  bench(
+  benchCase(
     `proto bin 1k lanes — decode`,
     async () => {
       await decodeMapBin(bytes);
@@ -171,7 +172,7 @@ describe('proto codecs', async () => {
     STANDARD_PROTO_BENCH_OPTIONS,
   );
 
-  bench(
+  benchCase(
     `proto text 100 lanes — encode`,
     async () => {
       await encodeMapText(textMap);
@@ -179,7 +180,7 @@ describe('proto codecs', async () => {
     STANDARD_PROTO_BENCH_OPTIONS,
   );
 
-  bench(
+  benchCase(
     `proto text 100 lanes — decode`,
     async () => {
       await decodeMapText(text);
@@ -187,7 +188,7 @@ describe('proto codecs', async () => {
     STANDARD_PROTO_BENCH_OPTIONS,
   );
 
-  bench(
+  benchCase(
     `proto roundtrip 1k lanes — bridge project encode`,
     async () => {
       const merged = entitiesToApolloMap(map, roundtripEntities);

@@ -11,7 +11,8 @@
  * The 100-lane chain approximates a small HD-map road segment. The isolated
  * 50-junction set approximates a junction-heavy intersection cluster.
  */
-import { bench, describe } from 'vitest';
+import { describe } from 'vitest';
+import { benchCase } from '@/test/benchCase';
 import { createApolloEntity, compileApolloFeatures } from '@/core/geometry/apolloCompile';
 import { applyLaneJunctions } from '@/core/geometry/laneJunctions';
 import type { LaneEntity } from '@/types/apollo';
@@ -70,15 +71,15 @@ describe('applyLaneJunctions — full rebuild (SYNC path)', () => {
   const isolated100 = buildIsolatedJunctions(100);
   const isolated100Features = compileAll(isolated100);
 
-  bench('full stitch — 10-lane linear chain', () => {
+  benchCase('full stitch — 10-lane linear chain', () => {
     applyLaneJunctions(chain10Features, chain10);
   });
 
-  bench('full stitch — 100-lane linear chain', () => {
+  benchCase('full stitch — 100-lane linear chain', () => {
     applyLaneJunctions(chain100Features, chain100);
   });
 
-  bench('full stitch — 100 lanes / 50 isolated junctions', () => {
+  benchCase('full stitch — 100 lanes / 50 isolated junctions', () => {
     applyLaneJunctions(isolated100Features, isolated100);
   });
 });
@@ -89,11 +90,11 @@ describe('applyLaneJunctions — incremental (INCREMENTAL path)', () => {
   const single = new Set(['lane_50']);
   const triple = new Set(['lane_49', 'lane_50', 'lane_51']);
 
-  bench('incremental — 100-lane chain, 1 lane decorated', () => {
+  benchCase('incremental — 100-lane chain, 1 lane decorated', () => {
     applyLaneJunctions(chain100Features, chain100, null, single);
   });
 
-  bench('incremental — 100-lane chain, 3 lanes decorated', () => {
+  benchCase('incremental — 100-lane chain, 3 lanes decorated', () => {
     applyLaneJunctions(chain100Features, chain100, null, triple);
   });
 });
