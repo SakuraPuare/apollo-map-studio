@@ -1,4 +1,4 @@
-import type maplibregl from 'maplibre-gl';
+import type * as maplibregl from 'maplibre-gl';
 import type { LngLat } from '@/core/geometry/interpolate';
 import type { SpatialWorkerBridge } from '@/core/workers/spatialBridge';
 import { useSettingsStore } from '@/store/settingsStore';

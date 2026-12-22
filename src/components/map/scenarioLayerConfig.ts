@@ -1,4 +1,4 @@
-import type maplibregl from 'maplibre-gl';
+import type * as maplibregl from 'maplibre-gl';
 
 /** Scenario 覆盖层的 GeoJSON source id。 */
 export const SCENARIO_SOURCE = {
