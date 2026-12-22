@@ -127,6 +127,7 @@ export class SpatialWorkerBridge {
       await postChunk();
     };
 
+    await Promise.resolve();
     await postChunk();
   }
 
