@@ -57,9 +57,7 @@ vi.mock('react', async (importActual) => {
 });
 
 vi.mock('maplibre-gl', () => ({
-  default: {
-    Map: mapLibreMock.Map,
-  },
+  Map: mapLibreMock.Map,
 }));
 
 vi.mock('@/store/settingsStore', () => ({

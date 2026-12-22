@@ -68,9 +68,7 @@ vi.mock('@/core/geometry/entityBounds', () => ({
 }));
 
 vi.mock('maplibre-gl', () => ({
-  default: {
-    LngLatBounds: mapLibreMock.LngLatBounds,
-  },
+  LngLatBounds: mapLibreMock.LngLatBounds,
 }));
 
 function makeMap(zoom = 17) {
