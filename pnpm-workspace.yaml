@@ -19,9 +19,26 @@ onlyBuiltDependencies:
   - esbuild
   - msw
 overrides:
-  fast-uri: '>=3.1.2'
+  '@xmldom/xmldom': '>=0.8.15 <0.9.0'
+  brace-expansion@<2: '>=1.1.22'
+  brace-expansion@>=2: '>=2.1.8'
+  cross-spawn: '>=7.1.2'
+  dompurify: '>=3.5.2'
+  fast-uri: '>=4.2.4'
+  follow-redirects: '>=1.16.3'
   hono: '>=4.12.18'
+  http-cache-semantics: '>=4.3.0'
   ip-address: '>=10.1.1'
-  vite: '>=6.4.2'
-  vitepress>vite: ^6.4.2
+  js-yaml: '>=4.3.3'
+  katex: '>=0.19.1'
+  minimatch@>=9: '>=11.0.8'
+  plist: '>=5.2.2'
+  semver@^5: 5.7.3
+  semver@^6: 6.3.2
+  semver@^7: 7.8.6
+  source-map-js: '>=1.3.0'
+  tar: '>=8.1.12'
+  undici: '>=6.29.2'
+  vite: '>=8.4.5'
+  vitepress>vite: ^6.4.6
   esbuild: '>=0.25.0'
