@@ -46,17 +46,22 @@ CI 步骤（[`.github/workflows/ci.yml`](https://github.com/SakuraPuare/apollo-m
 
 ```ts
 // src/core/geometry/offsetPolyline.bench.ts
-import { bench } from 'vitest';
+import { describe } from 'vitest';
+import { benchCase } from '@/test/benchCase';
 import { offsetPolyline } from './offsetPolyline';
 
 const points: [number, number][] = Array.from({ length: 100 }, (_, i) => [i, 0]);
 
-bench('offsetPolyline 100 points / 1m offset', () => {
-  offsetPolyline(points, 1);
+describe('offsetPolyline', () => {
+  benchCase('offsetPolyline 100 points / 1m offset', () => {
+    offsetPolyline(points, 1);
+  });
 });
 ```
 
-`bench()` 会跑多轮 warmup + 测量，Vitest 4 默认输出 mean / p50 / p99。
+Vitest 5 移除了顶层 `bench()`，改用 test 上下文的 `bench` fixture；
+`benchCase` 把旧写法包成一条 benchmark test，会跑多轮 warmup + 测量，
+默认输出 mean / p50 / p99。
 
 ::: warning bench 输入要稳定
 不要在 bench 里 `Math.random()`，每轮输入都不一样会让 p99 噪音爆表。

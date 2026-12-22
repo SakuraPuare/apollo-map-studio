@@ -34,15 +34,23 @@ function loadBudgets() {
  */
 function collectBenches(report) {
   const benches = [];
+  const add = (name, p99) => {
+    if (typeof name === 'string' && typeof p99 === 'number') {
+      benches.push({ name, p99Ms: p99 });
+    }
+  };
   const visit = (node) => {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) {
       for (const child of node) visit(child);
       return;
     }
-    if (typeof node.name === 'string' && typeof node.p99 === 'number') {
-      benches.push({ name: node.name, p99Ms: node.p99 });
+    if (Array.isArray(node.tasks)) {
+      for (const task of node.tasks) {
+        add(task?.name, task?.latency?.p99);
+      }
     }
+    add(node.name, node.p99);
     for (const key of Object.keys(node)) visit(node[key]);
   };
   visit(report);
@@ -59,6 +67,10 @@ function main() {
   const report = JSON.parse(readFileSync(filePath, 'utf8'));
   const budgets = loadBudgets();
   const benches = collectBenches(report);
+  if (benches.length === 0) {
+    console.error('FAIL: no benchmark results found in report');
+    process.exit(1);
+  }
 
   const passed = [];
   const violations = [];
