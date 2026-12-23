@@ -15,3 +15,7 @@ test-results
 
 # Official Dreamview scenario corpus: keep original minified export bytes.
 assets/scenario_sets
+
+# Official Apollo map corpus (Git LFS): keep original bytes. CI checkout
+# without LFS objects leaves pointer files that Prettier would parse as JSON.
+assets/map_data
