@@ -22,12 +22,16 @@ interface ApolloMapState {
   lastError: string | null;
 }
 
+export type ApolloMapHeaderField =
+  'version' | 'date' | 'district' | 'generation' | 'rev_major' | 'rev_minor' | 'vendor';
+
 interface ApolloMapActions {
   setImported(
     info: ApolloMapImportInfo,
     bounds: ApolloMapBounds | null,
     header?: ApolloMapHeader | null,
   ): void;
+  updateHeaderField(field: ApolloMapHeaderField, value: string): void;
   clear(): void;
   setError(message: string | null): void;
 }
@@ -40,6 +44,15 @@ export const useApolloMapStore = create<ApolloMapState & ApolloMapActions>((set)
 
   setImported(info, bounds, header = null) {
     set({ header, info, bounds, lastError: null });
+  },
+
+  updateHeaderField(field, value) {
+    set((state) => {
+      const next: Record<string, unknown> = { ...(state.header ?? {}) };
+      if (value.trim() === '') delete next[field];
+      else next[field] = value;
+      return { header: next };
+    });
   },
 
   clear() {

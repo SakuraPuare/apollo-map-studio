@@ -21,6 +21,7 @@ const CANCELLED_PROJECTION_PROMPT = Symbol('cancelled projection prompt');
 interface ApolloExportOptions {
   baseMapSource?: ApolloExportBaseMapSource;
   variant?: ApolloExportVariant;
+  header?: ApolloMapHeader | null;
 }
 
 export interface ApolloImportWorkerResult {
@@ -226,6 +227,7 @@ export class ApolloIOBridge {
         total: entities.length,
         baseMapSource: options.baseMapSource,
         variant: options.variant,
+        header: options.header,
       });
       await this.postEntityChunks(requestId, entities, onProgress);
       this.assertPending(requestId);

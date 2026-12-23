@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
 import { Section, Value } from '@/components/ui/form-fields';
-import { useApolloMapStore } from '@/store/apolloMapStore';
+import { useApolloMapStore, type ApolloMapHeaderField } from '@/store/apolloMapStore';
 
-// Read-only view of the imported `apollo.hdmap.Map.header`. The store has no
-// header mutator yet, so this panel only displays the parsed metadata.
+// Displays the imported `apollo.hdmap.Map.header` and lets users edit the
+// textual metadata fields that are safe to change without re-projecting geometry.
 
 interface RawHeader {
   version?: unknown;
@@ -127,6 +127,46 @@ function MetadataSection({ title, rows }: { title: string; rows: MetadataRow[] }
   );
 }
 
+interface HeaderEditField {
+  field: ApolloMapHeaderField;
+  label: string;
+  valueKey: keyof CanonicalHeader;
+}
+
+const HEADER_EDIT_FIELDS: readonly HeaderEditField[] = [
+  { field: 'version', label: '版本', valueKey: 'version' },
+  { field: 'date', label: '日期', valueKey: 'date' },
+  { field: 'district', label: '区域', valueKey: 'district' },
+  { field: 'generation', label: '生成方式', valueKey: 'generation' },
+  { field: 'rev_major', label: '主版本', valueKey: 'revMajor' },
+  { field: 'rev_minor', label: '次版本', valueKey: 'revMinor' },
+  { field: 'vendor', label: '供应方', valueKey: 'vendor' },
+];
+
+function HeaderEditSection({
+  header,
+  onUpdate,
+}: {
+  header: CanonicalHeader;
+  onUpdate: (field: ApolloMapHeaderField, value: string) => void;
+}) {
+  return (
+    <Section title="编辑头部信息">
+      {HEADER_EDIT_FIELDS.map(({ field, label, valueKey }) => (
+        <label key={field} className="mb-1 flex items-center justify-between gap-2 text-[11px]">
+          <span className="text-zinc-500">{label}</span>
+          <input
+            aria-label={label}
+            value={header[valueKey] ?? ''}
+            onChange={(event) => onUpdate(field, event.target.value)}
+            className="w-40 rounded border border-zinc-700 bg-zinc-900 px-1 py-0.5 text-right text-[11px] text-zinc-200"
+          />
+        </label>
+      ))}
+    </Section>
+  );
+}
+
 function NoMetadataNotice() {
   return (
     <div className="px-3 py-4 text-[11px] text-zinc-500 italic">
@@ -138,6 +178,7 @@ function NoMetadataNotice() {
 export function MapMetadataForm() {
   const storedHeader = useApolloMapStore((s) => s.header);
   const info = useApolloMapStore((s) => s.info);
+  const updateHeaderField = useApolloMapStore((s) => s.updateHeaderField);
   const header = useMemo(
     () => parseHeader(storedHeader ? (storedHeader as RawHeader) : null),
     [storedHeader],
@@ -156,6 +197,7 @@ export function MapMetadataForm() {
         <Value label="坐标投影" value={info.projString} />
       </Section>
       <MetadataSection title="头部信息" rows={headerRows(header)} />
+      <HeaderEditSection header={header} onUpdate={updateHeaderField} />
       <MetadataSection title="地图边界" rows={boundsRows(header)} />
     </div>
   );

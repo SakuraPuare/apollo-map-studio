@@ -21,7 +21,8 @@ import type {
 } from '@/io/apolloIOProtocol';
 import { createBlankApolloMap } from '@/io/proto/blankApolloMap';
 import { isApolloMapEntity } from '@/io/proto/entityBridge';
-import type { ApolloMapImportInfo } from '@/types/apollo';
+import { pickEditableHeaderPatch } from '@/io/proto/headerPatch';
+import type { ApolloMapHeader, ApolloMapImportInfo } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
 
 const TASK_IMPORT = 'apollo-import';
@@ -203,6 +204,7 @@ interface ExportContext {
   entities: MapEntity[];
   baseMapSource: ApolloExportBaseMapSource;
   isCreatedMap: boolean;
+  header: ApolloMapHeader | null;
 }
 
 function countEntitiesByType(entities: MapEntity[]): Record<string, number> {
@@ -212,7 +214,7 @@ function countEntitiesByType(entities: MapEntity[]): Record<string, number> {
 }
 
 async function currentExportContext(): Promise<ExportContext | null> {
-  const { info } = useApolloMapStore.getState();
+  const { info, header } = useApolloMapStore.getState();
   const entities = Array.from(useMapStore.getState().entities.values());
   const exportableEntities = entities.filter(isApolloMapEntity);
 
@@ -222,6 +224,7 @@ async function currentExportContext(): Promise<ExportContext | null> {
       entities: exportableEntities,
       baseMapSource: info.source === 'imported' ? 'cached' : 'blank',
       isCreatedMap: info.source !== 'imported',
+      header: pickEditableHeaderPatch(header),
     };
   }
 
@@ -246,6 +249,7 @@ async function currentExportContext(): Promise<ExportContext | null> {
     entities: exportableEntities,
     baseMapSource: 'blank',
     isCreatedMap: true,
+    header: pickEditableHeaderPatch(header),
   };
 }
 
@@ -281,10 +285,11 @@ async function exportApolloVariantBinWith(
     variant === 'sim' ? 'sim_map' : variant === 'routing' ? 'routing_map' : 'Apollo map';
   beginTask(TASK_EXPORT, `Exporting ${label}`, ctx.info.filename);
   try {
-    const options =
+    const baseOptions =
       variant === 'base'
         ? { baseMapSource: ctx.baseMapSource }
         : { baseMapSource: ctx.baseMapSource, variant };
+    const options = ctx.header ? { ...baseOptions, header: ctx.header } : baseOptions;
     const bytes = await bridge.exportBin(
       ctx.entities,
       ctx.info.projString,
@@ -323,7 +328,9 @@ async function exportApolloTextWith(bridge: ApolloIOBridgeLike): Promise<void> {
       ctx.entities,
       ctx.info.projString,
       (progress) => reportProgress(TASK_EXPORT, progress),
-      { baseMapSource: ctx.baseMapSource },
+      ctx.header
+        ? { baseMapSource: ctx.baseMapSource, header: ctx.header }
+        : { baseMapSource: ctx.baseMapSource },
     );
     const blob = bytesToBlob(bytes, 'text/plain');
     downloadBlob(blob, suggestedFilename(ctx.info.filename, 'txt'));

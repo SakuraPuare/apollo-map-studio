@@ -13,6 +13,7 @@ import { computeApolloMapBounds } from './proto/apolloGeoJson';
 import { createBlankApolloMap, setApolloMapBounds } from './proto/blankApolloMap';
 import { buildSimMap } from './proto/simMap';
 import { buildRoutingGraph, encodeRoutingGraphBin } from './proto/routingMap';
+import { applyHeaderPatch } from './proto/headerPatch';
 import {
   hydrateEntitySourcesFromEditorMeta,
   writeEntitySourcesToEditorMeta,
@@ -43,6 +44,7 @@ interface PendingExport {
   baseMapSource: ApolloExportBaseMapSource;
   variant: ApolloExportVariant;
   projString: string;
+  header?: ApolloMapHeader | null;
   entities: MapEntity[];
   total: number;
 }
@@ -328,6 +330,7 @@ interface ExportJob {
   format: ApolloExportFormat;
   baseMapSource: ApolloExportBaseMapSource;
   variant: ApolloExportVariant;
+  header?: ApolloMapHeader | null;
 }
 
 function resolveBaseMap(
@@ -426,7 +429,7 @@ async function exportBaseMap(job: BaseMapExportJob): Promise<void> {
 }
 
 async function runExport(job: ExportJob): Promise<void> {
-  const { requestId, entities, projString, format, baseMapSource, variant } = job;
+  const { requestId, entities, projString, format, baseMapSource, variant, header } = job;
   activeExportRequests.add(requestId);
   try {
     throwIfExportCancelled(requestId);
@@ -442,6 +445,7 @@ async function runExport(job: ExportJob): Promise<void> {
     });
     const { baseMap, shouldCacheBlankMap } = resolveBaseMap(baseMapSource, projString);
     const merged = entitiesToApolloMap(baseMap, entities);
+    applyHeaderPatch(merged, header);
     writeEntitySourcesToEditorMeta(merged, entities);
 
     throwIfExportCancelled(requestId);
@@ -482,6 +486,7 @@ interface BeginExportOptions {
   baseMapSource: ApolloExportBaseMapSource;
   variant: ApolloExportVariant;
   projString: string;
+  header?: ApolloMapHeader | null;
   total: number;
 }
 
@@ -520,6 +525,7 @@ async function finishExport(requestId: string): Promise<void> {
     format: pending.format,
     baseMapSource: pending.baseMapSource,
     variant: pending.variant,
+    header: pending.header,
   });
   cancelledExportRequests.delete(requestId);
 }
@@ -549,6 +555,7 @@ self.onmessage = (event: MessageEvent<ApolloIORequest>) => {
             baseMapSource: req.baseMapSource ?? 'cached',
             variant: req.variant ?? 'base',
             projString: req.projString,
+            header: req.header,
             total: req.total,
           });
           break;

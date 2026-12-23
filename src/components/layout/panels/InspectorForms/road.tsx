@@ -23,6 +23,13 @@ export function RoadForm({ entity }: { entity: RoadEntity }) {
       sections: [...live.sections, { id: sectionId, laneIds: [] }],
     });
   };
+  const removeSection = (sectionId: string) => {
+    const live = entityRef.current;
+    updateEntity(live.id, {
+      ...live,
+      sections: live.sections.filter((section) => section.id !== sectionId),
+    });
+  };
 
   return (
     <FormProvider {...methods}>
@@ -34,6 +41,25 @@ export function RoadForm({ entity }: { entity: RoadEntity }) {
         <Section title="Sections">
           <Value label="Sections" value={entity.sections.length || '—'} />
           <Value label="Total Lanes" value={totalLaneCount || '—'} />
+          {entity.sections.map((section) => (
+            <div
+              key={section.id}
+              className="mt-1 flex items-center justify-between gap-2 text-[11px]"
+            >
+              <span className="truncate text-zinc-400">
+                {section.id} · {section.laneIds.length} lanes
+              </span>
+              {section.laneIds.length === 0 && (
+                <button
+                  type="button"
+                  onClick={() => removeSection(section.id)}
+                  className="shrink-0 rounded border border-red-800/50 px-1 text-red-300 hover:border-red-600"
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+          ))}
           <button
             type="button"
             onClick={addSection}

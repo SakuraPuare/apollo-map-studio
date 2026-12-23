@@ -4,8 +4,14 @@ import { decodeMapBin } from '../binCodec';
 import { buildSimMap, downsampleCurve } from '../simMap';
 import { hasMapBin, resolveMapBin } from './mapDataPaths';
 
+interface CurveSegmentShape {
+  line_segment: { point: Array<{ x: number; y: number }> };
+  [key: string]: unknown;
+}
+
 interface CurveShape {
-  segment: Array<{ line_segment: { point: Array<{ x: number; y: number }> } }>;
+  segment: CurveSegmentShape[];
+  [key: string]: unknown;
 }
 
 function curve(points: Array<{ x: number; y: number }>): CurveShape {

@@ -45,6 +45,7 @@ export type ApolloIORequest =
       total: number;
       baseMapSource?: ApolloExportBaseMapSource;
       variant?: ApolloExportVariant;
+      header?: ApolloMapHeader | null;
     }
   | {
       type: 'EXPORT_ENTITIES_CHUNK';
