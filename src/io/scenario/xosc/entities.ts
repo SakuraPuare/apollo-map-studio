@@ -1,3 +1,5 @@
+import { ROLE_VALUES } from '../schema/oscEntities';
+import type { CatalogContext } from './catalogs';
 import type { DiagnosticCollector, XmlNode } from './diagnostics';
 import { childNode, childNodeList, warnUnknownChildren } from './diagnostics';
 import type { ParamMap } from './parameters';
@@ -41,7 +43,7 @@ export function convertPropertiesNode(
   path: string,
   diagnostics: DiagnosticCollector,
 ): Record<string, unknown> {
-  warnUnknownChildren(propertiesNode, ['Property'], path, diagnostics);
+  warnUnknownChildren(propertiesNode, ['Property', 'File'], path, diagnostics);
   const properties = childNodeList(propertiesNode, 'Property').map((property, index) => {
     const propertyPath = `${path}/Property[${index}]`;
     return {
@@ -49,7 +51,15 @@ export function convertPropertiesNode(
       value: paramAttr(property, 'value', params, propertyPath, diagnostics) ?? '',
     };
   });
-  return { properties };
+  const files = childNodeList(propertiesNode, 'File').map((file, index) => {
+    const filePath = `${path}/File[${index}]`;
+    return {
+      filepath: paramAttr(file, 'filepath', params, filePath, diagnostics) ?? '',
+    };
+  });
+  const result: Record<string, unknown> = { properties };
+  if (files.length > 0) result.files = files;
+  return result;
 }
 
 function readBoundingBox(
@@ -161,11 +171,20 @@ function readAxles(
   if (!axles) return undefined;
   const axlesPath = `${path}/Axles`;
   warnUnknownChildren(axles, ['FrontAxle', 'RearAxle', 'AdditionalAxle'], axlesPath, diagnostics);
-  const result: Record<string, unknown> = {};
   const front = childNode(axles, 'FrontAxle');
-  if (front) result.frontAxle = readAxle(front, params, `${axlesPath}/FrontAxle`, diagnostics);
   const rear = childNode(axles, 'RearAxle');
-  if (rear) result.rearAxle = readAxle(rear, params, `${axlesPath}/RearAxle`, diagnostics);
+  if (!front || !rear) {
+    diagnostics.info(
+      'IGNORED_ELEMENT',
+      axlesPath,
+      'Axles without both FrontAxle and RearAxle are not represented in Apollo entities',
+    );
+    return undefined;
+  }
+  const result: Record<string, unknown> = {
+    frontAxle: readAxle(front, params, `${axlesPath}/FrontAxle`, diagnostics),
+    rearAxle: readAxle(rear, params, `${axlesPath}/RearAxle`, diagnostics),
+  };
   const additional = childNodeList(axles, 'AdditionalAxle');
   if (additional.length > 0) {
     result.additionalAxles = additional.map((axle, index) =>
@@ -192,20 +211,47 @@ function convertEntityObject(
   params: ParamMap,
   path: string,
   diagnostics: DiagnosticCollector,
+  overrides?: ParamMap,
 ): Record<string, unknown> {
-  const scoped = readParameterDeclarations(entityNode, params, path, diagnostics);
+  const scoped = readParameterDeclarations(entityNode, params, path, diagnostics, overrides);
   const entityPath = `${path}/${KIND_TAGS_BY_KIND[kind].tag}`;
   const known =
     kind === 'vehicle'
-      ? ['ParameterDeclarations', 'Performance', 'BoundingBox', 'Axles', 'Properties']
+      ? [
+          'ParameterDeclarations',
+          'Performance',
+          'BoundingBox',
+          'Axles',
+          'Properties',
+          'TrailerHitch',
+          'Trailer',
+          'TrailerCoupler',
+        ]
       : kind === 'unknownUnmovableObject'
         ? ['BoundingBox']
         : ['ParameterDeclarations', 'BoundingBox', 'Properties'];
   warnUnknownChildren(entityNode, known, entityPath, diagnostics);
+  for (const ignored of ['TrailerHitch', 'Trailer', 'TrailerCoupler']) {
+    if (childNode(entityNode, ignored)) {
+      diagnostics.info(
+        'IGNORED_ELEMENT',
+        `${entityPath}/${ignored}`,
+        `<${ignored}> is not represented in Apollo entities`,
+      );
+    }
+  }
 
   const result: Record<string, unknown> = {};
   const name = paramAttr(entityNode, 'name', scoped.params, entityPath, diagnostics);
   if (name) result.name = name;
+  const model3d = paramAttr(entityNode, 'model3d', scoped.params, entityPath, diagnostics);
+  if (model3d) result.model3d = model3d;
+  const mass = paramAttrNumber(entityNode, 'mass', scoped.params, entityPath, diagnostics);
+  if (mass !== undefined) result.mass = mass;
+  const role = paramAttr(entityNode, 'role', scoped.params, entityPath, diagnostics);
+  if (role && ROLE_VALUES.some((allowed) => allowed === role)) {
+    result.role = role;
+  }
 
   if (kind === 'vehicle') {
     const category = paramAttr(
@@ -215,9 +261,7 @@ function convertEntityObject(
       entityPath,
       diagnostics,
     );
-    result.vehicleCategory = category ?? 'car';
-    const role = paramAttr(entityNode, 'role', scoped.params, entityPath, diagnostics);
-    if (role) result.role = role;
+    result.vehicleCategory = category === 'unknown' ? 'unknow' : (category ?? 'car');
     const performance = readPerformance(entityNode, scoped.params, entityPath, diagnostics);
     if (performance) result.performance = performance;
   } else if (kind === 'pedestrian') {
@@ -281,18 +325,15 @@ const KIND_TAGS_BY_KIND: Record<EntityKind, { tag: string }> = {
   unknownUnmovableObject: { tag: 'UnknownUnMovableObject' },
 };
 
-function hasEgoProperty(
-  entityNode: XmlNode,
-  params: ParamMap,
-  path: string,
-  diagnostics: DiagnosticCollector,
-): boolean {
-  const properties = childNode(entityNode, 'Properties');
+function hasEgoProperty(entityObjectJson: Record<string, unknown>): boolean {
+  const properties = childNode(entityObjectJson, 'properties');
   if (!properties) return false;
-  return childNodeList(properties, 'Property').some((property) => {
-    const name = paramAttr(property, 'name', params, path, diagnostics);
-    const value = paramAttr(property, 'value', params, path, diagnostics);
-    return name === 'type' && value?.trim().toLowerCase() === 'ego_vehicle';
+  return childNodeList(properties, 'properties').some((property) => {
+    const name = property.name;
+    const value = property.value;
+    return (
+      name === 'type' && typeof value === 'string' && value.trim().toLowerCase() === 'ego_vehicle'
+    );
   });
 }
 
@@ -315,6 +356,7 @@ export function parseEntities(
   root: XmlNode,
   params: ParamMap,
   diagnostics: DiagnosticCollector,
+  catalogs: CatalogContext,
 ): EntitiesResult {
   const entitiesNode = childNode(root, 'Entities');
   if (!entitiesNode) {
@@ -339,6 +381,7 @@ export function parseEntities(
       diagnostics.warn('DUPLICATE_ENTITY', objectPath, `Duplicate ScenarioObject name "${name}"`);
     }
     names.add(name);
+    const entityPath = `${objectPath}[${name}]`;
     warnUnknownChildren(
       objectNode,
       [
@@ -348,34 +391,76 @@ export function parseEntities(
         'UnknownUnMovableObject',
         'ExternalObjectReference',
         'ParameterDeclarations',
+        'CatalogReference',
+        'ObjectController',
       ],
-      `${objectPath}[${name}]`,
-      diagnostics,
-    );
-    const kindTag = Object.keys(KIND_TAGS).find((tag) => childNode(objectNode, tag) !== undefined);
-    if (!kindTag) {
-      diagnostics.warn(
-        'UNSUPPORTED_ENTITY',
-        `${objectPath}[${name}]`,
-        'ScenarioObject has no supported entity type (Vehicle/Pedestrian/MiscObject/UnknownUnMovableObject)',
-      );
-      continue;
-    }
-    const entityObjectXml = childNode(objectNode, kindTag);
-    if (!entityObjectXml) continue;
-    const kind = KIND_TAGS[kindTag];
-    if (!kind) continue;
-    const entityPath = `${objectPath}[${name}]`;
-    const entityObjectJson = convertEntityObject(
-      kind,
-      entityObjectXml,
-      params,
       entityPath,
       diagnostics,
     );
-    const isEgo =
-      hasEgoProperty(entityObjectXml, params, `${entityPath}/${kindTag}`, diagnostics) ||
-      /^(ego|hero)$/i.test(name);
+    if (childNode(objectNode, 'ObjectController')) {
+      diagnostics.info(
+        'IGNORED_ELEMENT',
+        `${entityPath}/ObjectController`,
+        'ObjectController is not represented in Apollo scenarios',
+      );
+    }
+    const catalogRefNode = childNode(objectNode, 'CatalogReference');
+    let kindTag: string | undefined;
+    let kind: EntityKind | undefined;
+    let entityObjectXml: XmlNode | undefined;
+    let entityObjectJson: Record<string, unknown>;
+    if (catalogRefNode) {
+      const resolved = catalogs.resolve(
+        catalogRefNode,
+        params,
+        `${entityPath}/CatalogReference`,
+        diagnostics,
+      );
+      if (!resolved) continue;
+      kindTag = resolved.tag;
+      if (!(kindTag in KIND_TAGS)) {
+        diagnostics.warn(
+          'UNSUPPORTED_ENTITY',
+          entityPath,
+          `CatalogReference "${resolved.catalogName}::${resolved.entryName}" is <${kindTag}>, not an entity type`,
+        );
+        continue;
+      }
+      entityObjectXml = resolved.node;
+      kind = KIND_TAGS[kindTag];
+      if (!kind) continue;
+      entityObjectJson = convertEntityObject(
+        kind,
+        entityObjectXml,
+        resolved.baseParams,
+        entityPath,
+        diagnostics,
+        resolved.overrides,
+      );
+    } else {
+      kindTag = Object.keys(KIND_TAGS).find((tag) => childNode(objectNode, tag) !== undefined);
+      if (!kindTag) {
+        diagnostics.warn(
+          'UNSUPPORTED_ENTITY',
+          entityPath,
+          'ScenarioObject has no supported entity type (Vehicle/Pedestrian/MiscObject/UnknownUnMovableObject)',
+        );
+        continue;
+      }
+      entityObjectXml = childNode(objectNode, kindTag);
+      if (!entityObjectXml) continue;
+      kind = KIND_TAGS[kindTag];
+      if (!kind) continue;
+      entityObjectJson = convertEntityObject(
+        kind,
+        entityObjectXml,
+        params,
+        entityPath,
+        diagnostics,
+      );
+    }
+    if (!entityObjectXml || !kind) continue;
+    const isEgo = hasEgoProperty(entityObjectJson) || /^(ego|hero)$/i.test(name);
     entities.push({
       name,
       isEgo,

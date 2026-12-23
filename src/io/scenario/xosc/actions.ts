@@ -3,7 +3,25 @@ import { childNode, elementKeys, warnUnknownChildren } from './diagnostics';
 import type { ParamMap } from './parameters';
 import { paramAttr, paramAttrBool, paramAttrNumber } from './parameters';
 import type { PositionContext } from './position';
-import { convertPositionElement, convertTrajectoryNode, mapEntityRefName } from './position';
+import {
+  convertPositionElement,
+  convertTrajectoryNode,
+  findTrajectoryEntry,
+  mapEntityRefName,
+} from './position';
+
+function readEntityRef(
+  node: XmlNode,
+  params: ParamMap,
+  path: string,
+  diagnostics: DiagnosticCollector,
+): string | undefined {
+  const direct = paramAttr(node, 'entityRef', params, path, diagnostics);
+  if (direct) return direct;
+  const child = childNode(node, 'EntityRef');
+  if (!child) return undefined;
+  return paramAttr(child, 'entityRef', params, `${path}/EntityRef`, diagnostics);
+}
 
 function convertDynamics(
   node: XmlNode,
@@ -38,10 +56,7 @@ function convertSpeedTarget(
   const relative = childNode(targetNode, 'RelativeTargetSpeed');
   if (relative) {
     const relativePath = `${path}/RelativeTargetSpeed`;
-    const entityRefNode = childNode(relative, 'EntityRef');
-    const refName = entityRefNode
-      ? paramAttr(entityRefNode, 'entityRef', params, `${relativePath}/EntityRef`, diagnostics)
-      : undefined;
+    const refName = readEntityRef(relative, params, relativePath, diagnostics);
     return {
       relativeTargetSpeed: {
         continuous:
@@ -117,10 +132,7 @@ function convertLaneChangeAction(
     return null;
   }
   const relativePath = `${path}/LaneChangeTarget/RelativeTargetLane`;
-  const entityRefNode = childNode(relative, 'EntityRef');
-  const refName = entityRefNode
-    ? paramAttr(entityRefNode, 'entityRef', params, `${relativePath}/EntityRef`, diagnostics)
-    : undefined;
+  const refName = readEntityRef(relative, params, relativePath, diagnostics);
   const dynamics = dynamicsNode
     ? convertDynamics(dynamicsNode, params, `${path}/LaneChangeActionDynamics`, diagnostics)
     : { dynamicsShape: 'linear', value: 0, dynamicsDimension: 'distance' };
@@ -147,7 +159,7 @@ function convertFollowTrajectoryAction(
   const diagnostics = ctx.diagnostics;
   warnUnknownChildren(
     node,
-    ['TrajectoryRef', 'Trajectory', 'TrajectoryFollowingMode', 'TimeReference'],
+    ['TrajectoryRef', 'Trajectory', 'CatalogReference', 'TrajectoryFollowingMode', 'TimeReference'],
     path,
     diagnostics,
   );
@@ -159,25 +171,41 @@ function convertFollowTrajectoryAction(
     );
   }
   const refNode = childNode(node, 'TrajectoryRef');
-  if (refNode)
+  if (refNode) {
     warnUnknownChildren(
       refNode,
       ['Trajectory', 'CatalogReference'],
       `${path}/TrajectoryRef`,
       diagnostics,
     );
-  const inlineTrajectory =
-    childNode(node, 'Trajectory') ?? (refNode ? childNode(refNode, 'Trajectory') : undefined);
-  if (!inlineTrajectory) {
-    const catalog = refNode ? childNode(refNode, 'CatalogReference') : undefined;
-    diagnostics.warn(
-      'UNSUPPORTED_ELEMENT',
-      `${path}${catalog ? '/TrajectoryRef/CatalogReference' : ''}`,
-      'FollowTrajectoryAction requires an inline Trajectory; catalog references are not supported',
-    );
+  }
+  const entry = findTrajectoryEntry(node, ctx, params, path);
+  if (!entry) {
+    if (refNode) {
+      if (!childNode(refNode, 'Trajectory') && !childNode(refNode, 'CatalogReference')) {
+        diagnostics.warn(
+          'UNSUPPORTED_ELEMENT',
+          `${path}/TrajectoryRef`,
+          'TrajectoryRef has no Trajectory or CatalogReference',
+        );
+      }
+    } else if (!childNode(node, 'Trajectory') && !childNode(node, 'CatalogReference')) {
+      diagnostics.warn(
+        'UNSUPPORTED_ELEMENT',
+        path,
+        'FollowTrajectoryAction has no Trajectory or TrajectoryRef',
+      );
+    }
     return null;
   }
-  const trajectory = convertTrajectoryNode(inlineTrajectory, ctx, params, `${path}/Trajectory`);
+  const trajectory = convertTrajectoryNode(
+    entry.node,
+    ctx,
+    entry.baseParams,
+    `${path}/Trajectory`,
+    false,
+    entry.overrides,
+  );
   if (!trajectory) return null;
   const result: Record<string, unknown> = {};
   const initialDistanceOffset = paramAttrNumber(

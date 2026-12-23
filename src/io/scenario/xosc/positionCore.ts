@@ -1,8 +1,9 @@
 import proj4 from 'proj4';
 import type { RoadNetworkResolver, RoadPose } from '@/io/opendrive/resolver';
 import { sanitizeProjString } from '@/io/proto/projection';
+import type { CatalogContext } from './catalogs';
 import type { DiagnosticCollector, XmlNode } from './diagnostics';
-import { childNode } from './diagnostics';
+import { attrRaw, childNode } from './diagnostics';
 import type { ParamMap } from './parameters';
 import { paramAttr, paramAttrNumber } from './parameters';
 
@@ -62,8 +63,11 @@ export interface PositionContext {
   entityPoses: Map<string, EntityPose>;
   routes: Map<string, XmlNode>;
   trajectories: Map<string, XmlNode>;
+  catalogs: CatalogContext;
   diagnostics: DiagnosticCollector;
   egoEntityName?: string;
+  /** Actor pose used as the start of trajectories that omit an explicit start position. */
+  trajectoryStartPose?: WorldPose;
 }
 
 export interface PositionElement {
@@ -75,6 +79,7 @@ export interface OrientationValues {
   h?: number;
   p?: number;
   r?: number;
+  type?: 'relative' | 'absolute';
 }
 
 export function mapEntityRefName(name: string | undefined, ctx: PositionContext): string {
@@ -134,12 +139,18 @@ export function readOrientation(
   };
   read(node, path);
   const orientation = childNode(node, 'Orientation');
-  if (orientation) read(orientation, `${path}/Orientation`);
+  if (orientation) {
+    read(orientation, `${path}/Orientation`);
+    const type = attrRaw(orientation, 'type');
+    if (type === 'relative' || type === 'absolute') result.type = type;
+  }
   return result;
 }
 
 export function applyOrientation(pose: WorldPose, orientation: OrientationValues): WorldPose {
-  const out: WorldPose = { ...pose, h: pose.h + (orientation.h ?? 0) };
+  const heading =
+    orientation.type === 'absolute' ? (orientation.h ?? pose.h) : pose.h + (orientation.h ?? 0);
+  const out: WorldPose = { ...pose, h: heading };
   if (orientation.p !== undefined) out.p = orientation.p;
   if (orientation.r !== undefined) out.r = orientation.r;
   return out;
@@ -277,7 +288,7 @@ export function resolveRelativeCartesianPose(
   const pose: WorldPose = {
     x: ref.x + dx * cos - dy * sin,
     y: ref.y + dx * sin + dy * cos,
-    h: ref.h + (orientation.h ?? 0),
+    h: orientation.type === 'absolute' ? (orientation.h ?? 0) : ref.h + (orientation.h ?? 0),
   };
   if (dz !== undefined) pose.z = (ref.z ?? 0) + dz;
   else if (ref.z !== undefined) pose.z = ref.z;

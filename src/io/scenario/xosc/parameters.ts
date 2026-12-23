@@ -1,5 +1,6 @@
 import type { DiagnosticCollector, XmlNode } from './diagnostics';
 import { attrRaw, childNodeList, toBool, toNumber } from './diagnostics';
+import { evaluateParameterExpression } from './expressions';
 
 export type ParamMap = ReadonlyMap<string, string>;
 
@@ -8,7 +9,11 @@ export interface ParameterScopeResult {
   params: ParamMap;
 }
 
-/** Replace `$name` and `${name}` tokens with parameter values; unknown names stay intact + warn. */
+/**
+ * Replace `$name` and `${expression}` tokens with parameter values. Expressions support
+ * arithmetic, parentheses, `$param` references, constants (`pi`, `e`), functions and string
+ * concatenation with `+`; unresolvable tokens stay intact and emit a diagnostic.
+ */
 export function substituteString(
   raw: string,
   params: ParamMap,
@@ -16,30 +21,50 @@ export function substituteString(
   diagnostics: DiagnosticCollector,
 ): string {
   if (!raw.includes('$')) return raw;
-  const withBraces = raw.replace(/\$\{([^}]+)\}/g, (match, expression: string) => {
-    const name = expression.trim();
-    const value = params.get(name);
-    if (value !== undefined) return value;
-    diagnostics.warn('UNKNOWN_PARAMETER', path, `Unknown parameter "${name}" in "${raw}"`);
-    return match;
-  });
-  return withBraces.replace(/\$([A-Za-z_][A-Za-z0-9_]*)/g, (match, name: string) => {
-    const value = params.get(name);
-    if (value !== undefined) return value;
-    diagnostics.warn('UNKNOWN_PARAMETER', path, `Unknown parameter "${name}" in "${raw}"`);
-    return match;
-  });
+  return raw.replace(
+    /\$\{([^}]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)/g,
+    (match, expression: string | undefined, name: string | undefined) => {
+      if (name !== undefined) {
+        const value = params.get(name);
+        if (value !== undefined) return value;
+        diagnostics.warn('UNKNOWN_PARAMETER', path, `Unknown parameter "${name}" in "${raw}"`);
+        return match;
+      }
+      const result = evaluateParameterExpression(expression ?? '', params);
+      if (result.ok) return result.value;
+      if (result.kind === 'unknown') {
+        diagnostics.warn(
+          'UNKNOWN_PARAMETER',
+          path,
+          `Unknown parameter "${result.name}" in "${raw}"`,
+        );
+      } else {
+        diagnostics.warn(
+          'INVALID_EXPRESSION',
+          path,
+          `Cannot evaluate "${match}": ${result.message}`,
+        );
+      }
+      return match;
+    },
+  );
 }
 
-/** Read ParameterDeclarations on an element, resolve them in order, and return JSON + merged scope. */
+/**
+ * Read ParameterDeclarations on an element, resolve them in order, and return JSON + merged
+ * scope. `overrides` (e.g. CatalogReference ParameterAssignments) take precedence over the
+ * element's declared defaults.
+ */
 export function readParameterDeclarations(
   owner: XmlNode,
   parent: ParamMap,
   path: string,
   diagnostics: DiagnosticCollector,
+  overrides?: ParamMap,
 ): ParameterScopeResult {
   const declarations: Record<string, unknown>[] = [];
   let current: ParamMap = parent;
+  const declared = new Set<string>();
   for (const container of childNodeList(owner, 'ParameterDeclarations')) {
     for (const decl of childNodeList(container, 'ParameterDeclaration')) {
       const name = attrRaw(decl, 'name');
@@ -53,12 +78,32 @@ export function readParameterDeclarations(
         continue;
       }
       const declPath = `${path}/ParameterDeclarations/ParameterDeclaration[${name}]`;
-      const value = substituteString(rawValue, current, declPath, diagnostics);
+      let value = substituteString(rawValue, current, declPath, diagnostics);
+      const override = overrides?.get(name);
+      if (override !== undefined) value = override;
       current = new Map(current).set(name, value);
-      const parameterType = attrRaw(decl, 'parameterType');
-      const entry: Record<string, unknown> = { name, value };
-      if (parameterType) entry.parameterType = parameterType;
+      declared.add(name);
+      const rawType = attrRaw(decl, 'parameterType');
+      const parameterType =
+        rawType === 'integer' ? 'int' : rawType === 'float' ? 'double' : (rawType ?? 'string');
+      const entry: Record<string, unknown> = { name, value, parameterType };
+      const constraintGroups = childNodeList(decl, 'ValueConstraintGroup').map((group, index) => ({
+        constraints: childNodeList(group, 'ValueConstraint').map((constraint, constraintIndex) => {
+          const constraintPath = `${declPath}/ValueConstraintGroup[${index}]/ValueConstraint[${constraintIndex}]`;
+          return {
+            rule: attrRaw(constraint, 'rule') ?? 'equalTo',
+            value: paramAttr(constraint, 'value', current, constraintPath, diagnostics) ?? '',
+          };
+        }),
+      }));
+      const nonEmptyGroups = constraintGroups.filter((group) => group.constraints.length > 0);
+      if (nonEmptyGroups.length > 0) entry.constraintGroups = nonEmptyGroups;
       declarations.push(entry);
+    }
+  }
+  if (overrides) {
+    for (const [name, value] of overrides) {
+      if (!declared.has(name)) current = new Map(current).set(name, value);
     }
   }
   return { declarations, params: current };

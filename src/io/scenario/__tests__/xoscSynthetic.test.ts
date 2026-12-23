@@ -205,7 +205,7 @@ describe('importXosc - synthetic all positions fixture', () => {
     ]);
 
     const speedEvent = obj(events[0]);
-    expect(speedEvent).toMatchObject({ priority: 'overwrite', maximumExecutionCount: 1 });
+    expect(speedEvent).toMatchObject({ priority: 'override', maximumExecutionCount: 1 });
     const speedAction = obj(
       obj(obj(obj(arr(speedEvent.actions)[0]).privateAction).longitudinalAction).speedAction,
     );

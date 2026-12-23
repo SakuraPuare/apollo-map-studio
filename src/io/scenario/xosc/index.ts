@@ -1,3 +1,4 @@
+import { createCatalogContext, parseCatalogDirectories } from './catalogs';
 import type { XmlNode } from './diagnostics';
 import {
   DiagnosticCollector,
@@ -14,7 +15,7 @@ import type { EntitiesResult, EntityDecl } from './entities';
 import { convertPropertiesNode, parseEntities } from './entities';
 import type { ParamMap } from './parameters';
 import { paramAttr, readParameterDeclarations } from './parameters';
-import type { EntityPose, PositionContext } from './position';
+import type { EntityPose, PositionContext, WorldPose } from './position';
 import { resolvePositionContainer, resolveTrajectoryPoints } from './position';
 import type { InitPrivateRaw, InitRaw } from './storyboard';
 import {
@@ -189,7 +190,9 @@ function resolveEntityPoses(
   const pending = new Map<string, { decl: EntityDecl; raw: InitPrivateRaw | undefined }>();
   for (const entity of entitiesResult.entities) {
     const raw = initRaw.privates.find(
-      (item) => item.entityRef === entity.name && item.teleportNode,
+      (item) =>
+        item.entityRef === entity.name &&
+        (item.teleportNode !== null || item.trajectoryNode !== null),
     );
     pending.set(entity.name, { decl: entity, raw });
   }
@@ -197,18 +200,32 @@ function resolveEntityPoses(
     let progressed = false;
     for (const [name, item] of Array.from(pending.entries())) {
       const teleportNode = item.raw?.teleportNode;
-      if (!teleportNode) continue;
-      const resolved = resolvePositionContainer(
-        teleportNode,
-        ctx,
-        params,
-        `${item.decl.path}/TeleportAction`,
-        true,
-      );
-      if (!resolved.world) continue;
-      const pose: EntityPose = { ...resolved.world };
-      if (resolved.road) pose.road = resolved.road;
-      if (resolved.lane) pose.lane = resolved.lane;
+      let pose: EntityPose | undefined;
+      if (teleportNode) {
+        const resolved = resolvePositionContainer(
+          teleportNode,
+          ctx,
+          params,
+          `${item.decl.path}/TeleportAction`,
+          true,
+        );
+        if (resolved.world) {
+          pose = { ...resolved.world };
+          if (resolved.road) pose.road = resolved.road;
+          if (resolved.lane) pose.lane = resolved.lane;
+        }
+      } else if (item.raw?.trajectoryNode) {
+        const points = resolveTrajectoryPoints(
+          item.raw.trajectoryNode,
+          ctx,
+          params,
+          `${item.raw.path}/Trajectory`,
+          true,
+        );
+        const first = points?.[0];
+        if (first) pose = { ...first };
+      }
+      if (!pose) continue;
       ctx.entityPoses.set(name, pose);
       pending.delete(name);
       progressed = true;
@@ -218,10 +235,24 @@ function resolveEntityPoses(
   for (const [name, item] of pending) {
     const teleportNode = item.raw?.teleportNode;
     if (!teleportNode) {
+      if (item.raw?.trajectoryNode) {
+        const points = resolveTrajectoryPoints(
+          item.raw.trajectoryNode,
+          ctx,
+          params,
+          `${item.raw.path}/Trajectory`,
+          false,
+        );
+        const first = points?.[0];
+        if (first) {
+          ctx.entityPoses.set(name, { ...first });
+          continue;
+        }
+      }
       ctx.diagnostics.warn(
         'MISSING_TELEPORT_ACTION',
         item.decl.path,
-        `Entity "${name}" has no TeleportAction in Storyboard/Init; pose defaults to (0,0)`,
+        `Entity "${name}" has no TeleportAction or resolvable trajectory start; pose defaults to (0,0)`,
       );
       continue;
     }
@@ -251,17 +282,23 @@ function buildAutoCarInfo(
   const waypoints: Array<{ pose: { x: number; y: number } }> = [];
   let end = { x: start.x, y: start.y };
   if (egoPrivate?.trajectoryNode) {
-    const points = resolveTrajectoryPoints(
-      egoPrivate.trajectoryNode,
-      ctx,
-      params,
-      `${egoPrivate.path}/Trajectory`,
-      false,
-    );
-    if (points) {
-      for (const point of points) waypoints.push({ pose: { x: point.x, y: point.y } });
-      const last = points[points.length - 1];
-      if (last) end = { x: last.x, y: last.y };
+    const previousStartPose = ctx.trajectoryStartPose;
+    if (pose) ctx.trajectoryStartPose = pose;
+    try {
+      const points = resolveTrajectoryPoints(
+        egoPrivate.trajectoryNode,
+        ctx,
+        params,
+        `${egoPrivate.path}/Trajectory`,
+        false,
+      );
+      if (points) {
+        for (const point of points) waypoints.push({ pose: { x: point.x, y: point.y } });
+        const last = points[points.length - 1];
+        if (last) end = { x: last.x, y: last.y };
+      }
+    } finally {
+      ctx.trajectoryStartPose = previousStartPose;
     }
   }
   const autoCarInfo: Record<string, unknown> = {
@@ -321,30 +358,38 @@ export function importXosc(xml: string, options: XoscImportOptions = {}): XoscIm
   const header = parseFileHeader(root, diagnostics);
   const rootScope = readParameterDeclarations(root, new Map(), ROOT_PATH, diagnostics);
   const params = rootScope.params;
+  const catalogDirectories = parseCatalogDirectories(root, params, diagnostics);
+  const catalogs = createCatalogContext(options, catalogDirectories);
   const routes = collectNamedElements(root, 'Route');
   const trajectories = collectNamedElements(root, 'Trajectory');
-  const entitiesResult = parseEntities(root, params, diagnostics);
-  const initRaw = parseInitRaw(root, params, diagnostics);
+  const storyboardNode = childNode(root, 'Storyboard');
+  const storyboardParams = storyboardNode
+    ? readParameterDeclarations(storyboardNode, params, 'OpenSCENARIO/Storyboard', diagnostics)
+        .params
+    : params;
+  const entitiesResult = parseEntities(root, params, diagnostics, catalogs);
+  const initRaw = parseInitRaw(root, storyboardParams, diagnostics);
 
   const ctx: PositionContext = {
     entityPoses: new Map<string, EntityPose>(),
     routes,
     trajectories,
+    catalogs,
     diagnostics,
   };
   if (options.resolver) ctx.resolver = options.resolver;
   if (options.projString) ctx.projString = options.projString;
   if (entitiesResult.ego) ctx.egoEntityName = entitiesResult.ego.name;
 
-  resolveEntityPoses(entitiesResult, initRaw, ctx, params);
+  resolveEntityPoses(entitiesResult, initRaw, ctx, storyboardParams);
 
   const scenarioObjects = entitiesResult.entities
     .map((entity) => entity.scenarioObjectJson)
     .filter((value): value is Record<string, unknown> => value !== null);
   const ego = entitiesResult.ego;
   const egoPrivate = ego ? initRaw.privates.find((item) => item.entityRef === ego.name) : undefined;
-  const autoCarInfo = buildAutoCarInfo(ego, egoPrivate, ctx, params);
-  const privates = convertInitPrivates(initRaw, ctx, params);
+  const autoCarInfo = buildAutoCarInfo(ego, egoPrivate, ctx, storyboardParams);
+  const privates = convertInitPrivates(initRaw, ctx, storyboardParams);
   const stories = convertStories(root, ctx, params);
   const stopTrigger = convertStopTrigger(root, ctx, params);
   const roadNetwork = parseRoadNetwork(root, params, diagnostics);
@@ -371,4 +416,10 @@ export function importXosc(xml: string, options: XoscImportOptions = {}): XoscIm
   return { document, diagnostics: items, xoscVersion: header.version };
 }
 
-export type { ScenarioDiagnostic, XoscImportOptions, XoscImportResult } from './types';
+export type {
+  CatalogLookupRequest,
+  ScenarioDiagnostic,
+  XoscCatalogResolver,
+  XoscImportOptions,
+  XoscImportResult,
+} from './types';

@@ -139,7 +139,7 @@ describe('importXosc - CARLA FollowLeadingVehicle.xosc', () => {
 
     const firstEvent = obj(events[0]);
     expect(firstEvent.name).toBe('LeadingVehicleKeepsVelocity');
-    expect(firstEvent.priority).toBe('overwrite');
+    expect(firstEvent.priority).toBe('override');
     const firstAction = obj(arr(firstEvent.actions)[0]);
     expect(firstAction.name).toBe('LeadingVehicleKeepsVelocity');
     const firstSpeed = obj(obj(obj(obj(firstAction.privateAction).longitudinalAction).speedAction));

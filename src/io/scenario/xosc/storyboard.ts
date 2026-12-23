@@ -215,7 +215,12 @@ function convertManeuverGroup(
 ): Record<string, unknown> {
   const diagnostics = ctx.diagnostics;
   const scoped = readParameterDeclarations(node, parentParams, path, diagnostics);
-  warnUnknownChildren(node, ['ParameterDeclarations', 'Actors', 'Maneuver'], path, diagnostics);
+  warnUnknownChildren(
+    node,
+    ['ParameterDeclarations', 'Actors', 'Maneuver', 'CatalogReference'],
+    path,
+    diagnostics,
+  );
   const result: Record<string, unknown> = {};
   const name = paramAttr(node, 'name', scoped.params, path, diagnostics);
   if (name) result.name = name;
@@ -230,12 +235,14 @@ function convertManeuverGroup(
   if (scoped.declarations.length > 0) result.parameterDeclarations = scoped.declarations;
 
   const actorsNode = childNode(node, 'Actors');
+  const rawActorRefs: string[] = [];
   if (actorsNode) {
     const actorsPath = `${path}/Actors`;
     warnUnknownChildren(actorsNode, ['EntityRef'], actorsPath, diagnostics);
     const entityRefs = childNodeList(actorsNode, 'EntityRef').map((refNode, index) => {
       const refPath = `${actorsPath}/EntityRef[${index}]`;
       const refName = paramAttr(refNode, 'entityRef', scoped.params, refPath, diagnostics);
+      if (refName) rawActorRefs.push(refName);
       return { entityRef: mapEntityRefName(refName, ctx) };
     });
     const actors: Record<string, unknown> = { entityRefs };
@@ -253,10 +260,48 @@ function convertManeuverGroup(
     result.actors = { entityRefs: [] };
   }
 
-  const maneuvers = childNodeList(node, 'Maneuver').map((maneuverNode, index) =>
-    convertManeuver(maneuverNode, ctx, scoped.params, `${path}/Maneuver[${index}]`),
-  );
-  result.maneuvers = maneuvers;
+  const previousStartPose = ctx.trajectoryStartPose;
+  if (rawActorRefs.length === 1) {
+    const actorPose = ctx.entityPoses.get(rawActorRefs[0] ?? '');
+    if (actorPose) ctx.trajectoryStartPose = actorPose;
+  }
+  try {
+    const maneuvers = childNodeList(node, 'Maneuver').map((maneuverNode, index) =>
+      convertManeuver(maneuverNode, ctx, scoped.params, `${path}/Maneuver[${index}]`),
+    );
+    const catalogRefNode = childNode(node, 'CatalogReference');
+    if (catalogRefNode) {
+      const resolved = ctx.catalogs.resolve(
+        catalogRefNode,
+        scoped.params,
+        `${path}/CatalogReference`,
+        diagnostics,
+        { catalogType: 'ManeuverCatalog' },
+      );
+      if (resolved) {
+        if (resolved.tag === 'Maneuver') {
+          maneuvers.push(
+            convertManeuver(
+              resolved.node,
+              ctx,
+              resolved.baseParams,
+              `${path}/Maneuver[${maneuvers.length}]`,
+              resolved.overrides,
+            ),
+          );
+        } else {
+          diagnostics.warn(
+            'UNRESOLVED_CATALOG',
+            `${path}/CatalogReference`,
+            `Catalog entry "${resolved.catalogName}::${resolved.entryName}" is <${resolved.tag}>, expected <Maneuver>`,
+          );
+        }
+      }
+    }
+    result.maneuvers = maneuvers;
+  } finally {
+    ctx.trajectoryStartPose = previousStartPose;
+  }
   return result;
 }
 
@@ -280,7 +325,7 @@ function convertEvent(
     actions,
   };
   const priority = paramAttr(node, 'priority', scoped.params, path, diagnostics);
-  if (priority) result.priority = priority;
+  if (priority) result.priority = priority === 'overwrite' ? 'override' : priority;
   const maxExecutions = paramAttrNumber(
     node,
     'maximumExecutionCount',
@@ -303,9 +348,10 @@ function convertManeuver(
   ctx: PositionContext,
   parentParams: ParamMap,
   path: string,
+  overrides?: ParamMap,
 ): Record<string, unknown> {
   const diagnostics = ctx.diagnostics;
-  const scoped = readParameterDeclarations(node, parentParams, path, diagnostics);
+  const scoped = readParameterDeclarations(node, parentParams, path, diagnostics, overrides);
   warnUnknownChildren(node, ['ParameterDeclarations', 'Event'], path, diagnostics);
   const result: Record<string, unknown> = {};
   const name = paramAttr(node, 'name', scoped.params, path, diagnostics);
@@ -430,7 +476,10 @@ export function convertStopTrigger(
     );
     return defaultStopTrigger();
   }
-  const converted = convertTrigger(stopNode, ctx, params, path);
+  const scoped = storyboard
+    ? readParameterDeclarations(storyboard, params, STORYBOARD_PATH, ctx.diagnostics).params
+    : params;
+  const converted = convertTrigger(stopNode, ctx, scoped, path);
   if (!converted) {
     ctx.diagnostics.warn(
       'DEFAULT_STOP_TRIGGER',
