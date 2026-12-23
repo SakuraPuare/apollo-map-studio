@@ -12,3 +12,6 @@ test-results
 .tmp/playwright-results
 *.min.js
 *.min.css
+
+# Official Dreamview scenario corpus: keep original minified export bytes.
+assets/scenario_sets
