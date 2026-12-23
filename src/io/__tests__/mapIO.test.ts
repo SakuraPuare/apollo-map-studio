@@ -250,11 +250,7 @@ describe('mapIO import flow', () => {
     </lanes>
   </road>
 </OpenDRIVE>`;
-    const file = {
-      name: 'test.xodr',
-      size: xodr.length,
-      text: vi.fn(async () => xodr),
-    } as File;
+    const file = new File([xodr], 'test.xodr', { type: 'application/xml' });
     fileIOMock.pickFile.mockResolvedValue(file);
 
     const info = await mapIO.pickAndImportApollo();
