@@ -6,6 +6,12 @@ export interface ConsoleGuard {
   assertClean(): void;
 }
 
+const ignoredErrorPatterns = [
+  // MapLibre fetches glyph PBFs from demotiles.maplibre.org; a transient network
+  // drop on the develop host must not fail unrelated assertions.
+  /^error: Failed to load resource: net::ERR_[A-Z_]+ \(https:\/\/demotiles\.maplibre\.org\/font\//,
+];
+
 const ignoredWarningPatterns = [
   /\[vite\]\s+(connected|connecting)/i,
   /^Automatic fallback to software WebGL has been deprecated/i,
@@ -35,7 +41,10 @@ export function installConsoleGuard(
 
   page.on('console', (message) => {
     if (message.type() === 'error') {
-      errors.push(formatConsoleMessage(message));
+      const formatted = formatConsoleMessage(message);
+      if (!ignoredErrorPatterns.some((pattern) => pattern.test(formatted))) {
+        errors.push(formatted);
+      }
       return;
     }
 
