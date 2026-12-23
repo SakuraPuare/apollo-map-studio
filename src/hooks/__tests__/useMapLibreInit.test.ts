@@ -26,8 +26,13 @@ const mapLibreMock = vi.hoisted(() => {
       state.options = options;
       return state.map;
     }),
+    setWorkerUrl: vi.fn(),
   };
 });
+
+const mapLibreWorkerMock = vi.hoisted(() => ({
+  url: '/assets/maplibre-gl-worker.js',
+}));
 
 const settingsStoreMock = vi.hoisted(() => {
   const settings = {
@@ -58,6 +63,11 @@ vi.mock('react', async (importActual) => {
 
 vi.mock('maplibre-gl', () => ({
   Map: mapLibreMock.Map,
+  setWorkerUrl: mapLibreMock.setWorkerUrl,
+}));
+
+vi.mock('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url', () => ({
+  default: mapLibreWorkerMock.url,
 }));
 
 vi.mock('@/store/settingsStore', () => ({
@@ -107,6 +117,16 @@ afterEach(() => {
 });
 
 describe('useMapLibreInit', () => {
+  it('points MapLibre at the bundled worker before creating the map', () => {
+    useMapLibreInit({ current: { nodeName: 'DIV' } } as never);
+
+    expect(mapLibreMock.setWorkerUrl).toHaveBeenCalledTimes(1);
+    expect(mapLibreMock.setWorkerUrl).toHaveBeenCalledWith(mapLibreWorkerMock.url);
+    expect(mapLibreMock.setWorkerUrl.mock.invocationCallOrder[0]).toBeLessThan(
+      mapLibreMock.Map.mock.invocationCallOrder[0]!,
+    );
+  });
+
   it('creates the map from persisted settings, marks load state, and cleans up', () => {
     const container = { nodeName: 'DIV' };
     const result = useMapLibreInit({ current: container } as never);

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import * as maplibregl from 'maplibre-gl';
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { readMapCenter, readMapZoom, useSettingsStore } from '@/store/settingsStore';
 import { DARK_STYLE } from './mapLibreInit/assets';
 import { addEditorLayers } from './mapLibreInit/layers';
@@ -11,6 +12,7 @@ export function useMapLibreInit(containerRef: React.RefObject<HTMLDivElement | n
   useEffect(() => {
     if (!containerRef.current) return;
 
+    maplibregl.setWorkerUrl(maplibreWorkerUrl);
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: DARK_STYLE,
