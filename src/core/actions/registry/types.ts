@@ -8,6 +8,8 @@ export type ActionId =
   | 'importApollo'
   | 'exportApolloBin'
   | 'exportApolloText'
+  | 'exportApolloSimMap'
+  | 'exportApolloRoutingMap'
   | 'settings'
   | 'undo'
   | 'redo'

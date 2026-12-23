@@ -11,6 +11,8 @@ import {
 import { apolloMapToEntities, entitiesToApolloMap } from './proto/entityBridge';
 import { computeApolloMapBounds } from './proto/apolloGeoJson';
 import { createBlankApolloMap, setApolloMapBounds } from './proto/blankApolloMap';
+import { buildSimMap } from './proto/simMap';
+import { buildRoutingGraph, encodeRoutingGraphBin } from './proto/routingMap';
 import {
   hydrateEntitySourcesFromEditorMeta,
   writeEntitySourcesToEditorMeta,
@@ -20,6 +22,7 @@ import type { MapEntity } from '@/types/entities';
 import type {
   ApolloExportBaseMapSource,
   ApolloExportFormat,
+  ApolloExportVariant,
   ApolloIOProgress,
   ApolloIORequest,
   ApolloIOResponse,
@@ -38,6 +41,7 @@ const TEXT_ENCODER = new TextEncoder();
 interface PendingExport {
   format: ApolloExportFormat;
   baseMapSource: ApolloExportBaseMapSource;
+  variant: ApolloExportVariant;
   projString: string;
   entities: MapEntity[];
   total: number;
@@ -317,13 +321,112 @@ async function runImport(
   }
 }
 
-async function runExport(
-  requestId: string,
-  entities: MapEntity[],
-  projString: string,
-  format: 'bin' | 'txt',
+interface ExportJob {
+  requestId: string;
+  entities: MapEntity[];
+  projString: string;
+  format: ApolloExportFormat;
+  baseMapSource: ApolloExportBaseMapSource;
+  variant: ApolloExportVariant;
+}
+
+function resolveBaseMap(
   baseMapSource: ApolloExportBaseMapSource,
+  projString: string,
+): { baseMap: Record<string, unknown>; shouldCacheBlankMap: boolean } {
+  const shouldCacheBlankMap = baseMapSource === 'blank';
+  if (!shouldCacheBlankMap) {
+    return { baseMap: cachedRawLonLatMap!, shouldCacheBlankMap };
+  }
+  const canUseCachedBlankMap =
+    cachedRawLonLatMap !== null &&
+    cachedRawLonLatMapSource === 'blank' &&
+    cachedRawLonLatMapProjString === projString;
+  return {
+    baseMap: canUseCachedBlankMap ? cachedRawLonLatMap! : createBlankApolloMap(projString),
+    shouldCacheBlankMap,
+  };
+}
+
+async function exportDerivedVariant(
+  requestId: string,
+  enuMap: Record<string, unknown>,
+  format: ApolloExportFormat,
+  variant: ApolloExportVariant,
 ): Promise<void> {
+  if (variant === 'sim') {
+    progress(requestId, {
+      label: 'Exporting sim_map',
+      detail: 'Downsampling lane curves',
+      progress: 0.75,
+    });
+    const simMap = buildSimMap(enuMap);
+    if (format === 'bin') {
+      const bytes = await encodeMapBin(simMap);
+      throwIfExportCancelled(requestId);
+      postWithTransfer({ type: 'EXPORT_BIN_RESULT', requestId, bytes }, [bytes.buffer]);
+    } else {
+      const text = await encodeMapText(simMap);
+      throwIfExportCancelled(requestId);
+      const bytes = TEXT_ENCODER.encode(text);
+      postWithTransfer({ type: 'EXPORT_TEXT_RESULT', requestId, bytes }, [bytes.buffer]);
+    }
+    return;
+  }
+  if (format !== 'bin') {
+    throw new Error('routing_map text export is not supported; use binary export.');
+  }
+  progress(requestId, {
+    label: 'Exporting routing_map',
+    detail: 'Building topology graph',
+    progress: 0.75,
+  });
+  const graph = buildRoutingGraph(enuMap);
+  const bytes = await encodeRoutingGraphBin(graph);
+  throwIfExportCancelled(requestId);
+  postWithTransfer({ type: 'EXPORT_BIN_RESULT', requestId, bytes }, [bytes.buffer]);
+}
+
+interface BaseMapExportJob {
+  requestId: string;
+  enuMap: Record<string, unknown>;
+  merged: Record<string, unknown>;
+  format: ApolloExportFormat;
+  shouldCacheBlankMap: boolean;
+  projString: string;
+}
+
+async function exportBaseMap(job: BaseMapExportJob): Promise<void> {
+  const { requestId, enuMap, merged, format, shouldCacheBlankMap, projString } = job;
+  progress(requestId, {
+    label: 'Exporting Apollo map',
+    detail: format === 'bin' ? 'Encoding binary protobuf' : 'Encoding text protobuf',
+    progress: 0.8,
+  });
+  if (format === 'bin') {
+    const bytes = await encodeMapBin(enuMap);
+    throwIfExportCancelled(requestId);
+    if (shouldCacheBlankMap) {
+      cachedRawLonLatMap = merged;
+      cachedRawLonLatMapSource = 'blank';
+      cachedRawLonLatMapProjString = projString;
+    }
+    postWithTransfer({ type: 'EXPORT_BIN_RESULT', requestId, bytes }, [bytes.buffer]);
+    return;
+  }
+  const text = await encodeMapText(enuMap);
+  throwIfExportCancelled(requestId);
+  const bytes = TEXT_ENCODER.encode(text);
+  if (shouldCacheBlankMap) {
+    cachedRawLonLatMap = merged;
+    cachedRawLonLatMapSource = 'blank';
+    cachedRawLonLatMapProjString = projString;
+  }
+  postWithTransfer({ type: 'EXPORT_TEXT_RESULT', requestId, bytes }, [bytes.buffer]);
+}
+
+async function runExport(job: ExportJob): Promise<void> {
+  const { requestId, entities, projString, format, baseMapSource, variant } = job;
   activeExportRequests.add(requestId);
   try {
     throwIfExportCancelled(requestId);
@@ -337,17 +440,7 @@ async function runExport(
       detail: 'Merging editor entities',
       progress: 0.35,
     });
-    const shouldCacheBlankMap = baseMapSource === 'blank';
-    const canUseCachedBlankMap =
-      shouldCacheBlankMap &&
-      cachedRawLonLatMap !== null &&
-      cachedRawLonLatMapSource === 'blank' &&
-      cachedRawLonLatMapProjString === projString;
-    const baseMap = shouldCacheBlankMap
-      ? canUseCachedBlankMap
-        ? cachedRawLonLatMap!
-        : createBlankApolloMap(projString)
-      : cachedRawLonLatMap!;
+    const { baseMap, shouldCacheBlankMap } = resolveBaseMap(baseMapSource, projString);
     const merged = entitiesToApolloMap(baseMap, entities);
     writeEntitySourcesToEditorMeta(merged, entities);
 
@@ -366,47 +459,35 @@ async function runExport(
       setApolloMapBounds(merged, bounds);
       setApolloMapBounds(enuMap, bounds);
     }
-
-    progress(requestId, {
-      label: 'Exporting Apollo map',
-      detail: format === 'bin' ? 'Encoding binary protobuf' : 'Encoding text protobuf',
-      progress: 0.8,
-    });
-    if (format === 'bin') {
-      const bytes = await encodeMapBin(enuMap);
-      throwIfExportCancelled(requestId);
-      if (shouldCacheBlankMap) {
-        cachedRawLonLatMap = merged;
-        cachedRawLonLatMapSource = 'blank';
-        cachedRawLonLatMapProjString = projString;
-      }
-      postWithTransfer({ type: 'EXPORT_BIN_RESULT', requestId, bytes }, [bytes.buffer]);
-    } else {
-      const text = await encodeMapText(enuMap);
-      throwIfExportCancelled(requestId);
-      const bytes = TEXT_ENCODER.encode(text);
-      if (shouldCacheBlankMap) {
-        cachedRawLonLatMap = merged;
-        cachedRawLonLatMapSource = 'blank';
-        cachedRawLonLatMapProjString = projString;
-      }
-      postWithTransfer({ type: 'EXPORT_TEXT_RESULT', requestId, bytes }, [bytes.buffer]);
+    if (variant !== 'base') {
+      await exportDerivedVariant(requestId, enuMap, format, variant);
+      return;
     }
+    await exportBaseMap({
+      requestId,
+      enuMap,
+      merged,
+      format,
+      shouldCacheBlankMap,
+      projString,
+    });
   } finally {
     activeExportRequests.delete(requestId);
     cancelledExportRequests.delete(requestId);
   }
 }
 
-function beginExport(
-  requestId: string,
-  format: ApolloExportFormat,
-  baseMapSource: ApolloExportBaseMapSource,
-  projString: string,
-  total: number,
-) {
+interface BeginExportOptions {
+  format: ApolloExportFormat;
+  baseMapSource: ApolloExportBaseMapSource;
+  variant: ApolloExportVariant;
+  projString: string;
+  total: number;
+}
+
+function beginExport(requestId: string, options: BeginExportOptions) {
   throwIfExportCancelled(requestId);
-  pendingExports.set(requestId, { format, baseMapSource, projString, total, entities: [] });
+  pendingExports.set(requestId, { ...options, entities: [] });
 }
 
 function addExportChunk(requestId: string, entities: MapEntity[], total: number): void {
@@ -432,13 +513,14 @@ async function finishExport(requestId: string): Promise<void> {
       `Apollo export received ${pending.entities.length} entities; expected ${pending.total}.`,
     );
   }
-  await runExport(
+  await runExport({
     requestId,
-    pending.entities,
-    pending.projString,
-    pending.format,
-    pending.baseMapSource,
-  );
+    entities: pending.entities,
+    projString: pending.projString,
+    format: pending.format,
+    baseMapSource: pending.baseMapSource,
+    variant: pending.variant,
+  });
   cancelledExportRequests.delete(requestId);
 }
 
@@ -462,13 +544,13 @@ self.onmessage = (event: MessageEvent<ApolloIORequest>) => {
           cancelImport(req.requestId);
           break;
         case 'BEGIN_EXPORT':
-          beginExport(
-            req.requestId,
-            req.format,
-            req.baseMapSource ?? 'cached',
-            req.projString,
-            req.total,
-          );
+          beginExport(req.requestId, {
+            format: req.format,
+            baseMapSource: req.baseMapSource ?? 'cached',
+            variant: req.variant ?? 'base',
+            projString: req.projString,
+            total: req.total,
+          });
           break;
         case 'EXPORT_ENTITIES_CHUNK':
           addExportChunk(req.requestId, req.entities, req.total);

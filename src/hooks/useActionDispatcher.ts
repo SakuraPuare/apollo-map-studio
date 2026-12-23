@@ -24,7 +24,13 @@ import {
   type WorkspaceViewActionId,
 } from '@/core/actions/registry';
 import { getWorkspaceViewDefs, isWorkspaceViewActionId } from '@/core/workspaceViews';
-import { pickAndImportApollo, exportApolloBin, exportApolloText } from '@/io/mapIO';
+import {
+  pickAndImportApollo,
+  exportApolloBin,
+  exportApolloText,
+  exportApolloSimBin,
+  exportApolloRoutingBin,
+} from '@/io/mapIO';
 import { appBridge } from '@/lib/app-bridge';
 import { assertEditable } from '@/lib/editable-guard';
 import {
@@ -85,6 +91,8 @@ function registerFileHandlers(map: Map<ActionId, () => void>, options: ActionDis
   map.set('importApollo', importApollo);
   map.set('exportApolloBin', () => void exportApolloBin());
   map.set('exportApolloText', () => void exportApolloText());
+  map.set('exportApolloSimMap', () => void exportApolloSimBin());
+  map.set('exportApolloRoutingMap', () => void exportApolloRoutingBin());
   map.set('settings', options.onOpenSettings);
 }
 

@@ -56,3 +56,10 @@ export async function getMapType(): Promise<protobuf.Type> {
   const root = await loadApolloProtoRoot();
   return root.lookupType('apollo.hdmap.Map');
 }
+
+/** Convenience accessor for the routing topology `apollo.routing.Graph` type. */
+export async function getGraphType(): Promise<protobuf.Type> {
+  const root = await loadApolloProtoRoot();
+  await root.load('routing_msgs/topo_graph.proto', { keepCase: true });
+  return root.lookupType('apollo.routing.Graph');
+}

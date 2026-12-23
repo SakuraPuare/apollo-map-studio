@@ -101,6 +101,8 @@ describe('Action Registry', () => {
     expect(ids).toContain('importApollo');
     expect(ids).toContain('exportApolloBin');
     expect(ids).toContain('exportApolloText');
+    expect(ids).toContain('exportApolloSimMap');
+    expect(ids).toContain('exportApolloRoutingMap');
     expect(ids).toContain('settings');
   });
 
@@ -157,6 +159,8 @@ describe('Action Registry', () => {
       'importApollo',
       'exportApolloBin',
       'exportApolloText',
+      'exportApolloSimMap',
+      'exportApolloRoutingMap',
       'settings',
     ]);
     expect(getMenuActionsForMode('Edit', 'drawing').map((a) => a.id)).toEqual([

@@ -8,7 +8,11 @@ import {
   type ApolloIOBridge,
   type ApolloImportWorkerResult,
 } from './apolloIOBridge';
-import type { ApolloExportBaseMapSource, ApolloIOProgress } from './apolloIOProtocol';
+import type {
+  ApolloExportBaseMapSource,
+  ApolloExportVariant,
+  ApolloIOProgress,
+} from './apolloIOProtocol';
 import { createBlankApolloMap } from './proto/blankApolloMap';
 import { isApolloMapEntity } from './proto/entityBridge';
 import type { ApolloMapImportInfo } from '@/types/apollo';
@@ -31,6 +35,8 @@ export interface MapIO {
   pickAndImportApollo(): Promise<ApolloMapImportInfo | null>;
   exportApolloBin(): Promise<void>;
   exportApolloText(): Promise<void>;
+  exportApolloSimBin(): Promise<void>;
+  exportApolloRoutingBin(): Promise<void>;
 }
 
 /**
@@ -44,6 +50,8 @@ export function createMapIO(deps: MapIODeps = {}): MapIO {
     pickAndImportApollo: () => pickAndImportApolloWith(bridge),
     exportApolloBin: () => exportApolloBinWith(bridge),
     exportApolloText: () => exportApolloTextWith(bridge),
+    exportApolloSimBin: () => exportApolloVariantBinWith(bridge, 'sim'),
+    exportApolloRoutingBin: () => exportApolloVariantBinWith(bridge, 'routing'),
   };
 }
 
@@ -192,20 +200,39 @@ function bytesToBlob(bytes: Uint8Array, type: string): Blob {
  * projection, overlap recompute and protobuf encode are worker-side.
  */
 async function exportApolloBinWith(bridge: ApolloIOBridgeLike): Promise<void> {
+  await exportApolloVariantBinWith(bridge, 'base');
+}
+
+async function exportApolloVariantBinWith(
+  bridge: ApolloIOBridgeLike,
+  variant: ApolloExportVariant,
+): Promise<void> {
   const ctx = await currentExportContext();
   if (!ctx) return;
 
-  beginTask(TASK_EXPORT, 'Exporting Apollo map', ctx.info.filename);
+  const label =
+    variant === 'sim' ? 'sim_map' : variant === 'routing' ? 'routing_map' : 'Apollo map';
+  beginTask(TASK_EXPORT, `Exporting ${label}`, ctx.info.filename);
   try {
+    const options =
+      variant === 'base'
+        ? { baseMapSource: ctx.baseMapSource }
+        : { baseMapSource: ctx.baseMapSource, variant };
     const bytes = await bridge.exportBin(
       ctx.entities,
       ctx.info.projString,
       (progress) => reportProgress(TASK_EXPORT, progress),
-      { baseMapSource: ctx.baseMapSource },
+      options,
     );
     const blob = bytesToBlob(bytes, 'application/octet-stream');
-    downloadBlob(blob, suggestedFilename(ctx.info.filename, 'bin'));
-    if (ctx.isCreatedMap) rememberCreatedExport(ctx.info);
+    const filename =
+      variant === 'sim'
+        ? 'sim_map.bin'
+        : variant === 'routing'
+          ? 'routing_map.bin'
+          : suggestedFilename(ctx.info.filename, 'bin');
+    downloadBlob(blob, filename);
+    if (variant === 'base' && ctx.isCreatedMap) rememberCreatedExport(ctx.info);
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
     useApolloMapStore.getState().setError(`Export failed: ${msg}`);
@@ -255,4 +282,12 @@ export function exportApolloBin(): Promise<void> {
 
 export function exportApolloText(): Promise<void> {
   return defaultMapIO.exportApolloText();
+}
+
+export function exportApolloSimBin(): Promise<void> {
+  return defaultMapIO.exportApolloSimBin();
+}
+
+export function exportApolloRoutingBin(): Promise<void> {
+  return defaultMapIO.exportApolloRoutingBin();
 }

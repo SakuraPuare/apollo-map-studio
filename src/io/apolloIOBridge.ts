@@ -3,6 +3,7 @@ import { UTM_PRESETS } from './proto/projection';
 import type {
   ApolloExportBaseMapSource,
   ApolloExportFormat,
+  ApolloExportVariant,
   ApolloIOProgress,
   ApolloIORequest,
   ApolloIOResponse,
@@ -20,6 +21,7 @@ const CANCELLED_PROJECTION_PROMPT = Symbol('cancelled projection prompt');
 
 interface ApolloExportOptions {
   baseMapSource?: ApolloExportBaseMapSource;
+  variant?: ApolloExportVariant;
 }
 
 export interface ApolloImportWorkerResult {
@@ -208,6 +210,7 @@ export class ApolloIOBridge {
         projString,
         total: entities.length,
         baseMapSource: options.baseMapSource,
+        variant: options.variant,
       });
       await this.postEntityChunks(requestId, entities, onProgress);
       this.assertPending(requestId);

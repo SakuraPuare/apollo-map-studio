@@ -244,6 +244,35 @@ describe('mapIO import flow', () => {
 });
 
 describe('mapIO export flow', () => {
+  it('exports sim_map and routing_map variants with fixed filenames', async () => {
+    const bridge = fakeBridge();
+    const mapIO = await importMapIOModule(bridge);
+    bridge.exportBin.mockResolvedValue(new Uint8Array([1, 2, 3]));
+    useApolloMapStore
+      .getState()
+      .setImported({ ...importInfo('base_map.bin'), source: 'imported' }, null, {
+        projection: { proj: UTM_PRESETS.sunnyvale },
+      });
+    useMapStore.setState({ entities: new Map([[crosswalk().id, crosswalk()]]) });
+
+    await mapIO.exportApolloSimBin();
+    expect(bridge.exportBin).toHaveBeenLastCalledWith(
+      [crosswalk()],
+      UTM_PRESETS.sunnyvale,
+      expect.any(Function),
+      { baseMapSource: 'cached', variant: 'sim' },
+    );
+    expect(fileIOMock.downloadBlob).toHaveBeenLastCalledWith(expect.any(Blob), 'sim_map.bin');
+
+    await mapIO.exportApolloRoutingBin();
+    expect(bridge.exportBin).toHaveBeenLastCalledWith(
+      [crosswalk()],
+      UTM_PRESETS.sunnyvale,
+      expect.any(Function),
+      { baseMapSource: 'cached', variant: 'routing' },
+    );
+    expect(fileIOMock.downloadBlob).toHaveBeenLastCalledWith(expect.any(Blob), 'routing_map.bin');
+  });
   it('does not export when there is no import context and no Apollo entity', async () => {
     const bridge = fakeBridge();
     const mapIO = await importMapIOModule(bridge);
