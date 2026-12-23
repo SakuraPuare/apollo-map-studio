@@ -23,6 +23,7 @@ import type {
   LaneTurn,
   Passage,
   PassageGroup,
+  PassageType,
   RoadEntity,
   RoadSection,
   RoadType,
@@ -31,10 +32,13 @@ import type {
   Junction,
   JunctionConnection,
   LaneSection,
+  OpenDriveControl,
+  OpenDriveController,
   OpenDriveDocument,
   OpenDriveLane,
   OpenDriveRoad,
   RoadLinkEnd,
+  RoadSignal,
 } from '@/io/opendrive/types';
 import { effectiveRoadLength, evaluateRoadPose, normalizeAngle } from '@/io/opendrive/geometry';
 import { makeProjection, type PointXY, type Projection } from '@/io/proto/projection';
@@ -45,6 +49,7 @@ import {
   buildLaneGeometry,
   buildObjectEntities,
   buildRoadCorridorPolygon,
+  buildRoadSectionBoundary,
   buildSignalEntities,
   convexHullEnu,
   createConversionContext,
@@ -90,11 +95,27 @@ interface RoadInfo {
   sections: LaneSectionInfo[];
 }
 
+interface SignalRecord {
+  id: string;
+  roadId: string;
+  signal: RoadSignal;
+}
+
+interface SignRecord {
+  id: string;
+  roadId: string;
+  kind: 'stopSign' | 'yieldSign';
+}
+
 interface ConversionEnv {
   ctx: ConversionContext;
   roadInfosById: Map<string, RoadInfo>;
   junctionById: Map<string, Junction>;
   turnCache: Map<string, LaneTurn>;
+  rawSignalsById: Map<string, { roadId: string; signal: RoadSignal }[]>;
+  controllersById: Map<string, OpenDriveController>;
+  signalRecords: SignalRecord[];
+  signRecords: SignRecord[];
 }
 
 interface LaneContext {
@@ -225,6 +246,24 @@ function buildRoadInfos(doc: OpenDriveDocument, ctx: ConversionContext): RoadInf
         'info',
         'lane-layers-dropped',
         `Road "${road.id}" has additional lane layers [${road.droppedLaneLayers.join(', ')}] not converted (kept ${road.laneLayer ?? 'primary'} layer)`,
+      );
+    }
+    if (road.surface && road.surface.length > 0) {
+      const kinds = Array.from(new Set(road.surface.map((element) => element.kind)));
+      addDiagnostic(
+        ctx,
+        'warning',
+        'road-surface-unsupported',
+        `Road "${road.id}" has <surface> elements [${kinds.join(', ')}] that Apollo has no road surface model for; surface elevation is not applied`,
+      );
+    }
+    if (road.lateralProfileExtras && road.lateralProfileExtras.length > 0) {
+      const kinds = Array.from(new Set(road.lateralProfileExtras.map((element) => element.kind)));
+      addDiagnostic(
+        ctx,
+        'warning',
+        'lateral-profile-unsupported',
+        `Road "${road.id}" has unsupported <lateralProfile> elements [${kinds.join(', ')}]; only <superelevation> is applied`,
       );
     }
 
@@ -515,7 +554,7 @@ function computeNeighbors(laneContext: LaneContext, rule: string): NeighborIds {
     rightNeighborForwardIds: [],
     rightNeighborReverseIds: [],
   };
-  const myDirection = laneDirectionFor(rule, lane.id);
+  const myDirection = laneDirectionFor(rule, lane.id, lane.type);
   const assign = (side: 'left' | 'right', neighborId: number) => {
     const id = sectionInfo.laneEntityIds.get(neighborId);
     if (!id) return;
@@ -523,7 +562,7 @@ function computeNeighbors(laneContext: LaneContext, rule: string): NeighborIds {
       (candidate) => candidate.id === neighborId,
     );
     if (!neighbor) return;
-    const sameDirection = laneDirectionFor(rule, neighbor.id) === myDirection;
+    const sameDirection = laneDirectionFor(rule, neighbor.id, neighbor.type) === myDirection;
     const bucket =
       side === 'left'
         ? sameDirection
@@ -678,7 +717,7 @@ function buildLaneEntity(
     length: geometry.length,
     type: mapLaneType(lane.type, env.ctx),
     turn: laneTurnFor(env, laneContext),
-    direction: laneDirectionFor(roadInfo.road.rule, lane.id),
+    direction: laneDirectionFor(roadInfo.road.rule, lane.id, lane.type),
     predecessorIds: resolveLaneLinks(env, laneContext, 'predecessor'),
     successorIds: resolveLaneLinks(env, laneContext, 'successor'),
     ...computeNeighbors(laneContext, roadInfo.road.rule),
@@ -687,12 +726,99 @@ function buildLaneEntity(
     overlapIds: [],
     leftSamples: geometry.leftSamples,
     rightSamples: geometry.rightSamples,
-    leftRoadSamples: [],
-    rightRoadSamples: [],
+    leftRoadSamples: geometry.leftRoadSamples,
+    rightRoadSamples: geometry.rightRoadSamples,
   };
   const speedLimit = speedLimitMps(lane, env.ctx, roadInfo.road, sectionInfo.start);
   if (speedLimit !== undefined) entity.speedLimit = speedLimit;
   return entity;
+}
+
+function resolveRoadSignals(env: ConversionEnv, road: OpenDriveRoad): RoadSignal[] {
+  const resolved = [...road.signals];
+  for (const reference of road.signalReferences ?? []) {
+    const matches = env.rawSignalsById.get(reference.id) ?? [];
+    const match = matches[0];
+    if (!match) {
+      addDiagnostic(
+        env.ctx,
+        'warning',
+        'signal-reference-unresolved',
+        `Road "${road.id}" signalReference id "${reference.id}" matches no signal`,
+      );
+      continue;
+    }
+    if (matches.length > 1) {
+      addDiagnostic(
+        env.ctx,
+        'info',
+        'signal-reference-ambiguous',
+        `Road "${road.id}" signalReference id "${reference.id}" matches ${matches.length} signals; using road "${match.roadId}"`,
+      );
+    }
+    const synthetic: RoadSignal = {
+      ...match.signal,
+      id: reference.id,
+      s: reference.s,
+      t: reference.t,
+    };
+    if (reference.orientation !== undefined) synthetic.orientation = reference.orientation;
+    if (reference.z !== undefined) synthetic.z = reference.z;
+    if (reference.zOffset !== undefined) synthetic.zOffset = reference.zOffset;
+    if (reference.hdg !== undefined) synthetic.hdg = reference.hdg;
+    if (reference.hOffset !== undefined) synthetic.hOffset = reference.hOffset;
+    if (reference.width !== undefined) synthetic.width = reference.width;
+    if (reference.height !== undefined) synthetic.height = reference.height;
+    if (reference.pitch !== undefined) synthetic.pitch = reference.pitch;
+    if (reference.roll !== undefined) synthetic.roll = reference.roll;
+    if (reference.validLength !== undefined) synthetic.validLength = reference.validLength;
+    resolved.push(synthetic);
+  }
+  return resolved;
+}
+
+function laneEndpoints(lane: LaneEntity): { startKey: string; endKey: string } | null {
+  let start: { x: number; y: number } | null = null;
+  let end: { x: number; y: number } | null = null;
+  for (const segment of lane.centralCurve.segments) {
+    const points = segment.lineSegment.points;
+    if (points.length === 0) continue;
+    if (!start) start = points[0]!;
+    end = points[points.length - 1]!;
+  }
+  if (!start || !end) return null;
+  const key = (point: { x: number; y: number }) =>
+    `${Math.round(point.x * 1e7)}:${Math.round(point.y * 1e7)}`;
+  return { startKey: key(start), endKey: key(end) };
+}
+
+/** Populate `selfReverseLaneIds` for opposite-direction lanes sharing reversed endpoints. */
+function applySelfReverseLaneIds(entities: MapEntity[]): MapEntity[] {
+  const lanes = entities.filter((entity): entity is LaneEntity => entity.entityType === 'lane');
+  const endpoints = new Map<string, { lane: LaneEntity; startKey: string; endKey: string }>();
+  for (const lane of lanes) {
+    const pair = laneEndpoints(lane);
+    if (pair) endpoints.set(lane.id, { lane, ...pair });
+  }
+  const updated = new Map<string, LaneEntity>();
+  for (const lane of lanes) {
+    const own = endpoints.get(lane.id);
+    if (!own || own.startKey === own.endKey) continue;
+    const twins: string[] = [];
+    for (const other of endpoints.values()) {
+      if (other.lane.id === lane.id) continue;
+      if (other.startKey === own.endKey && other.endKey === own.startKey) {
+        twins.push(other.lane.id);
+      }
+    }
+    if (twins.length === 0) continue;
+    twins.sort();
+    updated.set(lane.id, { ...lane, selfReverseLaneIds: twins });
+  }
+  if (updated.size === 0) return entities;
+  return entities.map((entity) =>
+    entity.entityType === 'lane' ? (updated.get(entity.id) ?? entity) : entity,
+  );
 }
 
 function buildRoadEntities(env: ConversionEnv, roadInfos: RoadInfo[]): MapEntity[] {
@@ -704,6 +830,7 @@ function buildRoadEntities(env: ConversionEnv, roadInfos: RoadInfo[]): MapEntity
     const laneEntities: LaneEntity[] = [];
     for (const sectionInfo of roadInfo.sections) {
       const laneIds: string[] = [];
+      const sectionLaneEntries: { laneId: number; entity: LaneEntity }[] = [];
       for (const lane of sectionLanes(sectionInfo.section)) {
         const laneId = sectionInfo.laneEntityIds.get(lane.id);
         if (!laneId) continue;
@@ -711,8 +838,15 @@ function buildRoadEntities(env: ConversionEnv, roadInfos: RoadInfo[]): MapEntity
         if (!entity) continue;
         laneEntities.push(entity);
         laneIds.push(laneId);
+        sectionLaneEntries.push({ laneId: lane.id, entity });
       }
-      sections.push({ id: `${roadInfo.entityId}:section:${sectionInfo.index}`, laneIds });
+      const section: RoadSection = {
+        id: `${roadInfo.entityId}:section:${sectionInfo.index}`,
+        laneIds,
+      };
+      const boundary = buildRoadSectionBoundary(sectionLaneEntries);
+      if (boundary) section.boundary = boundary;
+      sections.push(section);
     }
     const roadEntity: RoadEntity = {
       id: roadInfo.entityId,
@@ -723,8 +857,23 @@ function buildRoadEntities(env: ConversionEnv, roadInfos: RoadInfo[]): MapEntity
     const roadType = roadTypeFor(road);
     if (roadType !== undefined) roadEntity.type = roadType;
     out.push(roadEntity, ...laneEntities);
-    out.push(...buildSignalEntities(env.ctx, road, roadInfo.entityId));
-    out.push(...buildObjectEntities(env.ctx, road, roadInfo.entityId));
+    const builtSignals = buildSignalEntities(
+      env.ctx,
+      road,
+      roadInfo.entityId,
+      resolveRoadSignals(env, road),
+    );
+    out.push(...builtSignals.entities);
+    for (const entity of builtSignals.entities) {
+      for (const source of builtSignals.sources.get(entity.id) ?? []) {
+        env.signalRecords.push({ id: entity.id, roadId: road.id, signal: source });
+      }
+    }
+    const builtObjects = buildObjectEntities(env.ctx, road, roadInfo.entityId);
+    out.push(...builtObjects.entities);
+    for (const sign of builtObjects.signs) {
+      env.signRecords.push({ id: sign.id, roadId: road.id, kind: sign.kind });
+    }
   }
   return out;
 }
@@ -797,7 +946,141 @@ function lanePathIds(
   return out;
 }
 
+function findLaneInRoad(road: OpenDriveRoad, laneId: number): OpenDriveLane | undefined {
+  for (const section of road.laneSections) {
+    for (const lane of sectionLanes(section)) {
+      if (lane.id === laneId) return lane;
+    }
+  }
+  return undefined;
+}
+
+function passageTypeFor(
+  env: ConversionEnv,
+  junction: Junction,
+  connection: JunctionConnection,
+): PassageType {
+  const incoming = env.roadInfosById.get(connection.incomingRoad);
+  const connecting = env.roadInfosById.get(connection.connectingRoad);
+  if (!incoming) return 'UNKNOWN_PASSAGE';
+  const road = incoming.road;
+  let junctionEnd: 'start' | 'end' | null = null;
+  if (
+    road.link?.successor?.elementType === 'junction' &&
+    road.link.successor.elementId === junction.id
+  ) {
+    junctionEnd = 'end';
+  } else if (
+    road.link?.predecessor?.elementType === 'junction' &&
+    road.link.predecessor.elementId === junction.id
+  ) {
+    junctionEnd = 'start';
+  }
+  if (junctionEnd) {
+    let entering = 0;
+    let leaving = 0;
+    for (const link of connection.laneLinks) {
+      const lane = findLaneInRoad(road, link.from);
+      if (!lane) continue;
+      const direction = laneDirectionFor(road.rule, lane.id, lane.type);
+      if (direction === 'BIDIRECTION') {
+        entering += 1;
+        continue;
+      }
+      const headsToEnd = direction === 'FORWARD';
+      if ((junctionEnd === 'end') === headsToEnd) entering += 1;
+      else leaving += 1;
+    }
+    if (entering > 0 && leaving === 0) return 'ENTRANCE';
+    if (leaving > 0 && entering === 0) return 'EXIT';
+  }
+  if (connecting) {
+    // Direct-junction or mixed-direction connections: a junction-internal
+    // connecting road is an entrance path, an outside linked road is an exit.
+    return connecting.road.junction === junction.id ? 'ENTRANCE' : 'EXIT';
+  }
+  return 'UNKNOWN_PASSAGE';
+}
+
+function junctionControllerControls(env: ConversionEnv, junction: Junction): OpenDriveControl[] {
+  const controls: OpenDriveControl[] = [];
+  for (const reference of junction.controllers ?? []) {
+    if (reference.controls.length > 0) {
+      controls.push(...reference.controls);
+      continue;
+    }
+    const resolved = env.controllersById.get(reference.id);
+    if (!resolved) {
+      addDiagnostic(
+        env.ctx,
+        'warning',
+        'junction-controller-unresolved',
+        `Junction "${junction.id}" references undefined controller "${reference.id}"`,
+      );
+      continue;
+    }
+    controls.push(...resolved.controls);
+  }
+  return controls;
+}
+
+function validityAllowsLane(validity: RoadSignal['validity'], laneId: number): boolean {
+  if (!validity || validity.length === 0) return true;
+  let restricted = false;
+  for (const entry of validity) {
+    if (entry.fromLane === undefined && entry.toLane === undefined) continue;
+    const a = entry.fromLane ?? entry.toLane!;
+    const b = entry.toLane ?? entry.fromLane!;
+    if (a === 0 && b === 0) continue;
+    restricted = true;
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    if (laneId >= lo && laneId <= hi) return true;
+  }
+  return !restricted;
+}
+
+function controlledSignalIdsForPassage(
+  env: ConversionEnv,
+  connection: JunctionConnection,
+  controls: readonly OpenDriveControl[],
+): string[] {
+  const ids = new Set<string>();
+  for (const control of controls) {
+    for (const record of env.signalRecords) {
+      if (record.signal.id !== control.signalId) continue;
+      if (record.roadId === connection.incomingRoad) {
+        if (
+          connection.laneLinks.some((link) => validityAllowsLane(record.signal.validity, link.from))
+        ) {
+          ids.add(record.id);
+        }
+      } else if (record.roadId === connection.connectingRoad) {
+        ids.add(record.id);
+      }
+    }
+  }
+  return Array.from(ids).sort();
+}
+
+function signIdsForPassage(
+  env: ConversionEnv,
+  connection: JunctionConnection,
+): { yieldIds: string[]; stopSignIds: string[] } {
+  const yieldIds = new Set<string>();
+  const stopSignIds = new Set<string>();
+  for (const record of env.signRecords) {
+    if (record.roadId !== connection.incomingRoad && record.roadId !== connection.connectingRoad) {
+      continue;
+    }
+    if (record.kind === 'yieldSign') yieldIds.add(record.id);
+    else stopSignIds.add(record.id);
+  }
+  return { yieldIds: Array.from(yieldIds).sort(), stopSignIds: Array.from(stopSignIds).sort() };
+}
+
 function buildPassageGroups(junction: Junction, env: ConversionEnv): PassageGroup[] {
+  const controls = junctionControllerControls(env, junction);
   const byIncoming = new Map<string, JunctionConnection[]>();
   for (const connection of junction.connections) {
     const existing = byIncoming.get(connection.incomingRoad);
@@ -826,13 +1109,14 @@ function buildPassageGroups(junction: Junction, env: ConversionEnv): PassageGrou
           if (toId) laneIds.add(toId);
         }
       }
+      const signs = signIdsForPassage(env, connection);
       return {
         id: `${junction.id}:${connection.id}`,
-        signalIds: [],
-        yieldIds: [],
-        stopSignIds: [],
+        signalIds: controlledSignalIdsForPassage(env, connection, controls),
+        yieldIds: signs.yieldIds,
+        stopSignIds: signs.stopSignIds,
         laneIds: Array.from(laneIds),
-        type: 'UNKNOWN_PASSAGE',
+        type: passageTypeFor(env, junction, connection),
       };
     });
     groups.push({ id: `${junction.id}:group:${incomingRoad}`, passages });
@@ -923,11 +1207,36 @@ export function convertOpenDriveToApolloEntities(
   for (const junction of junctions) {
     if (!junctionById.has(junction.id)) junctionById.set(junction.id, junction);
   }
-  const env: ConversionEnv = { ctx, roadInfosById, junctionById, turnCache: new Map() };
-  const entities: MapEntity[] = [
-    ...buildRoadEntities(env, roadInfos),
-    ...buildJunctionEntities(env, junctions),
-  ];
+  const rawSignalsById = new Map<string, { roadId: string; signal: RoadSignal }[]>();
+  for (const road of doc.roads) {
+    for (const signal of road.signals) {
+      const existing = rawSignalsById.get(signal.id);
+      const entry = { roadId: road.id, signal };
+      if (existing) existing.push(entry);
+      else rawSignalsById.set(signal.id, [entry]);
+    }
+  }
+  const controllersById = new Map<string, OpenDriveController>();
+  for (const controller of doc.controllers ?? []) {
+    if (!controllersById.has(controller.id)) controllersById.set(controller.id, controller);
+  }
+  for (const road of doc.roads) {
+    for (const controller of road.controllers ?? []) {
+      if (!controllersById.has(controller.id)) controllersById.set(controller.id, controller);
+    }
+  }
+  const env: ConversionEnv = {
+    ctx,
+    roadInfosById,
+    junctionById,
+    turnCache: new Map(),
+    rawSignalsById,
+    controllersById,
+    signalRecords: [],
+    signRecords: [],
+  };
+  const roadEntities = applySelfReverseLaneIds(buildRoadEntities(env, roadInfos));
+  const entities: MapEntity[] = [...roadEntities, ...buildJunctionEntities(env, junctions)];
   const bounds: [[number, number], [number, number]] | undefined = ctx.bounds
     ? [
         [ctx.bounds.minX, ctx.bounds.minY],

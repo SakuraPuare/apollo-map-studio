@@ -219,6 +219,94 @@ describe('parseOpenDrive', () => {
     });
   });
 
+  it('parses lane heights, superelevation, surface extras, controllers and signal references', () => {
+    const xml = `<OpenDRIVE>
+  <header revMajor="1" revMinor="4"/>
+  <road id="1" length="100" junction="-1" rule="RHT">
+    <planView>
+      <geometry s="0" x="0" y="0" hdg="0" length="100"><line/></geometry>
+    </planView>
+    <lateralProfile>
+      <superelevation s="0" a="0.1" b="0" c="0" d="0"/>
+      <shape s="0" left="1" right="2"/>
+    </lateralProfile>
+    <lanes>
+      <laneSection s="0">
+        <center><lane id="0" type="none"/></center>
+        <left>
+          <lane id="1" type="driving">
+            <width sOffset="0" a="3" b="0" c="0" d="0"/>
+            <height sOffset="0" inner="0.02" outer="0.12"/>
+            <height sOffset="2" inner="0.02" outer="0.12"/>
+          </lane>
+        </left>
+      </laneSection>
+    </lanes>
+    <surface>
+      <CRG file="road.crg" sStart="0" sEnd="100"/>
+    </surface>
+    <signals>
+      <signal id="sig1" s="10" t="-2" type="1000001"/>
+      <signalReference id="sig1" s="20" t="2" orientation="-"/>
+    </signals>
+    <controller id="rc1" name="road-controller" type="0">
+      <control signalId="sig1" type="0"/>
+    </controller>
+  </road>
+  <controller id="c1" name="ctrl" type="0">
+    <control signalId="sig1" type="0"/>
+  </controller>
+  <junction id="10" type="default">
+    <connection id="0" incomingRoad="1" connectingRoad="1" contactPoint="start"/>
+    <controller id="c1" type="0"/>
+  </junction>
+</OpenDRIVE>`;
+    const doc = parseOpenDrive(xml);
+    const road = doc.roads[0]!;
+    expect(road.superelevation).toEqual([{ s: 0, a: 0.1, b: 0, c: 0, d: 0 }]);
+    expect(road.lateralProfileExtras).toEqual([
+      { kind: 'shape', attributes: { s: '0', left: '1', right: '2' } },
+    ]);
+    expect(road.laneSections[0]!.left[0]!.height).toEqual([
+      { sOffset: 0, inner: 0.02, outer: 0.12 },
+      { sOffset: 2, inner: 0.02, outer: 0.12 },
+    ]);
+    expect(road.surface).toEqual([
+      { kind: 'CRG', attributes: { file: 'road.crg', sStart: '0', sEnd: '100' } },
+    ]);
+    expect(road.signalReferences).toEqual([{ id: 'sig1', s: 20, t: 2, orientation: '-' }]);
+    expect(road.controllers).toEqual([
+      {
+        id: 'rc1',
+        name: 'road-controller',
+        type: '0',
+        controls: [{ signalId: 'sig1', type: '0' }],
+      },
+    ]);
+    expect(doc.controllers).toEqual([
+      { id: 'c1', name: 'ctrl', type: '0', controls: [{ signalId: 'sig1', type: '0' }] },
+    ]);
+    expect(doc.junctions[0]!.controllers).toEqual([{ id: 'c1', type: '0', controls: [] }]);
+  });
+
+  it('selects an existing non-permanent lane layer when it is the only layer', () => {
+    const xml = `<OpenDRIVE>
+  <road id="1" length="10">
+    <planView><geometry s="0" x="0" y="0" hdg="0" length="10"><line/></geometry></planView>
+    <lanes layer="temporary">
+      <laneSection s="0">
+        <center><lane id="0" type="none"/></center>
+        <right><lane id="-1" type="driving"><width sOffset="0" a="3" b="0" c="0" d="0"/></lane></right>
+      </laneSection>
+    </lanes>
+  </road>
+</OpenDRIVE>`;
+    const road = parseOpenDrive(xml).roads[0]!;
+    expect(road.laneLayer).toBe('temporary');
+    expect(road.droppedLaneLayers).toBeUndefined();
+    expect(road.laneSections).toHaveLength(1);
+  });
+
   it('tolerates minimal and missing optional sections', () => {
     const empty = parseOpenDrive('<OpenDRIVE/>');
     expect(empty.roads).toEqual([]);

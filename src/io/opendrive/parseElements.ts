@@ -3,12 +3,15 @@ import type {
   JunctionConnection,
   JunctionLaneLink,
   LaneBorderRecord,
+  LaneHeightRecord,
   LaneLink,
   LaneOffsetRecord,
   LaneRoadMark,
   LaneSection,
   LaneSpeedRecord,
   LaneWidthRecord,
+  OpenDriveControl,
+  OpenDriveController,
   OpenDriveLane,
   RoadLink,
   RoadLinkEnd,
@@ -17,6 +20,7 @@ import type {
   RoadObjectOutline,
   RoadObjectRepeat,
   RoadSignal,
+  RoadSignalReference,
   RoadTypeRecord,
   RoadTypeSpeed,
   SignalValidity,
@@ -71,6 +75,16 @@ function parseLaneLink(raw: unknown): LaneLink | undefined {
   return result;
 }
 
+function parseLaneHeights(raw: unknown): LaneHeightRecord[] {
+  return toRecordArray(raw)
+    .map((node) => ({
+      sOffset: attrNumber(node, 'sOffset'),
+      inner: attrNumber(node, 'inner'),
+      outer: attrNumber(node, 'outer'),
+    }))
+    .sort((a, b) => a.sOffset - b.sOffset);
+}
+
 function parseLaneSpeed(raw: unknown): LaneSpeedRecord[] {
   return toRecordArray(raw)
     .map((node) => {
@@ -122,6 +136,8 @@ export function parseLane(raw: unknown, sectionS: number): OpenDriveLane {
   if (link) lane.link = link;
   const roadMarks = parseRoadMarks(node.roadMark);
   if (roadMarks.length > 0) lane.roadMarks = roadMarks;
+  const heights = parseLaneHeights(node.height);
+  if (heights.length > 0) lane.height = heights;
   return lane;
 }
 
@@ -357,6 +373,35 @@ const SIGNAL_STRING_KEYS = [
   'unit',
 ] as const satisfies readonly (keyof RoadSignal)[];
 
+const SIGNAL_REFERENCE_NUMBER_KEYS = [
+  'z',
+  'zOffset',
+  'hdg',
+  'hOffset',
+  'width',
+  'height',
+  'pitch',
+  'roll',
+  'validLength',
+] as const satisfies readonly (keyof RoadSignalReference)[];
+
+export function parseSignalReferences(raw: unknown): RoadSignalReference[] {
+  return toRecordArray(raw).map((node) => {
+    const reference: RoadSignalReference = {
+      id: attrString(node, 'id'),
+      s: attrNumber(node, 's'),
+      t: attrNumber(node, 't'),
+    };
+    for (const key of SIGNAL_REFERENCE_NUMBER_KEYS) {
+      const value = attrOptionalNumber(node, key);
+      if (value !== undefined) reference[key] = value;
+    }
+    const orientation = attrOptionalString(node, 'orientation');
+    if (orientation !== undefined) reference.orientation = orientation;
+    return reference;
+  });
+}
+
 export function parseSignals(raw: unknown): RoadSignal[] {
   return toRecordArray(raw).map((node) => {
     const signal: RoadSignal = {
@@ -378,6 +423,31 @@ export function parseSignals(raw: unknown): RoadSignal[] {
     if (validity.length > 0) signal.validity = validity;
     return signal;
   });
+}
+
+function parseControl(raw: unknown): OpenDriveControl | null {
+  const node = asRecord(raw);
+  const signalId = attrOptionalString(node, 'signalId');
+  if (signalId === undefined) return null;
+  const control: OpenDriveControl = { signalId };
+  const type = attrOptionalString(node, 'type');
+  if (type !== undefined) control.type = type;
+  return control;
+}
+
+export function parseController(raw: unknown): OpenDriveController {
+  const node = asRecord(raw);
+  const controller: OpenDriveController = {
+    id: attrString(node, 'id'),
+    controls: toRecordArray(node.control)
+      .map(parseControl)
+      .filter((control): control is OpenDriveControl => control !== null),
+  };
+  const name = attrOptionalString(node, 'name');
+  const type = attrOptionalString(node, 'type');
+  if (name !== undefined) controller.name = name;
+  if (type !== undefined) controller.type = type;
+  return controller;
 }
 
 function parseJunctionConnection(raw: unknown): JunctionConnection {
@@ -407,5 +477,7 @@ export function parseJunction(raw: unknown): Junction {
   const type = attrOptionalString(node, 'type');
   if (name !== undefined) junction.name = name;
   if (type !== undefined) junction.type = type;
+  const controllers = toRecordArray(node.controller).map(parseController);
+  if (controllers.length > 0) junction.controllers = controllers;
   return junction;
 }

@@ -1,6 +1,7 @@
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import type {
   OpenDriveDocument,
+  OpenDriveExtraElement,
   OpenDriveHeader,
   OpenDriveRoad,
   PlanViewGeometry,
@@ -13,17 +14,20 @@ import {
   attrOptionalNumber,
   attrOptionalString,
   attrString,
+  attributesOf,
   isRecord,
   textOf,
   toRecordArray,
 } from './parseHelpers';
 import {
+  parseController,
   parseJunction,
   parseLaneOffsets,
   parseLaneSections,
   parseObjects,
   parseRoadLink,
   parseRoadTypes,
+  parseSignalReferences,
   parseSignals,
 } from './parseElements';
 
@@ -37,6 +41,7 @@ const ARRAY_TAGS: Record<string, true> = {
   laneSection: true,
   lane: true,
   width: true,
+  height: true,
   border: true,
   speed: true,
   roadMark: true,
@@ -45,6 +50,11 @@ const ARRAY_TAGS: Record<string, true> = {
   laneLink: true,
   object: true,
   signal: true,
+  signalReference: true,
+  controller: true,
+  control: true,
+  CRG: true,
+  shape: true,
   validity: true,
   outline: true,
   cornerRoad: true,
@@ -173,12 +183,34 @@ function parseSuperelevation(raw: unknown): RoadSuperelevationRecord {
   };
 }
 
+function collectExtraElements(
+  node: unknown,
+  exclude: readonly string[],
+  containerKind: string,
+): OpenDriveExtraElement[] {
+  const record = asRecord(node);
+  const out: OpenDriveExtraElement[] = [];
+  const containerAttributes = attributesOf(record);
+  if (Object.keys(containerAttributes).length > 0) {
+    out.push({ kind: containerKind, attributes: containerAttributes });
+  }
+  for (const [key, value] of Object.entries(record)) {
+    if (key.startsWith('@_') || key === '#text') continue;
+    if (exclude.includes(key)) continue;
+    for (const element of toRecordArray(value)) {
+      out.push({ kind: key, attributes: attributesOf(element) });
+    }
+  }
+  return out;
+}
+
 function parseRoad(raw: unknown): OpenDriveRoad {
   const node = asRecord(raw);
   const planView = toRecordArray(asRecord(node.planView).geometry)
     .map(parseGeometry)
     .sort((a, b) => a.s - b.s);
   const elevationProfile = asRecord(node.elevationProfile);
+  const lateralProfile = asRecord(node.lateralProfile);
   const superelevationProfile = asRecord(node.superelevationProfile);
   const laneLayers = toRecordArray(node.lanes);
   const primaryLayer =
@@ -200,7 +232,10 @@ function parseRoad(raw: unknown): OpenDriveRoad {
     elevation: toRecordArray(elevationProfile.elevation)
       .map(parseElevation)
       .sort((a, b) => a.s - b.s),
-    superelevation: toRecordArray(superelevationProfile.superelevation)
+    superelevation: [
+      ...toRecordArray(lateralProfile.superelevation),
+      ...toRecordArray(superelevationProfile.superelevation),
+    ]
       .map(parseSuperelevation)
       .sort((a, b) => a.s - b.s),
     laneOffsets: parseLaneOffsets(laneOffsetRecords),
@@ -209,11 +244,29 @@ function parseRoad(raw: unknown): OpenDriveRoad {
     signals: parseSignals(collectWrapped(node, 'signals', 'signal')),
   };
 
+  const signalReferences = parseSignalReferences(
+    collectWrapped(node, 'signals', 'signalReference'),
+  );
+  if (signalReferences.length > 0) road.signalReferences = signalReferences;
+
+  const surface = collectExtraElements(node.surface, [], 'surface');
+  if (surface.length > 0) road.surface = surface;
+
+  const lateralProfileExtras = collectExtraElements(
+    node.lateralProfile,
+    ['superelevation'],
+    'lateralProfile',
+  );
+  if (lateralProfileExtras.length > 0) road.lateralProfileExtras = lateralProfileExtras;
+
+  const controllers = toRecordArray(node.controller).map(parseController);
+  if (controllers.length > 0) road.controllers = controllers;
+
   const roadTypes = parseRoadTypes(node.type);
   if (roadTypes.length > 0) road.types = roadTypes;
 
-  if (laneLayers.length > 1) {
-    const primaryName = primaryLayer ? attrOptionalString(primaryLayer, 'layer') : undefined;
+  if (primaryLayer) {
+    const primaryName = attrOptionalString(primaryLayer, 'layer');
     const dropped = laneLayers
       .filter((layer) => layer !== primaryLayer)
       .map((layer, index) => attrOptionalString(layer, 'layer') ?? `layer-${index + 1}`);
@@ -249,9 +302,12 @@ export function parseOpenDrive(xml: string): OpenDriveDocument {
     throw new Error('[opendrive] missing <OpenDRIVE> root element');
   }
   const root = asRecord(parsed.OpenDRIVE);
-  return {
+  const document: OpenDriveDocument = {
     header: parseHeader(root.header),
     roads: toRecordArray(root.road).map(parseRoad),
     junctions: toRecordArray(root.junction).map(parseJunction),
   };
+  const controllers = toRecordArray(root.controller).map(parseController);
+  if (controllers.length > 0) document.controllers = controllers;
+  return document;
 }

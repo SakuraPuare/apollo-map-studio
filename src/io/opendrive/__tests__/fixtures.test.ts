@@ -108,7 +108,11 @@ describe('OpenDRIVE real-world fixtures', () => {
       'CITY_DRIVING',
       'SHOULDER',
     ]);
-    expect(countCode(result, 'unsupported-object')).toBe(2);
+    expect(countCode(result, 'unsupported-object')).toBe(0);
+    const guidePosts = ofType(result.entities, 'area');
+    // Two guide-post objects, each repeated every 50 m over ~757 m → 16 instances each.
+    expect(guidePosts).toHaveLength(32);
+    expect(guidePosts.every((area) => area.type === 'UnDriveable')).toBe(true);
   });
 
   it('parses signals and objects wrappers, road-type speed limits and duplicate signal ids', () => {
@@ -133,7 +137,8 @@ describe('OpenDRIVE real-world fixtures', () => {
     expect(signals).toHaveLength(19);
     expect(signals.some((signal) => signal.id.endsWith('#2'))).toBe(true);
     expect(countCode(result, 'duplicate-signal-id')).toBe(2);
-    expect(countCode(result, 'unsupported-object')).toBe(12);
+    expect(countCode(result, 'unsupported-object')).toBe(0);
+    expect(ofType(result.entities, 'area')).toHaveLength(15);
     for (const signal of signals) {
       expect(signal.subsignals).toHaveLength(1);
       expect(signal.stopLines).toHaveLength(1);
@@ -204,7 +209,11 @@ describe('OpenDRIVE real-world fixtures', () => {
     const pncJunctions = ofType(result.entities, 'pncJunction');
     expect(pncJunctions).toHaveLength(1);
     expect(pncJunctions[0]!.passageGroups.length).toBeGreaterThan(0);
-    expect(countCode(result, 'unsupported-object')).toBe(2);
+    expect(countCode(result, 'unsupported-object')).toBe(0);
+    const trees = ofType(result.entities, 'area');
+    // Two tree objects repeated every 40 m over 200 m → 6 instances each.
+    expect(trees).toHaveLength(12);
+    expect(trees.every((area) => area.type === 'UnDriveable')).toBe(true);
   });
 
   it('selects the permanent lane layer in roadworks_layers and diagnoses dropped layers and obstacles', () => {
@@ -222,7 +231,9 @@ describe('OpenDRIVE real-world fixtures', () => {
     expect(types.has('SHOULDER')).toBe(true);
     expect(diagnosticCodes(result)).toContain('lane-layers-dropped');
     expect(diagnosticCodes(result)).not.toContain('unsupported-lane-type');
-    expect(countCode(result, 'unsupported-object')).toBe(10);
+    expect(countCode(result, 'unsupported-object')).toBe(0);
+    // 8 single obstacles plus two 280 m / 10 m repeats (29 each).
+    expect(ofType(result.entities, 'area')).toHaveLength(66);
   });
 
   it('resolves soderleden direct-junction linkedRoad connections and laneOffset s coordinates', () => {

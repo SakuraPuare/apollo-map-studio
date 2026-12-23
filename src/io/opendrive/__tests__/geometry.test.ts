@@ -6,8 +6,10 @@ import {
   laneBoundsAt,
   laneCenterOffset,
   laneCenterPose,
+  laneHeightRangeAt,
   laneWidthAt,
   roadPointToWorld,
+  superelevationAt,
   worldToRoad,
 } from '../geometry';
 import type { LaneSection, OpenDriveLane, OpenDriveRoad, PlanViewGeometry } from '../types';
@@ -117,14 +119,44 @@ describe('planView geometry evaluation', () => {
     expect(end.h).toBeCloseTo(0.5, 9);
   });
 
-  it('evaluates poly3 geometry', () => {
+  it('evaluates poly3 geometry using arc-length s → u reparameterization', () => {
     const road = makeRoad([
       geom({ s: 0, length: 10, kind: 'poly3', x: 10, y: 20, hdg: Math.PI / 2, a: 1, b: 0.5 }),
     ]);
+    // v(u) = 1 + 0.5u, so arc length = u * √1.25; at s = 4, u = 4 / √1.25.
+    const u = 4 / Math.sqrt(1.25);
+    const v = 1 + 0.5 * u;
     const pose = evaluateRoadPose(road, 4);
-    expect(pose.x).toBeCloseTo(7, 9);
-    expect(pose.y).toBeCloseTo(24, 9);
+    expect(pose.x).toBeCloseTo(10 - v, 9);
+    expect(pose.y).toBeCloseTo(20 + u, 9);
     expect(pose.h).toBeCloseTo(Math.PI / 2 + Math.atan(0.5), 9);
+
+    const curved = makeRoad([
+      geom({
+        s: 0,
+        length: 12,
+        kind: 'poly3',
+        a: 0.2,
+        b: 0.5,
+        c: 0.25,
+        d: -0.01,
+      }),
+    ]);
+    const poseCurved = evaluateRoadPose(curved, 6);
+    const uCurved = poseCurved.x;
+    const vCurved = poseCurved.y;
+    expect(vCurved).toBeCloseTo(0.2 + 0.5 * uCurved + 0.25 * uCurved ** 2 - 0.01 * uCurved ** 3, 8);
+    // Verify the sampled point lies at arc length 6 via high-resolution Simpson integration.
+    const steps = 4000;
+    const h = uCurved / steps;
+    let integral = 0;
+    for (let i = 0; i <= steps; i += 1) {
+      const t = i * h;
+      const grad = 0.5 + 0.5 * t - 0.03 * t * t;
+      const weight = i === 0 || i === steps ? 1 : i % 2 === 1 ? 4 : 2;
+      integral += weight * Math.hypot(1, grad);
+    }
+    expect((integral * h) / 3).toBeCloseTo(6, 5);
   });
 
   it('evaluates paramPoly3 in normalized and arcLength parameterization', () => {
@@ -158,6 +190,47 @@ describe('planView geometry evaluation', () => {
     expect(elevationAt(road, 10)).toBeCloseTo(3, 9);
     expect(evaluateRoadPose(road, 10).z).toBeCloseTo(3, 9);
     expect(roadPointToWorld(road, 10, 2).z).toBeCloseTo(3, 9);
+  });
+
+  it('applies superelevation roll to lateral world position and z', () => {
+    const road = makeRoad([geom({ s: 0, length: 20 })], {
+      elevation: [{ s: 0, a: 2, b: 0, c: 0, d: 0 }],
+      superelevation: [{ s: 0, a: Math.PI / 6, b: 0, c: 0, d: 0 }],
+    });
+    expect(superelevationAt(road, 5)).toBeCloseTo(Math.PI / 6, 9);
+    const pose = roadPointToWorld(road, 5, 2);
+    expect(pose.x).toBeCloseTo(5, 9);
+    expect(pose.y).toBeCloseTo(2 * Math.cos(Math.PI / 6), 9);
+    expect(pose.z).toBeCloseTo(2 + 2 * Math.sin(Math.PI / 6), 9);
+  });
+
+  it('interpolates lane height offsets between records', () => {
+    const road = makeRoad([geom({ s: 0, length: 30 })], {
+      laneSections: [
+        laneSection(
+          0,
+          [
+            lane(1, 3, 0, {
+              height: [
+                { sOffset: 0, inner: 0.02, outer: 0.12 },
+                { sOffset: 10, inner: 0.02, outer: 0.12 },
+                { sOffset: 20, inner: 0.12, outer: 0.12 },
+              ],
+            }),
+          ],
+          [],
+        ),
+      ],
+    });
+    const lane1 = road.laneSections[0]!.left[0]!;
+    expect(laneHeightRangeAt(lane1, 0)).toEqual({ inner: 0.02, outer: 0.12 });
+    const mid = laneHeightRangeAt(lane1, 15)!;
+    expect(mid.inner).toBeCloseTo(0.07, 9);
+    expect(mid.outer).toBeCloseTo(0.12, 9);
+    const end = laneHeightRangeAt(lane1, 25)!;
+    expect(end.inner).toBeCloseTo(0.12, 9);
+    expect(end.outer).toBeCloseTo(0.12, 9);
+    expect(laneHeightRangeAt(lane(2, 3), 5)).toBeUndefined();
   });
 });
 

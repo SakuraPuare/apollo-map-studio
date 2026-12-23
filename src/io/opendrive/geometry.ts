@@ -1,4 +1,5 @@
 import type {
+  LaneHeightRecord,
   LaneSection,
   OpenDriveLane,
   OpenDriveRoad,
@@ -8,6 +9,27 @@ import type {
 } from './types';
 
 const EPSILON = 1e-9;
+
+// 8-point Gauss-Legendre quadrature nodes/weights on [-1, 1].
+const GAUSS_NODES = [
+  -0.9602898564975363, -0.7966664774136267, -0.525532409916329, -0.1834346424956498,
+  0.1834346424956498, 0.525532409916329, 0.7966664774136267, 0.9602898564975363,
+] as const;
+const GAUSS_WEIGHTS = [
+  0.1012285362903763, 0.2223810344533745, 0.3137066458778873, 0.362683783378362, 0.362683783378362,
+  0.3137066458778873, 0.2223810344533745, 0.1012285362903763,
+] as const;
+
+function integrateGauss(f: (t: number) => number, a: number, b: number): number {
+  const half = (b - a) / 2;
+  if (Math.abs(half) <= EPSILON) return 0;
+  const mid = (a + b) / 2;
+  let sum = 0;
+  for (let i = 0; i < GAUSS_NODES.length; i += 1) {
+    sum += GAUSS_WEIGHTS[i]! * f(mid + half * GAUSS_NODES[i]!);
+  }
+  return half * sum;
+}
 
 export function normalizeAngle(angle: number): number {
   if (!Number.isFinite(angle)) return 0;
@@ -56,17 +78,47 @@ function arcLocal(ds: number, curvature: number): LocalPoint {
 function spiralLocal(ds: number, length: number, curvStart: number, curvEnd: number): LocalPoint {
   if (length <= EPSILON) return arcLocal(ds, curvStart);
   const theta = (t: number) => curvStart * t + ((curvEnd - curvStart) * t * t) / (2 * length);
-  const steps = 64;
-  const h = ds / steps;
+  if (ds <= EPSILON) return { u: 0, v: 0, dh: 0 };
+  // Subdivide so each quadrature panel spans at most π/4 of curvature angle,
+  // keeping the 8-point Gauss rule accurate for long or high-curvature spirals.
+  const maxCurvature = Math.max(Math.abs(curvStart), Math.abs(curvEnd));
+  const panels = Math.min(4096, Math.max(1, Math.ceil((maxCurvature * ds) / (Math.PI / 4))));
   let u = 0;
   let v = 0;
-  for (let i = 0; i <= steps; i += 1) {
-    const angle = theta(i * h);
-    const weight = i === 0 || i === steps ? 1 : i % 2 === 1 ? 4 : 2;
-    u += weight * Math.cos(angle);
-    v += weight * Math.sin(angle);
+  for (let i = 0; i < panels; i += 1) {
+    const a = (ds * i) / panels;
+    const b = (ds * (i + 1)) / panels;
+    u += integrateGauss((t) => Math.cos(theta(t)), a, b);
+    v += integrateGauss((t) => Math.sin(theta(t)), a, b);
   }
-  return { u: (u * h) / 3, v: (v * h) / 3, dh: theta(ds) };
+  return { u, v, dh: theta(ds) };
+}
+
+function poly3Gradient(b: number, c: number, d: number, u: number): number {
+  return b + 2 * c * u + 3 * d * u * u;
+}
+
+function poly3ArcLength(b: number, c: number, d: number, u: number): number {
+  if (u <= 0) return 0;
+  return integrateGauss((t) => Math.hypot(1, poly3Gradient(b, c, d, t)), 0, u);
+}
+
+/**
+ * OpenDRIVE poly3 `u` is not arc length. Solve ∫₀ᵘ √(1 + (dv/du)²) du = s
+ * by bisection; because the integrand is ≥ 1 the root always lies in [0, s].
+ */
+function solvePoly3ArcLength(b: number, c: number, d: number, ds: number): number {
+  if (ds <= EPSILON) return 0;
+  let lo = 0;
+  let hi = ds;
+  for (let i = 0; i < 48; i += 1) {
+    const mid = (lo + hi) / 2;
+    const value = poly3ArcLength(b, c, d, mid);
+    if (Math.abs(value - ds) <= 1e-11) return mid;
+    if (value < ds) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
 }
 
 function poly3Local(ds: number, geom: PlanViewGeometry): LocalPoint {
@@ -74,9 +126,9 @@ function poly3Local(ds: number, geom: PlanViewGeometry): LocalPoint {
   const b = geom.b ?? 0;
   const c = geom.c ?? 0;
   const d = geom.d ?? 0;
-  const u = ds;
+  const u = solvePoly3ArcLength(b, c, d, ds);
   const v = a + b * u + c * u * u + d * u * u * u;
-  return { u, v, dh: Math.atan(b + 2 * c * u + 3 * d * u * u) };
+  return { u, v, dh: Math.atan(poly3Gradient(b, c, d, u)) };
 }
 
 function paramPoly3Local(ds: number, geom: PlanViewGeometry): LocalPoint {
@@ -111,6 +163,42 @@ export function elevationAt(road: OpenDriveRoad, s: number): number | undefined 
   const rec = pickAtOrBefore(road.elevation, s, (r) => r.s);
   if (!rec) return undefined;
   return evalCubic(rec, Math.max(s - rec.s, 0));
+}
+
+/** Superelevation (roll angle in radians) at road coordinate s; undefined when no profile exists. */
+export function superelevationAt(road: OpenDriveRoad, s: number): number | undefined {
+  const rec = pickAtOrBefore(road.superelevation, s, (r) => r.s);
+  if (!rec) return undefined;
+  return evalCubic(rec, Math.max(s - rec.s, 0));
+}
+
+export interface LaneHeightBounds {
+  inner: number;
+  outer: number;
+}
+
+/** Linearly interpolated lane `<height>` offset (inner/outer edge) at road coordinate s. */
+export function laneHeightRangeAt(lane: OpenDriveLane, s: number): LaneHeightBounds | undefined {
+  const heights: LaneHeightRecord[] | undefined = lane.height;
+  if (!heights || heights.length === 0) return undefined;
+  const localS = s - (lane.sectionS ?? 0);
+  const first = heights[0]!;
+  if (localS <= first.sOffset) return { inner: first.inner, outer: first.outer };
+  for (let i = 1; i < heights.length; i += 1) {
+    const prev = heights[i - 1]!;
+    const next = heights[i]!;
+    if (localS <= next.sOffset) {
+      const span = next.sOffset - prev.sOffset;
+      if (span <= EPSILON) return { inner: next.inner, outer: next.outer };
+      const t = (localS - prev.sOffset) / span;
+      return {
+        inner: prev.inner + (next.inner - prev.inner) * t,
+        outer: prev.outer + (next.outer - prev.outer) * t,
+      };
+    }
+  }
+  const last = heights[heights.length - 1]!;
+  return { inner: last.inner, outer: last.outer };
 }
 
 /** Effective road length (falls back to the planView extent when length is unset). */
@@ -205,12 +293,16 @@ export function roadPointToWorld(road: OpenDriveRoad, s: number, t: number): Roa
   const pose = evaluateRoadPose(road, s);
   const sinH = Math.sin(pose.h);
   const cosH = Math.cos(pose.h);
+  const roll = superelevationAt(road, s);
+  const cosRoll = roll === undefined ? 1 : Math.cos(roll);
+  const lateral = t * cosRoll;
   const result: RoadPose = {
-    x: pose.x - sinH * t,
-    y: pose.y + cosH * t,
+    x: pose.x - sinH * lateral,
+    y: pose.y + cosH * lateral,
     h: pose.h,
   };
-  if (pose.z !== undefined) result.z = pose.z;
+  const z = roll === undefined ? pose.z : (pose.z ?? 0) + t * Math.sin(roll);
+  if (z !== undefined) result.z = z;
   return result;
 }
 

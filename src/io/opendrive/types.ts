@@ -83,6 +83,13 @@ export interface LaneWidthRecord {
   d: number;
 }
 
+/** `<lane><height sOffset inner outer/>` — vertical offset between lane edges and the road surface. */
+export interface LaneHeightRecord {
+  sOffset: number;
+  inner: number;
+  outer: number;
+}
+
 export interface LaneBorderRecord {
   sOffset: number;
   a: number;
@@ -119,6 +126,8 @@ export interface OpenDriveLane {
   sectionS?: number;
   width: LaneWidthRecord[];
   border: LaneBorderRecord[];
+  /** Lane height offsets relative to the road surface (piecewise linear in sOffset). */
+  height?: LaneHeightRecord[];
   link?: LaneLink;
   speed: LaneSpeedRecord[];
   roadMarks?: LaneRoadMark[];
@@ -208,6 +217,22 @@ export interface SignalValidity {
   toLane?: number;
 }
 
+export interface RoadSignalReference {
+  id: string;
+  s: number;
+  t: number;
+  orientation?: string;
+  z?: number;
+  zOffset?: number;
+  hdg?: number;
+  hOffset?: number;
+  width?: number;
+  height?: number;
+  pitch?: number;
+  roll?: number;
+  validLength?: number;
+}
+
 export interface RoadSignal {
   id: string;
   name?: string;
@@ -232,6 +257,24 @@ export interface RoadSignal {
   validity?: SignalValidity[];
 }
 
+/** Unsupported OpenDRIVE container child kept for explicit diagnostics (CRG, shape, ...). */
+export interface OpenDriveExtraElement {
+  kind: string;
+  attributes: Record<string, string>;
+}
+
+export interface OpenDriveControl {
+  signalId: string;
+  type?: string;
+}
+
+export interface OpenDriveController {
+  id: string;
+  name?: string;
+  type?: string;
+  controls: OpenDriveControl[];
+}
+
 export interface OpenDriveRoad {
   id: string;
   name: string;
@@ -252,6 +295,14 @@ export interface OpenDriveRoad {
   laneSections: LaneSection[];
   objects: RoadObject[];
   signals: RoadSignal[];
+  /** `<signals><signalReference>` references to signals defined elsewhere. */
+  signalReferences?: RoadSignalReference[];
+  /** `<road><surface>` children (e.g. CRG); Apollo has no road-surface model. */
+  surface?: OpenDriveExtraElement[];
+  /** `<lateralProfile>` children other than `<superelevation>` (e.g. `<shape>`). */
+  lateralProfileExtras?: OpenDriveExtraElement[];
+  /** `<road><controller>` definitions when present. */
+  controllers?: OpenDriveController[];
 }
 
 export interface JunctionLaneLink {
@@ -272,12 +323,16 @@ export interface Junction {
   name?: string;
   type?: string;
   connections: JunctionConnection[];
+  /** `<junction><controller>` references (id/type) or inline controllers. */
+  controllers?: OpenDriveController[];
 }
 
 export interface OpenDriveDocument {
   header: OpenDriveHeader;
   roads: OpenDriveRoad[];
   junctions: Junction[];
+  /** Top-level `<controller>` definitions. */
+  controllers?: OpenDriveController[];
 }
 
 // ─── Shared location contract (re-exported by resolver.ts) ──────────────

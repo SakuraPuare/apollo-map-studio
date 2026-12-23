@@ -16,8 +16,10 @@ import type {
   LaneBoundary,
   LaneBoundaryTypeEntry,
   LaneDirection,
+  LaneEntity,
   LaneSampleAssociation,
   LaneType,
+  RoadBoundary,
   SignalEntity,
   SubsignalType,
 } from '@/types/apollo';
@@ -37,9 +39,11 @@ import type {
 } from '@/io/opendrive/types';
 import {
   evaluateRoadPose,
+  laneHeightRangeAt,
   laneOffsetAt,
   normalizeAngle,
   roadPointToWorld,
+  type LaneHeightBounds,
 } from '@/io/opendrive/geometry';
 
 export const WGS84_IDENTITY_PROJ = '+proj=longlat +datum=WGS84 +no_defs';
@@ -287,7 +291,36 @@ interface CurveSample {
   left: EnuPoint;
   right: EnuPoint;
   halfWidth: number;
+  leftRoadWidth: number;
+  rightRoadWidth: number;
   centerCum: number;
+}
+
+function sectionOuterBounds(
+  road: OpenDriveRoad,
+  section: LaneSection,
+  s: number,
+): { minT: number; maxT: number } | null {
+  let minT = Infinity;
+  let maxT = -Infinity;
+  for (const candidate of sectionLanes(section)) {
+    const bounds = laneBoundsInSection(road, section, candidate.id, s);
+    if (!bounds) continue;
+    minT = Math.min(minT, bounds.innerT, bounds.outerT);
+    maxT = Math.max(maxT, bounds.innerT, bounds.outerT);
+  }
+  if (!Number.isFinite(minT) || !Number.isFinite(maxT)) return null;
+  return { minT, maxT };
+}
+
+function withLaneHeight(
+  point: EnuPoint,
+  height: LaneHeightBounds | undefined,
+  fraction: number,
+): EnuPoint {
+  if (!height) return point;
+  const offset = height.inner + (height.outer - height.inner) * fraction;
+  return point.z === undefined ? { ...point, z: offset } : { ...point, z: point.z + offset };
 }
 
 function sampleLaneSection(
@@ -305,17 +338,44 @@ function sampleLaneSection(
     const centerT = (bounds.innerT + bounds.outerT) / 2;
     const leftT = Math.max(bounds.innerT, bounds.outerT);
     const rightT = Math.min(bounds.innerT, bounds.outerT);
+    const span = bounds.outerT - bounds.innerT;
+    const fractionAt = (t: number) =>
+      Math.abs(span) <= EPSILON ? 0.5 : Math.min(1, Math.max(0, (t - bounds.innerT) / span));
+    const height = laneHeightRangeAt(lane, s);
     const centerPose = roadPointToWorld(road, s, centerT);
-    const center = poseToEnu(centerPose);
+    const center = withLaneHeight(poseToEnu(centerPose), height, 0.5);
     if (previous) cumulative += Math.hypot(center.x - previous.x, center.y - previous.y);
     previous = center;
+    const outer = sectionOuterBounds(road, section, s);
+    const left = withLaneHeight(
+      poseToEnu(roadPointToWorld(road, s, leftT)),
+      height,
+      fractionAt(leftT),
+    );
+    const right = withLaneHeight(
+      poseToEnu(roadPointToWorld(road, s, rightT)),
+      height,
+      fractionAt(rightT),
+    );
+    // Sample widths are measured in the horizontal plane (superelevation shrinks
+    // the projected lane width by cos(roll)).
+    const halfWidth = Math.hypot(left.x - center.x, left.y - center.y);
+    const outerLeft = outer ? poseToEnu(roadPointToWorld(road, s, outer.maxT)) : null;
+    const outerRight = outer ? poseToEnu(roadPointToWorld(road, s, outer.minT)) : null;
+    const fallbackWidth = Math.abs(bounds.outerT - bounds.innerT) / 2;
     samples.push({
       s,
       heading: normalizeAngle(centerPose.h),
       center,
-      left: poseToEnu(roadPointToWorld(road, s, leftT)),
-      right: poseToEnu(roadPointToWorld(road, s, rightT)),
-      halfWidth: Math.abs(bounds.outerT - bounds.innerT) / 2,
+      left,
+      right,
+      halfWidth,
+      leftRoadWidth: outerLeft
+        ? Math.hypot(outerLeft.x - center.x, outerLeft.y - center.y)
+        : fallbackWidth,
+      rightRoadWidth: outerRight
+        ? Math.hypot(outerRight.x - center.x, outerRight.y - center.y)
+        : fallbackWidth,
       centerCum: cumulative,
     });
   }
@@ -370,6 +430,8 @@ export interface BuiltLaneGeometry {
   length: number;
   leftSamples: LaneSampleAssociation[];
   rightSamples: LaneSampleAssociation[];
+  leftRoadSamples: LaneSampleAssociation[];
+  rightRoadSamples: LaneSampleAssociation[];
 }
 
 export function buildLaneGeometry(
@@ -389,6 +451,14 @@ export function buildLaneGeometry(
   const boundaryTypes = boundaryTypesForLane(lane);
   const leftSamples = samples.map((sample) => ({ s: sample.centerCum, width: sample.halfWidth }));
   const rightSamples = samples.map((sample) => ({ s: sample.centerCum, width: sample.halfWidth }));
+  const leftRoadSamples = samples.map((sample) => ({
+    s: sample.centerCum,
+    width: sample.leftRoadWidth,
+  }));
+  const rightRoadSamples = samples.map((sample) => ({
+    s: sample.centerCum,
+    width: sample.rightRoadWidth,
+  }));
   return {
     centralCurve: center.curve,
     leftBoundary: {
@@ -406,6 +476,64 @@ export function buildLaneGeometry(
     length: center.length,
     leftSamples,
     rightSamples,
+    leftRoadSamples,
+    rightRoadSamples,
+  };
+}
+
+function cloneCurve(curve: Curve): Curve {
+  return {
+    segments: curve.segments.map((segment) => {
+      const copy: CurveSegment = {
+        lineSegment: {
+          points: segment.lineSegment.points.map((point) =>
+            point.z === undefined
+              ? { x: point.x, y: point.y }
+              : { x: point.x, y: point.y, z: point.z },
+          ),
+        },
+      };
+      if (segment.s !== undefined) copy.s = segment.s;
+      if (segment.startPosition !== undefined) {
+        copy.startPosition =
+          segment.startPosition.z === undefined
+            ? { x: segment.startPosition.x, y: segment.startPosition.y }
+            : {
+                x: segment.startPosition.x,
+                y: segment.startPosition.y,
+                z: segment.startPosition.z,
+              };
+      }
+      if (segment.heading !== undefined) copy.heading = segment.heading;
+      if (segment.length !== undefined) copy.length = segment.length;
+      return copy;
+    }),
+  };
+}
+
+/** Apollo-style road section boundary: outer left/right lane edges as separate boundary edges. */
+export function buildRoadSectionBoundary(
+  lanes: readonly { laneId: number; entity: LaneEntity }[],
+): RoadBoundary | undefined {
+  if (lanes.length === 0) return undefined;
+  const leftLanes = lanes.filter((entry) => entry.laneId > 0).sort((a, b) => b.laneId - a.laneId);
+  const rightLanes = lanes.filter((entry) => entry.laneId < 0).sort((a, b) => a.laneId - b.laneId);
+  if (leftLanes.length === 0 && rightLanes.length === 0) return undefined;
+  const leftmost =
+    leftLanes[0] ??
+    lanes.filter((entry) => entry.laneId < 0).sort((a, b) => b.laneId - a.laneId)[0];
+  const rightmost =
+    rightLanes[0] ??
+    lanes.filter((entry) => entry.laneId > 0).sort((a, b) => a.laneId - b.laneId)[0];
+  if (!leftmost || !rightmost) return undefined;
+  return {
+    outerPolygon: {
+      edges: [
+        { curve: cloneCurve(leftmost.entity.leftBoundary.curve), type: 'LEFT_BOUNDARY' },
+        { curve: cloneCurve(rightmost.entity.rightBoundary.curve), type: 'RIGHT_BOUNDARY' },
+      ],
+    },
+    holes: [],
   };
 }
 
@@ -464,7 +592,12 @@ export function mapLaneType(rawType: string, ctx: ConversionContext): LaneType {
   return 'NONE';
 }
 
-export function laneDirectionFor(rule: string, laneId: number): LaneDirection {
+export function laneDirectionFor(rule: string, laneId: number, laneType?: string): LaneDirection {
+  const typeKey = (laneType ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, '');
+  if (typeKey === 'bidirectional' || typeKey === 'both') return 'BIDIRECTION';
   const leftHand = rule.trim().toUpperCase() === 'LHT';
   if (laneId > 0) return leftHand ? 'FORWARD' : 'BACKWARD';
   return leftHand ? 'BACKWARD' : 'FORWARD';
@@ -969,7 +1102,19 @@ const DROPPED_SIGNAL_FIELDS: (keyof RoadSignal)[] = [
 ];
 
 function droppedSignalAttributes(signal: RoadSignal): string[] {
-  return DROPPED_SIGNAL_FIELDS.filter((field) => signal[field] !== undefined);
+  const dropped: string[] = [];
+  for (const field of DROPPED_SIGNAL_FIELDS) {
+    const value = signal[field];
+    if (value === undefined) continue;
+    const text =
+      typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+        ? String(value)
+        : Array.isArray(value)
+          ? `${value.length} entries`
+          : '';
+    dropped.push(`${field}=${JSON.stringify(text)}`);
+  }
+  return dropped;
 }
 
 function signalValidityRange(
@@ -989,58 +1134,199 @@ function signalValidityRange(
   return { fromLane: min, toLane: max };
 }
 
+interface SignalEntry {
+  signal: RoadSignal;
+  center: EnuPoint;
+  heading: number;
+  corners: EnuPoint[];
+  subsignalType: SubsignalType;
+  signInfo: SignalEntity['signInfo'];
+}
+
+export interface BuiltSignalEntities {
+  entities: SignalEntity[];
+  /** Apollo signal entity id → source OpenDRIVE signals merged into it. */
+  sources: Map<string, RoadSignal[]>;
+}
+
+function isGroupableSignal(signal: RoadSignal): boolean {
+  if (signal.dynamic === false) return false;
+  if (signal.dynamic === true) return true;
+  // OpenDRIVE traffic-light type codes (1000001/1000002/...) without an
+  // explicit dynamic flag still represent multi-bulb signal heads.
+  return /^10000\d\d$/.test((signal.type ?? '').trim());
+}
+
+function signalBucketKey(signal: RoadSignal): string {
+  const orientation = signal.orientation?.trim() === '-' ? '-' : '+';
+  const heading = signal.hOffset ?? signal.hdg ?? 0;
+  return `${signal.s}|${orientation}|${heading}|${signal.country ?? ''}`;
+}
+
+function clusterSignalsByT(entries: readonly SignalEntry[]): SignalEntry[][] {
+  const sorted = entries.slice().sort((a, b) => a.signal.t - b.signal.t);
+  const clusters: SignalEntry[][] = [];
+  for (const entry of sorted) {
+    const last = clusters[clusters.length - 1];
+    const anchor = last?.[0];
+    if (last && anchor && Math.abs(entry.signal.t - anchor.signal.t) <= 0.75) {
+      last.push(entry);
+    } else {
+      clusters.push([entry]);
+    }
+  }
+  return clusters;
+}
+
+function signalSignInfo(signal: RoadSignal): SignalEntity['signInfo'] {
+  const text = `${signal.name ?? ''} ${signal.type ?? ''} ${signal.subtype ?? ''}`.toLowerCase();
+  return /no[_ -]?right[_ -]?turn[_ -]?on[_ -]?red/.test(text)
+    ? [{ type: 'NO_RIGHT_TURN_ON_RED' }]
+    : [];
+}
+
+function buildSignalEntry(
+  ctx: ConversionContext,
+  road: OpenDriveRoad,
+  signal: RoadSignal,
+): SignalEntry {
+  const pose = roadPointToWorld(road, signal.s, signal.t);
+  const zOffset = signal.zOffset ?? signal.z;
+  const center: EnuPoint =
+    pose.z === undefined && zOffset === undefined
+      ? { x: pose.x, y: pose.y }
+      : { x: pose.x, y: pose.y, z: (pose.z ?? 0) + (zOffset ?? 0) };
+  const orientation = signal.orientation?.trim() === '-' ? Math.PI : 0;
+  const heading = normalizeAngle(pose.h + orientation + (signal.hOffset ?? signal.hdg ?? 0));
+  const width = signal.width !== undefined && signal.width > 0 ? signal.width : 0.5;
+  const dropped = droppedSignalAttributes(signal);
+  if (dropped.length > 0) {
+    addDiagnostic(
+      ctx,
+      'info',
+      'signal-attributes-dropped',
+      `Signal ${road.id}/${signal.id} attributes not representable in Apollo SignalEntity: ${dropped.join(', ')}`,
+    );
+  }
+  return {
+    signal,
+    center,
+    heading,
+    corners: rectanglePolygonEnu(center, heading, 0.5, width),
+    subsignalType: subsignalTypeFor(signal),
+    signInfo: signalSignInfo(signal),
+  };
+}
+
+function emitSignalEntity(
+  ctx: ConversionContext,
+  road: OpenDriveRoad,
+  roadEntityId: string,
+  entries: readonly SignalEntry[],
+): { entity: SignalEntity; sources: RoadSignal[] } {
+  const first = entries[0]!;
+  const id = allocateEntityId(
+    ctx,
+    `signal:${roadEntityId}:${first.signal.id}`,
+    'signal',
+    `Signal ${road.id}/${first.signal.id}`,
+  );
+  const boundaryCorners =
+    entries.length === 1 ? first.corners : convexHullEnu(entries.flatMap((entry) => entry.corners));
+  const boundary =
+    boundaryCorners.length >= 3
+      ? projectPolygon(ctx, boundaryCorners)
+      : projectPolygon(ctx, first.corners);
+  const subsignals = entries.map((entry, index) => ({
+    id: `${id}:${index}`,
+    type: entry.subsignalType,
+    location: projectEnuPoint(ctx, entry.center),
+  }));
+  let type: SignalEntity['type'] = 'SINGLE';
+  if (entries.length === 2 || entries.length === 3) {
+    const ts = entries.map((entry) => entry.signal.t);
+    const zs = entries.map((entry) => entry.center.z ?? 0);
+    const tSpread = Math.max(...ts) - Math.min(...ts);
+    const zSpread = Math.max(...zs) - Math.min(...zs);
+    const horizontal = tSpread > 0.25 && tSpread >= zSpread;
+    if (entries.length === 2) type = horizontal ? 'MIX_2_HORIZONTAL' : 'MIX_2_VERTICAL';
+    else type = horizontal ? 'MIX_3_HORIZONTAL' : 'MIX_3_VERTICAL';
+  }
+  const validity = entries.flatMap((entry) => entry.signal.validity ?? []);
+  const stopCurve = buildCrossLaneCurve(ctx, road, first.signal.s, first.signal.t, {
+    laneRange: signalValidityRange(validity),
+  });
+  const signInfo: SignalEntity['signInfo'] = [];
+  for (const entry of entries) {
+    for (const info of entry.signInfo) {
+      if (!signInfo.some((existing) => existing.type === info.type)) signInfo.push({ ...info });
+    }
+  }
+  return {
+    entity: {
+      id,
+      entityType: 'signal',
+      boundary,
+      subsignals,
+      type,
+      overlapIds: [],
+      stopLines: stopCurve ? [stopCurve] : [],
+      signInfo,
+    },
+    sources: entries.map((entry) => entry.signal),
+  };
+}
+
 export function buildSignalEntities(
   ctx: ConversionContext,
   road: OpenDriveRoad,
   roadEntityId: string,
-): SignalEntity[] {
-  const out: SignalEntity[] = [];
-  for (const signal of road.signals) {
-    const pose = roadPointToWorld(road, signal.s, signal.t);
-    const zOffset = signal.zOffset ?? signal.z;
-    const center: EnuPoint =
-      pose.z === undefined && zOffset === undefined
-        ? { x: pose.x, y: pose.y }
-        : { x: pose.x, y: pose.y, z: (pose.z ?? 0) + (zOffset ?? 0) };
-    const orientation = signal.orientation?.trim() === '-' ? Math.PI : 0;
-    const heading = normalizeAngle(pose.h + orientation + (signal.hOffset ?? signal.hdg ?? 0));
-    const id = allocateEntityId(
-      ctx,
-      `signal:${roadEntityId}:${signal.id}`,
-      'signal',
-      `Signal ${road.id}/${signal.id}`,
-    );
-    const width = signal.width !== undefined && signal.width > 0 ? signal.width : 0.5;
-    const boundary = projectPolygon(ctx, rectanglePolygonEnu(center, heading, 0.5, width));
-    const location = projectEnuPoint(ctx, center);
-    const stopCurve = buildCrossLaneCurve(ctx, road, signal.s, signal.t, {
-      laneRange: signalValidityRange(signal.validity),
-    });
-    const dropped = droppedSignalAttributes(signal);
-    if (dropped.length > 0) {
-      addDiagnostic(
-        ctx,
-        'info',
-        'signal-attributes-dropped',
-        `Signal ${road.id}/${signal.id} attributes not representable in Apollo SignalEntity: ${dropped.join(', ')}`,
-      );
-    }
-    const text = `${signal.name ?? ''} ${signal.type ?? ''} ${signal.subtype ?? ''}`.toLowerCase();
-    const signInfo = /no[_ -]?right[_ -]?turn[_ -]?on[_ -]?red/.test(text)
-      ? [{ type: 'NO_RIGHT_TURN_ON_RED' as const }]
-      : [];
-    out.push({
-      id,
-      entityType: 'signal',
-      boundary,
-      subsignals: [{ id: `${id}:0`, type: subsignalTypeFor(signal), location }],
-      type: 'SINGLE',
-      overlapIds: [],
-      stopLines: stopCurve ? [stopCurve] : [],
-      signInfo,
-    });
+  signals: readonly RoadSignal[] = road.signals,
+): BuiltSignalEntities {
+  const entries = signals.map((signal) => buildSignalEntry(ctx, road, signal));
+  const clusterByEntry = new Map<SignalEntry, SignalEntry[]>();
+  const buckets = new Map<string, SignalEntry[]>();
+  for (const entry of entries) {
+    if (!isGroupableSignal(entry.signal)) continue;
+    const key = signalBucketKey(entry.signal);
+    const bucket = buckets.get(key);
+    if (bucket) bucket.push(entry);
+    else buckets.set(key, [entry]);
   }
-  return out;
+  for (const bucket of buckets.values()) {
+    for (const cluster of clusterSignalsByT(bucket)) {
+      if (cluster.length < 2) continue;
+      if (cluster.length > 3) {
+        addDiagnostic(
+          ctx,
+          'info',
+          'signal-group-unsupported',
+          `Road ${road.id}: ${cluster.length} co-located signals at s=${cluster[0]!.signal.s}; Apollo can only group 2 or 3 bulbs, keeping them as SINGLE entities`,
+        );
+        continue;
+      }
+      for (const entry of cluster) clusterByEntry.set(entry, cluster);
+    }
+  }
+  const entities: SignalEntity[] = [];
+  const sources = new Map<string, RoadSignal[]>();
+  const consumed = new Set<SignalEntry>();
+  for (const entry of entries) {
+    if (consumed.has(entry)) continue;
+    const cluster = clusterByEntry.get(entry);
+    if (cluster && cluster.length >= 2) {
+      for (const member of cluster) consumed.add(member);
+      const built = emitSignalEntity(ctx, road, roadEntityId, cluster);
+      entities.push(built.entity);
+      sources.set(built.entity.id, built.sources);
+    } else {
+      consumed.add(entry);
+      const built = emitSignalEntity(ctx, road, roadEntityId, [entry]);
+      entities.push(built.entity);
+      sources.set(built.entity.id, built.sources);
+    }
+  }
+  return { entities, sources };
 }
 
 // ─── Objects ───────────────────────────────────────────────────────────
@@ -1066,6 +1352,16 @@ const DEFAULT_OBJECT_SIZES: Record<string, ObjectSize> = {
   cleararea: { length: 4, width: 4 },
   stopsign: { length: 0.5, width: 0.5 },
   yieldsign: { length: 0.5, width: 0.5 },
+  pole: { length: 0.2, width: 0.2 },
+  railpole: { length: 0.2, width: 0.2 },
+  delineator: { length: 0.1, width: 0.1 },
+  guidepost: { length: 0.15, width: 0.15 },
+  obstacle: { length: 1, width: 1 },
+  tree: { length: 1, width: 1 },
+  vegetation: { length: 2, width: 2 },
+  railing: { length: 1, width: 0.2 },
+  guardrail: { length: 2, width: 0.3 },
+  fence: { length: 1, width: 0.2 },
 };
 
 function normalizeObjectType(type: string): string {
@@ -1092,7 +1388,14 @@ function areaTypeFor(object: RoadObject): AreaType {
     text.includes('green') ||
     text.includes('building') ||
     text.includes('vegetation') ||
-    text.includes('water')
+    text.includes('water') ||
+    text.includes('tree') ||
+    text.includes('pole') ||
+    text.includes('obstacle') ||
+    text.includes('railing') ||
+    text.includes('guard') ||
+    text.includes('delineator') ||
+    text.includes('guide')
   ) {
     return 'UnDriveable';
   }
@@ -1261,17 +1564,24 @@ function objectPolygon(
   const center = poseToEnu(pose);
   const heading = normalizeAngle(pose.h + instance.headingOffset);
   const fallback = DEFAULT_OBJECT_SIZES[typeKey] ?? { length: 1, width: 1 };
-  const length = instance.length > 0 ? instance.length : fallback.length;
-  const width = instance.width > 0 ? instance.width : fallback.width;
+  const radius = object.radius !== undefined && object.radius > 0 ? object.radius * 2 : undefined;
+  const length = instance.length > 0 ? instance.length : (radius ?? fallback.length);
+  const width = instance.width > 0 ? instance.width : (radius ?? fallback.width);
   return projectPolygon(ctx, rectanglePolygonEnu(center, heading, length, width));
+}
+
+export interface BuiltObjectEntities {
+  entities: MapEntity[];
+  signs: { id: string; kind: 'stopSign' | 'yieldSign' }[];
 }
 
 export function buildObjectEntities(
   ctx: ConversionContext,
   road: OpenDriveRoad,
   roadEntityId: string,
-): MapEntity[] {
+): BuiltObjectEntities {
   const out: MapEntity[] = [];
+  const signs: BuiltObjectEntities['signs'] = [];
   for (const object of road.objects) {
     const typeKey = normalizeObjectType(object.type);
     const instances = objectInstances(object, ctx, road.id);
@@ -1334,6 +1644,7 @@ export function buildObjectEntities(
       case 'barrier':
       case 'barriergate':
       case 'gate':
+      case 'fence':
         instances.forEach((instance, index) => {
           const curve = crossCurve(instance);
           out.push({
@@ -1361,6 +1672,27 @@ export function buildObjectEntities(
           });
         });
         break;
+      case 'tree':
+      case 'vegetation':
+      case 'pole':
+      case 'railpole':
+      case 'delineator':
+      case 'guidepost':
+      case 'obstacle':
+      case 'railing':
+      case 'guardrail': {
+        instances.forEach((instance, index) => {
+          out.push({
+            id: allocateEntityId(ctx, `area:${instanceSuffix(index)}`, 'object', label),
+            entityType: 'area',
+            type: 'UnDriveable',
+            polygon: objectPolygon(ctx, road, object, instance, typeKey),
+            overlapIds: [],
+            ...(object.name !== undefined ? { name: object.name } : {}),
+          });
+        });
+        break;
+      }
       case 'cleararea':
         instances.forEach((instance, index) => {
           out.push({
@@ -1374,8 +1706,10 @@ export function buildObjectEntities(
       case 'stopsign':
         instances.forEach((instance, index) => {
           const curve = crossCurve(instance);
+          const id = allocateEntityId(ctx, `stopSign:${instanceSuffix(index)}`, 'object', label);
+          signs.push({ id, kind: 'stopSign' });
           out.push({
-            id: allocateEntityId(ctx, `stopSign:${instanceSuffix(index)}`, 'object', label),
+            id,
             entityType: 'stopSign',
             stopLines: curve ? [curve] : [],
             overlapIds: [],
@@ -1385,8 +1719,10 @@ export function buildObjectEntities(
       case 'yieldsign':
         instances.forEach((instance, index) => {
           const curve = crossCurve(instance);
+          const id = allocateEntityId(ctx, `yieldSign:${instanceSuffix(index)}`, 'object', label);
+          signs.push({ id, kind: 'yieldSign' });
           out.push({
-            id: allocateEntityId(ctx, `yieldSign:${instanceSuffix(index)}`, 'object', label),
+            id,
             entityType: 'yieldSign',
             stopLines: curve ? [curve] : [],
             overlapIds: [],
@@ -1404,5 +1740,5 @@ export function buildObjectEntities(
       }
     }
   }
-  return out;
+  return { entities: out, signs };
 }

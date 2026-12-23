@@ -22,6 +22,18 @@ function attrValue(node: unknown, key: string): unknown {
   return node[`@_${key}`];
 }
 
+/** All XML attributes on a node (without fast-xml-parser's `@_` prefix), values preserved as strings. */
+export function attributesOf(node: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!isRecord(node)) return out;
+  for (const [key, value] of Object.entries(node)) {
+    if (!key.startsWith('@_')) continue;
+    if (value === undefined || value === null) continue;
+    out[key.slice(2)] = String(value);
+  }
+  return out;
+}
+
 export function attrString(node: unknown, key: string, fallback = ''): string {
   const value = attrValue(node, key);
   if (value === undefined || value === null) return fallback;
