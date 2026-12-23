@@ -1,4 +1,3 @@
-import { nanoid } from 'nanoid';
 import type {
   Dimensions,
   EventRef,
@@ -35,32 +34,63 @@ export function tryParseScenario(input: unknown): ScenarioDoc | null {
   return parseScenarioWithFormat(input, format);
 }
 
-function parseScenarioWithFormat(
-  input: Record<string, unknown>,
+/** 从 raw 派生出的归一化字段（不含 raw 本身）。 */
+export type ScenarioFields = Pick<ScenarioDoc, 'meta' | 'ego' | 'obstacles' | 'trafficLights'>;
+
+/** 不拷贝 raw，直接从给定 raw 派生归一化视图（store 每次 raw/语义编辑后重派生用）。 */
+export function deriveScenarioFields(
+  raw: Record<string, unknown>,
   format: ScenarioFormat,
-): ScenarioDoc {
-  const raw = deepClone(input);
+): ScenarioFields {
   const scenario = isRecord(raw.scenario) ? raw.scenario : {};
   const meta = parseMeta(raw, scenario, format);
 
   if (format === 'openscenario') {
     return {
-      format,
       meta,
       ego: parseEgoOpenScenario(scenario),
       obstacles: parseObstaclesOpenScenario(scenario),
       trafficLights: parseTrafficLightsOpenScenario(scenario),
-      raw,
     };
   }
   return {
-    format,
     meta,
     ego: parseEgoClassic(scenario),
     obstacles: parseObstaclesClassic(scenario),
     trafficLights: parseTrafficLightsClassic(scenario),
-    raw,
   };
+}
+
+function parseScenarioWithFormat(
+  input: Record<string, unknown>,
+  format: ScenarioFormat,
+): ScenarioDoc {
+  const raw = deepClone(input);
+  return { format, ...deriveScenarioFields(raw, format), raw };
+}
+
+/** 确定性 obstacle uid：同一份 raw 每次解析得到同一 uid（store 还会按 ref/identity 重映射）。 */
+function obstacleUid(
+  format: ScenarioFormat,
+  index: number,
+  name: string,
+  apolloId: number,
+): string {
+  return format === 'openscenario' ? `ob:os:${index}:${name}` : `ob:classic:${index}:${apolloId}`;
+}
+
+/** 确定性 event uid：按 story/act/maneuverGroup/maneuver/event 路径定位。 */
+function eventUid(ref: EventRef): string {
+  return `ev:${ref.storyIndex}.${ref.actIndex}.${ref.mgIndex}.${ref.manIndex}.${ref.eventIndex}`;
+}
+
+/** 确定性 traffic light uid。 */
+function trafficLightUid(
+  kind: 'openscenario' | 'classic',
+  tlIndex: number,
+  signalId: string,
+): string {
+  return `tl:${kind}:${tlIndex}:${signalId}`;
 }
 
 // ─── meta ────────────────────────────────────────────────────────────────
@@ -178,7 +208,7 @@ function parseObstaclesOpenScenario(scenario: Record<string, unknown>): Scenario
     const priv = privateIndex !== undefined ? privates[privateIndex] : undefined;
     const motion = parsePrivateMotion(isRecord(priv) ? priv : undefined);
     result.push({
-      uid: nanoid(),
+      uid: obstacleUid('openscenario', objIndex, name, apolloId),
       name,
       apolloId,
       kind,
@@ -334,17 +364,22 @@ function collectActorRefs(actors: unknown): string[] {
 /** 解析单个事件；动作不可识别则返回 null（不建模、保留在 raw）。 */
 function parseEvent(ev: unknown, ref: EventRef): ScenarioEvent | null {
   if (!isRecord(ev)) return null;
-  const actions = Array.isArray(ev.actions) ? ev.actions : [];
-  const first = actions.find(isRecord);
+  const records = (Array.isArray(ev.actions) ? ev.actions : []).filter(isRecord);
+  const first = records[0];
   const action = first ? parseEventAction(first.privateAction) : null;
   if (!action) return null;
-  return {
-    uid: nanoid(),
+  const parsed = records.map((record) => parseEventAction(record.privateAction));
+  const out: ScenarioEvent = {
+    uid: eventUid(ref),
     name: str(ev.name),
     trigger: parseStartTrigger(ev.startTrigger),
     action,
     ref,
   };
+  // 多动作事件（语料里有 2 个 action）：action 保持首个，actions 保留完整序列以便编辑/回写。
+  const actions = parsed.filter((a): a is ScenarioEventAction => a !== null);
+  if (records.length > 1 && actions.length === records.length) out.actions = actions;
+  return out;
 }
 
 /** 一个 raw 事件是否“建模得了”（parse 会收集它）。序列化剪枝用：只删除被建模但已失存活的事件，
@@ -511,7 +546,7 @@ function parseObstaclesClassic(scenario: Record<string, unknown>): ScenarioObsta
     }
     const moving = str(a.motiontype) === 'TRACKED';
     result.push({
-      uid: nanoid(),
+      uid: obstacleUid('classic', agentIndex, String(num(a.id)), num(a.id)),
       name: String(num(a.id)),
       apolloId: num(a.id),
       kind: classicTypeToKind(str(a.type)),
@@ -570,9 +605,10 @@ function parseTrafficLight(
       }
     }
   }
+  const signalId = str(t.id);
   return {
-    uid: nanoid(),
-    signalId: str(t.id),
+    uid: trafficLightUid(ref.kind, ref.tlIndex, signalId),
+    signalId,
     location: loc,
     triggerType: toTriggerType(t.triggerType),
     triggerValue: typeof t.triggerValue === 'number' ? t.triggerValue : undefined,

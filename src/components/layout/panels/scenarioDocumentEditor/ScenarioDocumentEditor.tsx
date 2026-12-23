@@ -1,0 +1,32 @@
+import { useMemo } from 'react';
+import { APOLLO_SCENARIO_FILE_SCHEMA, APOLLO_SCENARIO_REGISTRY } from '@/io/scenario/schema';
+import { ScenarioNodeEditor } from './ScenarioNodeEditor';
+import { ScenarioValidationSection } from './ScenarioValidationSection';
+import type { ScenarioDocumentEditorProps, ScenarioEditorHandlers } from './types';
+
+export function ScenarioDocumentEditor({
+  raw,
+  onSetValue,
+  onDeleteValue,
+}: ScenarioDocumentEditorProps) {
+  const handlers = useMemo<ScenarioEditorHandlers>(
+    () => ({ registry: APOLLO_SCENARIO_REGISTRY, onSetValue, onDeleteValue }),
+    [onSetValue, onDeleteValue],
+  );
+
+  return (
+    <div
+      data-testid="scenario-document-editor"
+      className="flex h-full flex-col gap-2 overflow-auto bg-zinc-950/60 p-2 text-xs text-zinc-300"
+    >
+      <ScenarioNodeEditor
+        node={APOLLO_SCENARIO_FILE_SCHEMA}
+        value={raw}
+        path={[]}
+        depth={0}
+        handlers={handlers}
+      />
+      <ScenarioValidationSection raw={raw} />
+    </div>
+  );
+}

@@ -380,7 +380,7 @@ describe('apollo-io fixture-backed import/export E2E', () => {
       const info = await mapIO.pickAndImportApollo();
 
       expect(fileIOMock.pickFile).toHaveBeenCalledWith(
-        '.bin,.txt,.pb.txt,application/octet-stream,text/plain',
+        '.bin,.txt,.pb.txt,.xodr,application/octet-stream,text/plain,application/xml,text/xml',
       );
       expect(fileIOMock.readFileAsBytes).toHaveBeenCalledWith(file);
       expect(bridge.importBin).toHaveBeenCalledWith('base_map.bin', binBytes, expect.any(Function));
@@ -586,7 +586,7 @@ describe('apollo-io fixture-backed import/export E2E', () => {
       await expect(mapIO.pickAndImportApollo()).resolves.toBeNull();
 
       expect(fileIOMock.pickFile).toHaveBeenCalledWith(
-        '.bin,.txt,.pb.txt,application/octet-stream,text/plain',
+        '.bin,.txt,.pb.txt,.xodr,application/octet-stream,text/plain,application/xml,text/xml',
       );
       expect(fileIOMock.pickFile.mock.calls[0]![0]).not.toContain('.json');
       expect(fileIOMock.readFileAsBytes).toHaveBeenCalledTimes(1);

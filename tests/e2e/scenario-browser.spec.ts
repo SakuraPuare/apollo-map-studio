@@ -313,7 +313,7 @@ test.describe('ScenarioBrowser scene E2E', () => {
     await expect(browser.getByText('已加载 2 个场景，1 个失败')).toBeVisible();
     await expectPickerRequests(ams, [
       {
-        accept: 'application/json,.json',
+        accept: 'application/json,.json,application/xml,.xosc,.xml,text/xml',
         multiple: true,
         names: ['open-fixture.json', 'classic-fixture.json', 'malformed-fixture.json'],
       },
@@ -384,7 +384,11 @@ test.describe('ScenarioBrowser scene E2E', () => {
     await expect(browser.getByRole('button', { name: /^导出$/ })).toBeDisabled();
     await expect(browser.getByRole('button', { name: /json/ })).toHaveCount(0);
     await expectPickerRequests(ams, [
-      { accept: 'application/json,.json', multiple: true, names: [] },
+      {
+        accept: 'application/json,.json,application/xml,.xosc,.xml,text/xml',
+        multiple: true,
+        names: [],
+      },
     ]);
     await expectDownloads(ams, []);
 
@@ -396,9 +400,13 @@ test.describe('ScenarioBrowser scene E2E', () => {
     await ams.setNextPickerFiles([scenarioFile('cancelled-open-fixture.json', OPEN_SCENARIO)]);
     await load.click();
     await expectPickerRequests(ams, [
-      { accept: 'application/json,.json', multiple: true, names: [] },
       {
-        accept: 'application/json,.json',
+        accept: 'application/json,.json,application/xml,.xosc,.xml,text/xml',
+        multiple: true,
+        names: [],
+      },
+      {
+        accept: 'application/json,.json,application/xml,.xosc,.xml,text/xml',
         multiple: true,
         names: ['cancelled-open-fixture.json'],
       },
@@ -425,14 +433,18 @@ test.describe('ScenarioBrowser scene E2E', () => {
     await expect(browser.getByText(/障碍物 \(/)).toHaveCount(0);
     await expect(browser.getByRole('button', { name: /^导出$/ })).toBeDisabled();
     await expectPickerRequests(ams, [
-      { accept: 'application/json,.json', multiple: true, names: [] },
       {
-        accept: 'application/json,.json',
+        accept: 'application/json,.json,application/xml,.xosc,.xml,text/xml',
+        multiple: true,
+        names: [],
+      },
+      {
+        accept: 'application/json,.json,application/xml,.xosc,.xml,text/xml',
         multiple: true,
         names: ['cancelled-open-fixture.json'],
       },
       {
-        accept: 'application/json,.json',
+        accept: 'application/json,.json,application/xml,.xosc,.xml,text/xml',
         multiple: true,
         names: ['unknown-scenario.json', 'bad-json.json'],
       },

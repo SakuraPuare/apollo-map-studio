@@ -1,0 +1,67 @@
+import { FaPlus, FaTrash } from 'react-icons/fa6';
+import type { SchemaArrayNode } from '@/io/scenario/schema';
+import { ScenarioNodeEditor } from './ScenarioNodeEditor';
+import { formatPath, initialValueFor } from './model';
+import { useStableArrayKeys } from './useStableArrayKeys';
+import type { ScenarioContainerNodeProps } from './types';
+
+export function ScenarioArrayEditor({
+  node,
+  value,
+  path,
+  depth,
+  handlers,
+}: ScenarioContainerNodeProps<SchemaArrayNode>) {
+  const items = Array.isArray(value) ? value : [];
+  const pathKey = formatPath(path);
+  const keys = useStableArrayKeys(pathKey, items);
+
+  return (
+    <div data-testid={`scenario-array-${pathKey}`} className="space-y-1">
+      {items.length === 0 && <div className="text-[10px] text-zinc-600">（空数组）</div>}
+      {items.map((item, index) => {
+        const itemPath = [...path, index];
+        const itemKey = keys[index] ?? `${pathKey}-${index}`;
+        return (
+          <div
+            key={itemKey}
+            data-testid={`scenario-array-item-${pathKey}-${index}`}
+            className="rounded border border-white/[0.07] bg-white/[0.02] p-1"
+          >
+            <div className="mb-0.5 flex items-center justify-between">
+              <span className="text-[9px] text-zinc-600">#{index + 1}</span>
+              <button
+                type="button"
+                aria-label={`删除第 ${index + 1} 项`}
+                data-testid={`scenario-array-remove-${pathKey}-${index}`}
+                onClick={() => handlers.onDeleteValue(itemPath)}
+                className="rounded p-0.5 text-zinc-500 hover:bg-red-500/15 hover:text-red-300"
+              >
+                <FaTrash className="size-2.5" />
+              </button>
+            </div>
+            <ScenarioNodeEditor
+              node={node.items}
+              value={item}
+              path={itemPath}
+              depth={depth + 1}
+              handlers={handlers}
+            />
+          </div>
+        );
+      })}
+      <button
+        type="button"
+        data-testid={`scenario-array-add-${pathKey}`}
+        aria-label={`添加 ${pathKey} 项`}
+        onClick={() =>
+          handlers.onSetValue(path, [...items, initialValueFor(node.items, handlers.registry)])
+        }
+        className="flex items-center gap-1 rounded bg-white/5 px-2 py-0.5 text-[10px] text-zinc-300 hover:bg-white/10"
+      >
+        <FaPlus className="size-2.5" />
+        添加
+      </button>
+    </div>
+  );
+}

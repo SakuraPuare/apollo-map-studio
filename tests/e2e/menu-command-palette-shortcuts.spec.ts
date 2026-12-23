@@ -43,7 +43,8 @@ test.describe('menubar, command palette, and shortcuts', () => {
       .poll(async () => (await readMockState(page)).pickerRequests)
       .toEqual([
         {
-          accept: '.bin,.txt,.pb.txt,application/octet-stream,text/plain',
+          accept:
+            '.bin,.txt,.pb.txt,.xodr,application/octet-stream,text/plain,application/xml,text/xml',
           multiple: false,
           names: [],
         },

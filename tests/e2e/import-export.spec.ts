@@ -4,7 +4,8 @@ import { readMockState, setNextPickerFiles, installDefaultE2EInit } from './help
 import { waitForMapLibreCanvas } from './helpers/mapLibre';
 import { selectors } from './helpers/selectors';
 
-const APOLLO_IMPORT_ACCEPT = '.bin,.txt,.pb.txt,application/octet-stream,text/plain';
+const APOLLO_IMPORT_ACCEPT =
+  '.bin,.txt,.pb.txt,.xodr,application/octet-stream,text/plain,application/xml,text/xml';
 const PROJ_BEIJING = '+proj=utm +zone=50 +ellps=WGS84 +datum=WGS84 +units=m +no_defs';
 const MINIMAL_TEXT_MAP = `header {
   projection {

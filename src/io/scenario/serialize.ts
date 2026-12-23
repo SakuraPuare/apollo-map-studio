@@ -3,6 +3,7 @@ import type {
   ScenarioDoc,
   ScenarioEgo,
   ScenarioEvent,
+  ScenarioEventAction,
   ScenarioObstacle,
   ScenarioTrafficLight,
   ScenarioTrigger,
@@ -66,10 +67,24 @@ function asRecord(parent: Record<string, unknown>, key: string): Record<string, 
 // ─── openscenario: ego ──────────────────────────────────────────────────────
 
 function patchEgoOpenScenario(scenario: Record<string, unknown>, ego: ScenarioEgo): void {
-  const aci = asRecord(scenario, 'autoCarInfo');
-  if (!aci) return;
-  patchWorldXY(asRecord(aci, 'start'), ego.start, true);
-  patchWorldXY(asRecord(aci, 'end'), ego.end, false);
+  let aci = asRecord(scenario, 'autoCarInfo');
+  if (!aci) {
+    const hasData =
+      hasPointData(ego.start) ||
+      hasPointData(ego.end) ||
+      ego.waypoints.length > 0 ||
+      ego.startVelocity !== undefined ||
+      ego.startAcceleration !== undefined ||
+      ego.parkingPoint !== undefined;
+    if (!hasData) return;
+    aci = scenario.autoCarInfo = {};
+  }
+  const start = asRecord(aci, 'start');
+  if (start) patchWorldXY(start, ego.start);
+  else if (hasPointData(ego.start)) aci.start = buildPoint(ego.start);
+  const end = asRecord(aci, 'end');
+  if (end) patchWorldXY(end, ego.end);
+  else if (hasPointData(ego.end)) aci.end = buildPoint(ego.end);
   const rr = asRecord(aci, 'routingRequest');
   if (rr) {
     const existing = Array.isArray(rr.waypoint) ? rr.waypoint : null;
@@ -77,27 +92,52 @@ function patchEgoOpenScenario(scenario: Record<string, unknown>, ego: ScenarioEg
       // 顶点数一致逐点就地覆写（无损）。
       existing.forEach((w, i) => {
         const wp = ego.waypoints[i];
-        if (isRecord(w) && wp) patchWorldXY(asRecord(w, 'pose'), wp, false);
+        if (isRecord(w) && wp) patchWorldXY(asRecord(w, 'pose'), wp);
       });
     } else if (existing || ego.waypoints.length > 0) {
       // 数目变化或新增：重建数组（仅当原本有 waypoint 或确有航点要写，避免凭空加键）。
       rr.waypoint = ego.waypoints.map((wp) => ({ pose: { x: wp.x, y: wp.y } }));
     }
+  } else if (ego.waypoints.length > 0) {
+    aci.routingRequest = {
+      waypoint: ego.waypoints.map((wp) => ({ pose: { x: wp.x, y: wp.y } })),
+    };
   }
   setIfPresent(aci, 'startVelocity', ego.startVelocity);
   setIfPresent(aci, 'startAcceleration', ego.startAcceleration);
+  if (ego.parkingPoint) {
+    const pp = asRecord(aci, 'parkingPoint');
+    if (pp) patchWorldXY(pp, ego.parkingPoint);
+    else aci.parkingPoint = buildPoint(ego.parkingPoint);
+  } else if (
+    isRecord(aci.parkingPoint) &&
+    typeof aci.parkingPoint.x === 'number' &&
+    typeof aci.parkingPoint.y === 'number'
+  ) {
+    delete aci.parkingPoint;
+  }
 }
 
-/** 写 {x,y} 与可选 heading（ego start 用 heading 字段）。 */
-function patchWorldXY(
-  target: Record<string, unknown> | null,
-  p: WorldPoint,
-  withHeading: boolean,
-): void {
+/** 点是否有非默认内容（决定 raw 缺 holder 时是否值得补建，避免破坏无键文件的 round-trip）。 */
+function hasPointData(p: WorldPoint): boolean {
+  return p.x !== 0 || p.y !== 0 || typeof p.h === 'number' || typeof p.z === 'number';
+}
+
+function buildPoint(p: WorldPoint): Record<string, unknown> {
+  const out: Record<string, unknown> = { x: p.x, y: p.y };
+  if (typeof p.h === 'number') out.heading = p.h;
+  return out;
+}
+
+/** 写 {x,y} 与可选朝向（h 优先、其次 heading；raw 原本无朝向键时仅在 p.h 有值才新增）。 */
+function patchWorldXY(target: Record<string, unknown> | null, p: WorldPoint): void {
   if (!target) return;
   target.x = p.x;
   target.y = p.y;
-  if (withHeading && 'heading' in target && typeof p.h === 'number') target.heading = p.h;
+  if (typeof p.h !== 'number') return;
+  if (typeof target.h === 'number') target.h = p.h;
+  else if ('heading' in target) target.heading = p.h;
+  else if (!('h' in target)) target.heading = p.h;
 }
 
 // ─── openscenario: obstacles ────────────────────────────────────────────────
@@ -269,7 +309,7 @@ function buildPrivate(ob: ScenarioObstacle): Record<string, unknown> {
       },
     },
   ];
-  if (ob.trajectory.length > 1) {
+  if (ob.trajectory.length > 0) {
     privateActions.push(buildRoutingAction(ob.trajectory));
   }
   return { entityRef: { entityRef: ob.name }, privateActions };
@@ -370,18 +410,9 @@ function writeEventInto(
   ev: ScenarioEvent,
   actorName: string,
 ): void {
-  const actions = Array.isArray(rawEv.actions) ? rawEv.actions : [];
-  let first = actions.find(isRecord);
-  if (!first) {
-    first = { name: cryptoName() };
-    rawEv.actions = [first];
-  }
-  const pa = asRecord(first, 'privateAction');
-  if (pa && eventActionMatches(pa, ev.action.kind)) {
-    patchEventActionInto(pa, ev);
-  } else {
-    first.privateAction = buildEventAction(ev);
-  }
+  if (ev.name) rawEv.name = ev.name;
+  else if (typeof rawEv.name === 'string') rawEv.name = ev.name;
+  writeEventActionsInto(rawEv, ev);
   if (ev.trigger) {
     const trig = asRecord(rawEv, 'startTrigger');
     if (trig) writeTriggerInto(trig, ev, actorName);
@@ -391,9 +422,48 @@ function writeEventInto(
   }
 }
 
+/** 事件的动作序列：多动作事件用 `actions`（首项以 `action` 为准），否则只有 `action`。 */
+function eventActionTargets(ev: ScenarioEvent): ScenarioEventAction[] {
+  if (!ev.actions || ev.actions.length === 0) return [ev.action];
+  return ev.actions.map((a, i) => (i === 0 ? ev.action : a));
+}
+
+function writeEventActionsInto(rawEv: Record<string, unknown>, ev: ScenarioEvent): void {
+  const existing = Array.isArray(rawEv.actions) ? rawEv.actions : [];
+  const records = existing.filter(isRecord);
+  const targets = eventActionTargets(ev);
+  if (records.length === 0) {
+    const arr: unknown[] = [{ name: cryptoName(), privateAction: buildEventAction(targets[0]!) }];
+    for (let i = 1; i < targets.length; i++) {
+      arr.push({ name: cryptoName(), privateAction: buildEventAction(targets[i]!) });
+    }
+    rawEv.actions = arr;
+    return;
+  }
+  for (let i = 0; i < targets.length; i++) {
+    const target = targets[i]!;
+    let record = records[i];
+    if (!record) {
+      const created = { name: cryptoName(), privateAction: buildEventAction(target) };
+      existing.push(created);
+      record = created;
+      records.push(record);
+      continue;
+    }
+    const pa = asRecord(record, 'privateAction');
+    if (pa && eventActionMatches(pa, target.kind)) patchEventActionInto(pa, target);
+    else record.privateAction = buildEventAction(target);
+  }
+  if (ev.actions && records.length > targets.length) {
+    const extra = new Set(records.slice(targets.length));
+    const kept = existing.filter((a) => !(isRecord(a) && extra.has(a)));
+    existing.splice(0, existing.length, ...kept);
+  }
+}
+
 /** 就地覆写 speed/laneChange 的标量叶子。 */
-function patchEventActionInto(pa: Record<string, unknown>, ev: ScenarioEvent): void {
-  if (ev.action.kind === 'speed') {
+function patchEventActionInto(pa: Record<string, unknown>, action: ScenarioEventAction): void {
+  if (action.kind === 'speed') {
     delete pa.lateralAction;
     const longitudinalAction = asRecord(pa, 'longitudinalAction') ?? (pa.longitudinalAction = {});
     const sa =
@@ -404,12 +474,12 @@ function patchEventActionInto(pa: Record<string, unknown>, ev: ScenarioEvent): v
       });
     const dyn = asRecord(sa, 'speedActionDynamics');
     const dynamics = dyn ?? (sa.speedActionDynamics = {});
-    dynamics.dynamicsDimension = ev.action.dynamicsDimension;
-    dynamics.dynamicsShape = ev.action.dynamicsShape;
-    dynamics.value = ev.action.dynamicsValue;
+    dynamics.dynamicsDimension = action.dynamicsDimension;
+    dynamics.dynamicsShape = action.dynamicsShape;
+    dynamics.value = action.dynamicsValue;
     const target = asRecord(sa, 'speedActionTarget') ?? (sa.speedActionTarget = {});
     const abs = asRecord(target, 'absoluteTargetSpeed') ?? (target.absoluteTargetSpeed = {});
-    abs.value = ev.action.targetSpeed;
+    abs.value = action.targetSpeed;
   } else {
     delete pa.longitudinalAction;
     const lateralAction = asRecord(pa, 'lateralAction') ?? (pa.lateralAction = {});
@@ -420,14 +490,14 @@ function patchEventActionInto(pa: Record<string, unknown>, ev: ScenarioEvent): v
         laneChangeTarget: { relativeTargetLane: {} },
       });
     const dyn = asRecord(lca, 'laneChangeActionDynamics') ?? (lca.laneChangeActionDynamics = {});
-    dyn.dynamicsDimension = ev.action.dynamicsDimension;
+    dyn.dynamicsDimension = action.dynamicsDimension;
     dyn.dynamicsShape = 'linear';
-    dyn.value = ev.action.dynamicsValue;
+    dyn.value = action.dynamicsValue;
     const target = asRecord(lca, 'laneChangeTarget') ?? (lca.laneChangeTarget = {});
     const rel = asRecord(target, 'relativeTargetLane') ?? (target.relativeTargetLane = {});
-    if (ev.action.targetRef) rel.entityRef = { entityRef: ev.action.targetRef };
+    if (action.targetRef) rel.entityRef = { entityRef: action.targetRef };
     else delete rel.entityRef;
-    rel.value = ev.action.relativeTargetLane;
+    rel.value = action.relativeTargetLane;
   }
 }
 
@@ -598,10 +668,12 @@ function mgActorMatches(mg: Record<string, unknown>, actorName: string): boolean
 }
 
 function buildEvent(actorName: string, ev: ScenarioEvent): Record<string, unknown> {
-  const out: Record<string, unknown> = {
-    name: ev.name || cryptoName(),
-    actions: [{ name: cryptoName(), privateAction: buildEventAction(ev) }],
-  };
+  const name = ev.name || cryptoName();
+  const actions = eventActionTargets(ev).map((action) => ({
+    name: cryptoName(),
+    privateAction: buildEventAction(action),
+  }));
+  const out: Record<string, unknown> = { name, actions };
   if (ev.trigger) {
     out.startTrigger = buildStartTrigger(actorName, ev.trigger);
   }
@@ -627,22 +699,22 @@ function buildConditionWithEntities(
   };
 }
 
-function buildEventAction(ev: ScenarioEvent): Record<string, unknown> {
-  if (ev.action.kind === 'speed') {
+function buildEventAction(action: ScenarioEventAction): Record<string, unknown> {
+  if (action.kind === 'speed') {
     return {
       longitudinalAction: {
         speedAction: {
           speedActionDynamics: {
-            dynamicsDimension: ev.action.dynamicsDimension,
+            dynamicsDimension: action.dynamicsDimension,
             dynamicsShape: 'linear',
-            value: ev.action.dynamicsValue,
+            value: action.dynamicsValue,
           },
-          speedActionTarget: { absoluteTargetSpeed: { value: ev.action.targetSpeed } },
+          speedActionTarget: { absoluteTargetSpeed: { value: action.targetSpeed } },
         },
       },
     };
   }
-  const lc = ev.action;
+  const lc = action;
   return {
     lateralAction: {
       laneChangeAction: {
@@ -746,7 +818,7 @@ function patchPrivateMotion(priv: Record<string, unknown>, ob: ScenarioObstacle)
       patchTrajectory(a.routingAction, ob.trajectory);
     }
   }
-  if (!hasRoutingAction && ob.trajectory.length > 1) {
+  if (!hasRoutingAction && ob.trajectory.length > 0) {
     ensureArray(priv, 'privateActions').push(buildRoutingAction(ob.trajectory));
   }
 }
@@ -757,14 +829,14 @@ function patchWorldPosition(teleportAction: Record<string, unknown>, p: WorldPoi
   if (!wp) return;
   wp.x = p.x;
   wp.y = p.y;
-  if ('h' in wp && typeof p.h === 'number') wp.h = p.h;
+  if (typeof p.h === 'number') wp.h = p.h;
 }
 
 function patchSpeedAction(longitudinalAction: Record<string, unknown>, speed: number): void {
   const sa = asRecord(longitudinalAction, 'speedAction');
   const tgt = sa && asRecord(sa, 'speedActionTarget');
   const abs = tgt && asRecord(tgt, 'absoluteTargetSpeed');
-  if (abs && 'value' in abs) abs.value = speed;
+  if (abs && ('value' in abs || speed !== 0)) abs.value = speed;
 }
 
 function patchTrajectory(routingAction: Record<string, unknown>, traj: TrajectoryVertex[]): void {
@@ -841,6 +913,7 @@ function patchOneAgentClassic(a: Record<string, unknown>, ob: ScenarioObstacle):
   a.length = ob.dimensions.length;
   a.width = ob.dimensions.width;
   a.height = ob.dimensions.height;
+  if (typeof a.id === 'number' || ('id' in a && ob.apolloId !== 0)) a.id = ob.apolloId;
   // 仅当 kind 实际被改动时才覆写 type，否则保留原字面量（含未识别变体）以维持无损 round-trip。
   if ('type' in a && classicTypeToKind(typeof a.type === 'string' ? a.type : '') !== ob.kind) {
     a.type = KIND_TO_CLASSIC[ob.kind];
@@ -849,15 +922,53 @@ function patchOneAgentClassic(a: Record<string, unknown>, ob: ScenarioObstacle):
   if (sp) {
     sp.x = ob.position.x;
     sp.y = ob.position.y;
-    if ('heading' in sp && typeof ob.position.h === 'number') sp.heading = ob.position.h;
-    if ('speed' in sp) sp.speed = ob.initialSpeed;
+    patchClassicHeading(sp, ob.position.h);
   }
-  if ('triggerType' in a) a.triggerType = ob.triggerType;
-  if ('startDistance' in a) {
-    if (ob.triggerValue === undefined) delete a.startDistance;
-    else a.startDistance = ob.triggerValue;
-  }
+  patchClassicInitialSpeed(a, sp, ob.initialSpeed);
+  if ('triggerType' in a || ob.triggerType !== 'NA') a.triggerType = ob.triggerType;
+  if (ob.triggerValue !== undefined) a.startDistance = ob.triggerValue;
+  else if (typeof a.startDistance === 'number') delete a.startDistance;
+  patchClassicMotionType(a, ob.moving);
   patchClassicTrackedPoints(a, ob.trajectory);
+}
+
+/** classic startPosition 朝向：镜像 parsePointLike（数值 h 优先于 heading）。 */
+function patchClassicHeading(sp: Record<string, unknown>, h: number | undefined): void {
+  if (typeof h !== 'number') return;
+  if (typeof sp.h === 'number') sp.h = h;
+  else if ('heading' in sp) sp.heading = h;
+  else if (!('h' in sp)) sp.heading = h;
+}
+
+/** classic 初速：镜像 parse（startPosition.speed → v → agent.startVelocity）。 */
+function patchClassicInitialSpeed(
+  a: Record<string, unknown>,
+  sp: Record<string, unknown> | null,
+  speed: number,
+): void {
+  if (sp && typeof sp.speed === 'number') {
+    sp.speed = speed;
+    return;
+  }
+  if (sp && typeof sp.v === 'number') {
+    sp.v = speed;
+    return;
+  }
+  if ('startVelocity' in a) {
+    if (typeof a.startVelocity === 'number' || speed !== 0) a.startVelocity = speed;
+    return;
+  }
+  if (speed !== 0) a.startVelocity = speed;
+}
+
+/** 写回 classic motiontype（仅已知字面量或从静态变运动时覆写，保留未知原值）。 */
+function patchClassicMotionType(a: Record<string, unknown>, moving: boolean): void {
+  const target = moving ? 'TRACKED' : 'STATIC';
+  if (a.motiontype === 'TRACKED' || a.motiontype === 'STATIC') {
+    if (a.motiontype !== target) a.motiontype = target;
+  } else if (moving) {
+    a.motiontype = 'TRACKED';
+  }
 }
 
 /** 新建 classic agent。 */
@@ -880,7 +991,7 @@ function buildAgentClassic(ob: ScenarioObstacle): Record<string, unknown> {
     triggerType: ob.triggerType,
   };
   if (ob.triggerValue !== undefined) agent.startDistance = ob.triggerValue;
-  if (moving) {
+  if (ob.trajectory.length > 0) {
     agent.trackedPoint = ob.trajectory.map((tv) => ({
       x: tv.x,
       y: tv.y,
@@ -892,14 +1003,24 @@ function buildAgentClassic(ob: ScenarioObstacle): Record<string, unknown> {
 
 /** classic `trackedPoint`：顶点数一致逐点覆写，否则按 {x,y,speed?} 重建（与 openscenario 对称）。 */
 function patchClassicTrackedPoints(a: Record<string, unknown>, traj: TrajectoryVertex[]): void {
-  if (!Array.isArray(a.trackedPoint)) return;
+  if (!Array.isArray(a.trackedPoint)) {
+    if (traj.length > 0) {
+      a.trackedPoint = traj.map((tv) => ({
+        x: tv.x,
+        y: tv.y,
+        ...(tv.speed !== undefined ? { speed: tv.speed } : {}),
+      }));
+    }
+    return;
+  }
   if (a.trackedPoint.length === traj.length) {
     a.trackedPoint.forEach((t, i) => {
       const tv = traj[i]!;
       if (isRecord(t)) {
         t.x = tv.x;
         t.y = tv.y;
-        if ('speed' in t && typeof tv.speed === 'number') t.speed = tv.speed;
+        if (typeof tv.speed === 'number') t.speed = tv.speed;
+        else if (typeof t.speed === 'number') delete t.speed;
       }
     });
   } else {
@@ -968,20 +1089,31 @@ function patchOneTrafficLight(raw: Record<string, unknown>, tl: ScenarioTrafficL
   if (loc) {
     loc.x = tl.location.x;
     loc.y = tl.location.y;
+  } else if (tl.location.x !== 0 || tl.location.y !== 0) {
+    raw.location = { x: tl.location.x, y: tl.location.y };
   }
   const initial = asRecord(raw, 'initialState');
   if (initial) {
-    if ('color' in initial) initial.color = tl.initialColor;
+    if ('color' in initial || tl.initialColor !== 'RED') initial.color = tl.initialColor;
     if (tl.initialBlink !== undefined) initial.blink = tl.initialBlink;
+    else if (typeof initial.blink === 'boolean') delete initial.blink;
+  } else if (tl.initialColor !== 'RED' || tl.initialBlink !== undefined) {
+    raw.initialState = {
+      color: tl.initialColor,
+      ...(tl.initialBlink !== undefined ? { blink: tl.initialBlink } : {}),
+    };
   }
   if (tl.triggerValue !== undefined) raw.triggerValue = tl.triggerValue;
-  else delete raw.triggerValue;
+  else if (typeof raw.triggerValue === 'number') delete raw.triggerValue;
   if (Array.isArray(raw.stateGroup) && raw.stateGroup.length === tl.stateGroup.length) {
     raw.stateGroup.forEach((s, i) => {
       const st = tl.stateGroup[i]!;
       if (isRecord(s)) {
         s.color = st.color;
-        if ('keepTime' in s && typeof st.keepTime === 'number') s.keepTime = st.keepTime;
+        if (typeof st.keepTime === 'number') s.keepTime = st.keepTime;
+        else if (typeof s.keepTime === 'number') delete s.keepTime;
+        if (typeof st.blink === 'boolean') s.blink = st.blink;
+        else if (typeof s.blink === 'boolean') delete s.blink;
       }
     });
   } else if (Array.isArray(raw.stateGroup)) {

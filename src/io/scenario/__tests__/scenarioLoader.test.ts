@@ -72,7 +72,9 @@ describe('scenarioLoader: loadScenariosFromPicker', () => {
 
     await expect(loadScenariosFromPicker()).resolves.toBeNull();
 
-    expect(fileIOMock.pickFiles).toHaveBeenCalledWith('application/json,.json');
+    expect(fileIOMock.pickFiles).toHaveBeenCalledWith(
+      'application/json,.json,application/xml,.xosc,.xml,text/xml',
+    );
     expect(requestSpy).not.toHaveBeenCalled();
     expect(useScenarioStore.getState().loaded).toHaveLength(0);
   });
@@ -125,6 +127,49 @@ describe('scenarioLoader: loadScenariosFromPicker', () => {
       doc: { format: 'openscenario', meta: { id: 'valid-load' } },
     });
     expect(state.activeKey).toBe(state.loaded[0]!.key);
+  });
+
+  it('imports .xosc through the OpenSCENARIO importer and records source metadata', async () => {
+    useScenarioStore.getState().setProjString('+proj=utm +zone=50');
+    const xml = `<?xml version="1.0"?>
+<OpenSCENARIO>
+  <FileHeader revMajor="1" revMinor="0" author="" date="" description="xosc-test"/>
+  <RoadNetwork><LogicFile filepath="modules/map/data/test_map"/></RoadNetwork>
+  <Entities>
+    <ScenarioObject name="hero">
+      <Vehicle name="v" vehicleCategory="car">
+        <BoundingBox><Dimensions length="4" width="2" height="1.5"/></BoundingBox>
+      </Vehicle>
+    </ScenarioObject>
+  </Entities>
+  <Storyboard>
+    <Init><Actions>
+      <Private entityRef="hero"><PrivateAction>
+        <TeleportAction><Position><WorldPosition x="1" y="2" h="0"/></Position></TeleportAction>
+      </PrivateAction></Private>
+    </Actions></Init>
+    <StopTrigger/>
+  </Storyboard>
+</OpenSCENARIO>`;
+    fileIOMock.pickFiles.mockResolvedValue([textFile('test.xosc', xml).file]);
+
+    const result = await loadScenariosFromPicker();
+
+    expect(result).toMatchObject({ loaded: 1, failed: [] });
+    const entry = useScenarioStore.getState().loaded[0]!;
+    expect(entry).toMatchObject({ filename: 'test.xosc', sourceKind: 'xosc' });
+    expect(entry.doc.format).toBe('openscenario');
+    expect(entry.doc.meta.mapDir).toBe('modules/map/data/test_map');
+  });
+
+  it('saves xosc-sourced scenarios as .json Apollo scenario files', () => {
+    const doc = parseScenario(openRaw('xosc-save'));
+    useScenarioStore
+      .getState()
+      .addLoaded({ key: 'xosc-key', filename: 'sample.xosc', doc, sourceKind: 'xosc' });
+
+    expect(saveActiveScenario()).toBe(true);
+    expect(fileIOMock.downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'sample.json');
   });
 
   it('reuses an existing scenario projection without opening the projection dialog', async () => {

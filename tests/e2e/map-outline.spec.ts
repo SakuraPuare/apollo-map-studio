@@ -1,7 +1,8 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures/app';
 
-const APOLLO_IMPORT_ACCEPT = '.bin,.txt,.pb.txt,application/octet-stream,text/plain';
+const APOLLO_IMPORT_ACCEPT =
+  '.bin,.txt,.pb.txt,.xodr,application/octet-stream,text/plain,application/xml,text/xml';
 const EMPTY_OUTLINE_TEXT =
   '当前地图还没有实体。导入 Apollo 地图或开始绘制后，这里会显示路网、交通设施和结构检查。';
 const NO_METADATA_TEXT = '导入 Apollo 地图后，这里会显示源文件和地图头部信息。';

@@ -1,0 +1,412 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OpenSCENARIO>
+  <FileHeader revMajor="1" revMinor="2" date="2026-01-01T00:00:00" description="Synthetic all-position fixture" author="test"/>
+  <ParameterDeclarations>
+    <ParameterDeclaration name="mapPath" parameterType="string" value="maps/synthetic.xodr"/>
+    <ParameterDeclaration name="egoSpeed" parameterType="double" value="5.5"/>
+    <ParameterDeclaration name="worldX" parameterType="double" value="10"/>
+    <ParameterDeclaration name="roadS" parameterType="double" value="30"/>
+  </ParameterDeclarations>
+  <CatalogLocations/>
+  <RoadNetwork>
+    <LogicFile filepath="$mapPath"/>
+  </RoadNetwork>
+  <Entities>
+    <ScenarioObject name="Ego">
+      <Vehicle name="ego.model" vehicleCategory="car">
+        <ParameterDeclarations/>
+        <Performance maxSpeed="50" maxAcceleration="5" maxDeceleration="8"/>
+        <BoundingBox>
+          <Center x="1.5" y="0" z="0.9"/>
+          <Dimensions length="4.5" width="2" height="1.5"/>
+        </BoundingBox>
+        <Axles>
+          <FrontAxle maxSteering="0.5" wheelDiameter="0.6" trackWidth="1.8" positionX="3.1" positionZ="0.3"/>
+          <RearAxle maxSteering="0" wheelDiameter="0.6" trackWidth="1.8" positionX="0" positionZ="0.3"/>
+        </Axles>
+      </Vehicle>
+    </ScenarioObject>
+    <ScenarioObject name="worldCar">
+      <Vehicle name="car.world" vehicleCategory="car">
+        <BoundingBox><Dimensions length="4.5" width="2" height="1.5"/></BoundingBox>
+        <Properties><Property name="type" value="simulation"/></Properties>
+      </Vehicle>
+    </ScenarioObject>
+    <ScenarioObject name="relWorld">
+      <Vehicle name="car.relworld" vehicleCategory="car">
+        <BoundingBox><Dimensions length="4" width="2" height="1.5"/></BoundingBox>
+      </Vehicle>
+    </ScenarioObject>
+    <ScenarioObject name="relObject">
+      <Vehicle name="car.relobject" vehicleCategory="car">
+        <BoundingBox><Dimensions length="4" width="2" height="1.5"/></BoundingBox>
+      </Vehicle>
+    </ScenarioObject>
+    <ScenarioObject name="roadCar">
+      <Vehicle name="car.road" vehicleCategory="car">
+        <BoundingBox><Dimensions length="4" width="2" height="1.5"/></BoundingBox>
+      </Vehicle>
+    </ScenarioObject>
+    <ScenarioObject name="relRoad">
+      <Vehicle name="car.relroad" vehicleCategory="car">
+        <BoundingBox><Dimensions length="4" width="2" height="1.5"/></BoundingBox>
+      </Vehicle>
+    </ScenarioObject>
+    <ScenarioObject name="laneCar">
+      <Vehicle name="car.lane" vehicleCategory="car">
+        <BoundingBox><Dimensions length="4" width="2" height="1.5"/></BoundingBox>
+      </Vehicle>
+    </ScenarioObject>
+    <ScenarioObject name="relLane">
+      <Vehicle name="car.rellane" vehicleCategory="car">
+        <BoundingBox><Dimensions length="4" width="2" height="1.5"/></BoundingBox>
+      </Vehicle>
+    </ScenarioObject>
+    <ScenarioObject name="geoCar">
+      <Vehicle name="car.geo" vehicleCategory="car">
+        <BoundingBox><Dimensions length="4" width="2" height="1.5"/></BoundingBox>
+      </Vehicle>
+    </ScenarioObject>
+    <ScenarioObject name="routeCar">
+      <Vehicle name="car.route" vehicleCategory="car">
+        <BoundingBox><Dimensions length="4" width="2" height="1.5"/></BoundingBox>
+      </Vehicle>
+    </ScenarioObject>
+    <ScenarioObject name="trajCar">
+      <Vehicle name="car.traj" vehicleCategory="car">
+        <BoundingBox><Dimensions length="4" width="2" height="1.5"/></BoundingBox>
+      </Vehicle>
+    </ScenarioObject>
+    <ScenarioObject name="missingRoad">
+      <Vehicle name="car.missing" vehicleCategory="car">
+        <BoundingBox><Dimensions length="4" width="2" height="1.5"/></BoundingBox>
+      </Vehicle>
+    </ScenarioObject>
+  </Entities>
+  <Storyboard>
+    <Init>
+      <Actions>
+        <GlobalAction>
+          <EnvironmentAction/>
+        </GlobalAction>
+        <Private entityRef="Ego">
+          <PrivateAction>
+            <TeleportAction><Position><WorldPosition x="0" y="0" h="0"/></Position></TeleportAction>
+          </PrivateAction>
+          <PrivateAction>
+            <LongitudinalAction>
+              <SpeedAction>
+                <SpeedActionDynamics dynamicsShape="linear" value="1" dynamicsDimension="time"/>
+                <SpeedActionTarget><AbsoluteTargetSpeed value="$egoSpeed"/></SpeedActionTarget>
+              </SpeedAction>
+            </LongitudinalAction>
+          </PrivateAction>
+          <PrivateAction>
+            <RoutingAction>
+              <FollowTrajectoryAction>
+                <TrajectoryFollowingMode followingMode="follow"/>
+                <TrajectoryRef>
+                  <Trajectory name="egoTraj">
+                    <Shape>
+                      <Polyline>
+                        <Vertex time="0"><Position><WorldPosition x="0" y="0" h="0"/></Position></Vertex>
+                        <Vertex time="2"><Position><WorldPosition x="10" y="0" h="0"/></Position></Vertex>
+                        <Vertex time="4"><Position><WorldPosition x="20" y="5" h="0.2"/></Position></Vertex>
+                      </Polyline>
+                    </Shape>
+                  </Trajectory>
+                </TrajectoryRef>
+              </FollowTrajectoryAction>
+            </RoutingAction>
+          </PrivateAction>
+        </Private>
+        <Private entityRef="worldCar">
+          <PrivateAction>
+            <TeleportAction>
+              <Position>
+                <WorldPosition x="$worldX" y="20" z="0.5">
+                  <Orientation h="0.25" p="0.1"/>
+                </WorldPosition>
+              </Position>
+            </TeleportAction>
+          </PrivateAction>
+        </Private>
+        <Private entityRef="relWorld">
+          <PrivateAction>
+            <TeleportAction>
+              <Position>
+                <RelativeWorldPosition entityRef="worldCar" dx="10" dy="5">
+                  <Orientation h="0.5"/>
+                </RelativeWorldPosition>
+              </Position>
+            </TeleportAction>
+          </PrivateAction>
+        </Private>
+        <Private entityRef="relObject">
+          <PrivateAction>
+            <TeleportAction>
+              <Position>
+                <RelativeObjectPosition entityRef="worldCar" dx="-5" dy="2"/>
+              </Position>
+            </TeleportAction>
+          </PrivateAction>
+        </Private>
+        <Private entityRef="roadCar">
+          <PrivateAction>
+            <TeleportAction>
+              <Position>
+                <RoadPosition roadId="R1" s="$roadS" t="1.5"/>
+              </Position>
+            </TeleportAction>
+          </PrivateAction>
+        </Private>
+        <Private entityRef="relRoad">
+          <PrivateAction>
+            <TeleportAction>
+              <Position>
+                <RelativeRoadPosition entityRef="roadCar" ds="10" dt="-0.5"/>
+              </Position>
+            </TeleportAction>
+          </PrivateAction>
+        </Private>
+        <Private entityRef="laneCar">
+          <PrivateAction>
+            <TeleportAction>
+              <Position>
+                <LanePosition roadId="R1" laneId="-1" s="20" offset="0.2"/>
+              </Position>
+            </TeleportAction>
+          </PrivateAction>
+        </Private>
+        <Private entityRef="relLane">
+          <PrivateAction>
+            <TeleportAction>
+              <Position>
+                <RelativeLanePosition entityRef="laneCar" dLane="1" ds="5" offset="0.1"/>
+              </Position>
+            </TeleportAction>
+          </PrivateAction>
+        </Private>
+        <Private entityRef="geoCar">
+          <PrivateAction>
+            <TeleportAction>
+              <Position>
+                <GeoPosition longitude="114.05" latitude="22.55" altitude="12.5">
+                  <Orientation h="0.3"/>
+                </GeoPosition>
+              </Position>
+            </TeleportAction>
+          </PrivateAction>
+        </Private>
+        <Private entityRef="routeCar">
+          <PrivateAction>
+            <TeleportAction>
+              <Position>
+                <RoutePosition>
+                  <RouteRef>
+                    <CatalogReference catalogName="routes" entryName="namedRoute"/>
+                  </RouteRef>
+                  <InRoutePosition>
+                    <PositionOfInterest>
+                      <WorldPosition x="70" y="0"/>
+                    </PositionOfInterest>
+                  </InRoutePosition>
+                </RoutePosition>
+              </Position>
+            </TeleportAction>
+          </PrivateAction>
+        </Private>
+        <Private entityRef="trajCar">
+          <PrivateAction>
+            <TeleportAction>
+              <Position>
+                <TrajectoryPosition s="15" t="1">
+                  <TrajectoryRef>
+                    <Trajectory name="inlineTraj">
+                      <Shape>
+                        <Polyline>
+                          <Vertex><Position><WorldPosition x="0" y="0"/></Position></Vertex>
+                          <Vertex><Position><WorldPosition x="10" y="0"/></Position></Vertex>
+                          <Vertex><Position><WorldPosition x="20" y="0"/></Position></Vertex>
+                        </Polyline>
+                      </Shape>
+                    </Trajectory>
+                  </TrajectoryRef>
+                </TrajectoryPosition>
+              </Position>
+            </TeleportAction>
+          </PrivateAction>
+        </Private>
+        <Private entityRef="missingRoad">
+          <PrivateAction>
+            <TeleportAction>
+              <Position>
+                <RoadPosition roadId="MISSING" s="5" t="0"/>
+              </Position>
+            </TeleportAction>
+          </PrivateAction>
+        </Private>
+      </Actions>
+    </Init>
+    <Story name="mainStory">
+      <ParameterDeclarations>
+        <ParameterDeclaration name="storySpeed" parameterType="double" value="4.0"/>
+      </ParameterDeclarations>
+      <Act name="mainAct">
+        <ManeuverGroup name="mainGroup" maximumExecutionCount="2">
+          <Actors selectTriggeringEntities="false">
+            <EntityRef entityRef="worldCar"/>
+            <EntityRef entityRef="Ego"/>
+          </Actors>
+          <Maneuver name="mainManeuver">
+            <ParameterDeclarations>
+              <ParameterDeclaration name="maneuverSpeed" parameterType="double" value="7.5"/>
+            </ParameterDeclarations>
+            <Event name="speedEvent" priority="overwrite" maximumExecutionCount="1">
+              <Action name="speedAction">
+                <PrivateAction>
+                  <LongitudinalAction>
+                    <SpeedAction>
+                      <SpeedActionDynamics dynamicsShape="linear" value="2" dynamicsDimension="time"/>
+                      <SpeedActionTarget><AbsoluteTargetSpeed value="$maneuverSpeed"/></SpeedActionTarget>
+                    </SpeedAction>
+                  </LongitudinalAction>
+                </PrivateAction>
+              </Action>
+              <StartTrigger>
+                <ConditionGroup>
+                  <Condition name="relativeDistance" delay="0" conditionEdge="rising">
+                    <ByEntityCondition>
+                      <TriggeringEntities triggeringEntitiesRule="any">
+                        <EntityRef entityRef="worldCar"/>
+                      </TriggeringEntities>
+                      <EntityCondition>
+                        <RelativeDistanceCondition entityRef="Ego" relativeDistanceType="cartesianDistance" value="40" freespace="true" rule="lessThan"/>
+                      </EntityCondition>
+                    </ByEntityCondition>
+                  </Condition>
+                  <Condition name="simTime" delay="0" conditionEdge="rising">
+                    <ByValueCondition>
+                      <SimulationTimeCondition value="3" rule="greaterOrEqual"/>
+                    </ByValueCondition>
+                  </Condition>
+                  <Condition name="distance" delay="0" conditionEdge="rising">
+                    <ByEntityCondition>
+                      <TriggeringEntities triggeringEntitiesRule="all">
+                        <EntityRef entityRef="worldCar"/>
+                      </TriggeringEntities>
+                      <EntityCondition>
+                        <DistanceCondition value="50" rule="lessOrEqual" relativeDistanceType="longitudinal" freespace="false">
+                          <Position><WorldPosition x="100" y="0"/></Position>
+                        </DistanceCondition>
+                      </EntityCondition>
+                    </ByEntityCondition>
+                  </Condition>
+                  <Condition name="speed" delay="0" conditionEdge="rising">
+                    <ByEntityCondition>
+                      <TriggeringEntities triggeringEntitiesRule="any">
+                        <EntityRef entityRef="worldCar"/>
+                      </TriggeringEntities>
+                      <EntityCondition>
+                        <SpeedCondition value="8.5" rule="greaterThan" direction="longitudinal"/>
+                      </EntityCondition>
+                    </ByEntityCondition>
+                  </Condition>
+                  <Condition name="unsupportedTraveled" delay="0" conditionEdge="rising">
+                    <ByEntityCondition>
+                      <TriggeringEntities triggeringEntitiesRule="any">
+                        <EntityRef entityRef="worldCar"/>
+                      </TriggeringEntities>
+                      <EntityCondition>
+                        <TraveledDistanceCondition value="5"/>
+                      </EntityCondition>
+                    </ByEntityCondition>
+                  </Condition>
+                </ConditionGroup>
+              </StartTrigger>
+            </Event>
+            <Event name="laneChangeEvent">
+              <Action name="laneChangeAction">
+                <PrivateAction>
+                  <LateralAction>
+                    <LaneChangeAction targetLaneOffset="0.25">
+                      <LaneChangeActionDynamics dynamicsShape="linear" value="1.5" dynamicsDimension="time"/>
+                      <LaneChangeTarget>
+                        <RelativeTargetLane value="-1">
+                          <EntityRef entityRef="worldCar"/>
+                        </RelativeTargetLane>
+                      </LaneChangeTarget>
+                    </LaneChangeAction>
+                  </LateralAction>
+                </PrivateAction>
+              </Action>
+              <StartTrigger>
+                <ConditionGroup>
+                  <Condition name="startAt10" delay="0" conditionEdge="none">
+                    <ByValueCondition>
+                      <SimulationTimeCondition value="10" rule="greaterOrEqual"/>
+                    </ByValueCondition>
+                  </Condition>
+                </ConditionGroup>
+              </StartTrigger>
+            </Event>
+            <Event name="teleportEvent">
+              <Action name="teleportAction">
+                <PrivateAction>
+                  <TeleportAction>
+                    <Position><WorldPosition x="1" y="2" h="0.1"/></Position>
+                  </TeleportAction>
+                </PrivateAction>
+              </Action>
+              <StartTrigger>
+                <ConditionGroup>
+                  <Condition name="unsupportedParam" delay="0" conditionEdge="none">
+                    <ByValueCondition>
+                      <ParameterCondition parameterRef="x" value="1" rule="lessThan"/>
+                    </ByValueCondition>
+                  </Condition>
+                </ConditionGroup>
+              </StartTrigger>
+            </Event>
+          </Maneuver>
+        </ManeuverGroup>
+        <StartTrigger>
+          <ConditionGroup>
+            <Condition name="actStart" delay="0" conditionEdge="rising">
+              <ByValueCondition>
+                <SimulationTimeCondition value="0" rule="equalTo"/>
+              </ByValueCondition>
+            </Condition>
+          </ConditionGroup>
+        </StartTrigger>
+        <StopTrigger>
+          <ConditionGroup>
+            <Condition name="actStop" delay="0" conditionEdge="rising">
+              <ByValueCondition>
+                <SimulationTimeCondition value="50" rule="greaterOrEqual"/>
+              </ByValueCondition>
+            </Condition>
+          </ConditionGroup>
+        </StopTrigger>
+      </Act>
+    </Story>
+    <UnknownElement foo="bar"/>
+    <StopTrigger>
+      <ConditionGroup>
+        <Condition name="end" delay="0" conditionEdge="rising">
+          <ByValueCondition>
+            <SimulationTimeCondition value="200" rule="greaterOrEqual"/>
+          </ByValueCondition>
+        </Condition>
+      </ConditionGroup>
+    </StopTrigger>
+  </Storyboard>
+  <Routes>
+    <Route name="namedRoute">
+      <ParameterDeclarations/>
+      <Waypoint><Position><WorldPosition x="0" y="0"/></Position></Waypoint>
+      <Waypoint><Position><WorldPosition x="50" y="0"/></Position></Waypoint>
+      <Waypoint><Position><WorldPosition x="100" y="0"/></Position></Waypoint>
+    </Route>
+  </Routes>
+</OpenSCENARIO>

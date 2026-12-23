@@ -1,0 +1,79 @@
+import { resolveSchemaNode } from '@/io/scenario/schema';
+import { ScenarioAnyEditor } from './ScenarioAnyEditor';
+import { ScenarioArrayEditor } from './ScenarioArrayEditor';
+import { ScenarioBooleanEditor } from './ScenarioBooleanEditor';
+import { ScenarioEnumEditor } from './ScenarioEnumEditor';
+import { ScenarioNumberEditor } from './ScenarioNumberEditor';
+import { ScenarioObjectEditor } from './ScenarioObjectEditor';
+import { ScenarioOneOfEditor } from './ScenarioOneOfEditor';
+import { ScenarioStringEditor } from './ScenarioStringEditor';
+import { formatPath } from './model';
+import type { ScenarioNodeEditorProps } from './types';
+
+export function ScenarioNodeEditor({
+  node,
+  value,
+  path,
+  depth,
+  handlers,
+}: ScenarioNodeEditorProps) {
+  const resolved = resolveSchemaNode(node, handlers.registry);
+
+  if (!resolved) {
+    return (
+      <div
+        data-testid={`scenario-unresolved-${formatPath(path)}`}
+        className="rounded border border-red-500/30 bg-red-500/10 px-2 py-1 text-[10px] text-red-300"
+      >
+        无法解析 schema 节点
+      </div>
+    );
+  }
+
+  switch (resolved.kind) {
+    case 'object':
+      return (
+        <ScenarioObjectEditor
+          node={resolved}
+          value={value}
+          path={path}
+          depth={depth}
+          handlers={handlers}
+        />
+      );
+    case 'oneOf':
+      return (
+        <ScenarioOneOfEditor
+          node={resolved}
+          value={value}
+          path={path}
+          depth={depth}
+          handlers={handlers}
+        />
+      );
+    case 'array':
+      return (
+        <ScenarioArrayEditor
+          node={resolved}
+          value={value}
+          path={path}
+          depth={depth}
+          handlers={handlers}
+        />
+      );
+    case 'string':
+      return <ScenarioStringEditor node={resolved} value={value} path={path} handlers={handlers} />;
+    case 'number':
+      return <ScenarioNumberEditor node={resolved} value={value} path={path} handlers={handlers} />;
+    case 'boolean':
+      return (
+        <ScenarioBooleanEditor node={resolved} value={value} path={path} handlers={handlers} />
+      );
+    case 'enum':
+      return <ScenarioEnumEditor node={resolved} value={value} path={path} handlers={handlers} />;
+    case 'any':
+      return <ScenarioAnyEditor node={resolved} value={value} path={path} handlers={handlers} />;
+    case 'ref':
+      return null;
+  }
+}

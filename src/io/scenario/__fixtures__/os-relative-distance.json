@@ -1,0 +1,382 @@
+{
+  "id": "66bf11487e05ad00189018ec",
+  "scenario": {
+    "roadNetwork": { "logicFile": { "filepath": "modules/map/data/sunnyvale" } },
+    "entities": {
+      "scenarioObjects": [
+        {
+          "name": "12476",
+          "id": 12476,
+          "entityObject": {
+            "pedestrian": {
+              "pedestrianCategory": "pedestrian",
+              "boundingBox": { "dimensions": { "length": 1, "width": 1, "height": 1.8 } }
+            }
+          },
+          "describe": "conf for agent"
+        },
+        {
+          "name": "12547",
+          "id": 12547,
+          "entityObject": {
+            "pedestrian": {
+              "pedestrianCategory": "pedestrian",
+              "boundingBox": { "dimensions": { "length": 1, "width": 1, "height": 1.8 } }
+            }
+          },
+          "describe": "conf for agent"
+        }
+      ]
+    },
+    "storyboard": {
+      "init": {
+        "actions": {
+          "privates": [
+            {
+              "entityRef": { "entityRef": "12476" },
+              "privateActions": [
+                {
+                  "teleportAction": {
+                    "position": {
+                      "worldPosition": {
+                        "x": 587207.73164548387,
+                        "y": 4141420.2267576861,
+                        "h": -1.92279773257757
+                      }
+                    }
+                  }
+                },
+                {
+                  "longitudinalAction": {
+                    "speedAction": {
+                      "speedActionDynamics": {
+                        "dynamicsDimension": "distance",
+                        "dynamicsShape": "linear",
+                        "value": 0
+                      },
+                      "speedActionTarget": { "absoluteTargetSpeed": { "value": 0 } }
+                    }
+                  }
+                },
+                {
+                  "routingAction": {
+                    "followTrajectoryAction": {
+                      "trajectoryRef": {
+                        "trajectory": {
+                          "shape": {
+                            "polyline": {
+                              "vertices": [
+                                {
+                                  "position": {
+                                    "worldPosition": {
+                                      "x": 587207.73164548387,
+                                      "y": 4141420.2267576861,
+                                      "h": -1.92279773257757
+                                    }
+                                  }
+                                },
+                                {
+                                  "position": {
+                                    "worldPosition": {
+                                      "x": 587206.84254051663,
+                                      "y": 4141416.4480615226,
+                                      "v": 1
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "entityRef": { "entityRef": "12547" },
+              "privateActions": [
+                {
+                  "teleportAction": {
+                    "position": {
+                      "worldPosition": {
+                        "x": 587175.1237248875,
+                        "y": 4141425.7122890581,
+                        "h": -0.39667356031317486
+                      }
+                    }
+                  }
+                },
+                {
+                  "longitudinalAction": {
+                    "speedAction": {
+                      "speedActionDynamics": {
+                        "dynamicsDimension": "distance",
+                        "dynamicsShape": "linear",
+                        "value": 0
+                      },
+                      "speedActionTarget": { "absoluteTargetSpeed": { "value": 1 } }
+                    }
+                  }
+                },
+                {
+                  "routingAction": {
+                    "followTrajectoryAction": {
+                      "trajectoryRef": {
+                        "trajectory": {
+                          "shape": {
+                            "polyline": {
+                              "vertices": [
+                                {
+                                  "position": {
+                                    "worldPosition": {
+                                      "x": 587175.1237248875,
+                                      "y": 4141425.7122890581,
+                                      "h": -0.39667356031317486,
+                                      "v": 1
+                                    }
+                                  }
+                                },
+                                {
+                                  "position": {
+                                    "worldPosition": {
+                                      "x": 587190.1396309745,
+                                      "y": 4141421.1595940567,
+                                      "v": 1
+                                    }
+                                  }
+                                },
+                                {
+                                  "position": {
+                                    "worldPosition": {
+                                      "x": 587191.45751653891,
+                                      "y": 4141424.5940832612,
+                                      "v": 1
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "stories": [
+        {
+          "acts": [
+            {
+              "maneuverGroups": [
+                {
+                  "actors": { "entityRefs": [{ "entityRef": "12476" }] },
+                  "maneuvers": [
+                    {
+                      "events": [
+                        {
+                          "name": "92b5d8ea-aac5-41f3-993a-f0f88b5651df",
+                          "actions": [
+                            {
+                              "name": "c48c048e-138a-4753-ad0c-f1257f9a9d1f",
+                              "privateAction": {
+                                "longitudinalAction": {
+                                  "speedAction": {
+                                    "speedActionDynamics": {
+                                      "dynamicsDimension": "distance",
+                                      "dynamicsShape": "linear",
+                                      "value": 0
+                                    },
+                                    "speedActionTarget": { "absoluteTargetSpeed": { "value": 1 } }
+                                  }
+                                }
+                              }
+                            }
+                          ],
+                          "startTrigger": {
+                            "conditionGroups": [
+                              {
+                                "conditions": [
+                                  {
+                                    "conditionEdge": "none",
+                                    "byEntityCondition": {
+                                      "triggeringEntities": {
+                                        "triggeringEntitiesRule": "any",
+                                        "entityRefs": [{ "entityRef": "12476" }]
+                                      },
+                                      "entityCondition": {
+                                        "relativeDistanceCondition": {
+                                          "entityRef": { "entityRef": "Ego" },
+                                          "relativeDistanceType": "euclidianDistance",
+                                          "rule": "lessOrEqual",
+                                          "value": 10
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "name": "421b4f10-44aa-4619-96c3-006aa7b5ad41",
+                          "actions": [
+                            {
+                              "name": "37982f5e-ee28-475a-a681-503291d69834",
+                              "privateAction": {
+                                "longitudinalAction": {
+                                  "speedAction": {
+                                    "speedActionDynamics": {
+                                      "dynamicsDimension": "distance",
+                                      "dynamicsShape": "linear",
+                                      "value": 0
+                                    },
+                                    "speedActionTarget": { "absoluteTargetSpeed": { "value": 0 } }
+                                  }
+                                }
+                              }
+                            }
+                          ],
+                          "startTrigger": {
+                            "conditionGroups": [
+                              {
+                                "conditions": [
+                                  {
+                                    "conditionEdge": "none",
+                                    "byEntityCondition": {
+                                      "triggeringEntities": {
+                                        "triggeringEntitiesRule": "any",
+                                        "entityRefs": [{ "entityRef": "12476" }]
+                                      },
+                                      "entityCondition": {
+                                        "distanceCondition": {
+                                          "position": {
+                                            "worldPosition": {
+                                              "x": 587206.84254051663,
+                                              "y": 4141416.4480615226
+                                            }
+                                          },
+                                          "relativeDistanceType": "euclidianDistance",
+                                          "rule": "lessOrEqual",
+                                          "value": 0.5
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "actors": { "entityRefs": [{ "entityRef": "12547" }] },
+                  "maneuvers": [
+                    {
+                      "events": [
+                        {
+                          "name": "e88d170c-c0f0-47ba-81bd-650c37645def",
+                          "actions": [
+                            {
+                              "name": "05a9eead-f0f8-4d48-a231-c7a2171c055c",
+                              "privateAction": {
+                                "longitudinalAction": {
+                                  "speedAction": {
+                                    "speedActionDynamics": {
+                                      "dynamicsDimension": "distance",
+                                      "dynamicsShape": "linear",
+                                      "value": 0
+                                    },
+                                    "speedActionTarget": { "absoluteTargetSpeed": { "value": 0 } }
+                                  }
+                                }
+                              }
+                            }
+                          ],
+                          "startTrigger": {
+                            "conditionGroups": [
+                              {
+                                "conditions": [
+                                  {
+                                    "conditionEdge": "none",
+                                    "byEntityCondition": {
+                                      "triggeringEntities": {
+                                        "triggeringEntitiesRule": "any",
+                                        "entityRefs": [{ "entityRef": "12547" }]
+                                      },
+                                      "entityCondition": {
+                                        "distanceCondition": {
+                                          "position": {
+                                            "worldPosition": {
+                                              "x": 587191.45751653891,
+                                              "y": 4141424.5940832612
+                                            }
+                                          },
+                                          "relativeDistanceType": "euclidianDistance",
+                                          "rule": "lessOrEqual",
+                                          "value": 0.5
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "stopTrigger": {
+        "conditionGroups": [
+          {
+            "conditions": [
+              {
+                "conditionEdge": "none",
+                "name": "end",
+                "byValueCondition": {
+                  "simulationTimeCondition": { "rule": "greaterOrEqual", "value": 300 }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "autoCarInfo": {
+      "start": { "x": 587187.2056530565, "y": 4141423.4440137255, "heading": -0.251564736847009 },
+      "end": { "x": 587214.40260507842, "y": 4141416.1168806492 },
+      "parkingPoint": { "x": 587196.60001191194, "y": 4141414.7121636225 }
+    },
+    "gradingConfigInfo": {
+      "baseGradeConfigFile": "grading_system/conf/grading_metrics_worldsim_parking.conf",
+      "deselectDefaultMetric": ["Checkpoint"]
+    }
+  },
+  "type": "worldsim",
+  "mapId": "78d8a51623dc50f4ca7583af",
+  "tags": ["Straight Road", "Open space", "Pedestrian"],
+  "time": "Fri Mar 27 2020 06:50:33 GMT+0000 (UTC)",
+  "number": 543,
+  "descriptionEn": "Autonomous car Through Lane Two-Lane Roads Parking Space Reverse 11543, 1. Rear Pedestrian Cross 2. Front Pedestrian Cross",
+  "descriptionEnTokens": [
+    "Parking Space Reverse 11543 (Through Lane) [Two-Lane Roads]",
+    "Pedestrian (Rear) [Cross]",
+    "Pedestrian (Front) [Cross]"
+  ]
+}

@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useScenarioStore } from '../scenarioStore';
 import { useSceneToolStore, isPlaceTool, PLACE_TOOL_KIND } from '../sceneToolStore';
+import { parseScenario } from '@/io/scenario/parse';
+import { serializeScenario } from '@/io/scenario/serialize';
+import { getValueAtPath } from '@/io/scenario/schema';
 import {
   makeBlankScenario,
   makeEvent,
@@ -413,6 +416,228 @@ describe('scenarioStore: trajectory, events, and history', () => {
     useScenarioStore.temporal.getState().redo();
 
     expect(active().obstacles[0]!.initialSpeed).toBe(3);
+  });
+});
+
+describe('scenarioStore: raw document editing and sync', () => {
+  beforeEach(() => freshDoc());
+
+  function addVehicle(x = 1, y = 2) {
+    const ob = makeObstacle('vehicle', { x, y, h: 0 }, nextApolloId(active()));
+    useScenarioStore.getState().addObstacle(ob);
+    return ob;
+  }
+
+  it('setDocumentValue updates raw and re-derives normalized obstacle fields', () => {
+    const ob = addVehicle();
+    const doc = active();
+    const privateIndex = doc.obstacles[0]!.ref?.privateIndex;
+    expect(typeof privateIndex).toBe('number');
+    const path = [
+      'scenario',
+      'storyboard',
+      'init',
+      'actions',
+      'privates',
+      privateIndex!,
+      'privateActions',
+      0,
+      'teleportAction',
+      'position',
+      'worldPosition',
+      'x',
+    ];
+    useScenarioStore.getState().setDocumentValue(path, 42);
+    expect(active().obstacles[0]!.position.x).toBe(42);
+    expect(active().obstacles[0]!.uid).toBe(ob.uid);
+    expect(getValueAtPath(active().raw, path)).toBe(42);
+  });
+
+  it('raw ego edit updates normalized ego and preserves selected obstacle uid', () => {
+    const ob = addVehicle();
+    const s = useScenarioStore.getState();
+    s.selectObstacle(ob.uid);
+    s.setDocumentValue(['scenario', 'autoCarInfo', 'start', 'x'], 123);
+    expect(active().ego.start.x).toBe(123);
+    expect(active().obstacles[0]!.uid).toBe(ob.uid);
+    expect(useScenarioStore.getState().selectedObstacleUid).toBe(ob.uid);
+    expect(useScenarioStore.getState().selectedKind).toBe('obstacle');
+  });
+
+  it('semantic edits write through to raw and re-serialize identically', () => {
+    const ob = addVehicle();
+    const s = useScenarioStore.getState();
+    s.updateObstaclePosition(ob.uid, { x: 7, y: 8, h: 0.5 });
+    s.updateObstacle(ob.uid, { initialSpeed: 9 });
+    s.setEgoPoint('start', { x: 1, y: 2, h: 0.5 });
+    const doc = active();
+    const privateIndex = doc.obstacles[0]!.ref!.privateIndex!;
+    const base = ['scenario', 'storyboard', 'init', 'actions', 'privates', privateIndex];
+    expect(
+      getValueAtPath(doc.raw, [
+        ...base,
+        'privateActions',
+        0,
+        'teleportAction',
+        'position',
+        'worldPosition',
+        'x',
+      ]),
+    ).toBe(7);
+    expect(
+      getValueAtPath(doc.raw, [
+        ...base,
+        'privateActions',
+        0,
+        'teleportAction',
+        'position',
+        'worldPosition',
+        'h',
+      ]),
+    ).toBe(0.5);
+    expect(
+      getValueAtPath(doc.raw, [
+        ...base,
+        'privateActions',
+        1,
+        'longitudinalAction',
+        'speedAction',
+        'speedActionTarget',
+        'absoluteTargetSpeed',
+        'value',
+      ]),
+    ).toBe(9);
+    expect(getValueAtPath(doc.raw, ['scenario', 'autoCarInfo', 'start'])).toMatchObject({
+      x: 1,
+      y: 2,
+      heading: 0.5,
+    });
+    expect(doc.obstacles[0]).toMatchObject({ position: { x: 7, y: 8, h: 0.5 }, initialSpeed: 9 });
+    expect(serializeScenario(doc)).toEqual(doc.raw);
+    expect(parseScenario(doc.raw).obstacles[0]).toMatchObject({
+      position: { x: 7, y: 8, h: 0.5 },
+      initialSpeed: 9,
+    });
+  });
+
+  it('semantic event edits write through to raw and survive raw round-trip', () => {
+    const ob = addVehicle();
+    const s = useScenarioStore.getState();
+    const ev = makeEvent();
+    ev.name = 'ev1';
+    s.addEvent(ob.uid, ev);
+    const added = active();
+    const eventUid = added.obstacles[0]!.events[0]!.uid;
+    s.updateEvent(ob.uid, 0, {
+      name: 'slow down',
+      action: {
+        kind: 'laneChange',
+        relativeTargetLane: -1,
+        dynamicsDimension: 'time',
+        dynamicsValue: 2,
+      },
+    });
+    const doc = active();
+    expect(doc.obstacles[0]!.events[0]).toMatchObject({
+      uid: eventUid,
+      name: 'slow down',
+      action: { kind: 'laneChange', relativeTargetLane: -1 },
+    });
+    expect(parseScenario(doc.raw).obstacles[0]!.events[0]).toMatchObject({
+      name: 'slow down',
+      action: { kind: 'laneChange', relativeTargetLane: -1 },
+    });
+    expect(serializeScenario(doc)).toEqual(doc.raw);
+  });
+
+  it('preserves unknown/extension blocks across raw and semantic edits', () => {
+    const parsed = parseScenario({
+      id: 'ext',
+      type: 'worldsim',
+      scenario: {
+        autoCarInfo: { start: { x: 0, y: 0 }, end: { x: 1, y: 1 } },
+        trafficFlow: { density: 0.4, custom: ['keep'] },
+        customExtension: { nested: true },
+      },
+    });
+    useScenarioStore.getState().addLoaded({ key: 'ext', filename: 'ext.json', doc: parsed });
+    const s = useScenarioStore.getState();
+    s.setDocumentValue(['scenario', 'autoCarInfo', 'start', 'x'], 55);
+    s.updateEgo({ startVelocity: 4 });
+    const doc = active();
+    expect(getValueAtPath(doc.raw, ['scenario', 'autoCarInfo', 'start', 'x'])).toBe(55);
+    expect(getValueAtPath(doc.raw, ['scenario', 'trafficFlow'])).toEqual({
+      density: 0.4,
+      custom: ['keep'],
+    });
+    expect(getValueAtPath(doc.raw, ['scenario', 'customExtension'])).toEqual({ nested: true });
+  });
+
+  it('deleteDocumentValue unsets raw path, re-derives, and clears stale selection', () => {
+    const ob = addVehicle();
+    const s = useScenarioStore.getState();
+    const objIndex = active().obstacles[0]!.ref!.objIndex!;
+    s.deleteDocumentValue(['scenario', 'entities', 'scenarioObjects', objIndex]);
+    expect(active().obstacles).toHaveLength(0);
+    expect(getValueAtPath(active().raw, ['scenario', 'entities', 'scenarioObjects'])).toEqual([]);
+    expect(useScenarioStore.getState().selectedObstacleUid).toBeNull();
+    expect(useScenarioStore.getState().selectedKind).toBeNull();
+  });
+
+  it('raw path set/delete are undoable and redoable via zundo', () => {
+    const s = useScenarioStore.getState();
+    s.setDocumentValue(['scenario', 'autoCarInfo', 'start', 'x'], 10);
+    expect(active().ego.start.x).toBe(10);
+    useScenarioStore.temporal.getState().undo();
+    expect(active().ego.start.x).toBe(0);
+    useScenarioStore.temporal.getState().redo();
+    expect(active().ego.start.x).toBe(10);
+
+    s.deleteDocumentValue(['scenario', 'autoCarInfo', 'start', 'x']);
+    expect(getValueAtPath(active().raw, ['scenario', 'autoCarInfo', 'start', 'x'])).toBeUndefined();
+    expect(active().ego.start.x).toBe(0);
+    useScenarioStore.temporal.getState().undo();
+    expect(active().ego.start.x).toBe(10);
+  });
+
+  it('keeps obstacle/trafficLight/event uids stable across raw identity edits', () => {
+    const ob = addVehicle();
+    const s = useScenarioStore.getState();
+    const ev = makeEvent();
+    ev.name = 'ev1';
+    s.addEvent(ob.uid, ev);
+    const tl = makeTrafficLight({ x: 5, y: 6 }, 'Sig_1');
+    s.addTrafficLight(tl);
+    const afterAdd = active();
+    const eventUid = afterAdd.obstacles[0]!.events[0]!.uid;
+    const lightUid = afterAdd.trafficLights[0]!.uid;
+
+    s.selectObstacle(ob.uid);
+    s.setDocumentValue(['scenario', 'entities', 'scenarioObjects', 0, 'name'], 'Renamed');
+    const doc = active();
+    expect(doc.obstacles[0]!.uid).toBe(ob.uid);
+    expect(doc.obstacles[0]!.name).toBe('Renamed');
+    expect(doc.obstacles[0]!.events[0]!.uid).toBe(eventUid);
+    expect(doc.trafficLights[0]!.uid).toBe(lightUid);
+    expect(useScenarioStore.getState().selectedObstacleUid).toBe(ob.uid);
+  });
+
+  it('keeps semantic edits intact across a later raw edit', () => {
+    const ob = addVehicle();
+    const s = useScenarioStore.getState();
+    s.updateObstaclePosition(ob.uid, { x: 20, y: 30, h: 0.25 });
+    s.updateObstacle(ob.uid, { initialSpeed: 9 });
+    s.setEgoPoint('start', { x: 1, y: 2, h: 0.5 });
+    s.setDocumentValue(['scenario', 'autoCarInfo', 'end', 'x'], 77);
+    const doc = active();
+    expect(doc.obstacles[0]).toMatchObject({
+      uid: ob.uid,
+      position: { x: 20, y: 30, h: 0.25 },
+      initialSpeed: 9,
+    });
+    expect(doc.ego.start).toMatchObject({ x: 1, y: 2, h: 0.5 });
+    expect(doc.ego.end.x).toBe(77);
+    expect(serializeScenario(doc)).toEqual(doc.raw);
   });
 });
 

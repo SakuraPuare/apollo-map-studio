@@ -162,7 +162,7 @@ describe('mapIO import flow', () => {
     const info = await mapIO.pickAndImportApollo();
 
     expect(fileIOMock.pickFile).toHaveBeenCalledWith(
-      '.bin,.txt,.pb.txt,application/octet-stream,text/plain',
+      '.bin,.txt,.pb.txt,.xodr,application/octet-stream,text/plain,application/xml,text/xml',
     );
     expect(fileIOMock.readFileAsBytes).toHaveBeenCalledWith({ name: 'base_map.bin' });
     expect(bridge.importBin).toHaveBeenCalledWith(

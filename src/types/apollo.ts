@@ -17,8 +17,8 @@ import type { GeoPoint, BezierAnchorData } from './entities';
 // depends on a UI store module.
 
 export interface ApolloMapImportInfo {
-  /** Whether this context came from a file import or a from-scratch export. */
-  source?: 'imported' | 'created';
+  /** imported = Apollo map file, opendrive = .xodr conversion, created = drawn map. */
+  source?: 'imported' | 'created' | 'opendrive';
   /** Source filename, used as the suggested name for re-export. */
   filename: string;
   /** Per-entity counts surfaced for the status bar / toast. */

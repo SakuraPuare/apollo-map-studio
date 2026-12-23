@@ -96,7 +96,10 @@ export interface ScenarioEvent {
   uid: string;
   name: string;
   trigger: ScenarioTrigger | null;
+  /** 首个动作（兼容既有 API）；多动作事件见 `actions`。 */
   action: ScenarioEventAction;
+  /** 多动作事件的完整动作序列（`actions[0]` 与 `action` 保持一致）；单动作事件可缺省。 */
+  actions?: ScenarioEventAction[];
   /** 反解链接：定位回 raw 的 stories 路径；新建事件为 null（序列化时构造）。 */
   ref: EventRef | null;
 }
@@ -207,9 +210,21 @@ export interface ScenarioMeta {
 /** 场景文件格式。 */
 export type ScenarioFormat = 'openscenario' | 'classic';
 
+/** 加载/导入阶段产生的诊断（xosc 导入、schema 校验等）。 */
+export interface ScenarioDiagnostic {
+  severity: 'error' | 'warning' | 'info';
+  code: string;
+  path?: string;
+  message: string;
+}
+
 /**
- * 一份完整场景的归一化文档。`raw` 是原始 JSON 的深拷贝，编辑器永不直接改它；
- * 所有编辑落在 obstacles/ego/trafficLights/meta 上，序列化时打回 `raw` 的克隆。
+ * 一份完整场景的文档。
+ *
+ * **单一事实源 = `raw`**（完整文件 JSON，始终与编辑同步）。`meta` / `ego` /
+ * `obstacles` / `trafficLights` 是从 `raw` 派生的归一化投影，供地图渲染与
+ * 回放使用；任何 raw/语义编辑后都会重新派生它们（uid 按 ref/identity 保持稳定）。
+ * 导出时 `serializeScenario(doc)` 与 `doc.raw` 等价。
  */
 export interface ScenarioDoc {
   format: ScenarioFormat;

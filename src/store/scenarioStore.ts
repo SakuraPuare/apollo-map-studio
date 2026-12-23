@@ -4,16 +4,18 @@ import { immer } from 'zustand/middleware/immer';
 import { enableMapSet } from 'immer';
 import { nanoid } from 'nanoid';
 import type {
+  ScenarioDiagnostic,
   ScenarioDoc,
-  ScenarioEvent,
-  ScenarioObstacle,
   ScenarioEgo,
+  ScenarioEvent,
   ScenarioFormat,
+  ScenarioObstacle,
   ScenarioTrafficLight,
   TrajectoryVertex,
   WorldPoint,
 } from '@/types/scenario';
 import { makeBlankScenario, type BlankScenarioOptions } from '@/io/scenario/factory';
+import { createEditActions } from './scenarioEditActions';
 
 enableMapSet();
 
@@ -24,6 +26,10 @@ export interface LoadedScenario {
   /** 来源文件名（展示用）。 */
   filename: string;
   doc: ScenarioDoc;
+  /** 加载/导入阶段产生的诊断（xosc 导入、schema 校验等）。 */
+  diagnostics?: ScenarioDiagnostic[];
+  /** 来源类型（JSON 场景文件或 .xosc 导入）。 */
+  sourceKind?: 'json' | 'xosc';
 }
 
 /** 当前选中实体的类别（驱动 Inspector 分发）。 */
@@ -44,7 +50,7 @@ interface ScenarioState {
   selectedKind: SelectedKind;
 }
 
-interface ScenarioActions {
+export interface ScenarioActions {
   setProjString(proj: string | null): void;
   addLoaded(entry: LoadedScenario): void;
   setActive(key: string | null): void;
@@ -76,14 +82,12 @@ interface ScenarioActions {
   addEvent(uid: string, ev: ScenarioEvent): void;
   updateEvent(uid: string, index: number, patch: Partial<ScenarioEvent>): void;
   removeEvent(uid: string, index: number): void;
+  // raw/schema 路径编辑（相对文档根）
+  setDocumentValue(path: readonly (string | number)[], value: unknown): void;
+  deleteDocumentValue(path: readonly (string | number)[]): void;
 }
 
 export type ScenarioStore = ScenarioState & ScenarioActions;
-
-function activeDoc(state: ScenarioState): ScenarioDoc | null {
-  if (!state.activeKey) return null;
-  return state.loaded.find((l) => l.key === state.activeKey)?.doc ?? null;
-}
 
 type SetFn = (recipe: (state: ScenarioStore) => void) => void;
 
@@ -182,171 +186,6 @@ function selectObstacleIn(s: ScenarioState, uid: string | null): void {
   s.selectedObstacleUid = uid;
   s.selectedTrafficLightUid = null;
   s.selectedKind = uid ? 'obstacle' : null;
-}
-
-/** 编辑级动作：均作用于当前激活文档。 */
-function createEditActions(
-  set: SetFn,
-): Omit<
-  ScenarioActions,
-  | 'setProjString'
-  | 'addLoaded'
-  | 'setActive'
-  | 'removeLoaded'
-  | 'clear'
-  | 'selectObstacle'
-  | 'selectTrafficLight'
-  | 'selectEgo'
-  | 'newScenario'
-> {
-  return {
-    updateObstacle(uid, patch) {
-      set((s) => {
-        const ob = activeDoc(s)?.obstacles.find((o) => o.uid === uid);
-        if (ob) Object.assign(ob, patch);
-      });
-    },
-    updateObstaclePosition(uid, position) {
-      set((s) => {
-        const ob = activeDoc(s)?.obstacles.find((o) => o.uid === uid);
-        if (ob) ob.position = position;
-      });
-    },
-    addObstacle(ob) {
-      set((s) => {
-        const doc = activeDoc(s);
-        if (!doc) return;
-        doc.obstacles.push(ob);
-        selectObstacleIn(s, ob.uid);
-      });
-    },
-    removeObstacle(uid) {
-      set((s) => {
-        const doc = activeDoc(s);
-        if (!doc) return;
-        doc.obstacles = doc.obstacles.filter((o) => o.uid !== uid);
-        if (s.selectedObstacleUid === uid) clearSelection(s);
-      });
-    },
-    updateEgo(patch) {
-      set((s) => {
-        const doc = activeDoc(s);
-        if (doc) Object.assign(doc.ego, patch);
-      });
-    },
-    setEgoPoint(role, p) {
-      set((s) => {
-        const doc = activeDoc(s);
-        if (doc) doc.ego[role] = p;
-      });
-    },
-    addEgoWaypoint(p) {
-      set((s) => {
-        activeDoc(s)?.ego.waypoints.push(p);
-      });
-    },
-    updateEgoWaypoint(index, p) {
-      set((s) => {
-        const wps = activeDoc(s)?.ego.waypoints;
-        if (wps && index >= 0 && index < wps.length) wps[index] = p;
-      });
-    },
-    removeEgoWaypoint(index) {
-      set((s) => {
-        const ego = activeDoc(s)?.ego;
-        if (ego && index >= 0 && index < ego.waypoints.length) ego.waypoints.splice(index, 1);
-      });
-    },
-    addTrafficLight(tl) {
-      set((s) => {
-        const doc = activeDoc(s);
-        if (!doc) return;
-        doc.trafficLights.push(tl);
-        s.selectedTrafficLightUid = tl.uid;
-        s.selectedObstacleUid = null;
-        s.selectedKind = 'trafficLight';
-      });
-    },
-    updateTrafficLight(uid, patch) {
-      set((s) => {
-        const tl = activeDoc(s)?.trafficLights.find((t) => t.uid === uid);
-        if (tl) Object.assign(tl, patch);
-      });
-    },
-    removeTrafficLight(uid) {
-      set((s) => {
-        const doc = activeDoc(s);
-        if (!doc) return;
-        doc.trafficLights = doc.trafficLights.filter((t) => t.uid !== uid);
-        if (s.selectedTrafficLightUid === uid) clearSelection(s);
-      });
-    },
-    ...createTrajectoryActions(set),
-    ...createEventActions(set),
-  };
-}
-
-/** 轨迹顶点动作。更新轨迹后同步 moving（length>1）。 */
-function createTrajectoryActions(
-  set: SetFn,
-): Pick<
-  ScenarioActions,
-  'addTrajectoryVertex' | 'updateTrajectoryVertex' | 'removeTrajectoryVertex'
-> {
-  const syncMoving = (ob: ScenarioObstacle) => {
-    ob.moving = ob.trajectory.length > 1;
-  };
-  return {
-    addTrajectoryVertex(uid, v) {
-      set((s) => {
-        const ob = activeDoc(s)?.obstacles.find((o) => o.uid === uid);
-        if (!ob) return;
-        ob.trajectory.push(v);
-        syncMoving(ob);
-      });
-    },
-    updateTrajectoryVertex(uid, index, v) {
-      set((s) => {
-        const ob = activeDoc(s)?.obstacles.find((o) => o.uid === uid);
-        if (ob && index >= 0 && index < ob.trajectory.length) ob.trajectory[index] = v;
-      });
-    },
-    removeTrajectoryVertex(uid, index) {
-      set((s) => {
-        const ob = activeDoc(s)?.obstacles.find((o) => o.uid === uid);
-        if (!ob || index < 0 || index >= ob.trajectory.length) return;
-        ob.trajectory.splice(index, 1);
-        syncMoving(ob);
-      });
-    },
-  };
-}
-
-/** 动态事件动作。 */
-function createEventActions(
-  set: SetFn,
-): Pick<ScenarioActions, 'addEvent' | 'updateEvent' | 'removeEvent'> {
-  return {
-    addEvent(uid, ev) {
-      set((s) => {
-        activeDoc(s)
-          ?.obstacles.find((o) => o.uid === uid)
-          ?.events.push(ev);
-      });
-    },
-    updateEvent(uid, index, patch) {
-      set((s) => {
-        const ev = activeDoc(s)?.obstacles.find((o) => o.uid === uid)?.events[index];
-        if (ev) Object.assign(ev, patch);
-      });
-    },
-    removeEvent(uid, index) {
-      set((s) => {
-        const ob = activeDoc(s)?.obstacles.find((o) => o.uid === uid);
-        if (ob && index >= 0 && index < ob.events.length) ob.events.splice(index, 1);
-      });
-    },
-  };
 }
 
 export const useScenarioStore = create<ScenarioStore>()(

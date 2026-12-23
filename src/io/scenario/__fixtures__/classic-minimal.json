@@ -1,0 +1,20 @@
+{
+  "id": "650d80788a84fb8e29b711bc",
+  "authorName": "xiaoxinyu",
+  "scenario": {
+    "start": { "x": 751219.900828864, "y": 2566016.95009029, "heading": 3.135571216266 },
+    "end": { "x": 750980.089584013, "y": 2565684.39601658 },
+    "mapDir": "modules/map/data/apollo_virutal_map",
+    "simulatorTime": 100,
+    "baseGradeConfigFile": "grading_system/conf/grading_metrics_default.conf",
+    "deselectDefaultMetric": ["Checkpoint"]
+  },
+  "type": "worldsim",
+  "mapId": "6b6ce49f1809b513825ef23f",
+  "tags": ["Straight Road", "Traveling straight in a through lane"],
+  "time": "Tue Sep 05 2023 07:37:57 GMT+0000 (Coordinated Universal Time)",
+  "createTime": "Tue Sep 05 2023 07:37:57 GMT+0000 (Coordinated Universal Time)",
+  "number": 1,
+  "descriptionEn": "交汇路口限速慢行",
+  "descriptionEnTokens": ["ccf-交汇路口限速慢行", "ccf-交汇路口限速慢行"]
+}

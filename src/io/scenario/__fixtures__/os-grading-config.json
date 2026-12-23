@@ -1,0 +1,114 @@
+{
+  "id": "66bf11487e05ad00189018f4",
+  "scenario": {
+    "roadNetwork": { "logicFile": { "filepath": "modules/map/data/san_mateo" } },
+    "entities": {
+      "scenarioObjects": [
+        {
+          "name": "5274",
+          "id": 5274,
+          "entityObject": {
+            "vehicle": {
+              "vehicleCategory": "car",
+              "boundingBox": { "dimensions": { "length": 5.5, "width": 2.5, "height": 2 } }
+            }
+          },
+          "describe": "conf for agent"
+        }
+      ]
+    },
+    "storyboard": {
+      "init": {
+        "actions": {
+          "privates": [
+            {
+              "entityRef": { "entityRef": "5274" },
+              "privateActions": [
+                {
+                  "teleportAction": {
+                    "position": {
+                      "worldPosition": {
+                        "x": 559370.0244740902,
+                        "y": 4157750.7002774486,
+                        "h": -1.0702838043074872
+                      }
+                    }
+                  }
+                },
+                {
+                  "longitudinalAction": {
+                    "speedAction": {
+                      "speedActionDynamics": {
+                        "dynamicsDimension": "distance",
+                        "dynamicsShape": "linear",
+                        "value": 0
+                      },
+                      "speedActionTarget": { "absoluteTargetSpeed": { "value": 0 } }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "stopTrigger": {
+        "conditionGroups": [
+          {
+            "conditions": [
+              {
+                "conditionEdge": "none",
+                "name": "end",
+                "byValueCondition": {
+                  "simulationTimeCondition": { "rule": "greaterOrEqual", "value": 40 }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "autoCarInfo": {
+      "start": { "x": 559344.02607338, "y": 4157791.1921976916, "heading": -1.014172477239949 },
+      "end": { "x": 559385.99613346637, "y": 4157722.7390907086 },
+      "startVelocity": 4.5,
+      "startAcceleration": 0
+    },
+    "gradingConfigInfo": {
+      "gradeConfig": {
+        "metric": [
+          {
+            "name": "Checkpoint",
+            "condition": {
+              "checkpointCondition": {
+                "checkpoint": [
+                  {
+                    "regionOverlapCondition": {
+                      "regionCornerXy": [
+                        559374.860042338, 4157745.3718210892, 559368.77279196191,
+                        4157755.9420700232, 559372.7407025306, 4157758.2271311651,
+                        559378.82795290672, 4157747.6568822311
+                      ],
+                      "requireFullyContain": true
+                    }
+                  }
+                ]
+              }
+            },
+            "isCritical": true,
+            "requireAllTimePass": false
+          }
+        ]
+      },
+      "baseGradeConfigFile": "grading_system/conf/grading_metrics_worldsim.conf",
+      "deselectDefaultMetric": ["ReachEnd"]
+    }
+  },
+  "type": "worldsim",
+  "mapId": "5bbc51fbb0c50c067225fedf",
+  "tags": ["Straight Road", "Traveling straight in a through lane", "Motor Vehicle"],
+  "time": "Thu Jan 02 2020 22:34:32 GMT+0000 (UTC)",
+  "number": 10873,
+  "descriptionEn": "Front Vehicle Stationary",
+  "descriptionEnTokens": ["Go Straight (Through Lane)", "Vehicle (Front) [Stationary]"]
+}

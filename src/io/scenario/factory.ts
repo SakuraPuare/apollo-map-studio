@@ -17,8 +17,9 @@ import type {
  * 关键约束：新建的 `ScenarioDoc.raw` 必须是**可被 serializer append 的合法骨架**
  * （openscenario: roadNetwork/entities/storyboard.init/stopTrigger；
  *  classic: start/end/agent[]/trafficLights[]）。新实体 `ref` 一律为 null，
- * 序列化时按规范结构 append。幂等性不靠回填 ref，而靠 serialize 始终基于 `doc.raw`
- * 的纯净深拷贝重建（doc.raw 永不被写回），故每次 serialize 输出一致。详见 [[apollo-scenario-format]]。
+ * 序列化时按规范结构 append。store 每次语义编辑后会 serialize 进 `doc.raw` 并
+ * 重新派生归一化字段（新实体因此拿到真实 ref），故 serialize 始终幂等。
+ * 详见 [[apollo-scenario-format]]。
  */
 
 /** 按障碍物类别给合理默认尺寸（米）。来自语料常见值。 */

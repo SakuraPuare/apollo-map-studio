@@ -16,6 +16,8 @@ import {
   newScenarioFromUI,
 } from '@/io/scenario/scenarioController';
 import { obstacleColor } from '@/io/scenario/scenarioFeatures';
+import { ScenarioDocumentEditor } from './scenarioDocumentEditor/ScenarioDocumentEditor';
+import { ScenarioDiagnosticsList } from './scenarioDocumentEditor/ScenarioDiagnosticsList';
 import type { ScenarioFormat } from '@/types/scenario';
 
 function Toolbar({
@@ -86,6 +88,10 @@ export function ScenarioBrowser() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [newFormat, setNewFormat] = useState<ScenarioFormat>('openscenario');
+  const [view, setView] = useState<'list' | 'document'>('list');
+  const setDocumentValue = useScenarioStore((s) => s.setDocumentValue);
+  const deleteDocumentValue = useScenarioStore((s) => s.deleteDocumentValue);
+  const activeEntry = loaded.find((l) => l.key === activeKey);
 
   const handleLoad = useCallback(async () => {
     setBusy(true);
@@ -95,6 +101,7 @@ export function ScenarioBrowser() {
       if (!result) return;
       const parts = [`已加载 ${result.loaded} 个场景`];
       if (result.failed.length > 0) parts.push(`${result.failed.length} 个失败`);
+      if (result.diagnostics > 0) parts.push(`${result.diagnostics} 条诊断`);
       setMessage(parts.join('，'));
     } catch (err) {
       setMessage(err instanceof Error ? err.message : '加载失败');
@@ -135,29 +142,87 @@ export function ScenarioBrowser() {
         </div>
       )}
 
-      <ScrollArea className="flex-1">
-        {loaded.length === 0 ? (
-          <div className="px-3 py-8 text-center text-[11px] text-zinc-600">
-            选择 Apollo 场景 JSON 文件以加载
+      <div
+        className="flex border-b border-white/[0.07] text-[10px]"
+        role="tablist"
+        aria-label="场景视图"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === 'list'}
+          onClick={() => setView('list')}
+          className={clsx(
+            'flex-1 px-2 py-1.5 text-center',
+            view === 'list'
+              ? 'bg-cyan-500/10 text-cyan-300'
+              : 'text-zinc-400 hover:bg-white/[0.04]',
+          )}
+        >
+          列表
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === 'document'}
+          disabled={!activeEntry}
+          onClick={() => setView('document')}
+          className={clsx(
+            'flex-1 px-2 py-1.5 text-center disabled:opacity-40',
+            view === 'document'
+              ? 'bg-cyan-500/10 text-cyan-300'
+              : 'text-zinc-400 hover:bg-white/[0.04]',
+          )}
+        >
+          文档
+        </button>
+      </div>
+
+      {view === 'document' && activeEntry ? (
+        <div className="flex min-h-0 flex-1 flex-col">
+          {activeEntry.diagnostics && activeEntry.diagnostics.length > 0 && (
+            <div className="max-h-40 overflow-auto border-b border-white/[0.07] p-2">
+              <div className="mb-1 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+                导入诊断 ({activeEntry.diagnostics.length})
+              </div>
+              <ScenarioDiagnosticsList diagnostics={activeEntry.diagnostics} />
+            </div>
+          )}
+          <div className="min-h-0 flex-1">
+            <ScenarioDocumentEditor
+              raw={activeEntry.doc.raw}
+              onSetValue={setDocumentValue}
+              onDeleteValue={deleteDocumentValue}
+            />
           </div>
-        ) : (
-          <ul className="py-1">
-            {loaded.map((entry) => (
-              <ScenarioRow
-                key={entry.key}
-                entryKey={entry.key}
-                filename={entry.filename}
-                active={entry.key === activeKey}
-                obstacleCount={entry.doc.obstacles.length}
-                trafficLightCount={entry.doc.trafficLights.length}
-                onSelect={setActive}
-                onRemove={removeLoaded}
-              />
-            ))}
-          </ul>
-        )}
-        <ObstacleList />
-      </ScrollArea>
+        </div>
+      ) : (
+        <ScrollArea className="flex-1">
+          {loaded.length === 0 ? (
+            <div className="px-3 py-8 text-center text-[11px] text-zinc-600">
+              选择 Apollo 场景 JSON / OpenSCENARIO .xosc 文件以加载
+            </div>
+          ) : (
+            <ul className="py-1">
+              {loaded.map((entry) => (
+                <ScenarioRow
+                  key={entry.key}
+                  entryKey={entry.key}
+                  filename={entry.filename}
+                  active={entry.key === activeKey}
+                  obstacleCount={entry.doc.obstacles.length}
+                  trafficLightCount={entry.doc.trafficLights.length}
+                  diagnosticCount={entry.diagnostics?.length ?? 0}
+                  sourceKind={entry.sourceKind}
+                  onSelect={setActive}
+                  onRemove={removeLoaded}
+                />
+              ))}
+            </ul>
+          )}
+          <ObstacleList />
+        </ScrollArea>
+      )}
     </div>
   );
 }
@@ -168,6 +233,8 @@ interface ScenarioRowProps {
   active: boolean;
   obstacleCount: number;
   trafficLightCount: number;
+  diagnosticCount: number;
+  sourceKind?: 'json' | 'xosc';
   onSelect: (key: string) => void;
   onRemove: (key: string) => void;
 }
@@ -178,6 +245,8 @@ function ScenarioRow({
   active,
   obstacleCount,
   trafficLightCount,
+  diagnosticCount,
+  sourceKind,
   onSelect,
   onRemove,
 }: ScenarioRowProps) {
@@ -201,6 +270,17 @@ function ScenarioRow({
           {filename}
         </span>
         <span className="ml-auto flex items-center gap-1.5 text-[10px] text-zinc-500">
+          {sourceKind === 'xosc' && (
+            <span className="rounded bg-violet-500/20 px-1 text-[9px] text-violet-300">xosc</span>
+          )}
+          {diagnosticCount > 0 && (
+            <span
+              className="rounded bg-amber-500/20 px-1 text-[9px] text-amber-300"
+              title="导入诊断"
+            >
+              {diagnosticCount}
+            </span>
+          )}
           <FaCarSide className="size-2.5" />
           {obstacleCount}
           <FaTrafficLight className="size-2.5" />
