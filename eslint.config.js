@@ -149,6 +149,60 @@ export default tseslint.config(
     rules: { 'max-lines': 'off' },
   },
   {
+    // Architecture boundary: core/ is the domain layer and must stay
+    // independent of UI/store layers. Tests may import fixtures freely.
+    files: ['src/core/**/*.{ts,tsx}'],
+    ignores: ['src/core/**/__tests__/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@/store', '@/store/*'],
+              message: 'core/ must not import store/. Keep domain logic pure.',
+            },
+            {
+              group: ['@/components', '@/components/*'],
+              message: 'core/ must not import components/. Move UI wiring to hooks/components.',
+            },
+            {
+              group: ['../../../*', '../../../../*'],
+              message: 'Use the `@/` path alias instead of deep relative imports.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Architecture boundary: io/ owns codecs/ports/adapters. Store and UI
+    // orchestration belongs in src/application/.
+    files: ['src/io/**/*.{ts,tsx}'],
+    ignores: ['src/io/**/__tests__/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@/store', '@/store/*'],
+              message: 'io/ must not import store/. Use an application controller.',
+            },
+            {
+              group: ['@/components', '@/components/*'],
+              message: 'io/ must not import components/. Use an application controller.',
+            },
+            {
+              group: ['../../../*', '../../../../*'],
+              message: 'Use the `@/` path alias instead of deep relative imports.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Playwright specs and fixtures: the `use` fixture callback and
     // empty-object destructuring are Playwright API, not React, so the
     // hook and restricted-syntax caps do not apply here.

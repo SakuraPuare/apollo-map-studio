@@ -8,24 +8,17 @@ import {
   type ParentTarget,
   type ReparentResult,
 } from '@/lib/entityOps';
-import {
-  reconcileLaneTopology,
-  reconcileLaneTopologyIncremental,
-} from '@/core/geometry/laneTopology';
+import { reconcileLaneTopology } from '@/core/geometry/laneTopology';
 import {
   reconcileOverlaps,
-  invalidateLaneCaches,
   resetSharedSpatialIndex,
   bboxForEntity,
   getSharedSpatialIndex,
 } from '@/core/elements/overlap';
 import { OverlapWorkerBridge } from '@/core/workers/overlapBridge';
-import {
-  findRoadIdsContainingLane,
-  reconcileRoadBoundariesForLane,
-  reconcileRoadBoundariesForRoadIds,
-} from '@/core/elements/roadBoundary';
+import { findRoadIdsContainingLane } from '@/core/elements/roadBoundary';
 import { readHistoryLimit } from './settingsStore';
+import { applyMapMutation, topologyAffectingType } from './mapMutationPipeline';
 
 interface MapState {
   entities: Map<string, MapEntity>;
@@ -72,38 +65,6 @@ type MapStore = MapState & MapActions;
 type MapSet = StoreApi<MapStore>['setState'];
 type MapGet = StoreApi<MapStore>['getState'];
 
-/** lane / junction 几何变化才需要触发拓扑重算（pred/succ/junctionId） */
-function topologyAffectingType(t: MapEntity['entityType']): boolean {
-  return t === 'lane' || t === 'junction';
-}
-
-/**
- * Apply overlap changes to the cloned entity map before the store publishes
- * it, so topology, cascade delete, and overlap patches still land in one
- * zundo transaction.
- */
-function applyOverlapPatch(entities: Map<string, MapEntity>, dirtyIds: Set<string>): void {
-  if (dirtyIds.size === 0) return;
-  const patch = reconcileOverlaps(entities, { mode: 'incremental', dirtyIds });
-  for (const id of patch.removedOverlapIds) entities.delete(id);
-  for (const [id, e] of patch.changes) entities.set(id, e);
-}
-
-function reconcileTopologyPatch(
-  entities: Map<string, MapEntity>,
-  dirty: Set<string>,
-  previousEntities?: ReadonlyMap<string, MapEntity>,
-): void {
-  const { changes } = reconcileLaneTopologyIncremental(entities, {
-    dirtyIds: dirty,
-    previousEntities,
-  });
-  for (const [cid, c] of changes) {
-    entities.set(cid, c);
-    dirty.add(cid);
-  }
-}
-
 function collectSpatialNeighborLanes(
   removed: MapEntity | undefined,
   all: Map<string, MapEntity>,
@@ -136,35 +97,6 @@ function applyFullImport(
   return next;
 }
 
-function laneCurveChanged(previous: MapEntity, entity: MapEntity): boolean {
-  return (
-    previous.entityType === 'lane' &&
-    entity.entityType === 'lane' &&
-    previous.centralCurve !== entity.centralCurve
-  );
-}
-
-function recordBatchChange(
-  id: string,
-  previous: MapEntity,
-  entity: MapEntity,
-  state: {
-    changedLaneIds: Set<string>;
-    changedLaneGeometryIds: Set<string>;
-    previousEntities: Map<string, MapEntity>;
-    topologyDirty: boolean;
-  },
-): void {
-  if (previous.entityType === 'lane' || entity.entityType === 'lane') {
-    state.changedLaneIds.add(id);
-  }
-  if (laneCurveChanged(previous, entity)) state.changedLaneGeometryIds.add(id);
-  if (topologyAffectingType(previous.entityType) || topologyAffectingType(entity.entityType)) {
-    state.previousEntities.set(id, previous);
-    state.topologyDirty = true;
-  }
-}
-
 function updateEntitiesBatch(
   set: MapSet,
   get: MapGet,
@@ -172,37 +104,26 @@ function updateEntitiesBatch(
 ): number {
   if (!assertEditable('updateEntities')) return 0;
   const current = get().entities;
-  const entities = new Map(current);
-  const dirty = new Set<string>();
-  const batchState = {
-    changedLaneIds: new Set<string>(),
-    changedLaneGeometryIds: new Set<string>(),
-    previousEntities: new Map<string, MapEntity>(),
-    topologyDirty: false,
-  };
+  const upserts = new Map<string, MapEntity>();
+  const previousEntities = new Map<string, MapEntity>();
   let changedCount = 0;
 
   for (const [id, entity] of changes) {
     const previous = current.get(id);
     if (!previous || previous === entity) continue;
-    entities.set(id, entity);
-    dirty.add(id);
+    upserts.set(id, entity);
     changedCount++;
-    recordBatchChange(id, previous, entity, batchState);
+    if (topologyAffectingType(previous.entityType) || topologyAffectingType(entity.entityType)) {
+      previousEntities.set(id, previous);
+    }
   }
 
   if (changedCount === 0) return 0;
-  if (batchState.topologyDirty) {
-    reconcileTopologyPatch(entities, dirty, batchState.previousEntities);
-  }
-  applyOverlapPatch(entities, dirty);
-  for (const laneId of batchState.changedLaneGeometryIds) {
-    reconcileRoadBoundariesForLane(entities, laneId);
-  }
+  const { entities } = applyMapMutation(current, {
+    upserts,
+    previousEntities,
+  });
   set({ entities });
-  if (batchState.changedLaneIds.size > 0) {
-    invalidateLaneCaches(batchState.changedLaneIds);
-  }
   return changedCount;
 }
 
@@ -213,13 +134,10 @@ function createEntityActions(
   return {
     addEntity(entity) {
       if (!assertEditable('addEntity')) return;
-      const entities = new Map(get().entities);
-      entities.set(entity.id, entity);
-      const dirty = new Set<string>([entity.id]);
-      if (topologyAffectingType(entity.entityType)) {
-        reconcileTopologyPatch(entities, dirty);
-      }
-      applyOverlapPatch(entities, dirty);
+      const { entities } = applyMapMutation(get().entities, {
+        upserts: [[entity.id, entity]],
+        reconcileTopology: topologyAffectingType(entity.entityType),
+      });
       set({ entities });
     },
 
@@ -228,21 +146,12 @@ function createEntityActions(
       const current = get().entities;
       const previous = current.get(id);
       if (!previous) return;
-      const entities = new Map(current);
-      entities.set(id, entity);
-      const dirty = new Set<string>([id]);
-      if (topologyAffectingType(entity.entityType)) {
-        const previousEntities = previous !== entity ? new Map([[id, previous]]) : undefined;
-        reconcileTopologyPatch(entities, dirty, previousEntities);
-      }
-      applyOverlapPatch(entities, dirty);
-      if (
-        previous.entityType === 'lane' &&
-        entity.entityType === 'lane' &&
-        previous.centralCurve !== entity.centralCurve
-      ) {
-        reconcileRoadBoundariesForLane(entities, id);
-      }
+      const previousEntities = previous !== entity ? new Map([[id, previous]]) : undefined;
+      const { entities } = applyMapMutation(current, {
+        upserts: [[id, entity]],
+        previousEntities,
+        reconcileTopology: topologyAffectingType(entity.entityType),
+      });
       set({ entities });
     },
 
@@ -258,23 +167,21 @@ function createEntityActions(
       const spatialNeighborLanes = collectSpatialNeighborLanes(removed, all, id);
       const affectedRoadIds = new Set<string>(findRoadIdsContainingLane(all, id));
       const { changes: cleanups, cascadeRemoved } = cascadeDeleteRefsFull(new Set([id]), all);
-
-      const entities = new Map(all);
       for (const [cid, entity] of cleanups) {
-        entities.set(cid, entity);
         if (entity.entityType === 'road') affectedRoadIds.add(cid);
       }
-      for (const cid of cascadeRemoved) entities.delete(cid);
-      entities.delete(id);
-      const dirty = new Set<string>([...cleanups.keys(), ...spatialNeighborLanes]);
-      if (removed && topologyAffectingType(removed.entityType)) {
-        dirty.add(removed.id);
-        reconcileTopologyPatch(entities, dirty, new Map([[removed.id, removed]]));
-      }
-      applyOverlapPatch(entities, dirty);
-      reconcileRoadBoundariesForRoadIds(entities, affectedRoadIds);
+
+      const removals = new Set<string>([id, ...cascadeRemoved]);
+      const removedIsTopologyAffecting = !!removed && topologyAffectingType(removed.entityType);
+      const { entities } = applyMapMutation(all, {
+        upserts: cleanups,
+        removals,
+        extraDirtyIds: spatialNeighborLanes,
+        previousEntities: removedIsTopologyAffecting ? new Map([[id, removed]]) : undefined,
+        affectedRoadIds,
+        reconcileTopology: removedIsTopologyAffecting,
+      });
       set({ entities });
-      if (removed?.entityType === 'lane') invalidateLaneCaches([removed.id]);
     },
   };
 }
@@ -319,18 +226,15 @@ function createReparentAction(set: MapSet, get: MapGet): Pick<MapActions, 'repar
       if (!child) return { changes: new Map(), rejected: `entity ${childId} not found` };
       const result = reparent(child, target, get().entities);
       if (result.rejected || result.changes.size === 0) return result;
-      const entities = new Map(get().entities);
-      const dirty = new Set<string>();
-      for (const [id, entity] of result.changes) {
-        entities.set(id, entity);
-        dirty.add(id);
-      }
-      applyOverlapPatch(entities, dirty);
       const roadIds: string[] = [];
       for (const [id, entity] of result.changes) {
         if (entity.entityType === 'road') roadIds.push(id);
       }
-      reconcileRoadBoundariesForRoadIds(entities, roadIds);
+      const { entities } = applyMapMutation(get().entities, {
+        upserts: result.changes,
+        affectedRoadIds: roadIds,
+        reconcileTopology: false,
+      });
       set({ entities });
       return result;
     },

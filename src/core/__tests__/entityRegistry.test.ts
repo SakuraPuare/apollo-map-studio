@@ -7,8 +7,34 @@ import {
   getEntityLabel,
   getEntityPluralLabel,
 } from '../entityRegistry';
+import { ELEMENT_DESCRIPTORS, getElementDescriptor } from '../elementDescriptors';
 
 describe('entityRegistry', () => {
+  it('derives every registry entry from the element descriptor table', () => {
+    for (const descriptor of ELEMENT_DESCRIPTORS) {
+      expect(getElementDescriptor(descriptor.type)).toBe(descriptor);
+      expect(getEntityEntry(descriptor.type)).toMatchObject({
+        type: descriptor.type,
+        label: descriptor.label,
+        pluralLabel: descriptor.pluralLabel,
+        icon: descriptor.icon,
+        color: descriptor.color,
+        topLevelOrder: descriptor.topLevelOrder,
+      });
+      expect(getEntityIcon(descriptor.type)).toBe(descriptor.icon);
+      expect(getEntityLabel(descriptor.type)).toBe(descriptor.label);
+      expect(getEntityPluralLabel(descriptor.type)).toBe(descriptor.pluralLabel);
+      expect(getEntityColor(descriptor.type)).toBe(descriptor.color);
+    }
+
+    expect(TOP_LEVEL_ENTITY_TYPES).toEqual(
+      ELEMENT_DESCRIPTORS.toSorted((a, b) => a.topLevelOrder - b.topLevelOrder).map(
+        (descriptor) => descriptor.type,
+      ),
+    );
+    expect(getElementDescriptor('not-a-real-entity')).toBeUndefined();
+  });
+
   it('keeps top-level entity types in UI ordering', () => {
     expect(TOP_LEVEL_ENTITY_TYPES).toEqual([
       'road',
@@ -38,6 +64,7 @@ describe('entityRegistry', () => {
   });
 
   it('resolves registered entity metadata', () => {
+    expect(getElementDescriptor('lane')).toMatchObject({ type: 'lane', color: '#4a9eff' });
     expect(getEntityEntry('lane')).toMatchObject({
       type: 'lane',
       label: '车道',

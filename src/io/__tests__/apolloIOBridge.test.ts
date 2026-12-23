@@ -71,11 +71,14 @@ function deferred<T>() {
 
 function createBridge() {
   const workers: FakeWorker[] = [];
-  const bridge = new ApolloIOBridge(() => {
-    const worker = new FakeWorker();
-    workers.push(worker);
-    return worker;
-  });
+  const bridge = new ApolloIOBridge(
+    () => {
+      const worker = new FakeWorker();
+      workers.push(worker);
+      return worker;
+    },
+    () => useProjDialogStore.getState().request(),
+  );
   return { bridge, workers };
 }
 

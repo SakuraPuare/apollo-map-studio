@@ -3,7 +3,9 @@ import { UTM_PRESETS } from '../proto/projection';
 import { useApolloMapStore } from '@/store/apolloMapStore';
 import type { ApolloMapImportInfo } from '@/types/apollo';
 import { useMapStore } from '@/store/mapStore';
+import { useOpenDriveStore } from '@/store/openDriveStore';
 import { useProjDialogStore } from '@/store/projDialogStore';
+import { useScenarioStore } from '@/store/scenarioStore';
 import { useTaskProgressStore } from '@/store/taskProgressStore';
 import type { ApolloImportWorkerResult } from '../apolloIOBridge';
 import type { ApolloIOProgress } from '../apolloIOProtocol';
@@ -96,6 +98,8 @@ function resetStores() {
   useApolloMapStore.getState().clear();
   useMapStore.setState({ entities: new Map() });
   useMapStore.temporal.getState().clear();
+  useOpenDriveStore.getState().clear();
+  useScenarioStore.setState({ projString: null });
   useTaskProgressStore.setState({ activeTask: null });
   useProjDialogStore.setState({
     pending: false,
@@ -223,6 +227,56 @@ describe('mapIO import flow', () => {
     expect(useTaskProgressStore.getState().activeTask).toBeNull();
     expect(errorSpy).toHaveBeenCalledWith('[mapIO] import failed', expect.any(Error));
     errorSpy.mockRestore();
+  });
+
+  it('imports .xodr maps via OpenDRIVE conversion and exports them from a blank base map', async () => {
+    const bridge = fakeBridge();
+    const mapIO = await importMapIOModule(bridge);
+    const xodr = `<?xml version="1.0"?>
+<OpenDRIVE>
+  <header revMajor="1" revMinor="4">
+    <geoReference><![CDATA[${UTM_PRESETS.sunnyvale}]]></geoReference>
+  </header>
+  <road id="1" length="20" junction="-1" rule="RHT">
+    <planView>
+      <geometry s="0" x="0" y="0" hdg="0" length="20"><line/></geometry>
+    </planView>
+    <lanes>
+      <laneSection s="0">
+        <center><lane id="0" type="none"/></center>
+        <left><lane id="1" type="driving"><width sOffset="0" a="3" b="0" c="0" d="0"/></lane></left>
+        <right><lane id="-1" type="driving"><width sOffset="0" a="3" b="0" c="0" d="0"/></lane></right>
+      </laneSection>
+    </lanes>
+  </road>
+</OpenDRIVE>`;
+    const file = {
+      name: 'test.xodr',
+      size: xodr.length,
+      text: vi.fn(async () => xodr),
+    } as File;
+    fileIOMock.pickFile.mockResolvedValue(file);
+
+    const info = await mapIO.pickAndImportApollo();
+
+    expect(info).toMatchObject({ source: 'opendrive', filename: 'test.xodr' });
+    expect(info?.projString).toContain('+proj=');
+    expect(useOpenDriveStore.getState().resolver).toBeTruthy();
+    expect(useOpenDriveStore.getState().document?.roads).toHaveLength(1);
+    expect(useScenarioStore.getState().projString).toBe(info?.projString);
+    const lanes = [...useMapStore.getState().entities.values()].filter(
+      (entity) => entity.entityType === 'lane',
+    );
+    expect(lanes).toHaveLength(2);
+
+    bridge.exportBin.mockResolvedValue(new Uint8Array([1]));
+    await mapIO.exportApolloBin();
+    expect(bridge.exportBin).toHaveBeenCalledWith(
+      expect.any(Array),
+      info?.projString,
+      expect.any(Function),
+      { baseMapSource: 'blank' },
+    );
   });
 
   it('keeps stores unchanged when reading the selected import file fails', async () => {

@@ -10,7 +10,6 @@ import type {
   ApolloImportStats,
 } from './apolloIOProtocol';
 import type { ApolloMapBounds, ApolloMapHeader, ApolloMapImportInfo } from '@/types/apollo';
-import { useProjDialogStore } from '@/store/projDialogStore';
 import type { MapEntity } from '@/types/entities';
 import { chunkArray } from '@/lib/chunking';
 
@@ -75,6 +74,19 @@ export interface ApolloIOWorkerPort {
 
 type WorkerFactory = () => ApolloIOWorkerPort;
 
+/** Port for asking the host to pick a PROJ string when a map has none. */
+export type ProjectionPrompt = () => Promise<string | null>;
+
+let defaultProjectionPrompt: ProjectionPrompt = () => Promise.resolve(null);
+
+/**
+ * Wire the host-provided projection prompt used by bridges constructed without
+ * an explicit prompt. The application layer installs the store-backed dialog.
+ */
+export function setDefaultProjectionPrompt(prompt: ProjectionPrompt): void {
+  defaultProjectionPrompt = prompt;
+}
+
 function defaultWorkerFactory(): ApolloIOWorkerPort {
   return new Worker(new URL('./apolloIO.worker.ts', import.meta.url), { type: 'module' });
 }
@@ -86,7 +98,10 @@ export class ApolloIOBridge {
   private projectionPromptQueue: Promise<void> = Promise.resolve();
   private projectionPromptCancelers = new Map<string, () => void>();
 
-  constructor(private readonly createWorker: WorkerFactory = defaultWorkerFactory) {}
+  constructor(
+    private readonly createWorker: WorkerFactory = defaultWorkerFactory,
+    private readonly projectionPrompt: ProjectionPrompt = () => defaultProjectionPrompt(),
+  ) {}
 
   importBin(
     filename: string,
@@ -389,7 +404,7 @@ export class ApolloIOBridge {
     const cancelled = new Promise<typeof CANCELLED_PROJECTION_PROMPT>((resolve) => {
       this.projectionPromptCancelers.set(requestId, () => resolve(CANCELLED_PROJECTION_PROMPT));
     });
-    const prompt = useProjDialogStore.getState().request();
+    const prompt = this.projectionPrompt();
     void prompt.catch(() => undefined);
     let picked: string | null | typeof CANCELLED_PROJECTION_PROMPT;
     try {

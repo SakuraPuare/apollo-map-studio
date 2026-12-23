@@ -4,22 +4,13 @@
  */
 import type { IconType } from 'react-icons';
 import type { DrawTool } from '@/core/fsm/editorMachine';
-import { getEntityEntry } from './entityRegistry';
+import {
+  DRAWABLE_ELEMENT_DESCRIPTORS,
+  type DrawableElementDescriptor,
+  type MapElementType,
+} from './elementDescriptors';
 
-/** 元素类型的 entityType 判别器 */
-export type MapElementType =
-  | 'lane'
-  | 'junction'
-  | 'pncJunction'
-  | 'parkingSpace'
-  | 'crosswalk'
-  | 'signal'
-  | 'stopSign'
-  | 'speedBump'
-  | 'yieldSign'
-  | 'clearArea'
-  | 'barrierGate'
-  | 'area';
+export type { MapElementType } from './elementDescriptors';
 
 export interface MapElementDef {
   type: MapElementType;
@@ -36,91 +27,19 @@ export interface MapElementDef {
   icon: IconType;
 }
 
-const MAP_ELEMENT_CONFIG = [
-  {
-    type: 'lane',
-    tools: ['drawBezier', 'drawArc'],
-    defaultTool: 'drawBezier',
-    geometry: 'line',
-  },
-  {
-    type: 'junction',
-    tools: ['drawRotatedRect', 'drawPolygon'],
-    defaultTool: 'drawPolygon',
-    geometry: 'polygon',
-  },
-  {
-    type: 'pncJunction',
-    tools: ['drawRotatedRect', 'drawPolygon'],
-    defaultTool: 'drawPolygon',
-    geometry: 'polygon',
-  },
-  {
-    type: 'parkingSpace',
-    tools: ['drawRotatedRect', 'drawPolygon'],
-    defaultTool: 'drawRotatedRect',
-    geometry: 'polygon',
-  },
-  {
-    type: 'crosswalk',
-    tools: ['drawRotatedRect', 'drawPolygon'],
-    defaultTool: 'drawRotatedRect',
-    geometry: 'polygon',
-  },
-  {
-    type: 'signal',
-    tools: ['drawBezier'],
-    defaultTool: 'drawBezier',
-    geometry: 'line',
-  },
-  {
-    type: 'stopSign',
-    tools: ['drawBezier'],
-    defaultTool: 'drawBezier',
-    geometry: 'line',
-  },
-  {
-    type: 'speedBump',
-    tools: ['drawBezier'],
-    defaultTool: 'drawBezier',
-    geometry: 'line',
-  },
-  {
-    type: 'yieldSign',
-    tools: ['drawBezier'],
-    defaultTool: 'drawBezier',
-    geometry: 'line',
-  },
-  {
-    type: 'clearArea',
-    tools: ['drawRotatedRect', 'drawPolygon'],
-    defaultTool: 'drawRotatedRect',
-    geometry: 'polygon',
-  },
-  {
-    type: 'barrierGate',
-    tools: ['drawBezier'],
-    defaultTool: 'drawBezier',
-    geometry: 'line',
-  },
-  {
-    type: 'area',
-    tools: ['drawRotatedRect', 'drawPolygon'],
-    defaultTool: 'drawPolygon',
-    geometry: 'polygon',
-  },
-] satisfies Pick<MapElementDef, 'type' | 'tools' | 'defaultTool' | 'geometry'>[];
-
-export const MAP_ELEMENTS: MapElementDef[] = MAP_ELEMENT_CONFIG.map((config) => {
-  const entry = getEntityEntry(config.type);
-  if (!entry) throw new Error(`Missing entity registry entry for ${config.type}`);
+function toMapElementDef(descriptor: DrawableElementDescriptor): MapElementDef {
   return {
-    ...config,
-    label: entry.label,
-    color: entry.color,
-    icon: entry.icon,
+    type: descriptor.type,
+    label: descriptor.label,
+    tools: descriptor.tools,
+    defaultTool: descriptor.defaultTool,
+    color: descriptor.color,
+    geometry: descriptor.geometry,
+    icon: descriptor.icon,
   };
-});
+}
+
+export const MAP_ELEMENTS: MapElementDef[] = DRAWABLE_ELEMENT_DESCRIPTORS.map(toMapElementDef);
 
 /** 全部绘制工具定义（drawRect 已统一为 drawRotatedRect，旧项目原本就只有一种矩形） */
 export const ALL_DRAW_TOOLS: { tool: DrawTool; label: string; color: string }[] = [

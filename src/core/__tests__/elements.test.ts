@@ -7,8 +7,49 @@ import {
   laneTypeColor,
   type MapElementType,
 } from '../elements';
+import {
+  DRAWABLE_ELEMENT_DESCRIPTORS,
+  ELEMENT_DESCRIPTORS,
+  getElementDescriptor,
+} from '../elementDescriptors';
 
 describe('MAP_ELEMENTS', () => {
+  it('derives MAP_ELEMENTS from the drawable descriptors in draw order', () => {
+    expect(DRAWABLE_ELEMENT_DESCRIPTORS.map((descriptor) => descriptor.type)).toEqual(
+      MAP_ELEMENTS.map((element) => element.type),
+    );
+    expect(MAP_ELEMENTS).toHaveLength(
+      ELEMENT_DESCRIPTORS.filter((descriptor) => descriptor.drawable).length,
+    );
+
+    for (const element of MAP_ELEMENTS) {
+      const descriptor = getElementDescriptor(element.type);
+      expect(descriptor?.drawable).toBe(true);
+      if (!descriptor || !descriptor.drawable) {
+        throw new Error(`Missing descriptor for ${element.type}`);
+      }
+      expect(element).toEqual({
+        type: descriptor.type,
+        label: descriptor.label,
+        tools: descriptor.tools,
+        defaultTool: descriptor.defaultTool,
+        color: descriptor.color,
+        geometry: descriptor.geometry,
+        icon: descriptor.icon,
+      });
+    }
+
+    for (const descriptor of ELEMENT_DESCRIPTORS) {
+      if (descriptor.drawable) {
+        expect(ELEMENT_MAP.get(descriptor.type)?.defaultTool).toBe(descriptor.defaultTool);
+      } else {
+        expect(MAP_ELEMENTS.map((element) => element.type as string)).not.toContain(
+          descriptor.type,
+        );
+      }
+    }
+  });
+
   it('lets every polygon-shaped element draw rotated rectangles', () => {
     const polygonElements = MAP_ELEMENTS.filter((element) => element.geometry === 'polygon');
 
