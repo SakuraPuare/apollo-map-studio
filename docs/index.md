@@ -69,7 +69,7 @@ features:
 
   - icon: 🧪
     title: 完整 CI 流水线
-    details: typecheck、ESLint、Prettier、Vitest 单测、benchmark + budget guard 一应俱全；pre-commit 通过 husky + lint-staged 强约束，性能预算回归自动拦截。
+    details: typecheck、ESLint、Prettier、Vitest 单测每次都跑；benchmark + budget guard 每 20 个 commit 跑一次。pre-commit 通过 husky + lint-staged 强约束。
 ---
 
 <div class="vp-doc" style="max-width: 1152px; margin: 4rem auto 0; padding: 0 2rem;">

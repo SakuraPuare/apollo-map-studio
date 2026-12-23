@@ -182,7 +182,7 @@ quality:
   - pnpm test
   - pnpm test:electron
   - CI=true pnpm run react-doctor
-benchmarks:
+benchmarks: # every 20 commits; always on v* tags
   - pnpm bench --outputJson bench-results.json
   - node scripts/check-bench-budget.mjs bench-results.json
 web-build:

@@ -11,7 +11,7 @@ description: 在 Linux / macOS / Windows 上安装 Apollo Map Studio 的开发�
 
 ## 概览 / Overview
 
-Apollo Map Studio 是一个 React 19 + TypeScript + Vite 8 的工程，桌面端套 Electron 42 壳。所有依赖通过 **pnpm** 管理，CI 在 `.github/workflows/ci.yml` 跑 typecheck / lint / format / test / bench / docs / desktop package。
+Apollo Map Studio 是一个 React 19 + TypeScript + Vite 8 的工程，桌面端套 Electron 42 壳。所有依赖通过 **pnpm** 管理，CI 在 `.github/workflows/ci.yml` 每次跑 typecheck / lint / format / test / docs；bench 每 20 个 commit 跑一次，desktop package 每 50 个 commit 跑一次。
 
 ### 软件栈版本
 

@@ -216,7 +216,8 @@ round trip 是黄金断言：导入→编辑→导出→再导入，关键不变
 - run: node scripts/check-bench-budget.mjs bench-results.json
 ```
 
-`pnpm test` 失败 / `bench-budget` 超额都 block。
+`pnpm test` 失败会挡住合并。`benchmarks` 每 20 个 commit 跑一次；一旦跑了，
+`bench-budget` 超额同样 block。`v*` tag 始终跑 bench。
 
 ## 8. 命名约定
 

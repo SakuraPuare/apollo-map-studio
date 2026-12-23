@@ -32,7 +32,7 @@ benchmark 文件抢满 CPU 后放大 p99 抖动。`bench:fast` 显式传
 `--maxWorkers=100%`，适合本地快速摸底，但不要用它的 p99 判定预算是否通过。
 
 CI 步骤（[`.github/workflows/ci.yml`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/.github/workflows/ci.yml)
-`check` job）：
+`benchmarks` job；每 20 个 commit 跑一次，`v*` tag 与手动 dispatch 始终跑）：
 
 ```yaml
 - name: Benchmarks

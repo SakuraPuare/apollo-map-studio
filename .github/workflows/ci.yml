@@ -6,6 +6,7 @@ on:
     tags: ['v*']
   pull_request:
     branches: [main, v1]
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -15,6 +16,24 @@ permissions:
   contents: read
 
 jobs:
+  cadence:
+    name: Cadence
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run_benchmarks: ${{ steps.decide.outputs.run_benchmarks }}
+      run_desktop: ${{ steps.decide.outputs.run_desktop }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Decide infrequent jobs
+        id: decide
+        run: node scripts/ci-cadence.mjs
+
   quality:
     name: Quality (${{ matrix.task }})
     runs-on: ubuntu-latest
@@ -61,6 +80,8 @@ jobs:
     name: Benchmarks
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    needs: cadence
+    if: needs.cadence.outputs.run_benchmarks == 'true'
 
     steps:
       - name: Checkout repository
@@ -156,8 +177,8 @@ jobs:
     name: Desktop build
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: web-build
-    if: github.event_name != 'pull_request'
+    needs: [web-build, cadence]
+    if: github.event_name != 'pull_request' && needs.cadence.outputs.run_desktop == 'true'
 
     steps:
       - name: Checkout repository
@@ -207,8 +228,8 @@ jobs:
     name: Desktop package (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    needs: desktop-build
-    if: github.event_name != 'pull_request'
+    needs: [desktop-build, cadence]
+    if: github.event_name != 'pull_request' && needs.cadence.outputs.run_desktop == 'true'
     strategy:
       fail-fast: false
       matrix:

@@ -38,6 +38,7 @@ on:
     tags: ['v*']
   pull_request:
     branches: [main, v1]
+  workflow_dispatch:
 concurrency:
   group: <workflow>-<ref>
   cancel-in-progress: true
@@ -47,7 +48,21 @@ concurrency:
 | ------------------- | -------------------------------------------------- |
 | Triggering branches | push / PR on `main`, `v1`                          |
 | Triggering tags     | `v*` such as `v1.0.0`                              |
+| Manual trigger      | `workflow_dispatch` forces the full pipeline       |
 | Concurrency         | new pushes on the same ref cancel the previous run |
+
+### Job 0: `cadence` — infrequent-job gate
+
+`cadence` checks out full git history and runs `scripts/ci-cadence.mjs`,
+which uses `git rev-list --count HEAD` to decide:
+
+- run `benchmarks` every 20 commits
+- run `desktop-build` / `desktop-package` every 50 commits
+- always run the full pipeline for `v*` tags and `workflow_dispatch`
+
+Quality gates, the web build, and the docs build still run on every event.
+The checkout must use `fetch-depth: 0`; a shallow clone would report a
+commit count of 1.
 
 ### Job 1: `quality` — quality gate matrix
 
@@ -106,6 +121,8 @@ benchmarks:
   name: Benchmarks
   runs-on: ubuntu-latest
   timeout-minutes: 10
+  needs: cadence
+  if: needs.cadence.outputs.run_benchmarks == 'true'
 ```
 
 | #   | Name                    | Action                       | Command / Purpose                                        |
@@ -132,8 +149,8 @@ desktop-build:
   name: Desktop build
   runs-on: ubuntu-latest
   timeout-minutes: 15
-  needs: web-build
-  if: github.event_name != 'pull_request'
+  needs: [web-build, cadence]
+  if: github.event_name != 'pull_request' && needs.cadence.outputs.run_desktop == 'true'
 ```
 
 | #   | Name                           | Action                         | Command / Purpose                            |
@@ -158,8 +175,8 @@ desktop-package:
   name: Desktop package (<os>)
   runs-on: <matrix.os>
   timeout-minutes: 30
-  needs: desktop-build
-  if: github.event_name != 'pull_request'
+  needs: [desktop-build, cadence]
+  if: github.event_name != 'pull_request' && needs.cadence.outputs.run_desktop == 'true'
   strategy:
     fail-fast: false
     matrix:
@@ -368,12 +385,12 @@ repo name as `/<repo-name>/`. See `docs/.vitepress/config.ts:6`.
 
 ## Trigger matrix
 
-| Event                     | `ci.yml::quality` | `ci.yml::desktop-build` | `ci.yml::desktop-package` | `ci.yml::github-release` | `docs-preview.yml::deploy` |
-| ------------------------- | ----------------- | ----------------------- | ------------------------- | ------------------------ | -------------------------- |
-| push main / v1            | ✅                | ✅                      | ✅                        | ❌                       | only if path matches       |
-| pull_request to main / v1 | ✅                | ❌                      | ❌                        | ❌                       | ❌                         |
-| tag `v*`                  | ✅                | ✅                      | ✅                        | ✅                       | ❌                         |
-| `workflow_dispatch`       | ❌                | ❌                      | ❌                        | ❌                       | ✅                         |
+| Event                     | `ci.yml::quality` | `ci.yml::benchmarks` | `ci.yml::desktop-build` | `ci.yml::desktop-package` | `ci.yml::github-release` | `docs-preview.yml::deploy` |
+| ------------------------- | ----------------- | -------------------- | ----------------------- | ------------------------- | ------------------------ | -------------------------- |
+| push main / v1            | ✅                | every 20 commits     | every 50 commits        | every 50 commits          | ❌                       | only if path matches       |
+| pull_request to main / v1 | ✅                | every 20 commits     | ❌                      | ❌                        | ❌                       | ❌                         |
+| tag `v*`                  | ✅                | ✅                   | ✅                      | ✅                        | ✅                       | ❌                         |
+| `workflow_dispatch`       | ✅                | ✅                   | ✅                      | ✅                        | ❌                       | ✅                         |
 
 ## Related pages
 

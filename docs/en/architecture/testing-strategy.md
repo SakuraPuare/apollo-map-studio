@@ -238,7 +238,9 @@ tests.
 - run: node scripts/check-bench-budget.mjs bench-results.json
 ```
 
-Failure in any of `pnpm test` or `bench-budget` blocks merge.
+Failure in `pnpm test` blocks merge. The `benchmarks` job runs every 20
+commits; when it runs, a `bench-budget` overflow also blocks. `v*` tags
+always run benchmarks.
 
 ## 8. Naming conventions
 

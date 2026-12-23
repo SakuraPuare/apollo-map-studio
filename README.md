@@ -85,9 +85,10 @@ docs/                VitePress documentation site
 
 ## CI/CD
 
-GitHub Actions runs typecheck, lint, formatting, web build, docs build, unit
-tests, benchmark budgets, and cross-platform desktop packaging. Tag pushes
-matching `v*` also publish a GitHub Release.
+GitHub Actions runs typecheck, lint, formatting, web build, docs build, and
+unit tests on every push and pull request. Benchmark budgets run every 20
+commits; cross-platform desktop packaging runs every 50 commits. Tag pushes
+matching `v*` always run the full pipeline and publish a GitHub Release.
 
 ## License
 

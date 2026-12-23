@@ -69,7 +69,7 @@ features:
 
   - icon: 🧪
     title: Complete CI Pipeline
-    details: typecheck, ESLint, Prettier, Vitest, benchmarks with regression budgets, husky + lint-staged pre-commit — performance regressions are auto-blocked at PR time.
+    details: typecheck, ESLint, Prettier, and Vitest run on every change; benchmarks with regression budgets run every 20 commits. husky + lint-staged enforce pre-commit checks.
 ---
 
 <div class="vp-doc" style="max-width: 1152px; margin: 4rem auto 0; padding: 0 2rem;">

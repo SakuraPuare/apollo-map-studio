@@ -37,16 +37,30 @@ on:
     tags: ['v*']
   pull_request:
     branches: [main, v1]
+  workflow_dispatch:
 concurrency:
   group: <workflow>-<ref>
   cancel-in-progress: true
 ```
 
-| 项目     | 值                          |
-| -------- | --------------------------- |
-| 触发分支 | `main`, `v1` 上的 push / PR |
-| 触发 tag | `v*` 形如 `v1.0.0`          |
-| 并发策略 | 同 ref 新提交会取消上一轮跑 |
+| 项目     | 值                                   |
+| -------- | ------------------------------------ |
+| 触发分支 | `main`, `v1` 上的 push / PR          |
+| 触发 tag | `v*` 形如 `v1.0.0`                   |
+| 手动触发 | `workflow_dispatch` 强制跑完整流水线 |
+| 并发策略 | 同 ref 新提交会取消上一轮跑          |
+
+### Job 0：`cadence` — 低频 job 开关
+
+`cadence` 用完整 git 历史计算 `git rev-list --count HEAD`。
+`scripts/ci-cadence.mjs` 决定：
+
+- 每 20 个 commit 跑 `benchmarks`
+- 每 50 个 commit 跑 `desktop-build` / `desktop-package`
+- `v*` tag 与 `workflow_dispatch` 始终跑完整流水线
+
+质量门禁、Web 构建和文档构建仍每次都跑。checkout 必须 `fetch-depth: 0`，
+否则浅克隆会把 commit 数算成 1。
 
 ### Job 1：`quality` — 质量门禁矩阵
 
@@ -104,6 +118,8 @@ benchmarks:
   name: Benchmarks
   runs-on: ubuntu-latest
   timeout-minutes: 10
+  needs: cadence
+  if: needs.cadence.outputs.run_benchmarks == 'true'
 ```
 
 | #   | Step 名                 | Action                       | 命令 / 用途                                              |
@@ -130,8 +146,8 @@ desktop-build:
   name: Desktop build
   runs-on: ubuntu-latest
   timeout-minutes: 15
-  needs: web-build
-  if: github.event_name != 'pull_request'
+  needs: [web-build, cadence]
+  if: github.event_name != 'pull_request' && needs.cadence.outputs.run_desktop == 'true'
 ```
 
 | #   | Step 名                        | Action                         | 命令 / 用途                            |
@@ -156,8 +172,8 @@ desktop-package:
   name: Desktop package (<os>)
   runs-on: <matrix.os>
   timeout-minutes: 30
-  needs: desktop-build
-  if: github.event_name != 'pull_request'
+  needs: [desktop-build, cadence]
+  if: github.event_name != 'pull_request' && needs.cadence.outputs.run_desktop == 'true'
   strategy:
     fail-fast: false
     matrix:
@@ -366,12 +382,12 @@ VitePress 需要知道 base 才能正确解析资源路径。`docs-preview.yml` 
 
 ## 触发器矩阵
 
-| 事件                      | `ci.yml::quality` | `ci.yml::desktop-build` | `ci.yml::desktop-package` | `ci.yml::github-release` | `docs-preview.yml::deploy` |
-| ------------------------- | ----------------- | ----------------------- | ------------------------- | ------------------------ | -------------------------- |
-| push main / v1            | ✅                | ✅                      | ✅                        | ❌                       | 仅当路径命中               |
-| pull_request to main / v1 | ✅                | ❌                      | ❌                        | ❌                       | ❌                         |
-| tag `v*`                  | ✅                | ✅                      | ✅                        | ✅                       | ❌                         |
-| `workflow_dispatch`       | ❌                | ❌                      | ❌                        | ❌                       | ✅                         |
+| 事件                      | `ci.yml::quality` | `ci.yml::benchmarks` | `ci.yml::desktop-build` | `ci.yml::desktop-package` | `ci.yml::github-release` | `docs-preview.yml::deploy` |
+| ------------------------- | ----------------- | -------------------- | ----------------------- | ------------------------- | ------------------------ | -------------------------- |
+| push main / v1            | ✅                | 每 20 commit         | 每 50 commit            | 每 50 commit              | ❌                       | 仅当路径命中               |
+| pull_request to main / v1 | ✅                | 每 20 commit         | ❌                      | ❌                        | ❌                       | ❌                         |
+| tag `v*`                  | ✅                | ✅                   | ✅                      | ✅                        | ✅                       | ❌                         |
+| `workflow_dispatch`       | ✅                | ✅                   | ✅                      | ✅                        | ❌                       | ✅                         |
 
 ## 相关文档
 

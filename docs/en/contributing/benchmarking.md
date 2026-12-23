@@ -35,7 +35,8 @@ runs, but do not use its p99 values to decide whether budgets pass.
 
 CI steps
 ([`.github/workflows/ci.yml`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/.github/workflows/ci.yml)
-`check` job):
+`benchmarks` job; runs every 20 commits, and always on `v*` tags and
+manual dispatch):
 
 ```yaml
 - name: Benchmarks

@@ -177,6 +177,7 @@ CI runs on every PR + push to main/v1 (`.github/workflows/ci.yml`):
 3. `pnpm format:check` — Prettier
 4. `pnpm test` — Vitest unit tests
 5. `pnpm bench --outputJson bench-results.json` — Vitest benchmarks
+   (every 20 commits, and always on `v*` tags)
 6. `node scripts/check-bench-budget.mjs bench-results.json` — perf
    regression guard against `scripts/bench-budgets.json`
 
