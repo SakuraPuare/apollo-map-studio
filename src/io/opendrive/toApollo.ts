@@ -20,10 +20,12 @@ import type { MapEntity } from '@/types/entities';
 import type {
   ApolloPolygon,
   LaneEntity,
+  LaneTurn,
   Passage,
   PassageGroup,
   RoadEntity,
   RoadSection,
+  RoadType,
 } from '@/types/apollo';
 import type {
   Junction,
@@ -34,22 +36,24 @@ import type {
   OpenDriveRoad,
   RoadLinkEnd,
 } from '@/io/opendrive/types';
-import { effectiveRoadLength, evaluateRoadPose, roadPointToWorld } from '@/io/opendrive/geometry';
+import { effectiveRoadLength, evaluateRoadPose, normalizeAngle } from '@/io/opendrive/geometry';
 import { makeProjection, type PointXY, type Projection } from '@/io/proto/projection';
 import {
   WGS84_IDENTITY_PROJ,
   addDiagnostic,
+  allocateEntityId,
   buildLaneGeometry,
   buildObjectEntities,
+  buildRoadCorridorPolygon,
   buildSignalEntities,
   convexHullEnu,
   createConversionContext,
-  laneBoundsInSection,
   laneDirectionFor,
   mapLaneType,
   projectPolygon,
   sectionLanes,
   speedLimitMps,
+  unionEnuPolygons,
   type ConversionContext,
   type EnuPoint,
   type OpenDriveConversionDiagnostic,
@@ -90,6 +94,7 @@ interface ConversionEnv {
   ctx: ConversionContext;
   roadInfosById: Map<string, RoadInfo>;
   junctionById: Map<string, Junction>;
+  turnCache: Map<string, LaneTurn>;
 }
 
 interface LaneContext {
@@ -214,6 +219,14 @@ function buildRoadInfos(doc: OpenDriveDocument, ctx: ConversionContext): RoadInf
         `Road "${road.id}" has no planView geometry; no lanes created`,
       );
     }
+    if (road.droppedLaneLayers && road.droppedLaneLayers.length > 0) {
+      addDiagnostic(
+        ctx,
+        'info',
+        'lane-layers-dropped',
+        `Road "${road.id}" has additional lane layers [${road.droppedLaneLayers.join(', ')}] not converted (kept ${road.laneLayer ?? 'primary'} layer)`,
+      );
+    }
 
     const sectionInfos: LaneSectionInfo[] = sections.map((section, index) => {
       const start = section.s;
@@ -280,32 +293,138 @@ function findLaneIdAnySection(roadInfo: RoadInfo | undefined, laneId: number): s
   return null;
 }
 
+function connectingRoadLaneTargets(
+  env: ConversionEnv,
+  junction: Junction,
+  laneContext: LaneContext,
+  results: Set<string>,
+): void {
+  const { roadInfo, sectionInfo, lane } = laneContext;
+  for (const connection of junction.connections) {
+    if (connection.connectingRoad !== roadInfo.road.id) continue;
+    const contactSection = sectionForContactPoint(roadInfo, connection.contactPoint);
+    if (contactSection && contactSection !== sectionInfo) continue;
+    for (const link of connection.laneLinks) {
+      if (link.to !== lane.id) continue;
+      const incoming = env.roadInfosById.get(connection.incomingRoad);
+      const sourceId = findLaneIdAnySection(incoming, link.from);
+      if (sourceId) results.add(sourceId);
+    }
+  }
+}
+
+function incomingRoadLaneTargets(
+  env: ConversionEnv,
+  junction: Junction,
+  laneContext: LaneContext,
+  results: Set<string>,
+): void {
+  const { roadInfo, lane } = laneContext;
+  for (const connection of junction.connections) {
+    if (connection.incomingRoad !== roadInfo.road.id) continue;
+    for (const link of connection.laneLinks) {
+      if (link.from !== lane.id) continue;
+      const connecting = env.roadInfosById.get(connection.connectingRoad);
+      const targetSection = sectionForContactPoint(connecting, connection.contactPoint);
+      const targetId =
+        targetSection?.laneEntityIds.get(link.to) ?? findLaneIdAnySection(connecting, link.to);
+      if (targetId) results.add(targetId);
+    }
+  }
+}
+
+function roadLinkEndsAtRoad(
+  candidate: OpenDriveRoad,
+  targetRoadId: string,
+  contactPoint: 'start' | 'end',
+): ('predecessor' | 'successor')[] {
+  const ends: ('predecessor' | 'successor')[] = [];
+  if (!candidate.link) return ends;
+  for (const end of ['predecessor', 'successor'] as const) {
+    const endLink = candidate.link[end];
+    if (!endLink) continue;
+    if (endLink.elementType !== 'road' || endLink.elementId !== targetRoadId) continue;
+    if ((endLink.contactPoint ?? 'start') !== contactPoint) continue;
+    ends.push(end);
+  }
+  return ends;
+}
+
+function outgoingRoadLaneTargets(
+  env: ConversionEnv,
+  junction: Junction,
+  laneContext: LaneContext,
+  direction: 'predecessor' | 'successor',
+  results: Set<string>,
+): void {
+  const { roadInfo, lane } = laneContext;
+  const contactPoint = direction === 'predecessor' ? 'start' : 'end';
+  const connectingRoadIds = new Set(junction.connections.map((c) => c.connectingRoad));
+  for (const candidateInfo of env.roadInfosById.values()) {
+    if (!connectingRoadIds.has(candidateInfo.road.id)) continue;
+    const ends = roadLinkEndsAtRoad(candidateInfo.road, roadInfo.road.id, contactPoint);
+    for (const end of ends) {
+      const candidateSection =
+        end === 'predecessor'
+          ? candidateInfo.sections[0]
+          : candidateInfo.sections[candidateInfo.sections.length - 1];
+      if (!candidateSection) continue;
+      let matched = false;
+      for (const candidateLane of sectionLanes(candidateSection.section)) {
+        const linkId =
+          end === 'predecessor' ? candidateLane.link?.predecessor : candidateLane.link?.successor;
+        if (linkId !== lane.id) continue;
+        const id = candidateSection.laneEntityIds.get(candidateLane.id);
+        if (id) {
+          results.add(id);
+          matched = true;
+        }
+      }
+      if (!matched) {
+        const id = candidateSection.laneEntityIds.get(lane.id);
+        if (id) results.add(id);
+      }
+    }
+  }
+}
+
+function legacyJunctionLaneTargets(
+  env: ConversionEnv,
+  junction: Junction,
+  laneContext: LaneContext,
+  direction: 'predecessor' | 'successor',
+  results: Set<string>,
+): void {
+  const { roadInfo, lane } = laneContext;
+  const laneLinkId = direction === 'predecessor' ? lane.link?.predecessor : lane.link?.successor;
+  if (laneLinkId === undefined) return;
+  for (const connection of junction.connections) {
+    if (connection.incomingRoad !== roadInfo.road.id) continue;
+    if (!connection.laneLinks.some((link) => link.to === laneLinkId)) continue;
+    const connecting = env.roadInfosById.get(connection.connectingRoad);
+    const targetSection = sectionForContactPoint(connecting, connection.contactPoint);
+    const targetId =
+      targetSection?.laneEntityIds.get(laneLinkId) ?? findLaneIdAnySection(connecting, laneLinkId);
+    if (targetId) results.add(targetId);
+  }
+}
+
 function resolveViaJunction(
   env: ConversionEnv,
-  sourceRoadId: string,
-  laneId: number,
-  junctionId: string,
+  laneContext: LaneContext,
   direction: 'predecessor' | 'successor',
+  junctionId: string,
 ): string[] {
   const junction = env.junctionById.get(junctionId);
   if (!junction) return [];
   const results = new Set<string>();
-  for (const connection of junction.connections) {
-    for (const link of connection.laneLinks) {
-      if (direction === 'successor') {
-        if (connection.incomingRoad !== sourceRoadId || link.from !== laneId) continue;
-        const connecting = env.roadInfosById.get(connection.connectingRoad);
-        const targetSection = sectionForContactPoint(connecting, connection.contactPoint);
-        const targetId =
-          targetSection?.laneEntityIds.get(link.to) ?? findLaneIdAnySection(connecting, link.to);
-        if (targetId) results.add(targetId);
-      } else {
-        if (connection.connectingRoad !== sourceRoadId || link.to !== laneId) continue;
-        const incoming = env.roadInfosById.get(connection.incomingRoad);
-        const sourceId = findLaneIdAnySection(incoming, link.from);
-        if (sourceId) results.add(sourceId);
-      }
-    }
+  connectingRoadLaneTargets(env, junction, laneContext, results);
+  incomingRoadLaneTargets(env, junction, laneContext, results);
+  if (results.size === 0) {
+    outgoingRoadLaneTargets(env, junction, laneContext, direction, results);
+  }
+  if (results.size === 0) {
+    legacyJunctionLaneTargets(env, junction, laneContext, direction, results);
   }
   return Array.from(results);
 }
@@ -314,22 +433,23 @@ function resolveRoadLinkLane(
   env: ConversionEnv,
   laneContext: LaneContext,
   linkEnd: RoadLinkEnd,
-  laneId: number,
+  laneId: number | undefined,
   direction: 'predecessor' | 'successor',
 ): string[] {
-  const { roadInfo, sectionInfo } = laneContext;
+  const { roadInfo, sectionInfo, lane } = laneContext;
   if (linkEnd.elementType === 'junction' && linkEnd.elementId) {
-    const ids = resolveViaJunction(env, roadInfo.road.id, laneId, linkEnd.elementId, direction);
-    if (ids.length === 0) {
+    const ids = resolveViaJunction(env, laneContext, direction, linkEnd.elementId);
+    if (ids.length === 0 && DRIVABLE_LANE_TYPES[lane.type.trim().toLowerCase()] === true) {
       addDiagnostic(
         env.ctx,
         'warning',
         'lane-link-unresolved',
-        `Lane ${laneId} on road ${roadInfo.road.id} section ${sectionInfo.index}: ${direction} through junction ${linkEnd.elementId} not resolved`,
+        `Lane ${lane.id} on road ${roadInfo.road.id} section ${sectionInfo.index}: ${direction} through junction ${linkEnd.elementId} not resolved`,
       );
     }
     return ids;
   }
+  if (laneId === undefined) return [];
   if ((linkEnd.elementType === 'road' || linkEnd.elementType === undefined) && linkEnd.elementId) {
     const target = env.roadInfosById.get(linkEnd.elementId);
     const targetSection = sectionForContactPoint(target, linkEnd.contactPoint);
@@ -339,7 +459,7 @@ function resolveRoadLinkLane(
         env.ctx,
         'warning',
         'lane-link-unresolved',
-        `Lane ${laneId} on road ${roadInfo.road.id} section ${sectionInfo.index}: ${direction} lane ${laneId} not found on road ${linkEnd.elementId}`,
+        `Lane ${lane.id} on road ${roadInfo.road.id} section ${sectionInfo.index}: ${direction} lane ${laneId} not found on road ${linkEnd.elementId}`,
       );
       return [];
     }
@@ -355,7 +475,6 @@ function resolveLaneLinks(
 ): string[] {
   const { roadInfo, sectionInfo, lane } = laneContext;
   const laneLinkId = direction === 'predecessor' ? lane.link?.predecessor : lane.link?.successor;
-  if (laneLinkId === undefined) return [];
   const atEdge =
     direction === 'predecessor'
       ? sectionInfo.index === 0
@@ -365,6 +484,7 @@ function resolveLaneLinks(
   if (atEdge && roadLinkEnd) {
     return resolveRoadLinkLane(env, laneContext, roadLinkEnd, laneLinkId, direction);
   }
+  if (laneLinkId === undefined) return [];
   const targetSection =
     roadInfo.sections[direction === 'predecessor' ? sectionInfo.index - 1 : sectionInfo.index + 1];
   const id = targetSection?.laneEntityIds.get(laneLinkId) ?? null;
@@ -438,6 +558,97 @@ function resolveRoadJunctionId(road: OpenDriveRoad, env: ConversionEnv): string 
   return `junction:${road.junction}`;
 }
 
+const DRIVABLE_LANE_TYPES: Record<string, true> = {
+  driving: true,
+  entry: true,
+  exit: true,
+  onramp: true,
+  offramp: true,
+  connectingramp: true,
+  sliplane: true,
+  weaving: true,
+  bidirectional: true,
+  restricted: true,
+  shared: true,
+  roadworks: true,
+  tram: true,
+  rail: true,
+};
+
+const ROAD_TYPE_MAP: Record<string, RoadType> = {
+  motorway: 'HIGHWAY',
+  motorwaylink: 'HIGHWAY',
+  rural: 'HIGHWAY',
+  rurallink: 'HIGHWAY',
+  trunk: 'HIGHWAY',
+  highway: 'HIGHWAY',
+  expressway: 'HIGHWAY',
+  town: 'CITY_ROAD',
+  urban: 'CITY_ROAD',
+  residential: 'CITY_ROAD',
+  city: 'CITY_ROAD',
+  livingstreet: 'CITY_ROAD',
+  lowspeed: 'PARK',
+  parking: 'PARK',
+  parkinglot: 'PARK',
+  pedestrianzone: 'PARK',
+};
+
+function roadTypeFor(road: OpenDriveRoad): RoadType | undefined {
+  const first = road.types?.[0];
+  if (!first) return undefined;
+  const key = first.type
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, '');
+  return ROAD_TYPE_MAP[key];
+}
+
+/** Turn direction of a junction connecting road, derived from entry/exit travel headings. */
+function roadTurnFor(env: ConversionEnv, roadInfo: RoadInfo): LaneTurn {
+  const cached = env.turnCache.get(roadInfo.road.id);
+  if (cached !== undefined) return cached;
+  const junctionId = roadInfo.road.junction;
+  const junction = junctionId && junctionId !== '-1' ? env.junctionById.get(junctionId) : undefined;
+  let contactPoint: 'start' | 'end' = 'start';
+  if (junction) {
+    const connection = junction.connections.find((c) => c.connectingRoad === roadInfo.road.id);
+    if (connection) contactPoint = connection.contactPoint;
+  }
+  const length = effectiveRoadLength(roadInfo.road);
+  const enterPose = evaluateRoadPose(roadInfo.road, contactPoint === 'start' ? 0 : length);
+  const exitPose = evaluateRoadPose(roadInfo.road, contactPoint === 'start' ? length : 0);
+  const enterHeading = contactPoint === 'start' ? enterPose.h : enterPose.h + Math.PI;
+  const exitHeading = contactPoint === 'start' ? exitPose.h : exitPose.h + Math.PI;
+  const delta = normalizeAngle(exitHeading - enterHeading);
+  let turn: LaneTurn = 'NO_TURN';
+  if (Math.abs(delta) > (Math.PI * 3) / 4) turn = 'U_TURN';
+  else if (Math.abs(delta) > Math.PI / 4) turn = delta > 0 ? 'LEFT_TURN' : 'RIGHT_TURN';
+  env.turnCache.set(roadInfo.road.id, turn);
+  return turn;
+}
+
+function laneTurnFor(env: ConversionEnv, laneContext: LaneContext): LaneTurn {
+  const { roadInfo, lane } = laneContext;
+  const key = lane.type.trim().toLowerCase();
+  if (DRIVABLE_LANE_TYPES[key] !== true) return 'NO_TURN';
+  const junctionId = roadInfo.road.junction;
+  if (junctionId && junctionId !== '-1' && env.junctionById.has(junctionId)) {
+    return roadTurnFor(env, roadInfo);
+  }
+  const turns = new Set<LaneTurn>();
+  for (const junction of env.junctionById.values()) {
+    for (const connection of junction.connections) {
+      if (connection.incomingRoad !== roadInfo.road.id) continue;
+      if (!connection.laneLinks.some((link) => link.from === lane.id)) continue;
+      const connecting = env.roadInfosById.get(connection.connectingRoad);
+      if (connecting) turns.add(roadTurnFor(env, connecting));
+    }
+  }
+  if (turns.size === 1) return Array.from(turns)[0]!;
+  return 'NO_TURN';
+}
+
 function buildLaneEntity(
   env: ConversionEnv,
   laneContext: LaneContext,
@@ -466,7 +677,7 @@ function buildLaneEntity(
     rightBoundary: geometry.rightBoundary,
     length: geometry.length,
     type: mapLaneType(lane.type, env.ctx),
-    turn: 'NO_TURN',
+    turn: laneTurnFor(env, laneContext),
     direction: laneDirectionFor(roadInfo.road.rule, lane.id),
     predecessorIds: resolveLaneLinks(env, laneContext, 'predecessor'),
     successorIds: resolveLaneLinks(env, laneContext, 'successor'),
@@ -479,7 +690,7 @@ function buildLaneEntity(
     leftRoadSamples: [],
     rightRoadSamples: [],
   };
-  const speedLimit = speedLimitMps(lane, env.ctx);
+  const speedLimit = speedLimitMps(lane, env.ctx, roadInfo.road, sectionInfo.start);
   if (speedLimit !== undefined) entity.speedLimit = speedLimit;
   return entity;
 }
@@ -509,6 +720,8 @@ function buildRoadEntities(env: ConversionEnv, roadInfos: RoadInfo[]): MapEntity
       sections,
       junctionId,
     };
+    const roadType = roadTypeFor(road);
+    if (roadType !== undefined) roadEntity.type = roadType;
     out.push(roadEntity, ...laneEntities);
     out.push(...buildSignalEntities(env.ctx, road, roadInfo.entityId));
     out.push(...buildObjectEntities(env.ctx, road, roadInfo.entityId));
@@ -516,33 +729,8 @@ function buildRoadEntities(env: ConversionEnv, roadInfos: RoadInfo[]): MapEntity
   return out;
 }
 
-function addRoadFootprintPoints(roadInfo: RoadInfo, points: EnuPoint[]): void {
-  const road = roadInfo.road;
-  for (const geometry of road.planView) {
-    points.push({ x: geometry.x, y: geometry.y });
-    const end = evaluateRoadPose(road, geometry.s + geometry.length);
-    points.push(end.z === undefined ? { x: end.x, y: end.y } : { x: end.x, y: end.y, z: end.z });
-  }
-  for (const sectionInfo of roadInfo.sections) {
-    for (const lane of sectionLanes(sectionInfo.section)) {
-      for (const s of [sectionInfo.start, sectionInfo.end]) {
-        const bounds = laneBoundsInSection(road, sectionInfo.section, lane.id, s);
-        if (!bounds) continue;
-        const leftT = Math.max(bounds.innerT, bounds.outerT);
-        const rightT = Math.min(bounds.innerT, bounds.outerT);
-        for (const t of [leftT, rightT]) {
-          const pose = roadPointToWorld(road, s, t);
-          points.push(
-            pose.z === undefined ? { x: pose.x, y: pose.y } : { x: pose.x, y: pose.y, z: pose.z },
-          );
-        }
-      }
-    }
-  }
-}
-
-function collectJunctionPoints(env: ConversionEnv, junction: Junction): EnuPoint[] {
-  const points: EnuPoint[] = [];
+function junctionFootprintPolygons(env: ConversionEnv, junction: Junction): EnuPoint[][] {
+  const polygons: EnuPoint[][] = [];
   for (const connection of junction.connections) {
     const connecting = env.roadInfosById.get(connection.connectingRoad);
     if (!connecting) {
@@ -553,7 +741,22 @@ function collectJunctionPoints(env: ConversionEnv, junction: Junction): EnuPoint
         `Junction "${junction.id}" connection "${connection.id}" references missing connecting road "${connection.connectingRoad}"`,
       );
     } else {
-      addRoadFootprintPoints(connecting, points);
+      const road = connecting.road;
+      let startS = 0;
+      let endS = road.length;
+      if (road.junction !== junction.id) {
+        // Direct junction: the linked road is a regular road; only include a window near the contact point.
+        const window = Math.min(road.length, 20);
+        if (connection.contactPoint === 'end') {
+          startS = Math.max(0, road.length - window);
+          endS = road.length;
+        } else {
+          startS = 0;
+          endS = window;
+        }
+      }
+      const polygon = buildRoadCorridorPolygon(road, startS, endS);
+      if (polygon.length >= 3) polygons.push(polygon);
     }
     if (connection.incomingRoad && !env.roadInfosById.has(connection.incomingRoad)) {
       addDiagnostic(
@@ -564,7 +767,34 @@ function collectJunctionPoints(env: ConversionEnv, junction: Junction): EnuPoint
       );
     }
   }
-  return points;
+  return polygons;
+}
+
+function lanePathIds(
+  roadInfo: RoadInfo,
+  startSection: number,
+  startLaneId: number,
+  step: 1 | -1,
+): string[] {
+  const out: string[] = [];
+  const visited = new Set<string>();
+  let index = startSection;
+  let laneId = startLaneId;
+  while (index >= 0 && index < roadInfo.sections.length) {
+    const section = roadInfo.sections[index];
+    if (!section) break;
+    const key = `${index}:${laneId}`;
+    if (visited.has(key)) break;
+    visited.add(key);
+    const entityId = section.laneEntityIds.get(laneId);
+    if (entityId) out.push(entityId);
+    const lane = sectionLanes(section.section).find((candidate) => candidate.id === laneId);
+    const nextId = lane ? (step > 0 ? lane.link?.successor : lane.link?.predecessor) : undefined;
+    if (nextId === undefined) break;
+    index += step;
+    laneId = nextId;
+  }
+  return out;
 }
 
 function buildPassageGroups(junction: Junction, env: ConversionEnv): PassageGroup[] {
@@ -581,12 +811,20 @@ function buildPassageGroups(junction: Junction, env: ConversionEnv): PassageGrou
       const incoming = env.roadInfosById.get(connection.incomingRoad);
       const connecting = env.roadInfosById.get(connection.connectingRoad);
       const targetSection = sectionForContactPoint(connecting, connection.contactPoint);
+      const followPath = connecting !== undefined && connecting.road.junction === junction.id;
       for (const link of connection.laneLinks) {
         const fromId = findLaneIdAnySection(incoming, link.from);
         if (fromId) laneIds.add(fromId);
-        const toId =
-          targetSection?.laneEntityIds.get(link.to) ?? findLaneIdAnySection(connecting, link.to);
-        if (toId) laneIds.add(toId);
+        if (followPath && connecting && targetSection) {
+          const step = connection.contactPoint === 'start' ? 1 : -1;
+          for (const id of lanePathIds(connecting, targetSection.index, link.to, step)) {
+            laneIds.add(id);
+          }
+        } else {
+          const toId =
+            targetSection?.laneEntityIds.get(link.to) ?? findLaneIdAnySection(connecting, link.to);
+          if (toId) laneIds.add(toId);
+        }
       }
       return {
         id: `${junction.id}:${connection.id}`,
@@ -605,10 +843,21 @@ function buildPassageGroups(junction: Junction, env: ConversionEnv): PassageGrou
 function buildJunctionEntities(env: ConversionEnv, junctions: Junction[]): MapEntity[] {
   const out: MapEntity[] = [];
   for (const junction of junctions) {
-    const hull = convexHullEnu(collectJunctionPoints(env, junction));
+    const polygons = junctionFootprintPolygons(env, junction);
+    const rings = unionEnuPolygons(polygons);
+    let boundary: EnuPoint[] = rings[0] ?? [];
+    if (rings.length > 1) {
+      addDiagnostic(
+        env.ctx,
+        'info',
+        'junction-multi-polygon',
+        `Junction "${junction.id}" footprint has ${rings.length} disjoint polygons; kept the largest`,
+      );
+    }
+    if (boundary.length < 3) boundary = convexHullEnu(polygons.flat());
     const polygon: ApolloPolygon =
-      hull.length >= 3 ? projectPolygon(env.ctx, hull) : { points: [] };
-    if (hull.length < 3) {
+      boundary.length >= 3 ? projectPolygon(env.ctx, boundary) : { points: [] };
+    if (boundary.length < 3) {
       addDiagnostic(
         env.ctx,
         'warning',
@@ -616,9 +865,21 @@ function buildJunctionEntities(env: ConversionEnv, junctions: Junction[]): MapEn
         `Junction "${junction.id}" has fewer than 3 boundary points; polygon left empty`,
       );
     }
-    out.push({ id: `junction:${junction.id}`, entityType: 'junction', polygon, overlapIds: [] });
+    const junctionId = allocateEntityId(
+      env.ctx,
+      `junction:${junction.id}`,
+      'junction',
+      `Junction ${junction.id}`,
+    );
+    const pncId = allocateEntityId(
+      env.ctx,
+      `pncJunction:${junction.id}`,
+      'pncJunction',
+      `PNC junction ${junction.id}`,
+    );
+    out.push({ id: junctionId, entityType: 'junction', polygon, overlapIds: [] });
     out.push({
-      id: `pncJunction:${junction.id}`,
+      id: pncId,
       entityType: 'pncJunction',
       polygon: { points: polygon.points.map((point) => ({ ...point })) },
       overlapIds: [],
@@ -662,7 +923,7 @@ export function convertOpenDriveToApolloEntities(
   for (const junction of junctions) {
     if (!junctionById.has(junction.id)) junctionById.set(junction.id, junction);
   }
-  const env: ConversionEnv = { ctx, roadInfosById, junctionById };
+  const env: ConversionEnv = { ctx, roadInfosById, junctionById, turnCache: new Map() };
   const entities: MapEntity[] = [
     ...buildRoadEntities(env, roadInfos),
     ...buildJunctionEntities(env, junctions),

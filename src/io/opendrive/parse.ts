@@ -11,6 +11,7 @@ import {
   asRecord,
   attrNumber,
   attrOptionalNumber,
+  attrOptionalString,
   attrString,
   isRecord,
   textOf,
@@ -22,6 +23,7 @@ import {
   parseLaneSections,
   parseObjects,
   parseRoadLink,
+  parseRoadTypes,
   parseSignals,
 } from './parseElements';
 
@@ -31,17 +33,36 @@ const ARRAY_TAGS: Record<string, true> = {
   elevation: true,
   superelevation: true,
   laneOffset: true,
+  lanes: true,
   laneSection: true,
   lane: true,
   width: true,
   border: true,
   speed: true,
+  roadMark: true,
   junction: true,
   connection: true,
   laneLink: true,
   object: true,
   signal: true,
+  validity: true,
+  outline: true,
+  cornerRoad: true,
+  cornerLocal: true,
+  repeat: true,
 };
+
+/** Collect children from `<objects><object>` / `<signals><signal>` wrappers plus legacy direct children. */
+function collectWrapped(
+  node: Record<string, unknown>,
+  wrapperKey: string,
+  childKey: string,
+): unknown[] {
+  const wrapped = toRecordArray(node[wrapperKey]).flatMap((wrapper) =>
+    toRecordArray(wrapper[childKey]),
+  );
+  return [...wrapped, ...toRecordArray(node[childKey])];
+}
 
 const PARSER = new XMLParser({
   ignoreAttributes: false,
@@ -159,6 +180,16 @@ function parseRoad(raw: unknown): OpenDriveRoad {
     .sort((a, b) => a.s - b.s);
   const elevationProfile = asRecord(node.elevationProfile);
   const superelevationProfile = asRecord(node.superelevationProfile);
+  const laneLayers = toRecordArray(node.lanes);
+  const primaryLayer =
+    laneLayers.find((layer) => {
+      const name = attrOptionalString(layer, 'layer');
+      return name === undefined || name.toLowerCase() === 'permanent';
+    }) ?? laneLayers[0];
+  const laneOffsetRecords = [
+    ...toRecordArray(node.laneOffset),
+    ...(primaryLayer ? toRecordArray(primaryLayer.laneOffset) : []),
+  ];
   const road: OpenDriveRoad = {
     id: attrString(node, 'id'),
     name: attrString(node, 'name'),
@@ -172,11 +203,23 @@ function parseRoad(raw: unknown): OpenDriveRoad {
     superelevation: toRecordArray(superelevationProfile.superelevation)
       .map(parseSuperelevation)
       .sort((a, b) => a.s - b.s),
-    laneOffsets: parseLaneOffsets(node.laneOffset),
-    laneSections: parseLaneSections(node.lanes),
-    objects: parseObjects(node.object),
-    signals: parseSignals(node.signal),
+    laneOffsets: parseLaneOffsets(laneOffsetRecords),
+    laneSections: primaryLayer ? parseLaneSections(primaryLayer) : [],
+    objects: parseObjects(collectWrapped(node, 'objects', 'object')),
+    signals: parseSignals(collectWrapped(node, 'signals', 'signal')),
   };
+
+  const roadTypes = parseRoadTypes(node.type);
+  if (roadTypes.length > 0) road.types = roadTypes;
+
+  if (laneLayers.length > 1) {
+    const primaryName = primaryLayer ? attrOptionalString(primaryLayer, 'layer') : undefined;
+    const dropped = laneLayers
+      .filter((layer) => layer !== primaryLayer)
+      .map((layer, index) => attrOptionalString(layer, 'layer') ?? `layer-${index + 1}`);
+    if (primaryName !== undefined) road.laneLayer = primaryName;
+    if (dropped.length > 0) road.droppedLaneLayers = dropped;
+  }
 
   const link = parseRoadLink(node.link);
   if (link) road.link = link;

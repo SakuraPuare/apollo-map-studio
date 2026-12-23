@@ -51,8 +51,8 @@ export function attrBoolean(node: unknown, key: string): boolean | undefined {
   const value = attrValue(node, key);
   if (value === undefined || value === null) return undefined;
   const text = String(value).trim().toLowerCase();
-  if (text === 'true' || text === '1') return true;
-  if (text === 'false' || text === '0') return false;
+  if (text === 'true' || text === '1' || text === 'yes' || text === 'on') return true;
+  if (text === 'false' || text === '0' || text === 'no' || text === 'off') return false;
   return undefined;
 }
 

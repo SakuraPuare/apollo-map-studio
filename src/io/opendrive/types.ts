@@ -102,6 +102,15 @@ export interface LaneSpeedRecord {
   unit?: string;
 }
 
+export interface LaneRoadMark {
+  sOffset: number;
+  type: string;
+  color?: string;
+  weight?: string;
+  width?: number;
+  laneChange?: string;
+}
+
 export interface OpenDriveLane {
   /** > 0 left of reference line, < 0 right, 0 center. */
   id: number;
@@ -112,6 +121,18 @@ export interface OpenDriveLane {
   border: LaneBorderRecord[];
   link?: LaneLink;
   speed: LaneSpeedRecord[];
+  roadMarks?: LaneRoadMark[];
+}
+
+export interface RoadTypeSpeed {
+  max: number;
+  unit?: string;
+}
+
+export interface RoadTypeRecord {
+  s: number;
+  type: string;
+  speed?: RoadTypeSpeed;
 }
 
 export interface LaneSection {
@@ -133,6 +154,32 @@ export interface RoadLink {
   successor?: RoadLinkEnd;
 }
 
+export interface RoadObjectRepeat {
+  s?: number;
+  length?: number;
+  distance?: number;
+  tStart?: number;
+  tEnd?: number;
+  widthStart?: number;
+  widthEnd?: number;
+  heightStart?: number;
+  heightEnd?: number;
+  zOffsetStart?: number;
+  zOffsetEnd?: number;
+  lengthStart?: number;
+  lengthEnd?: number;
+}
+
+export type RoadObjectCorner =
+  | { kind: 'road'; s: number; t: number; dz?: number; height?: number }
+  | { kind: 'local'; u: number; v: number; z?: number; height?: number };
+
+export interface RoadObjectOutline {
+  id?: string;
+  closed: boolean;
+  corners: RoadObjectCorner[];
+}
+
 export interface RoadObject {
   id: string;
   type: string;
@@ -140,11 +187,25 @@ export interface RoadObject {
   s: number;
   t: number;
   z?: number;
+  zOffset?: number;
   hdg?: number;
   length?: number;
   width?: number;
   height?: number;
+  radius?: number;
+  subtype?: string;
   orientation?: string;
+  validLength?: number;
+  pitch?: number;
+  roll?: number;
+  dynamic?: boolean;
+  repeat?: RoadObjectRepeat;
+  outlines?: RoadObjectOutline[];
+}
+
+export interface SignalValidity {
+  fromLane?: number;
+  toLane?: number;
 }
 
 export interface RoadSignal {
@@ -152,16 +213,23 @@ export interface RoadSignal {
   name?: string;
   type?: string;
   subtype?: string;
+  country?: string;
   s: number;
   t: number;
   z?: number;
+  zOffset?: number;
   hdg?: number;
+  hOffset?: number;
   width?: number;
   height?: number;
   orientation?: string;
   dynamic?: boolean;
   value?: number;
   unit?: string;
+  validLength?: number;
+  pitch?: number;
+  roll?: number;
+  validity?: SignalValidity[];
 }
 
 export interface OpenDriveRoad {
@@ -171,6 +239,12 @@ export interface OpenDriveRoad {
   junction: string;
   rule: string;
   link?: RoadLink;
+  /** Road type segments (with optional speed limits), sorted by s. */
+  types?: RoadTypeRecord[];
+  /** Selected lane layer when the XODR contains multiple `<lanes layer=...>` elements. */
+  laneLayer?: string;
+  /** Additional lane layers present in the source that were not converted. */
+  droppedLaneLayers?: string[];
   planView: PlanViewGeometry[];
   elevation: RoadElevationRecord[];
   superelevation: RoadSuperelevationRecord[];

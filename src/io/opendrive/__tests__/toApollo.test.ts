@@ -685,7 +685,7 @@ describe('convertOpenDriveToApolloEntities — empty and malformed input', () =>
       <laneSection s="0">
         <center><lane id="0" type="none"/></center>
         <left>
-          <lane id="1" type="restricted"><width sOffset="0" a="3" b="0" c="0" d="0"/></lane>
+          <lane id="1" type="hovercraft"><width sOffset="0" a="3" b="0" c="0" d="0"/></lane>
         </left>
       </laneSection>
     </lanes>

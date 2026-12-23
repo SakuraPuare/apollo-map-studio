@@ -5,6 +5,7 @@ import type {
   LaneBorderRecord,
   LaneLink,
   LaneOffsetRecord,
+  LaneRoadMark,
   LaneSection,
   LaneSpeedRecord,
   LaneWidthRecord,
@@ -12,7 +13,13 @@ import type {
   RoadLink,
   RoadLinkEnd,
   RoadObject,
+  RoadObjectCorner,
+  RoadObjectOutline,
+  RoadObjectRepeat,
   RoadSignal,
+  RoadTypeRecord,
+  RoadTypeSpeed,
+  SignalValidity,
 } from './types';
 import {
   asRecord,
@@ -28,6 +35,17 @@ import {
 function parseOffsetCubic(node: unknown): LaneWidthRecord & LaneBorderRecord {
   return {
     sOffset: attrNumber(node, 'sOffset'),
+    a: attrNumber(node, 'a'),
+    b: attrNumber(node, 'b'),
+    c: attrNumber(node, 'c'),
+    d: attrNumber(node, 'd'),
+  };
+}
+
+/** `<laneOffset>` uses `s` (absolute road coordinate) in the spec; legacy files use `sOffset`. */
+function parseLaneOffsetRecord(node: unknown): LaneOffsetRecord {
+  return {
+    sOffset: attrOptionalNumber(node, 's') ?? attrNumber(node, 'sOffset'),
     a: attrNumber(node, 'a'),
     b: attrNumber(node, 'b'),
     c: attrNumber(node, 'c'),
@@ -66,6 +84,26 @@ function parseLaneSpeed(raw: unknown): LaneSpeedRecord[] {
     .sort((a, b) => a.sOffset - b.sOffset);
 }
 
+function parseRoadMarks(raw: unknown): LaneRoadMark[] {
+  return toRecordArray(raw)
+    .map((node) => {
+      const mark: LaneRoadMark = {
+        sOffset: attrNumber(node, 'sOffset'),
+        type: attrString(node, 'type'),
+      };
+      const color = attrOptionalString(node, 'color');
+      const weight = attrOptionalString(node, 'weight');
+      const width = attrOptionalNumber(node, 'width');
+      const laneChange = attrOptionalString(node, 'laneChange');
+      if (color !== undefined) mark.color = color;
+      if (weight !== undefined) mark.weight = weight;
+      if (width !== undefined) mark.width = width;
+      if (laneChange !== undefined) mark.laneChange = laneChange;
+      return mark;
+    })
+    .sort((a, b) => a.sOffset - b.sOffset);
+}
+
 export function parseLane(raw: unknown, sectionS: number): OpenDriveLane {
   const node = asRecord(raw);
   const lane: OpenDriveLane = {
@@ -82,6 +120,8 @@ export function parseLane(raw: unknown, sectionS: number): OpenDriveLane {
   };
   const link = parseLaneLink(node.link);
   if (link) lane.link = link;
+  const roadMarks = parseRoadMarks(node.roadMark);
+  if (roadMarks.length > 0) lane.roadMarks = roadMarks;
   return lane;
 }
 
@@ -119,8 +159,33 @@ export function parseLaneSections(raw: unknown): LaneSection[] {
 
 export function parseLaneOffsets(raw: unknown): LaneOffsetRecord[] {
   return toRecordArray(raw)
-    .map(parseOffsetCubic)
+    .map(parseLaneOffsetRecord)
     .sort((a, b) => a.sOffset - b.sOffset);
+}
+
+function parseRoadTypeSpeed(raw: unknown): RoadTypeSpeed | undefined {
+  const node = toRecordArray(raw)[0];
+  if (!node) return undefined;
+  const max = attrOptionalNumber(node, 'max');
+  if (max === undefined) return undefined;
+  const speed: RoadTypeSpeed = { max };
+  const unit = attrOptionalString(node, 'unit');
+  if (unit !== undefined) speed.unit = unit;
+  return speed;
+}
+
+export function parseRoadTypes(raw: unknown): RoadTypeRecord[] {
+  return toRecordArray(raw)
+    .map((node) => {
+      const record: RoadTypeRecord = {
+        s: attrNumber(node, 's'),
+        type: attrString(node, 'type'),
+      };
+      const speed = parseRoadTypeSpeed(node.speed);
+      if (speed) record.speed = speed;
+      return record;
+    })
+    .sort((a, b) => a.s - b.s);
 }
 
 function parseLinkEnd(raw: unknown): RoadLinkEnd | undefined {
@@ -146,6 +211,94 @@ export function parseRoadLink(raw: unknown): RoadLink | undefined {
   return link;
 }
 
+const REPEAT_NUMBER_KEYS = [
+  's',
+  'length',
+  'distance',
+  'tStart',
+  'tEnd',
+  'widthStart',
+  'widthEnd',
+  'heightStart',
+  'heightEnd',
+  'zOffsetStart',
+  'zOffsetEnd',
+  'lengthStart',
+  'lengthEnd',
+] as const satisfies readonly (keyof RoadObjectRepeat)[];
+
+function parseObjectRepeat(raw: unknown): RoadObjectRepeat | undefined {
+  const node = toRecordArray(raw)[0];
+  if (!node) return undefined;
+  const repeat: RoadObjectRepeat = {};
+  for (const key of REPEAT_NUMBER_KEYS) {
+    const value = attrOptionalNumber(node, key);
+    if (value !== undefined) repeat[key] = value;
+  }
+  return Object.keys(repeat).length > 0 ? repeat : undefined;
+}
+
+function parseOutlineCorner(node: unknown, kind: 'road' | 'local'): RoadObjectCorner | null {
+  const record = asRecord(node);
+  if (kind === 'road') {
+    const corner: RoadObjectCorner = {
+      kind: 'road',
+      s: attrNumber(record, 's'),
+      t: attrNumber(record, 't'),
+    };
+    const dz = attrOptionalNumber(record, 'dz');
+    const height = attrOptionalNumber(record, 'height');
+    if (dz !== undefined) corner.dz = dz;
+    if (height !== undefined) corner.height = height;
+    return corner;
+  }
+  const corner: RoadObjectCorner = {
+    kind: 'local',
+    u: attrNumber(record, 'u'),
+    v: attrNumber(record, 'v'),
+  };
+  const z = attrOptionalNumber(record, 'z');
+  const height = attrOptionalNumber(record, 'height');
+  if (z !== undefined) corner.z = z;
+  if (height !== undefined) corner.height = height;
+  return corner;
+}
+
+function parseObjectOutlines(raw: unknown): RoadObjectOutline[] {
+  const container = toRecordArray(raw)[0];
+  if (!container) return [];
+  return toRecordArray(container.outline).map((node) => {
+    const outline: RoadObjectOutline = {
+      closed: attrBoolean(node, 'closed') ?? true,
+      corners: [
+        ...toRecordArray(node.cornerRoad).map((corner) => parseOutlineCorner(corner, 'road')),
+        ...toRecordArray(node.cornerLocal).map((corner) => parseOutlineCorner(corner, 'local')),
+      ].filter((corner): corner is RoadObjectCorner => corner !== null),
+    };
+    const id = attrOptionalString(node, 'id');
+    if (id !== undefined) outline.id = id;
+    return outline;
+  });
+}
+
+const OBJECT_NUMBER_KEYS = [
+  'z',
+  'zOffset',
+  'hdg',
+  'length',
+  'width',
+  'height',
+  'radius',
+  'validLength',
+  'pitch',
+  'roll',
+] as const satisfies readonly (keyof RoadObject)[];
+const OBJECT_STRING_KEYS = [
+  'name',
+  'subtype',
+  'orientation',
+] as const satisfies readonly (keyof RoadObject)[];
+
 export function parseObjects(raw: unknown): RoadObject[] {
   return toRecordArray(raw).map((node) => {
     const object: RoadObject = {
@@ -154,23 +307,55 @@ export function parseObjects(raw: unknown): RoadObject[] {
       s: attrNumber(node, 's'),
       t: attrNumber(node, 't'),
     };
-    const name = attrOptionalString(node, 'name');
-    const z = attrOptionalNumber(node, 'z');
-    const hdg = attrOptionalNumber(node, 'hdg');
-    const length = attrOptionalNumber(node, 'length');
-    const width = attrOptionalNumber(node, 'width');
-    const height = attrOptionalNumber(node, 'height');
-    const orientation = attrOptionalString(node, 'orientation');
-    if (name !== undefined) object.name = name;
-    if (z !== undefined) object.z = z;
-    if (hdg !== undefined) object.hdg = hdg;
-    if (length !== undefined) object.length = length;
-    if (width !== undefined) object.width = width;
-    if (height !== undefined) object.height = height;
-    if (orientation !== undefined) object.orientation = orientation;
+    for (const key of OBJECT_NUMBER_KEYS) {
+      const value = attrOptionalNumber(node, key);
+      if (value !== undefined) object[key] = value;
+    }
+    for (const key of OBJECT_STRING_KEYS) {
+      const value = attrOptionalString(node, key);
+      if (value !== undefined) object[key] = value;
+    }
+    const dynamic = attrBoolean(node, 'dynamic');
+    const repeat = parseObjectRepeat(node.repeat);
+    const outlines = parseObjectOutlines(node.outlines);
+    if (dynamic !== undefined) object.dynamic = dynamic;
+    if (repeat) object.repeat = repeat;
+    if (outlines.length > 0) object.outlines = outlines;
     return object;
   });
 }
+
+function parseSignalValidity(raw: unknown): SignalValidity[] {
+  return toRecordArray(raw).map((node) => {
+    const validity: SignalValidity = {};
+    const fromLane = attrOptionalNumber(node, 'fromLane');
+    const toLane = attrOptionalNumber(node, 'toLane');
+    if (fromLane !== undefined) validity.fromLane = fromLane;
+    if (toLane !== undefined) validity.toLane = toLane;
+    return validity;
+  });
+}
+
+const SIGNAL_NUMBER_KEYS = [
+  'z',
+  'zOffset',
+  'hdg',
+  'hOffset',
+  'width',
+  'height',
+  'value',
+  'validLength',
+  'pitch',
+  'roll',
+] as const satisfies readonly (keyof RoadSignal)[];
+const SIGNAL_STRING_KEYS = [
+  'name',
+  'type',
+  'subtype',
+  'country',
+  'orientation',
+  'unit',
+] as const satisfies readonly (keyof RoadSignal)[];
 
 export function parseSignals(raw: unknown): RoadSignal[] {
   return toRecordArray(raw).map((node) => {
@@ -179,28 +364,18 @@ export function parseSignals(raw: unknown): RoadSignal[] {
       s: attrNumber(node, 's'),
       t: attrNumber(node, 't'),
     };
-    const name = attrOptionalString(node, 'name');
-    const type = attrOptionalString(node, 'type');
-    const subtype = attrOptionalString(node, 'subtype');
-    const z = attrOptionalNumber(node, 'z');
-    const hdg = attrOptionalNumber(node, 'hdg');
-    const width = attrOptionalNumber(node, 'width');
-    const height = attrOptionalNumber(node, 'height');
-    const orientation = attrOptionalString(node, 'orientation');
+    for (const key of SIGNAL_NUMBER_KEYS) {
+      const value = attrOptionalNumber(node, key);
+      if (value !== undefined) signal[key] = value;
+    }
+    for (const key of SIGNAL_STRING_KEYS) {
+      const value = attrOptionalString(node, key);
+      if (value !== undefined) signal[key] = value;
+    }
     const dynamic = attrBoolean(node, 'dynamic');
-    const value = attrOptionalNumber(node, 'value');
-    const unit = attrOptionalString(node, 'unit');
-    if (name !== undefined) signal.name = name;
-    if (type !== undefined) signal.type = type;
-    if (subtype !== undefined) signal.subtype = subtype;
-    if (z !== undefined) signal.z = z;
-    if (hdg !== undefined) signal.hdg = hdg;
-    if (width !== undefined) signal.width = width;
-    if (height !== undefined) signal.height = height;
-    if (orientation !== undefined) signal.orientation = orientation;
+    const validity = parseSignalValidity(node.validity);
     if (dynamic !== undefined) signal.dynamic = dynamic;
-    if (value !== undefined) signal.value = value;
-    if (unit !== undefined) signal.unit = unit;
+    if (validity.length > 0) signal.validity = validity;
     return signal;
   });
 }
@@ -215,7 +390,8 @@ function parseJunctionConnection(raw: unknown): JunctionConnection {
   return {
     id: attrString(node, 'id'),
     incomingRoad: attrString(node, 'incomingRoad'),
-    connectingRoad: attrString(node, 'connectingRoad'),
+    // Legacy/direct junctions name the linked road `linkedRoad` instead of `connectingRoad`.
+    connectingRoad: attrString(node, 'connectingRoad') || attrString(node, 'linkedRoad'),
     contactPoint,
     laneLinks,
   };
