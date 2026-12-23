@@ -16,7 +16,11 @@ import { convertPropertiesNode, parseEntities } from './entities';
 import type { ParamMap } from './parameters';
 import { paramAttr, readParameterDeclarations } from './parameters';
 import type { EntityPose, PositionContext, WorldPose } from './position';
-import { resolvePositionContainer, resolveTrajectoryPoints } from './position';
+import {
+  resolveAssignRoutePoints,
+  resolvePositionContainer,
+  resolveTrajectoryPoints,
+} from './position';
 import type { InitPrivateRaw, InitRaw } from './storyboard';
 import {
   convertInitPrivates,
@@ -260,6 +264,86 @@ function resolveEntityPoses(
   }
 }
 
+type AutoCarWaypoint = { pose: { x: number; y: number } };
+
+function appendEgoTrajectoryWaypoints(
+  egoPrivate: InitPrivateRaw | undefined,
+  pose: WorldPose | undefined,
+  ctx: PositionContext,
+  params: ParamMap,
+): AutoCarWaypoint[] {
+  if (!egoPrivate?.trajectoryNode) return [];
+  const previousStartPose = ctx.trajectoryStartPose;
+  if (pose) ctx.trajectoryStartPose = pose;
+  try {
+    const points = resolveTrajectoryPoints(
+      egoPrivate.trajectoryNode,
+      ctx,
+      params,
+      `${egoPrivate.path}/Trajectory`,
+      false,
+    );
+    if (!points) return [];
+    return points.map((point) => ({ pose: { x: point.x, y: point.y } }));
+  } finally {
+    ctx.trajectoryStartPose = previousStartPose;
+  }
+}
+
+function warnIgnoredEgoRouting(egoPrivate: InitPrivateRaw, ctx: PositionContext): void {
+  if (egoPrivate.assignRouteNode) {
+    ctx.diagnostics.warn(
+      'UNSUPPORTED_ELEMENT',
+      `${egoPrivate.path}/RoutingAction/AssignRouteAction`,
+      'Ego AssignRouteAction is not represented because routingRequest is already set',
+    );
+  }
+  if (egoPrivate.acquirePositionNode) {
+    ctx.diagnostics.warn(
+      'UNSUPPORTED_ELEMENT',
+      `${egoPrivate.path}/RoutingAction/AcquirePositionAction`,
+      'Ego AcquirePositionAction is not represented because routingRequest is already set',
+    );
+  }
+}
+
+function appendEgoRoutingWaypoints(
+  egoPrivate: InitPrivateRaw,
+  start: { x: number; y: number },
+  ctx: PositionContext,
+  params: ParamMap,
+): AutoCarWaypoint[] {
+  if (egoPrivate.assignRouteNode) {
+    const routePath = `${egoPrivate.path}/RoutingAction/AssignRouteAction`;
+    const points = resolveAssignRoutePoints(egoPrivate.assignRouteNode, ctx, params, routePath);
+    if (egoPrivate.acquirePositionNode) {
+      ctx.diagnostics.warn(
+        'UNSUPPORTED_ELEMENT',
+        `${egoPrivate.path}/RoutingAction/AcquirePositionAction`,
+        'Ego AcquirePositionAction is not represented because routingRequest is already set',
+      );
+    }
+    if (!points) return [];
+    return points.map((point) => ({ pose: { x: point.x, y: point.y } }));
+  }
+  const actionNode = egoPrivate.acquirePositionNode;
+  if (!actionNode) return [];
+  const actionPath = `${egoPrivate.path}/RoutingAction/AcquirePositionAction`;
+  const resolved = resolvePositionContainer(actionNode, ctx, params, actionPath, true);
+  if (!resolved.world) {
+    ctx.diagnostics.warn(
+      'UNRESOLVED_POSITION',
+      actionPath,
+      'AcquirePositionAction target position could not be resolved',
+    );
+    return [];
+  }
+  return [
+    { pose: { x: start.x, y: start.y } },
+    { pose: { x: resolved.world.x, y: resolved.world.y } },
+  ];
+}
+
 function buildAutoCarInfo(
   ego: EntityDecl | undefined,
   egoPrivate: InitPrivateRaw | undefined,
@@ -279,28 +363,14 @@ function buildAutoCarInfo(
       'Ego entity has no resolved pose; autoCarInfo.start defaults to (0,0,0)',
     );
   }
-  const waypoints: Array<{ pose: { x: number; y: number } }> = [];
-  let end = { x: start.x, y: start.y };
-  if (egoPrivate?.trajectoryNode) {
-    const previousStartPose = ctx.trajectoryStartPose;
-    if (pose) ctx.trajectoryStartPose = pose;
-    try {
-      const points = resolveTrajectoryPoints(
-        egoPrivate.trajectoryNode,
-        ctx,
-        params,
-        `${egoPrivate.path}/Trajectory`,
-        false,
-      );
-      if (points) {
-        for (const point of points) waypoints.push({ pose: { x: point.x, y: point.y } });
-        const last = points[points.length - 1];
-        if (last) end = { x: last.x, y: last.y };
-      }
-    } finally {
-      ctx.trajectoryStartPose = previousStartPose;
-    }
+  let waypoints = appendEgoTrajectoryWaypoints(egoPrivate, pose, ctx, params);
+  if (waypoints.length === 0 && egoPrivate) {
+    waypoints = appendEgoRoutingWaypoints(egoPrivate, start, ctx, params);
+  } else if (egoPrivate) {
+    warnIgnoredEgoRouting(egoPrivate, ctx);
   }
+  const last = waypoints[waypoints.length - 1];
+  const end = last ? { x: last.pose.x, y: last.pose.y } : { x: start.x, y: start.y };
   const autoCarInfo: Record<string, unknown> = {
     start,
     end,
@@ -372,6 +442,7 @@ export function importXosc(xml: string, options: XoscImportOptions = {}): XoscIm
 
   const ctx: PositionContext = {
     entityPoses: new Map<string, EntityPose>(),
+    actorLanes: new Map<string, number | null>(),
     routes,
     trajectories,
     catalogs,

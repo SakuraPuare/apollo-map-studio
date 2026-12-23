@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { RoadNetworkResolver } from '@/io/opendrive/resolver';
 import { isRecord } from '../detect';
 import { tryParseScenario } from '../parse';
+import { validateApolloScenarioFile } from '../schema';
 import { serializeScenario } from '../serialize';
 import { importXosc } from '../xosc';
 
@@ -366,5 +367,345 @@ describe('importXosc - synthetic all positions fixture', () => {
 
     const serialized = serializeScenario(parsed);
     expect(obj(serialized.scenario).autoCarInfo).toBeDefined();
+  });
+});
+
+describe('importXosc - representable OpenSCENARIO mappings', () => {
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<OpenSCENARIO>
+  <FileHeader revMajor="1" revMinor="2" date="2026-01-01T00:00:00" description="mapping extensions" author="test"/>
+  <RoadNetwork><LogicFile filepath="maps/synthetic.xodr"/></RoadNetwork>
+  <Entities>
+    <ScenarioObject name="Ego">
+      <Vehicle name="ego.model" vehicleCategory="car">
+        <BoundingBox><Dimensions length="4" width="2" height="1.5"/></BoundingBox>
+        <Properties><Property name="type" value="ego_vehicle"/></Properties>
+      </Vehicle>
+    </ScenarioObject>
+    <ScenarioObject name="Car">
+      <Vehicle name="car.model" vehicleCategory="car">
+        <BoundingBox><Dimensions length="4" width="2" height="1.5"/></BoundingBox>
+      </Vehicle>
+    </ScenarioObject>
+    <ScenarioObject name="Ghost">
+      <Vehicle name="ghost.model" vehicleCategory="car">
+        <BoundingBox><Dimensions length="4" width="2" height="1.5"/></BoundingBox>
+      </Vehicle>
+    </ScenarioObject>
+  </Entities>
+  <Storyboard>
+    <Init><Actions>
+      <Private entityRef="Ego">
+        <PrivateAction>
+          <TeleportAction><Position><WorldPosition x="0" y="0" h="0"/></Position></TeleportAction>
+        </PrivateAction>
+        <PrivateAction>
+          <RoutingAction>
+            <AssignRouteAction>
+              <Route name="EgoRoute" closed="false">
+                <Waypoint routeStrategy="shortest">
+                  <Position><LanePosition roadId="R1" laneId="-1" s="20"/></Position>
+                </Waypoint>
+                <Waypoint routeStrategy="shortest">
+                  <Position><LanePosition roadId="R1" laneId="1" s="60"/></Position>
+                </Waypoint>
+              </Route>
+            </AssignRouteAction>
+          </RoutingAction>
+        </PrivateAction>
+      </Private>
+      <Private entityRef="Car">
+        <PrivateAction>
+          <TeleportAction><Position><LanePosition roadId="R1" laneId="-1" s="10"/></Position></TeleportAction>
+        </PrivateAction>
+      </Private>
+      <Private entityRef="Ghost">
+        <PrivateAction>
+          <TeleportAction><Position><WorldPosition x="10" y="10"/></Position></TeleportAction>
+        </PrivateAction>
+      </Private>
+    </Actions></Init>
+    <Story name="S">
+      <Act name="A">
+        <ManeuverGroup maximumExecutionCount="1" name="CarGroup">
+          <Actors selectTriggeringEntities="false"><EntityRef entityRef="Car"/></Actors>
+          <Maneuver name="M">
+            <Event name="E1" priority="override">
+              <Action name="LC1">
+                <PrivateAction>
+                  <LateralAction>
+                    <LaneChangeAction>
+                      <LaneChangeActionDynamics dynamicsShape="linear" value="2" dynamicsDimension="time"/>
+                      <LaneChangeTarget><AbsoluteTargetLane value="1"/></LaneChangeTarget>
+                    </LaneChangeAction>
+                  </LateralAction>
+                </PrivateAction>
+              </Action>
+              <StartTrigger>
+                <ConditionGroup>
+                  <Condition name="reach" conditionEdge="rising" delay="0">
+                    <ByEntityCondition>
+                      <TriggeringEntities triggeringEntitiesRule="any"><EntityRef entityRef="Car"/></TriggeringEntities>
+                      <EntityCondition>
+                        <ReachPositionCondition tolerance="2.0">
+                          <Position><WorldPosition x="50" y="0"/></Position>
+                        </ReachPositionCondition>
+                      </EntityCondition>
+                    </ByEntityCondition>
+                  </Condition>
+                </ConditionGroup>
+              </StartTrigger>
+            </Event>
+            <Event name="E2" priority="override">
+              <Action name="LC2">
+                <PrivateAction>
+                  <LateralAction>
+                    <LaneChangeAction>
+                      <LaneChangeActionDynamics dynamicsShape="linear" value="2" dynamicsDimension="time"/>
+                      <LaneChangeTarget><AbsoluteTargetLane value="-1"/></LaneChangeTarget>
+                    </LaneChangeAction>
+                  </LateralAction>
+                </PrivateAction>
+              </Action>
+              <StartTrigger>
+                <ConditionGroup>
+                  <Condition name="still" conditionEdge="rising" delay="0">
+                    <ByEntityCondition>
+                      <TriggeringEntities triggeringEntitiesRule="any"><EntityRef entityRef="Car"/></TriggeringEntities>
+                      <EntityCondition><StandStillCondition duration="2"/></EntityCondition>
+                    </ByEntityCondition>
+                  </Condition>
+                </ConditionGroup>
+              </StartTrigger>
+            </Event>
+          </Maneuver>
+        </ManeuverGroup>
+        <ManeuverGroup maximumExecutionCount="1" name="GhostGroup">
+          <Actors selectTriggeringEntities="false"><EntityRef entityRef="Ghost"/></Actors>
+          <Maneuver name="GM">
+            <Event name="GE1" priority="override">
+              <Action name="GLC">
+                <PrivateAction>
+                  <LateralAction>
+                    <LaneChangeAction>
+                      <LaneChangeActionDynamics dynamicsShape="linear" value="1" dynamicsDimension="time"/>
+                      <LaneChangeTarget><AbsoluteTargetLane value="1"/></LaneChangeTarget>
+                    </LaneChangeAction>
+                  </LateralAction>
+                </PrivateAction>
+              </Action>
+              <StartTrigger>
+                <ConditionGroup>
+                  <Condition name="gtime" conditionEdge="rising" delay="0">
+                    <ByValueCondition><SimulationTimeCondition value="1" rule="greaterThan"/></ByValueCondition>
+                  </Condition>
+                </ConditionGroup>
+              </StartTrigger>
+            </Event>
+          </Maneuver>
+        </ManeuverGroup>
+      </Act>
+    </Story>
+    <StopTrigger>
+      <ConditionGroup>
+        <Condition name="end" conditionEdge="none">
+          <ByValueCondition><SimulationTimeCondition value="10" rule="greaterOrEqual"/></ByValueCondition>
+        </Condition>
+      </ConditionGroup>
+    </StopTrigger>
+  </Storyboard>
+</OpenSCENARIO>`;
+
+  const result = importXosc(xml, {
+    resolver: makeSyntheticResolver(),
+    filename: 'mapping-extensions.xosc',
+  });
+  const scenario = obj(result.document.scenario);
+
+  function storyEvents(): Record<string, unknown>[] {
+    const storyboard = obj(scenario.storyboard);
+    const story = obj(arr(storyboard.stories)[0]);
+    const act = obj(arr(story.acts)[0]);
+    const group = obj(arr(act.maneuverGroups)[0]);
+    const maneuver = obj(arr(group.maneuvers)[0]);
+    return arr(maneuver.events).map(obj);
+  }
+
+  it('maps ego init AssignRouteAction into autoCarInfo.routingRequest', () => {
+    const autoCarInfo = obj(scenario.autoCarInfo);
+    expect(autoCarInfo.start).toEqual({ x: 0, y: 0, heading: 0 });
+    expect(autoCarInfo.end).toEqual({ x: 60, y: 3 });
+    expect(autoCarInfo.routingRequest).toEqual({
+      waypoint: [{ pose: { x: 20, y: -3 } }, { pose: { x: 60, y: 3 } }],
+    });
+  });
+
+  it('maps ReachPositionCondition to distanceCondition and StandStillCondition to speedCondition', () => {
+    const events = storyEvents();
+    expect(events.map((event) => event.name)).toEqual(['E1', 'E2']);
+    const reachCondition = obj(firstConditions(events[0]?.startTrigger)[0]);
+    const reachEntity = obj(obj(reachCondition.byEntityCondition).entityCondition);
+    expect(reachEntity).toEqual({
+      distanceCondition: {
+        position: { worldPosition: { x: 50, y: 0, h: 0 } },
+        relativeDistanceType: 'euclidianDistance',
+        rule: 'lessOrEqual',
+        value: 2,
+        freespace: false,
+      },
+    });
+
+    const stillCondition = obj(firstConditions(events[1]?.startTrigger)[0]);
+    const stillEntity = obj(obj(stillCondition.byEntityCondition).entityCondition);
+    expect(stillEntity).toEqual({
+      speedCondition: { rule: 'lessOrEqual', value: 0 },
+    });
+    expect(
+      result.diagnostics.some(
+        (item) =>
+          item.code === 'PARTIAL_MAPPING' &&
+          item.severity === 'warning' &&
+          item.message.includes('duration 2s'),
+      ),
+    ).toBe(true);
+  });
+
+  it('rebases AbsoluteTargetLane against the actor tracked lane and keeps unknown lanes diagnostic', () => {
+    const events = storyEvents();
+    const firstLane = obj(
+      obj(obj(obj(obj(arr(events[0]?.actions)[0]).privateAction).lateralAction).laneChangeAction)
+        .laneChangeTarget,
+    );
+    expect(firstLane).toEqual({
+      relativeTargetLane: { entityRef: { entityRef: 'Car' }, value: 2 },
+    });
+    const secondLane = obj(
+      obj(obj(obj(obj(arr(events[1]?.actions)[0]).privateAction).lateralAction).laneChangeAction)
+        .laneChangeTarget,
+    );
+    expect(secondLane).toEqual({
+      relativeTargetLane: { entityRef: { entityRef: 'Car' }, value: -2 },
+    });
+
+    const story = obj(arr(obj(scenario.storyboard).stories)[0]);
+    const act = obj(arr(story.acts)[0]);
+    const ghostGroup = obj(arr(act.maneuverGroups)[1]);
+    const ghostManeuver = obj(arr(ghostGroup.maneuvers)[0]);
+    expect(arr(ghostManeuver.events)).toHaveLength(0);
+    expect(
+      result.diagnostics.some(
+        (item) =>
+          item.code === 'UNSUPPORTED_ELEMENT' &&
+          item.message.includes('AbsoluteTargetLane requires') &&
+          item.path?.includes('ManeuverGroup[1]'),
+      ),
+    ).toBe(true);
+    expect(result.diagnostics.filter((item) => item.code === 'REBASED_TARGET_LANE')).toHaveLength(
+      2,
+    );
+  });
+
+  it('validates against the Apollo scenario schema without unknown keys', () => {
+    const diagnostics = validateApolloScenarioFile(result.document);
+    expect(
+      diagnostics.filter(
+        (diagnostic) => diagnostic.severity === 'error' || diagnostic.code === 'unknown-key',
+      ),
+    ).toEqual([]);
+  });
+
+  it('maps ego init AcquirePositionAction and catalog AssignRouteAction into routingRequest', () => {
+    const acquireXml = `<?xml version="1.0" encoding="UTF-8"?>
+<OpenSCENARIO>
+  <FileHeader revMajor="1" revMinor="2" date="2026-01-01T00:00:00" description="acquire" author="test"/>
+  <RoadNetwork><LogicFile filepath="maps/synthetic.xodr"/></RoadNetwork>
+  <Entities>
+    <ScenarioObject name="Ego">
+      <Vehicle name="ego.model" vehicleCategory="car">
+        <BoundingBox><Dimensions length="4" width="2" height="1.5"/></BoundingBox>
+        <Properties><Property name="type" value="ego_vehicle"/></Properties>
+      </Vehicle>
+    </ScenarioObject>
+  </Entities>
+  <Storyboard>
+    <Init><Actions>
+      <Private entityRef="Ego">
+        <PrivateAction>
+          <TeleportAction><Position><WorldPosition x="5" y="6"/></Position></TeleportAction>
+        </PrivateAction>
+        <PrivateAction>
+          <RoutingAction>
+            <AcquirePositionAction>
+              <Position><LanePosition roadId="R1" laneId="1" s="40"/></Position>
+            </AcquirePositionAction>
+          </RoutingAction>
+        </PrivateAction>
+      </Private>
+    </Actions></Init>
+    <StopTrigger>
+      <ConditionGroup>
+        <Condition name="end" conditionEdge="none">
+          <ByValueCondition><SimulationTimeCondition value="10" rule="greaterOrEqual"/></ByValueCondition>
+        </Condition>
+      </ConditionGroup>
+    </StopTrigger>
+  </Storyboard>
+</OpenSCENARIO>`;
+    const acquired = importXosc(acquireXml, {
+      resolver: makeSyntheticResolver(),
+      filename: 'acquire-position.xosc',
+    });
+    const acquiredAuto = obj(obj(acquired.document.scenario).autoCarInfo);
+    expect(acquiredAuto.start).toEqual({ x: 5, y: 6, heading: 0 });
+    expect(acquiredAuto.end).toEqual({ x: 40, y: 3 });
+    expect(acquiredAuto.routingRequest).toEqual({
+      waypoint: [{ pose: { x: 5, y: 6 } }, { pose: { x: 40, y: 3 } }],
+    });
+    expect(
+      acquired.diagnostics.some(
+        (item) => item.severity === 'error' || item.code === 'UNSUPPORTED_ELEMENT',
+      ),
+    ).toBe(false);
+
+    const catalogXml = acquireXml.replace(
+      /<PrivateAction>\s*<RoutingAction>\s*<AcquirePositionAction>[\s\S]*?<\/AcquirePositionAction>\s*<\/RoutingAction>\s*<\/PrivateAction>/,
+      `<PrivateAction>
+          <RoutingAction>
+            <AssignRouteAction>
+              <CatalogReference catalogName="RouteCatalog" entryName="EgoRoute"/>
+            </AssignRouteAction>
+          </RoutingAction>
+        </PrivateAction>`,
+    );
+    const catalogs = {
+      RouteCatalog: `<?xml version="1.0" encoding="UTF-8"?>
+<OpenSCENARIO>
+  <FileHeader revMajor="1" revMinor="2" date="2026-01-01T00:00:00" description="routes" author="test"/>
+  <Catalog name="RouteCatalog">
+    <Route name="EgoRoute" closed="false">
+      <Waypoint routeStrategy="shortest">
+        <Position><LanePosition roadId="R1" laneId="-1" s="30"/></Position>
+      </Waypoint>
+      <Waypoint routeStrategy="shortest">
+        <Position><LanePosition roadId="R1" laneId="1" s="50"/></Position>
+      </Waypoint>
+    </Route>
+  </Catalog>
+</OpenSCENARIO>`,
+    };
+    const cataloged = importXosc(catalogXml, {
+      resolver: makeSyntheticResolver(),
+      catalogs,
+      filename: 'catalog-route.xosc',
+    });
+    const catalogAuto = obj(obj(cataloged.document.scenario).autoCarInfo);
+    expect(catalogAuto.end).toEqual({ x: 50, y: 3 });
+    expect(catalogAuto.routingRequest).toEqual({
+      waypoint: [{ pose: { x: 30, y: -3 } }, { pose: { x: 50, y: 3 } }],
+    });
+    const schemaBad = validateApolloScenarioFile(cataloged.document).filter(
+      (diagnostic) => diagnostic.severity === 'error' || diagnostic.code === 'unknown-key',
+    );
+    expect(schemaBad).toEqual([]);
   });
 });

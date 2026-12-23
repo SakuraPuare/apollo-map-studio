@@ -1,5 +1,6 @@
 import type { DiagnosticCollector, XmlNode } from './diagnostics';
 import { childNode, elementKeys, warnUnknownChildren } from './diagnostics';
+import { convertLaneChangeTarget, setActorLane } from './laneRebase';
 import type { ParamMap } from './parameters';
 import { paramAttr, paramAttrBool, paramAttrNumber } from './parameters';
 import type { PositionContext } from './position';
@@ -122,28 +123,20 @@ function convertLaneChangeAction(
     );
     return null;
   }
-  const relative = childNode(targetNode, 'RelativeTargetLane');
-  if (!relative) {
-    diagnostics.warn(
-      'UNSUPPORTED_ELEMENT',
-      `${path}/LaneChangeTarget`,
-      'Only RelativeTargetLane is supported',
-    );
-    return null;
-  }
-  const relativePath = `${path}/LaneChangeTarget/RelativeTargetLane`;
-  const refName = readEntityRef(relative, params, relativePath, diagnostics);
+  const targetLaneJson = convertLaneChangeTarget(
+    targetNode,
+    ctx,
+    params,
+    `${path}/LaneChangeTarget`,
+    readEntityRef,
+  );
+  if (!targetLaneJson) return null;
   const dynamics = dynamicsNode
     ? convertDynamics(dynamicsNode, params, `${path}/LaneChangeActionDynamics`, diagnostics)
     : { dynamicsShape: 'linear', value: 0, dynamicsDimension: 'distance' };
   const result: Record<string, unknown> = {
     laneChangeActionDynamics: dynamics,
-    laneChangeTarget: {
-      relativeTargetLane: {
-        entityRef: { entityRef: mapEntityRefName(refName, ctx) },
-        value: paramAttrNumber(relative, 'value', params, relativePath, diagnostics) ?? 0,
-      },
-    },
+    laneChangeTarget: targetLaneJson,
   };
   const targetLaneOffset = paramAttrNumber(node, 'targetLaneOffset', params, path, diagnostics);
   if (targetLaneOffset !== undefined) result.targetLaneOffset = targetLaneOffset;
@@ -308,7 +301,8 @@ function convertTeleportAction(
   params: ParamMap,
   path: string,
 ): Record<string, unknown> {
-  const { json } = convertPositionElement(node, ctx, params, path);
+  const { json, resolved } = convertPositionElement(node, ctx, params, path);
+  if (resolved.lane) setActorLane(ctx, ctx.actingEntityRef, resolved.lane.laneId);
   return { teleportAction: { position: json } };
 }
 

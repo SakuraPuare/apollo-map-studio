@@ -632,6 +632,34 @@ function hasRouteReference(node: XmlNode): boolean {
   );
 }
 
+function resolveCatalogRouteEntry(
+  catalog: XmlNode,
+  ctx: PositionContext,
+  params: ParamMap,
+  path: string,
+  quiet: boolean,
+): ResolvedRouteEntry | null {
+  if (!ctx.catalogs.hasSources) {
+    const entryName = paramAttr(catalog, 'entryName', params, path, ctx.diagnostics);
+    const named = entryName ? ctx.routes.get(entryName) : undefined;
+    if (named) return { node: named, baseParams: params };
+  }
+  const resolved = ctx.catalogs.resolve(catalog, params, path, ctx.diagnostics, {
+    catalogType: 'RouteCatalog',
+    quiet,
+  });
+  if (!resolved) return null;
+  if (resolved.tag !== 'Route') {
+    ctx.diagnostics.warn(
+      'UNRESOLVED_CATALOG',
+      path,
+      `Catalog entry "${resolved.catalogName}::${resolved.entryName}" is <${resolved.tag}>, expected <Route>`,
+    );
+    return null;
+  }
+  return { node: resolved.node, baseParams: resolved.baseParams, overrides: resolved.overrides };
+}
+
 function findRouteEntry(
   node: XmlNode,
   ctx: PositionContext,
@@ -647,44 +675,23 @@ function findRouteEntry(
     if (refRoute) return { node: refRoute, baseParams: params };
     const catalog = childNode(ref, 'CatalogReference');
     if (catalog) {
-      if (!ctx.catalogs.hasSources) {
-        const entryName = paramAttr(
-          catalog,
-          'entryName',
-          params,
-          `${path}/RouteRef/CatalogReference`,
-          ctx.diagnostics,
-        );
-        const named = entryName ? ctx.routes.get(entryName) : undefined;
-        if (named) return { node: named, baseParams: params };
-      }
-      const resolved = ctx.catalogs.resolve(
+      return resolveCatalogRouteEntry(
         catalog,
+        ctx,
         params,
         `${path}/RouteRef/CatalogReference`,
-        ctx.diagnostics,
-        { catalogType: 'RouteCatalog', quiet },
+        quiet,
       );
-      if (!resolved) return null;
-      if (resolved.tag !== 'Route') {
-        ctx.diagnostics.warn(
-          'UNRESOLVED_CATALOG',
-          `${path}/RouteRef/CatalogReference`,
-          `Catalog entry "${resolved.catalogName}::${resolved.entryName}" is <${resolved.tag}>, expected <Route>`,
-        );
-        return null;
-      }
-      return {
-        node: resolved.node,
-        baseParams: resolved.baseParams,
-        overrides: resolved.overrides,
-      };
     }
     const routeId = attrRaw(ref, 'routeId') ?? attrRaw(ref, 'name') ?? attrRaw(ref, 'id');
     if (routeId) {
       const named = ctx.routes.get(routeId);
       if (named) return { node: named, baseParams: params };
     }
+  }
+  const directCatalog = childNode(node, 'CatalogReference');
+  if (directCatalog) {
+    return resolveCatalogRouteEntry(directCatalog, ctx, params, `${path}/CatalogReference`, quiet);
   }
   const attrName = attrRaw(node, 'routeRef') ?? attrRaw(node, 'name');
   if (attrName) {
@@ -727,6 +734,28 @@ function routePoints(
     points.push(resolved.world);
   }
   return points;
+}
+
+/** Resolve the waypoints of an AssignRouteAction (inline Route or CatalogReference). */
+export function resolveAssignRoutePoints(
+  actionNode: XmlNode,
+  ctx: PositionContext,
+  params: ParamMap,
+  path: string,
+  quiet = false,
+): WorldPose[] | null {
+  const entry = findRouteEntry(actionNode, ctx, params, path, quiet);
+  if (!entry) {
+    report(
+      ctx,
+      quiet,
+      'UNRESOLVED_POSITION',
+      path,
+      'AssignRouteAction references a Route that is not defined inline or by name',
+    );
+    return null;
+  }
+  return routePoints(entry.node, ctx, entry.baseParams, `${path}/Route`, quiet, entry.overrides);
 }
 
 function syntheticPositionFromAttrs(anchor: XmlNode): PositionElement | null {

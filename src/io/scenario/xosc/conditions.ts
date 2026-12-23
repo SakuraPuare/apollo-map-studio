@@ -83,6 +83,63 @@ function convertSpeedCondition(
   return result;
 }
 
+/**
+ * OpenSCENARIO ReachPositionCondition is true once the triggering entity's reference
+ * point is within `tolerance` of `Position`; Apollo's DistanceCondition with
+ * rule=lessOrEqual and freespace=false expresses the same predicate.
+ */
+function convertReachPositionCondition(
+  node: XmlNode,
+  ctx: PositionContext,
+  params: ParamMap,
+  path: string,
+): Record<string, unknown> {
+  const diagnostics = ctx.diagnostics;
+  warnUnknownChildren(node, ['Position'], path, diagnostics);
+  let position: Record<string, unknown>;
+  if (childNode(node, 'Position')) {
+    position = convertPositionElement(node, ctx, params, path).json;
+  } else {
+    diagnostics.warn(
+      'MISSING_POSITION',
+      path,
+      'ReachPositionCondition is missing a Position element',
+    );
+    position = unresolvedPlaceholder();
+  }
+  const tolerance = paramAttrNumber(node, 'tolerance', params, path, diagnostics) ?? 0;
+  return {
+    position,
+    relativeDistanceType: 'euclidianDistance',
+    rule: 'lessOrEqual',
+    value: tolerance,
+    freespace: false,
+  };
+}
+
+/**
+ * Apollo has no duration on SpeedCondition, so StandStillCondition becomes speed <= 0
+ * and the lost standstill duration is reported as a partial mapping.
+ */
+function convertStandStillCondition(
+  node: XmlNode,
+  ctx: PositionContext,
+  params: ParamMap,
+  path: string,
+): Record<string, unknown> {
+  const diagnostics = ctx.diagnostics;
+  warnUnknownChildren(node, [], path, diagnostics);
+  const duration = paramAttrNumber(node, 'duration', params, path, diagnostics);
+  if (duration !== undefined && duration > 0) {
+    diagnostics.warn(
+      'PARTIAL_MAPPING',
+      path,
+      `StandStillCondition duration ${duration}s is not represented; mapped to SpeedCondition speed <= 0`,
+    );
+  }
+  return { rule: 'lessOrEqual', value: 0 };
+}
+
 function convertEntityCondition(
   node: XmlNode,
   ctx: PositionContext,
@@ -95,6 +152,7 @@ function convertEntityCondition(
     if (!child) continue;
     const childPath = `${path}/${key}`;
     let converted: Record<string, unknown> | null = null;
+    let outputKey = key.charAt(0).toLowerCase() + key.slice(1);
     switch (key) {
       case 'DistanceCondition':
         converted = convertDistanceCondition(child, ctx, params, childPath);
@@ -105,6 +163,14 @@ function convertEntityCondition(
       case 'SpeedCondition':
         converted = convertSpeedCondition(child, ctx, params, childPath);
         break;
+      case 'ReachPositionCondition':
+        converted = convertReachPositionCondition(child, ctx, params, childPath);
+        outputKey = 'distanceCondition';
+        break;
+      case 'StandStillCondition':
+        converted = convertStandStillCondition(child, ctx, params, childPath);
+        outputKey = 'speedCondition';
+        break;
       default:
         ctx.diagnostics.warn(
           'UNSUPPORTED_CONDITION',
@@ -113,7 +179,7 @@ function convertEntityCondition(
         );
         break;
     }
-    if (converted && !result) result = { [key.charAt(0).toLowerCase() + key.slice(1)]: converted };
+    if (converted && !result) result = { [outputKey]: converted };
   }
   return result;
 }

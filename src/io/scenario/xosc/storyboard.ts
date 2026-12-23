@@ -23,6 +23,8 @@ export interface InitPrivateRaw {
   path: string;
   teleportNode: XmlNode | null;
   trajectoryNode: XmlNode | null;
+  assignRouteNode: XmlNode | null;
+  acquirePositionNode: XmlNode | null;
   speedValue: number | undefined;
   accelerationValue: number | undefined;
   hasParking: boolean;
@@ -85,6 +87,14 @@ function findTrajectoryInRouting(routingNode: XmlNode): XmlNode | null {
   return null;
 }
 
+function findRoutingChild(routingNode: XmlNode, tag: string): XmlNode | null {
+  for (const key of elementKeys(routingNode)) {
+    if (key !== tag) continue;
+    return childNode(routingNode, key) ?? null;
+  }
+  return null;
+}
+
 function readEntityRefAttr(
   privateNode: XmlNode,
   params: ParamMap,
@@ -96,6 +106,34 @@ function readEntityRefAttr(
   const child = childNode(privateNode, 'EntityRef');
   if (!child) return '';
   return paramAttr(child, 'entityRef', params, `${path}/EntityRef`, diagnostics) ?? '';
+}
+
+const KNOWN_ROUTING_ACTION_CHILDREN = [
+  'FollowTrajectoryAction',
+  'AssignRouteAction',
+  'AcquirePositionAction',
+] as const;
+
+function captureInitRoutingAction(
+  routingNode: XmlNode,
+  raw: InitPrivateRaw,
+  actionPath: string,
+  diagnostics: DiagnosticCollector,
+): void {
+  if (!raw.trajectoryNode) raw.trajectoryNode = findTrajectoryInRouting(routingNode);
+  if (!raw.assignRouteNode)
+    raw.assignRouteNode = findRoutingChild(routingNode, 'AssignRouteAction');
+  if (!raw.acquirePositionNode) {
+    raw.acquirePositionNode = findRoutingChild(routingNode, 'AcquirePositionAction');
+  }
+  for (const subKey of elementKeys(routingNode)) {
+    if ((KNOWN_ROUTING_ACTION_CHILDREN as readonly string[]).includes(subKey)) continue;
+    diagnostics.warn(
+      'UNSUPPORTED_ELEMENT',
+      `${actionPath}/RoutingAction/${subKey}`,
+      `Unsupported RoutingAction element <${subKey}>`,
+    );
+  }
 }
 
 function readInitPrivate(
@@ -118,6 +156,8 @@ function readInitPrivate(
     path,
     teleportNode: null,
     trajectoryNode: null,
+    assignRouteNode: null,
+    acquirePositionNode: null,
     speedValue: undefined,
     accelerationValue: undefined,
     hasParking: false,
@@ -147,8 +187,8 @@ function readInitPrivate(
             diagnostics,
           );
         }
-      } else if (key === 'RoutingAction' && !raw.trajectoryNode) {
-        raw.trajectoryNode = findTrajectoryInRouting(child);
+      } else if (key === 'RoutingAction') {
+        captureInitRoutingAction(child, raw, actionPath, diagnostics);
       } else if (key === 'AccelerationAction' && raw.accelerationValue === undefined) {
         raw.accelerationValue = readAccelerationValue(
           child,
@@ -193,16 +233,22 @@ export function convertInitPrivates(
   const result: Record<string, unknown>[] = [];
   for (const raw of initRaw.privates) {
     if (raw.entityRef === ctx.egoEntityName) continue;
-    const privateActions = childNodeList(raw.node, 'PrivateAction')
-      .map((actionNode, index) =>
-        convertPrivateAction(actionNode, ctx, params, `${raw.path}/PrivateAction[${index}]`),
-      )
-      .filter((value): value is Record<string, unknown> => value !== null);
-    if (privateActions.length === 0) continue;
-    result.push({
-      entityRef: { entityRef: mapEntityRefName(raw.entityRef, ctx) },
-      privateActions,
-    });
+    const previousActor = ctx.actingEntityRef;
+    ctx.actingEntityRef = raw.entityRef || undefined;
+    try {
+      const privateActions = childNodeList(raw.node, 'PrivateAction')
+        .map((actionNode, index) =>
+          convertPrivateAction(actionNode, ctx, params, `${raw.path}/PrivateAction[${index}]`),
+        )
+        .filter((value): value is Record<string, unknown> => value !== null);
+      if (privateActions.length === 0) continue;
+      result.push({
+        entityRef: { entityRef: mapEntityRefName(raw.entityRef, ctx) },
+        privateActions,
+      });
+    } finally {
+      ctx.actingEntityRef = previousActor;
+    }
   }
   return result;
 }
@@ -261,9 +307,13 @@ function convertManeuverGroup(
   }
 
   const previousStartPose = ctx.trajectoryStartPose;
+  const previousActor = ctx.actingEntityRef;
   if (rawActorRefs.length === 1) {
+    ctx.actingEntityRef = rawActorRefs[0];
     const actorPose = ctx.entityPoses.get(rawActorRefs[0] ?? '');
     if (actorPose) ctx.trajectoryStartPose = actorPose;
+  } else {
+    ctx.actingEntityRef = undefined;
   }
   try {
     const maneuvers = childNodeList(node, 'Maneuver').map((maneuverNode, index) =>
@@ -301,6 +351,7 @@ function convertManeuverGroup(
     result.maneuvers = maneuvers;
   } finally {
     ctx.trajectoryStartPose = previousStartPose;
+    ctx.actingEntityRef = previousActor;
   }
   return result;
 }

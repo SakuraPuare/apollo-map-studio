@@ -68,6 +68,13 @@ export interface PositionContext {
   egoEntityName?: string;
   /** Actor pose used as the start of trajectories that omit an explicit start position. */
   trajectoryStartPose?: WorldPose;
+  /** Raw entityRef of the actor a PrivateAction applies to (single-actor maneuver/init private). */
+  actingEntityRef?: string;
+  /**
+   * Lane-id state used to rebase OpenSCENARIO AbsoluteTargetLane onto Apollo's
+   * RelativeTargetLane. `null` records an actor whose lane cannot be determined.
+   */
+  actorLanes: Map<string, number | null>;
 }
 
 export interface PositionElement {
