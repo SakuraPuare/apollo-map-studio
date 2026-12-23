@@ -13,4 +13,4 @@ export {
   exportApolloSimBin,
   exportApolloRoutingBin,
 } from '@/application/mapIO';
-export type { MapIO, MapIODeps } from '@/application/mapIO';
+export type { MapIO, MapIODeps, OpenDriveImportPort } from '@/application/mapIO';

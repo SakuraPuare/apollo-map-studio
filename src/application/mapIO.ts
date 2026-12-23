@@ -6,8 +6,11 @@ import { useScenarioStore } from '@/store/scenarioStore';
 import { useTaskProgressStore } from '@/store/taskProgressStore';
 import { pickFile, readFileAsBytes, downloadBlob } from '@/io/fileIO';
 import { createOpenDriveResolver } from '@/io/opendrive/resolver';
-import { convertOpenDriveToApolloEntities } from '@/io/opendrive/toApollo';
-import { parseOpenDrive } from '@/io/opendrive/parse';
+import {
+  openDriveImportClient,
+  type OpenDriveImportPort,
+  type OpenDriveImportResult,
+} from '@/io/opendriveImport/client';
 import {
   apolloIOBridge,
   setDefaultProjectionPrompt,
@@ -40,7 +43,10 @@ type ApolloIOBridgeLike = Pick<
 
 export interface MapIODeps {
   bridge?: ApolloIOBridgeLike;
+  openDriveImport?: OpenDriveImportPort;
 }
+
+export type { OpenDriveImportPort };
 
 export interface MapIO {
   pickAndImportApollo(): Promise<ApolloMapImportInfo | null>;
@@ -57,8 +63,9 @@ export interface MapIO {
  */
 export function createMapIO(deps: MapIODeps = {}): MapIO {
   const bridge = deps.bridge ?? apolloIOBridge;
+  const openDriveImport = deps.openDriveImport ?? openDriveImportClient;
   return {
-    pickAndImportApollo: () => pickAndImportApolloWith(bridge),
+    pickAndImportApollo: () => pickAndImportApolloWith(bridge, openDriveImport),
     exportApolloBin: () => exportApolloBinWith(bridge),
     exportApolloText: () => exportApolloTextWith(bridge),
     exportApolloSimBin: () => exportApolloVariantBinWith(bridge, 'sim'),
@@ -107,16 +114,18 @@ async function importApolloTextFile(
 /**
  * Open one file picker that accepts Apollo `.bin`/`.txt` maps and OpenDRIVE
  * `.xodr` maps, routing by suffix. Apollo files decode in a Web Worker;
- * OpenDRIVE is parsed/converted on the main thread and replaces the current map.
+ * OpenDRIVE is parsed/converted in the OpenDRIVE import worker and replaces
+ * the current map.
  */
 async function pickAndImportApolloWith(
   bridge: ApolloIOBridgeLike,
+  openDriveImport: OpenDriveImportPort,
 ): Promise<ApolloMapImportInfo | null> {
   const file = await pickFile(
     '.bin,.txt,.pb.txt,.xodr,application/octet-stream,text/plain,application/xml,text/xml',
   );
   if (!file) return null;
-  if (/\.xodr$/i.test(file.name)) return importOpenDriveFile(file);
+  if (/\.xodr$/i.test(file.name)) return importOpenDriveFile(file, openDriveImport);
 
   beginTask(TASK_IMPORT, 'Importing Apollo map', file.name);
   try {
@@ -139,49 +148,49 @@ async function pickAndImportApolloWith(
   }
 }
 
-async function importOpenDriveFile(file: File): Promise<ApolloMapImportInfo | null> {
+function hasProjectionDiagnostic(result: OpenDriveImportResult): boolean {
+  return result.diagnostics.some(
+    (d) => d.code === 'invalid-projection' || d.code === 'projection-missing',
+  );
+}
+
+async function importOpenDriveFile(
+  file: File,
+  openDriveImport: OpenDriveImportPort,
+): Promise<ApolloMapImportInfo | null> {
   beginTask(TASK_IMPORT, 'Importing OpenDRIVE map', file.name);
   try {
     const text = await file.text();
-    const document = parseOpenDrive(text);
-    let projString = document.header.geoReference?.trim();
-    if (!projString) {
-      projString = (await useProjDialogStore.getState().request()) ?? undefined;
-      if (!projString) return null;
-    }
-    let conversion = convertOpenDriveToApolloEntities(document, { projString });
-    if (
-      conversion.diagnostics.some(
-        (d) => d.code === 'invalid-projection' || d.code === 'projection-missing',
-      )
-    ) {
+    let result = await openDriveImport.importXml(text);
+    const headerProj = result.document.header.geoReference?.trim();
+    if (!headerProj || hasProjectionDiagnostic(result)) {
       const picked = await useProjDialogStore.getState().request();
       if (!picked) return null;
-      conversion = convertOpenDriveToApolloEntities(document, { projString: picked });
+      result = await openDriveImport.importXml(text, picked);
     }
     const mapStore = useMapStore.getState();
     mapStore.replaceImportedEntities([]);
-    mapStore.batchImport(conversion.entities);
+    mapStore.batchImport(result.entities);
     useMapStore.temporal.getState().clear();
 
     useOpenDriveStore.getState().setLoaded({
-      document,
-      resolver: createOpenDriveResolver(document),
+      document: result.document,
+      resolver: createOpenDriveResolver(result.document),
       filename: file.name,
-      projString: conversion.projString,
-      diagnostics: conversion.diagnostics,
+      projString: result.projString,
+      diagnostics: result.diagnostics,
     });
     const info: ApolloMapImportInfo = {
       source: 'opendrive',
       filename: file.name,
-      counts: countEntitiesByType(conversion.entities),
-      projString: conversion.projString,
+      counts: countEntitiesByType(result.entities),
+      projString: result.projString,
       importedAt: Date.now(),
     };
-    useApolloMapStore.getState().setImported(info, conversion.bounds ?? null, {
-      projection: { proj: conversion.projString },
+    useApolloMapStore.getState().setImported(info, result.bounds ?? null, {
+      projection: { proj: result.projString },
     });
-    useScenarioStore.getState().setProjString(conversion.projString);
+    useScenarioStore.getState().setProjString(result.projString);
     return info;
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
