@@ -197,16 +197,22 @@ describe('convertOpenDriveToApolloEntities — road and lane mapping', () => {
     expect(lane.id).toBe('1:1');
     expect(lane.centralCurve.segments).toHaveLength(2);
     const [lineSegment, arcSegment] = lane.centralCurve.segments;
+    const lineLength = lineSegment!.length ?? 0;
+    const arcLength = arcSegment!.length ?? 0;
+    const totalLength = lane.length ?? 0;
     expect(lineSegment!.s).toBe(0);
     expect(lineSegment!.lineSegment.points).toHaveLength(6);
-    expect(lineSegment!.length).toBeGreaterThan(10);
-    expect(lineSegment!.length).toBeLessThan(10.01);
-    expect(arcSegment!.s).toBeCloseTo(lineSegment!.length, 9);
+    expect(lineLength).toBeGreaterThan(10);
+    expect(lineLength).toBeLessThan(10.01);
+    expect(arcSegment!.s).toBeCloseTo(lineLength, 9);
     expect(arcSegment!.lineSegment.points).toHaveLength(11);
-    expect(arcSegment!.length).toBeGreaterThan(20);
-    expect(lane.length).toBeCloseTo(lineSegment!.length + arcSegment!.length, 9);
-    expect(lane.leftBoundary.length).toBeGreaterThan(lane.length);
-    expect(lane.rightBoundary.length).toBeLessThan(lane.length);
+    // Left lane sits on the inside of a left-curving arc (smaller radius), so its
+    // centerline arc is shorter than the 20 m reference-line arc.
+    expect(arcLength).toBeGreaterThan(15);
+    expect(arcLength).toBeLessThan(17);
+    expect(totalLength).toBeCloseTo(lineLength + arcLength, 9);
+    expect(lane.leftBoundary.length).toBeLessThan(totalLength);
+    expect(lane.rightBoundary.length).toBeGreaterThan(totalLength);
 
     const proj = makeProjection(result.projString);
     const firstLeft = proj.fromLonLat(lane.leftBoundary.curve.segments[0]!.lineSegment.points[0]!);
@@ -224,7 +230,7 @@ describe('convertOpenDriveToApolloEntities — road and lane mapping', () => {
     }
     expect(lane.leftSamples[0]!.width).toBeCloseTo(1.5, 9);
     expect(lane.leftSamples[lane.leftSamples.length - 1]!.width).toBeCloseTo(2.25, 9);
-    expect(lane.leftSamples[lane.leftSamples.length - 1]!.s).toBeCloseTo(lane.length, 9);
+    expect(lane.leftSamples[lane.leftSamples.length - 1]!.s).toBeCloseTo(totalLength, 9);
 
     const lastPoint = arcSegment!.lineSegment.points[arcSegment!.lineSegment.points.length - 1]!;
     const lastEnu = proj.fromLonLat(lastPoint);

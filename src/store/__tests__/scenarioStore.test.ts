@@ -574,7 +574,7 @@ describe('scenarioStore: raw document editing and sync', () => {
   });
 
   it('deleteDocumentValue unsets raw path, re-derives, and clears stale selection', () => {
-    const ob = addVehicle();
+    addVehicle();
     const s = useScenarioStore.getState();
     const objIndex = active().obstacles[0]!.ref!.objIndex!;
     s.deleteDocumentValue(['scenario', 'entities', 'scenarioObjects', objIndex]);
@@ -613,10 +613,23 @@ describe('scenarioStore: raw document editing and sync', () => {
     const lightUid = afterAdd.trafficLights[0]!.uid;
 
     s.selectObstacle(ob.uid);
-    s.setDocumentValue(['scenario', 'entities', 'scenarioObjects', 0, 'name'], 'Renamed');
+    s.setDocumentValue(
+      [
+        'scenario',
+        'entities',
+        'scenarioObjects',
+        0,
+        'entityObject',
+        'vehicle',
+        'boundingBox',
+        'dimensions',
+        'length',
+      ],
+      9.5,
+    );
     const doc = active();
     expect(doc.obstacles[0]!.uid).toBe(ob.uid);
-    expect(doc.obstacles[0]!.name).toBe('Renamed');
+    expect(doc.obstacles[0]!.dimensions.length).toBe(9.5);
     expect(doc.obstacles[0]!.events[0]!.uid).toBe(eventUid);
     expect(doc.trafficLights[0]!.uid).toBe(lightUid);
     expect(useScenarioStore.getState().selectedObstacleUid).toBe(ob.uid);

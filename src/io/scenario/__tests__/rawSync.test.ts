@@ -169,6 +169,29 @@ describe('scenario raw sync: deterministic uids and multi-action events', () => 
     const obstacleUid = doc.obstacles[0]!.uid;
     const eventUid = doc.obstacles[0]!.events[0]!.uid;
     setAtPath(doc.raw, ['scenario', 'entities', 'scenarioObjects', 0, 'name'], 'Renamed');
+    setAtPath(
+      doc.raw,
+      ['scenario', 'storyboard', 'init', 'actions', 'privates', 0, 'entityRef', 'entityRef'],
+      'Renamed',
+    );
+    setAtPath(
+      doc.raw,
+      [
+        'scenario',
+        'storyboard',
+        'stories',
+        0,
+        'acts',
+        0,
+        'maneuverGroups',
+        0,
+        'actors',
+        'entityRefs',
+        0,
+        'entityRef',
+      ],
+      'Renamed',
+    );
     rederiveScenarioDoc(doc, snapshot);
     expect(doc.obstacles[0]!.name).toBe('Renamed');
     expect(doc.obstacles[0]!.uid).toBe(obstacleUid);

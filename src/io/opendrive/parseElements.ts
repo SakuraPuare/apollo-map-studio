@@ -92,12 +92,11 @@ function parseLaneList(raw: unknown, sectionS: number): OpenDriveLane[] {
 function parseLaneSection(raw: unknown): LaneSection {
   const node = asRecord(raw);
   const s = attrNumber(node, 's');
-  const lanes = asRecord(node.lanes);
-  const centerRecords = parseLaneList(asRecord(lanes.center).lane, s);
+  const centerRecords = parseLaneList(asRecord(node.center).lane, s);
   const section: LaneSection = {
     s,
-    left: parseLaneList(asRecord(lanes.left).lane, s).sort((a, b) => a.id - b.id),
-    right: parseLaneList(asRecord(lanes.right).lane, s).sort((a, b) => b.id - a.id),
+    left: parseLaneList(asRecord(node.left).lane, s).sort((a, b) => a.id - b.id),
+    right: parseLaneList(asRecord(node.right).lane, s).sort((a, b) => b.id - a.id),
   };
   const singleSide = attrBoolean(node, 'singleSide');
   if (singleSide !== undefined) section.singleSide = singleSide;

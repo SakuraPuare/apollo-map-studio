@@ -876,8 +876,8 @@ function patchTrafficLightsOpenScenario(
 // ─── classic ────────────────────────────────────────────────────────────────
 
 function patchEgoClassic(scenario: Record<string, unknown>, ego: ScenarioEgo): void {
-  patchWorldXY(asRecord(scenario, 'start'), ego.start, true);
-  patchWorldXY(asRecord(scenario, 'end'), ego.end, false);
+  patchWorldXY(asRecord(scenario, 'start'), ego.start);
+  patchWorldXY(asRecord(scenario, 'end'), ego.end);
   setIfPresent(scenario, 'startVelocity', ego.startVelocity);
   setIfPresent(scenario, 'startAcceleration', ego.startAcceleration);
 }
@@ -1019,8 +1019,9 @@ function patchClassicTrackedPoints(a: Record<string, unknown>, traj: TrajectoryV
       if (isRecord(t)) {
         t.x = tv.x;
         t.y = tv.y;
+        // Preserve an existing raw speed when the model leaves it unset (sparse
+        // vertices must not lose optional data on position-only edits).
         if (typeof tv.speed === 'number') t.speed = tv.speed;
-        else if (typeof t.speed === 'number') delete t.speed;
       }
     });
   } else {

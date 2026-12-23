@@ -832,7 +832,7 @@ describe('serializeScenario traffic light and append/prune boundaries', () => {
     expect((serializeScenario(noTrafficHolder) as any).scenario.autoCarInfo).toEqual({});
   });
 
-  it('patches sparse existing traffic lights without inventing optional keys', () => {
+  it('patches sparse existing traffic lights while writing edited optional state fields', () => {
     const doc = parseScenario({
       id: 'traffic-light-sparse-patch',
       scenario: {
@@ -870,9 +870,9 @@ describe('serializeScenario traffic light and append/prune boundaries', () => {
       triggerType: 'TIME',
       triggerValue: 3,
       initialState: { color: 'GREEN' },
-      stateGroup: [{ color: 'GREEN' }],
+      stateGroup: [{ color: 'GREEN', keepTime: 9 }],
     });
-    expect(lights[1].stateGroup[0].keepTime).toBeUndefined();
+    expect(lights[1].stateGroup[0].keepTime).toBe(9);
     expect(lights[2]).toBe('not-a-record');
   });
 
@@ -937,7 +937,7 @@ describe('serializeScenario traffic light and append/prune boundaries', () => {
     const lights = out.scenario.roadNetwork.trafficLights;
 
     expect(lights).toHaveLength(2);
-    expect(lights[0].stateGroup).toEqual([null, { color: 'YELLOW' }]);
+    expect(lights[0].stateGroup).toEqual([null, { color: 'YELLOW', keepTime: 2 }]);
     expect(lights[1]).toMatchObject({
       id: 'BlinkNew',
       initialState: { color: 'YELLOW', blink: true },
@@ -984,7 +984,7 @@ describe('serializeScenario traffic light and append/prune boundaries', () => {
     expect(lights[1].stateGroup).toEqual([{ color: 'RED', blink: true }]);
   });
 
-  it('does not create initialState when an existing sparse traffic light lacks it', () => {
+  it('writes initialState when an existing sparse traffic light lacks it and the model edits it', () => {
     const doc = parseScenario({
       id: 'traffic-light-no-initial',
       scenario: {
@@ -999,7 +999,10 @@ describe('serializeScenario traffic light and append/prune boundaries', () => {
 
     const out = serializeScenario(doc) as any;
 
-    expect(out.scenario.roadNetwork.trafficLights[0].initialState).toBeUndefined();
+    expect(out.scenario.roadNetwork.trafficLights[0].initialState).toEqual({
+      color: 'GREEN',
+      blink: true,
+    });
   });
 
   it('keeps classic events out of classic raw output while still pruning empty arrays', () => {
