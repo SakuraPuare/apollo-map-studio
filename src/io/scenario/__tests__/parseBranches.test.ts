@@ -17,7 +17,7 @@ function speedAction(value: unknown, dynamicsDimension?: unknown, dynamicsValue?
   };
 }
 
-describe('scenario parse branch edges (agent56)', () => {
+describe('scenario parse branch edges', () => {
   it('classifies modeled raw events and treats missing or malformed actions as unmodeled', () => {
     expect(isModeledRawEvent(null)).toBe(false);
     expect(isModeledRawEvent({ actions: 'missing-array' })).toBe(false);

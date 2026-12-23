@@ -1,14 +1,11 @@
 /**
- * TEMP audit (delete after report consumed): walks every base_map.bin under
- * map_data/, decodes via the project's protobufjs loader, then runs each
- * decoded map through `apolloMapToEntities` → `entitiesToApolloMap` and
- * diffs the result field-by-field. Writes a JSON report to /tmp/.
- *
- * Verdict shape: this is the source-of-truth for "100% Apollo fidelity?"
- * Do NOT delete until the gap report is acted on.
+ * Official-map fidelity guard: walks every base_map.bin under map_data/,
+ * decodes via the project's protobufjs loader, then runs each decoded map
+ * through `apolloMapToEntities` → `entitiesToApolloMap` and diffs the result
+ * field-by-field. Fails if any populated field path is lost or any value drifts.
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync, existsSync, writeFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import * as protobuf from 'protobufjs';
 import { decodeMapBin, encodeMapBin } from '../binCodec';
@@ -196,23 +193,9 @@ function diffValues(
 const maps = discoverMaps();
 const HAS_CORPUS = maps.length > 0;
 
-describe('Apollo map_data fidelity audit (TEMP)', () => {
-  it.runIf(HAS_CORPUS)('has at least one non-LFS-pointer map', () => {
-    expect(maps.length).toBeGreaterThan(0);
-  });
-
-  it.runIf(HAS_CORPUS)('discovers map_data corpus', () => {
-    expect(maps.length).toBeGreaterThan(0);
-
-    console.log(
-      `[fidelity] discovered ${maps.length} maps:\n${maps
-        .map((m) => `  ${m.name} (${(m.size / 1024 / 1024).toFixed(2)} MB)`)
-        .join('\n')}`,
-    );
-  });
-
+describe('Apollo official map fidelity', () => {
   it.runIf(HAS_CORPUS)(
-    'audits every map_data .bin and writes report',
+    'round-trips every official map without field loss or value drift',
     { timeout: 10 * 60_000 },
     async () => {
       const MapType = await getMapType();
@@ -222,7 +205,6 @@ describe('Apollo map_data fidelity audit (TEMP)', () => {
 
       const auditResults = await Promise.all(
         maps.map(async (m) => {
-          console.log(`[fidelity] auditing ${m.name} ...`);
           const bytes = new Uint8Array(readFileSync(m.binPath));
           const original = (await decodeMapBin(bytes)) as Record<string, unknown>;
 
@@ -344,10 +326,7 @@ describe('Apollo map_data fidelity audit (TEMP)', () => {
           let reEncoded: Uint8Array;
           try {
             reEncoded = await encodeMapBin(roundtripped as Record<string, unknown>);
-          } catch (err) {
-            // capture failure as 0 bytes; surface in JSON via deltaBytes=NaN sentinel
-
-            console.warn(`[fidelity] encode failed for ${m.name}: ${(err as Error).message}`);
+          } catch {
             reEncoded = new Uint8Array();
           }
 
@@ -409,13 +388,6 @@ describe('Apollo map_data fidelity audit (TEMP)', () => {
         gapsByPath: populated.filter((p) => p.lostInMaps > 0),
         allPopulatedPaths: populated,
       };
-
-      const outPath = '/tmp/apollo_fidelity_report.json';
-      writeFileSync(outPath, JSON.stringify(report, null, 2));
-
-      console.log(`[fidelity] report written to ${outPath}`);
-
-      console.log(`[fidelity] gaps (paths lost in ≥1 map): ${report.gapsByPath.length}`);
 
       // Fail loud if anything was lost — this test is a tripwire.
       expect(report.gapsByPath, 'paths lost on roundtrip').toEqual([]);
