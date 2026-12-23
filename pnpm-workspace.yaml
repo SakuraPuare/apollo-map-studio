@@ -19,7 +19,7 @@ onlyBuiltDependencies:
   - esbuild
   - msw
 overrides:
-  '@xmldom/xmldom': '>=0.8.15 <0.9.0'
+  '@xmldom/xmldom': '>=0.8.15 <0.10.0'
   brace-expansion@<2: '>=1.1.22'
   brace-expansion@>=2: '>=2.1.8'
   cross-spawn: '^7.1.2'
