@@ -77,7 +77,9 @@ function syncSpatialIndex(
   index?: SpatialIndex,
 ): SpatialIndex {
   const idx = index ?? getSharedSpatialIndex();
-  if (index) return idx;
+  // Caller-supplied indices (e.g. the import worker's fresh SpatialIndex) must
+  // still be populated from the current entity map. Skipping sync made every
+  // query return zero neighbors, so full reconcile removed all overlaps.
   if (mode.mode === 'full') idx.syncFromEntities(entities);
   else idx.syncDirty(entities, mode.dirtyIds);
   return idx;

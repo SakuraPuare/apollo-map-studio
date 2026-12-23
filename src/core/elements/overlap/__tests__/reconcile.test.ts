@@ -174,6 +174,25 @@ describe('reconcileOverlaps', () => {
     expect(updatedJunction?.overlapIds).toContain(expectedId);
   });
 
+  it('populates a caller-supplied fresh SpatialIndex during full reconcile', () => {
+    const lane = makeLane('Lane_1', [
+      { x: 116.0, y: 39.9 },
+      { x: 116.0005, y: 39.9 },
+    ]);
+    const junction = makeJunction('Junction_1', [
+      { x: 116.0001, y: 39.8999 },
+      { x: 116.0003, y: 39.8999 },
+      { x: 116.0003, y: 39.9001 },
+      { x: 116.0001, y: 39.9001 },
+    ]);
+
+    const patch = reconcileOverlaps(buildMap(lane, junction), { mode: 'full' }, new SpatialIndex());
+
+    expect(patch.stats.pairsTested).toBeGreaterThan(0);
+    expect(patch.stats.overlapsCreated).toBe(1);
+    expect(patch.removedOverlapIds.size).toBe(0);
+  });
+
   it('does not derive overlaps for parkingLot or speedControl polygons crossing a lane', () => {
     const lane = makeLane('Lane_1', [
       { x: 116.0, y: 39.9 },

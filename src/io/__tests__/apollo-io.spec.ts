@@ -86,6 +86,7 @@ const TXT_EXPORTED_COUNTS = {
 const TXT_ENTITY_COUNTS = {
   lane: 1,
   stopSign: 1,
+  overlap: 1,
 };
 const EXISTING_BOUNDS: ApolloMapBounds = [
   [-122.025, 37.37],
