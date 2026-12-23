@@ -35,6 +35,8 @@ test.describe('menubar, command palette, and shortcuts', () => {
       'importApollo',
       'exportApolloBin',
       'exportApolloText',
+      'exportApolloSimMap',
+      'exportApolloRoutingMap',
       'settings',
     ]);
 

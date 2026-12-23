@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState, useCallback, useMemo } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, useCallback, useMemo } from 'react';
 import { Command } from 'cmdk';
 import { FaMagnifyingGlass } from 'react-icons/fa6';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -29,6 +29,8 @@ export function CommandPalette({
 }: CommandPaletteProps) {
   const [search, setSearch] = useState('');
   const appMode = useUIStore((s) => s.appMode);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const actions = useMemo(() => getCommandPaletteActionsForMode(appMode), [appMode]);
   const grouped = useMemo(() => groupActions(actions), [actions]);
@@ -45,20 +47,34 @@ export function CommandPalette({
 
   useEffect(() => {
     if (!open) return;
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) dialog.showModal();
+    inputRef.current?.focus();
     const down = (e: KeyboardEvent) => {
       if (e.key === 'Escape') closePalette();
     };
     document.addEventListener('keydown', down);
-    return () => document.removeEventListener('keydown', down);
+    return () => {
+      document.removeEventListener('keydown', down);
+      if (dialog?.open) dialog.close();
+    };
   }, [open]);
 
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[20vh]">
+    <dialog
+      ref={dialogRef}
+      aria-label="Command Palette"
+      className="fixed inset-0 z-50 m-0 hidden h-full w-full max-h-none max-w-none items-start justify-center border-0 bg-transparent p-0 pt-[20vh] text-inherit open:flex backdrop:bg-transparent"
+      onCancel={(event) => {
+        event.preventDefault();
+        onOpenChange(false);
+      }}
+    >
       <button
         type="button"
-        tabIndex={0}
+        tabIndex={-1}
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"
         onClick={() => onOpenChange(false)}
         aria-label="Close command palette"
@@ -66,15 +82,13 @@ export function CommandPalette({
 
       <Command
         className="relative w-full max-w-lg bg-zinc-900 border border-white/10 rounded-xl shadow-2xl overflow-hidden"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Command Palette"
         data-testid="command-palette"
         loop
       >
         <div className="flex items-center border-b border-white/10 px-4">
           <FaMagnifyingGlass className="size-4 text-zinc-500 mr-3" />
           <Command.Input
+            ref={inputRef}
             value={search}
             onValueChange={setSearch}
             aria-label="Command search"
@@ -107,7 +121,7 @@ export function CommandPalette({
 
         <CommandPaletteFooter />
       </Command>
-    </div>
+    </dialog>
   );
 }
 
