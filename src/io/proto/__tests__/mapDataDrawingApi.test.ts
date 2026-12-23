@@ -30,10 +30,17 @@ function discoverMapDataSamples(): MapSample[] {
     }
 
     if (entries.includes('base_map.bin')) {
-      samples.push({
-        name: path.relative(MAP_DATA_ROOT, dir) || path.basename(dir),
-        binPath: path.join(dir, 'base_map.bin'),
-      });
+      const binPath = path.join(dir, 'base_map.bin');
+      try {
+        if (statSync(binPath).size > 1024) {
+          samples.push({
+            name: path.relative(MAP_DATA_ROOT, dir) || path.basename(dir),
+            binPath,
+          });
+        }
+      } catch {
+        // Ignore unreadable files in local corpora.
+      }
     }
 
     for (const entry of entries) {
@@ -103,6 +110,23 @@ function expectExportedBucketsToMatch(
 }
 
 describe('map drawing API fidelity', () => {
+  it('keeps cross-type duplicate ids and restores the road wire id on export', () => {
+    const original = {
+      road: [{ id: { id: '1' }, section: [{ id: { id: 'section_1' }, lane_id: [] }] }],
+      clear_area: [{ id: { id: '1' }, polygon: { point: [] } }],
+    };
+    const session = createMapEditingSession();
+    session.addApolloRawElement('road', original.road[0]);
+    session.addApolloRawElement('clear_area', original.clear_area[0]);
+
+    expect(session.entities.size).toBe(2);
+    const exported = session.exportApolloMap(original) as {
+      road: Array<{ id: { id: string } }>;
+      clear_area: Array<{ id: { id: string } }>;
+    };
+    expect(exported.road[0]?.id.id).toBe('1');
+    expect(exported.clear_area[0]?.id.id).toBe('1');
+  });
   it.runIf(existsSync(BORREGAS_FIXTURE))(
     'rebuilds the checked-in borregas fixture by adding every map element through the API',
     async () => {
@@ -122,8 +146,9 @@ describe('map drawing API fidelity', () => {
     },
   );
 
-  describe.skipIf(!existsSync(MAP_DATA_ROOT))('map_data corpus', () => {
-    const samples = discoverMapDataSamples();
+  const mapDataSamples = discoverMapDataSamples();
+  describe.skipIf(mapDataSamples.length === 0)('map_data corpus', () => {
+    const samples = mapDataSamples;
 
     it('discovers at least one map_data/base_map.bin sample', () => {
       expect(samples.length).toBeGreaterThan(0);

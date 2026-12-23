@@ -366,6 +366,13 @@ export interface RoadEntity {
   junctionId: string | null;
   /** Optional in proto2; absent on import means absent on export. */
   type?: RoadType;
+  /**
+   * Original Apollo id when the source map reuses an id across entity types
+   * (e.g. sunnyvale_loop has both a road and a clear_area named "1"). The
+   * editor keys entities by id, so the road gets an internal id while this
+   * field preserves the wire id for export.
+   */
+  _apolloId?: string;
 }
 
 // ─── map_overlap.proto ───────────────────────────────────────────────

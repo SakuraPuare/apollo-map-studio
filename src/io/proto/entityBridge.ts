@@ -1,6 +1,7 @@
 export {
   APOLLO_MAP_ENTITY_FIELDS,
   apolloMapToEntities,
+  disambiguateRoadIds,
   entitiesToApolloMap,
   entityToRawApolloElement,
   isApolloMapEntity,

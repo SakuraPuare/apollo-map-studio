@@ -372,7 +372,11 @@ export function rawApolloElementToEntity(
 }
 
 export function entityToRawApolloElement(entity: MapEntity): unknown | null {
-  return BRIDGE_BY_ENTITY_TYPE.get(entity.entityType)?.toProto(entity) ?? null;
+  const bridge = BRIDGE_BY_ENTITY_TYPE.get(entity.entityType);
+  if (!bridge) return null;
+  const apolloId = entity.entityType === 'road' && entity._apolloId ? entity._apolloId : entity.id;
+  const serialized = apolloId === entity.id ? entity : ({ ...entity, id: apolloId } as MapEntity);
+  return bridge.toProto(serialized);
 }
 
 export function isApolloMapEntity(entity: MapEntity): entity is ApolloEntity {
@@ -414,6 +418,32 @@ function takeRawPreservation(
   return raw;
 }
 
+function renameRoadId(road: Extract<MapEntity, { entityType: 'road' }>, used: Set<string>) {
+  let candidate = `${road.id}__road`;
+  while (used.has(candidate)) candidate += '_';
+  used.add(candidate);
+  return { ...road, id: candidate, _apolloId: road._apolloId ?? road.id };
+}
+
+/**
+ * Apollo ids are unique per entity type, not globally. The editor's Map is
+ * keyed by id, so a road sharing an id with a clear_area/lane would silently
+ * overwrite it. Roads are not referenced by other entities, so rename only
+ * the colliding road and keep its wire id in `_apolloId`.
+ */
+export function disambiguateRoadIds(entities: MapEntity[]): MapEntity[] {
+  const counts = new Map<string, number>();
+  for (const e of entities) counts.set(e.id, (counts.get(e.id) ?? 0) + 1);
+  const used = new Set(entities.map((e) => e.id));
+  let changed = false;
+  const out = entities.map((entity) => {
+    if (entity.entityType !== 'road' || (counts.get(entity.id) ?? 0) < 2) return entity;
+    changed = true;
+    return renameRoadId(entity, used);
+  });
+  return changed ? out : entities;
+}
+
 export function apolloMapToEntities(map: RawApolloMap): MapEntity[] {
   const out: MapEntity[] = [];
   for (const bridge of BRIDGES) {
@@ -425,7 +455,7 @@ export function apolloMapToEntities(map: RawApolloMap): MapEntity[] {
       if (entity !== null) out.push(entity);
     }
   }
-  return out;
+  return disambiguateRoadIds(out);
 }
 
 export function entitiesToApolloMap(
@@ -454,8 +484,12 @@ export function entitiesToApolloMap(
     const rawOut = new Array<unknown>(bucket.length);
     for (let i = 0; i < bucket.length; i++) {
       const entity = bucket[i]!;
-      const next = bridge.toProto(entity);
-      const previous = takeRawPreservation(rawById, entity.id);
+      const apolloId =
+        entity.entityType === 'road' && entity._apolloId ? entity._apolloId : entity.id;
+      const serialized =
+        apolloId === entity.id ? entity : ({ ...entity, id: apolloId } as MapEntity);
+      const next = bridge.toProto(serialized);
+      const previous = takeRawPreservation(rawById, apolloId);
       rawOut[i] =
         previous && next !== null && typeof next === 'object' && !Array.isArray(next)
           ? mergeRawElement(previous, next as Record<string, unknown>, bridge)

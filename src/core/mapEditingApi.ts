@@ -1,4 +1,5 @@
 import {
+  disambiguateRoadIds,
   entitiesToApolloMap,
   entityToRawApolloElement,
   rawApolloElementToEntity,
@@ -230,8 +231,20 @@ export function createMapEditingSession(seed?: Iterable<MapEntity>): MapEditingS
     addApolloRawElement(field, raw) {
       const entity = rawApolloElementToEntity(field, raw);
       if (!entity) return null;
-      this.addEntity(entity);
-      return entity;
+      if (!entities.has(entity.id)) {
+        this.addEntity(entity);
+        return entity;
+      }
+      // Apollo ids are type-scoped; a colliding road is renamed internally
+      // while `_apolloId` keeps its wire id for export.
+      const combined = disambiguateRoadIds([...entities.values(), entity]);
+      if (new Set(combined.map((item) => item.id)).size !== combined.length) {
+        this.addEntity(entity);
+        return entity;
+      }
+      entities.clear();
+      for (const item of combined) entities.set(item.id, item);
+      return combined[combined.length - 1] ?? entity;
     },
 
     toEntitiesArray() {
