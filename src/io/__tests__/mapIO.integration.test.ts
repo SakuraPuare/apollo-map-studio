@@ -248,7 +248,10 @@ describe('mapIO workflow integration', () => {
         options?: { baseMapSource?: string },
       ) => {
         expect(projString).toBe(UTM_PRESETS.sunnyvale);
-        expect(options).toEqual({ baseMapSource: 'cached' });
+        expect(options).toEqual({
+          baseMapSource: 'cached',
+          header: { version: originalHeader.version },
+        });
         onProgress?.({
           label: 'Exporting Apollo map',
           detail: 'Merging edited entities',

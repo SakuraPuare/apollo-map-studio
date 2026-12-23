@@ -429,13 +429,13 @@ describe('apollo-io fixture-backed import/export E2E', () => {
         [...importedEntities.values()],
         info!.projString,
         expect.any(Function),
-        { baseMapSource: 'cached' },
+        expect.objectContaining({ baseMapSource: 'cached', header: expect.any(Object) }),
       );
       expect(bridge.exportText).toHaveBeenCalledWith(
         [...importedEntities.values()],
         info!.projString,
         expect.any(Function),
-        { baseMapSource: 'cached' },
+        expect.objectContaining({ baseMapSource: 'cached', header: expect.any(Object) }),
       );
       expect(fileIOMock.downloadBlob).toHaveBeenCalledTimes(2);
 
