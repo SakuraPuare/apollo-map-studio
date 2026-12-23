@@ -153,6 +153,15 @@ export default defineConfig({
       chunkSizeWarningLimit: 3000,
       target: 'esnext',
     },
+    optimizeDeps: {
+      // VitePress pins Vite 6, whose dependency optimizer hardcodes a
+      // safari14 target; esbuild 0.28 cannot lower destructuring for that
+      // target, so dev-mode prebundling of Vue deps fails. Modern targets
+      // need no lowering.
+      esbuildOptions: {
+        target: 'esnext',
+      },
+    },
     plugins: [
       GitChangelog({
         repoURL: REPO_URL,
