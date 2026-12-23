@@ -481,7 +481,6 @@ describe('apolloIO.worker protocol state', () => {
       'Decoding protobuf',
       'Projecting coordinates',
       'Building editable entities',
-      'Recomputing topology and overlaps',
       'Sending entities',
       'Applying result',
     ]);

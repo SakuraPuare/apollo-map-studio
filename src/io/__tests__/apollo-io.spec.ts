@@ -6,9 +6,6 @@ import type { ApolloMapBounds } from '@/types/apollo';
 import { useMapStore } from '@/store/mapStore';
 import { useProjDialogStore } from '@/store/projDialogStore';
 import { useTaskProgressStore } from '@/store/taskProgressStore';
-import { reconcileOverlaps } from '@/core/elements/overlap';
-import { SpatialIndex } from '@/core/elements/overlap/spatialIndex';
-import { reconcileLaneTopology } from '@/core/geometry/laneTopology';
 import { decodeMapBin, encodeMapBin } from '../proto/binCodec';
 import { decodeMapText, encodeMapText } from '../proto/textCodec';
 import {
@@ -168,17 +165,9 @@ function cloneHeader(map: Record<string, unknown>): Record<string, unknown> | nu
 }
 
 function processEntities(entities: MapEntity[]): MapEntity[] {
-  const entityMap = new Map<string, MapEntity>();
-  for (const entity of entities) entityMap.set(entity.id, entity);
-
-  const { changes: topologyChanges } = reconcileLaneTopology(entityMap);
-  for (const [id, entity] of topologyChanges) entityMap.set(id, entity);
-
-  const patch = reconcileOverlaps(entityMap, { mode: 'full' }, new SpatialIndex());
-  for (const id of patch.removedOverlapIds) entityMap.delete(id);
-  for (const [id, entity] of patch.changes) entityMap.set(id, entity);
-
-  return Array.from(entityMap.values());
+  // Import/export preserves the source map's topology and overlaps; edits are
+  // reconciled incrementally in mapStore instead of rewriting on round-trip.
+  return entities;
 }
 
 async function importFixture(

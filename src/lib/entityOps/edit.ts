@@ -37,7 +37,7 @@ export function getEditPoints(entity: MapEntity): GeoPoint[] {
 export function setEditPoint(entity: MapEntity, index: number, point: GeoPoint): MapEntity {
   if (isApolloEntityType(entity)) {
     const next = setApolloEditPoint(entity, index, point);
-    return applyDerive(next, { cause: 'editGeometry', prev: entity });
+    return next === entity ? entity : applyDerive(next, { cause: 'editGeometry', prev: entity });
   }
   return entity;
 }
@@ -45,7 +45,7 @@ export function setEditPoint(entity: MapEntity, index: number, point: GeoPoint):
 export function setAllEditPoints(entity: MapEntity, points: GeoPoint[]): MapEntity {
   if (isApolloEntityType(entity)) {
     const next = setAllApolloEditPoints(entity, points);
-    return applyDerive(next, { cause: 'editGeometry', prev: entity });
+    return next === entity ? entity : applyDerive(next, { cause: 'editGeometry', prev: entity });
   }
   return entity;
 }
@@ -53,7 +53,7 @@ export function setAllEditPoints(entity: MapEntity, points: GeoPoint[]): MapEnti
 export function moveEntity(entity: MapEntity, dx: number, dy: number): MapEntity {
   if (isApolloEntityType(entity)) {
     const next = moveApolloEntity(entity, dx, dy);
-    return applyDerive(next, { cause: 'editGeometry', prev: entity });
+    return next === entity ? entity : applyDerive(next, { cause: 'editGeometry', prev: entity });
   }
   return entity;
 }
@@ -61,7 +61,9 @@ export function moveEntity(entity: MapEntity, dx: number, dy: number): MapEntity
 export function deleteVertex(entity: MapEntity, index: number): MapEntity | null {
   if (isApolloEntityType(entity)) {
     const next = deleteApolloVertex(entity, index);
-    return next ? applyDerive(next, { cause: 'editGeometry', prev: entity }) : next;
+    return next && next !== entity
+      ? applyDerive(next, { cause: 'editGeometry', prev: entity })
+      : next;
   }
   return entity;
 }

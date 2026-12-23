@@ -339,11 +339,53 @@ describe('lane.boundarySeed rule', () => {
   });
 });
 
+describe('lane.boundaryGeometry rule', () => {
+  const rule = ruleById('lane.boundaryGeometry');
+
+  it('generates left/right boundary curves and samples on create', () => {
+    const lane = makeLane([ORIGIN, { x: ORIGIN.x + 0.0001, y: ORIGIN.y }]);
+    const result = rule.apply(lane, createCtx);
+    expect(result.leftBoundary.curve.segments).toHaveLength(1);
+    expect(result.rightBoundary.curve.segments).toHaveLength(1);
+    expect(result.leftBoundary.curve.segments[0]!.lineSegment.points).toHaveLength(2);
+    expect(result.leftSamples).toHaveLength(2);
+    expect(result.rightSamples).toHaveLength(2);
+    expect(result.leftSamples[0]!.s).toBe(0);
+    expect(result.leftSamples[1]!.s).toBeGreaterThan(0);
+  });
+
+  it('recomputes samples and boundaries when centerline geometry changes', () => {
+    const lane = makeLane([ORIGIN, { x: ORIGIN.x + 0.0001, y: ORIGIN.y }]);
+    const first = rule.apply(lane, createCtx);
+    const edited = {
+      ...first,
+      centralCurve: {
+        segments: [
+          {
+            lineSegment: {
+              points: [ORIGIN, { x: ORIGIN.x + 0.0002, y: ORIGIN.y }],
+            },
+          },
+        ],
+      },
+    };
+    const result = rule.apply(edited, editCtx);
+    expect(result.leftSamples).toHaveLength(2);
+    expect(result.leftSamples[1]!.s).toBeGreaterThan(first.leftSamples[1]!.s);
+  });
+
+  it('returns the same reference when geometry is unchanged', () => {
+    const lane = makeLane([ORIGIN, { x: ORIGIN.x + 0.0001, y: ORIGIN.y }]);
+    const first = rule.apply(lane, createCtx);
+    expect(rule.apply(first, editCtx)).toBe(first);
+  });
+});
+
 // ─── laneRules export shape ──────────────────────────────────────────────────
 
 describe('laneRules export', () => {
-  it('exports an array of three rules', () => {
-    expect(laneRules).toHaveLength(3);
+  it('exports an array of four rules', () => {
+    expect(laneRules).toHaveLength(4);
   });
 
   it('rule ids are unique', () => {
@@ -359,9 +401,10 @@ describe('laneRules export', () => {
     }
   });
 
-  it('rule order: length → turn → boundarySeed', () => {
+  it('rule order: length → turn → boundarySeed → boundaryGeometry', () => {
     expect(laneRules[0]!.id).toBe('lane.length');
     expect(laneRules[1]!.id).toBe('lane.turn');
     expect(laneRules[2]!.id).toBe('lane.boundarySeed');
+    expect(laneRules[3]!.id).toBe('lane.boundaryGeometry');
   });
 });

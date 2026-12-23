@@ -15,9 +15,6 @@ import {
   hydrateEntitySourcesFromEditorMeta,
   writeEntitySourcesToEditorMeta,
 } from './proto/editorMeta';
-import { reconcileLaneTopology } from '@/core/geometry/laneTopology';
-import { reconcileOverlaps } from '@/core/elements/overlap';
-import { SpatialIndex } from '@/core/elements/overlap/spatialIndex';
 import type { ApolloMapBounds, ApolloMapHeader, ApolloMapImportInfo } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
 import type {
@@ -211,28 +208,6 @@ async function requestProjection(requestId: string): Promise<string> {
   });
 }
 
-function applyImportTopology(entities: MapEntity[]): {
-  entities: MapEntity[];
-  topologyMs: number;
-  overlapMs: number;
-} {
-  const entityMap = new Map<string, MapEntity>();
-  for (const entity of entities) entityMap.set(entity.id, entity);
-
-  const topologyStart = performance.now();
-  const { changes: topoChanges } = reconcileLaneTopology(entityMap);
-  for (const [id, entity] of topoChanges) entityMap.set(id, entity);
-  const topologyMs = elapsed(topologyStart);
-
-  const overlapStart = performance.now();
-  const patch = reconcileOverlaps(entityMap, { mode: 'full' }, new SpatialIndex());
-  for (const id of patch.removedOverlapIds) entityMap.delete(id);
-  for (const [id, entity] of patch.changes) entityMap.set(id, entity);
-  const overlapMs = elapsed(overlapStart);
-
-  return { entities: Array.from(entityMap.values()), topologyMs, overlapMs };
-}
-
 async function runImport(
   requestId: string,
   filename: string,
@@ -293,14 +268,6 @@ async function runImport(
     ) as ApolloMapBounds | null;
     const bridgeMs = elapsed(bridgeStart);
 
-    progress(requestId, {
-      label: 'Importing Apollo map',
-      detail: 'Recomputing topology and overlaps',
-      progress: 0.75,
-    });
-    const processed = applyImportTopology(baseEntities);
-    throwIfImportCancelled(requestId);
-
     const info: ApolloMapImportInfo = {
       source: 'imported',
       filename,
@@ -312,8 +279,8 @@ async function runImport(
       decodeMs,
       projectMs,
       bridgeMs,
-      topologyMs: processed.topologyMs,
-      overlapMs: processed.overlapMs,
+      topologyMs: 0,
+      overlapMs: 0,
       totalMs: elapsed(totalStart),
     };
 
@@ -322,7 +289,7 @@ async function runImport(
       detail: 'Sending entities',
       progress: 0.9,
     });
-    postImportEntities(requestId, processed.entities);
+    postImportEntities(requestId, baseEntities);
     throwIfImportCancelled(requestId);
     pendingImportCaches.set(requestId, lonLatMap);
     progress(requestId, {
@@ -367,14 +334,6 @@ async function runExport(
     throwIfExportCancelled(requestId);
     progress(requestId, {
       label: 'Exporting Apollo map',
-      detail: 'Recomputing overlaps',
-      progress: 0.12,
-    });
-    const processed = applyImportTopology(entities);
-
-    throwIfExportCancelled(requestId);
-    progress(requestId, {
-      label: 'Exporting Apollo map',
       detail: 'Merging editor entities',
       progress: 0.35,
     });
@@ -389,8 +348,8 @@ async function runExport(
         ? cachedRawLonLatMap!
         : createBlankApolloMap(projString)
       : cachedRawLonLatMap!;
-    const merged = entitiesToApolloMap(baseMap, processed.entities);
-    writeEntitySourcesToEditorMeta(merged, processed.entities);
+    const merged = entitiesToApolloMap(baseMap, entities);
+    writeEntitySourcesToEditorMeta(merged, entities);
 
     throwIfExportCancelled(requestId);
     progress(requestId, {

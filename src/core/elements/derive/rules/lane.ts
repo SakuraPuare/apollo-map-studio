@@ -16,6 +16,7 @@ import { polylineLengthMeters } from '@/lib/geo';
 import { inferLaneTurn } from '@/core/geometry/apolloCompile';
 import { curvePoints } from '@/core/geometry/apolloCompile/laneBoundaryGeometry';
 import type { DeriveRule } from '../types';
+import { deriveLaneBoundaryGeometry } from './laneGeometry';
 
 function centerPoints(e: LaneEntity) {
   return curvePoints(e.centralCurve);
@@ -61,4 +62,24 @@ const boundarySeedRule: DeriveRule<LaneEntity> = {
   },
 };
 
-export const laneRules: DeriveRule<LaneEntity>[] = [lengthRule, turnRule, boundarySeedRule];
+const boundaryGeometryRule: DeriveRule<LaneEntity> = {
+  id: 'lane.boundaryGeometry',
+  owns: [
+    'leftBoundary.curve',
+    'leftBoundary.length',
+    'rightBoundary.curve',
+    'rightBoundary.length',
+    'leftSamples',
+    'rightSamples',
+    'leftRoadSamples',
+    'rightRoadSamples',
+  ],
+  apply: (e) => deriveLaneBoundaryGeometry(e),
+};
+
+export const laneRules: DeriveRule<LaneEntity>[] = [
+  lengthRule,
+  turnRule,
+  boundarySeedRule,
+  boundaryGeometryRule,
+];

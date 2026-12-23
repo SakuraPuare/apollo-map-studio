@@ -696,6 +696,29 @@ describe('mapStore — reparentEntity', () => {
     expect(result.rejected).toBeUndefined();
     const updatedRoad = entities().get('road1') as RoadEntity;
     expect(updatedRoad.sections[0]!.laneIds).toContain('lane1');
+    const outer = updatedRoad.sections[0]!.boundary?.outerPolygon;
+    expect(outer?.edges.length).toBeGreaterThan(0);
+    expect(outer?.edges[0]?.curve.segments[0]?.lineSegment.points.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('regenerates road boundary when a lane geometry is updated', () => {
+    const road = makeRoad('road1', []);
+    const lane = makeLane('lane1', [0, 0], [1, 0]);
+    addEntity(road);
+    addEntity(lane);
+    reparentEntity('lane1', { kind: 'road', id: 'road1' });
+    const before = entities().get('road1') as RoadEntity;
+    const beforePoints =
+      before.sections[0]!.boundary!.outerPolygon.edges[0]!.curve.segments[0]!.lineSegment.points;
+    const beforeMaxX = Math.max(...beforePoints.map((point) => point.x));
+
+    updateEntity('lane1', makeLane('lane1', [0, 0], [2, 0]));
+    const after = entities().get('road1') as RoadEntity;
+    expect(after.sections[0]!.boundary).toBeDefined();
+    expect(after.sections[0]!.boundary!.outerPolygon.edges.length).toBeGreaterThan(0);
+    const afterPoints =
+      after.sections[0]!.boundary!.outerPolygon.edges[0]!.curve.segments[0]!.lineSegment.points;
+    expect(Math.max(...afterPoints.map((point) => point.x))).toBeGreaterThan(beforeMaxX);
   });
 
   it('reparents Lane → Road clears junctionId from the lane', () => {

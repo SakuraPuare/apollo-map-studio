@@ -184,11 +184,18 @@ describe('mapEditingApi draw point normalization', () => {
       id: 'lane_2',
       entityType: 'lane',
       speedLimit: 12,
-      leftSamples: [{ s: 0, width: 4 }],
-      rightSamples: [{ s: 0, width: 4 }],
-      leftBoundary: { boundaryType: [{ s: 0, types: ['SOLID_YELLOW'] }] },
-      rightBoundary: { boundaryType: [{ s: 0, types: ['SOLID_YELLOW'] }] },
+      leftBoundary: {
+        boundaryType: [{ s: 0, types: ['SOLID_YELLOW'] }],
+        curve: { segments: [expect.objectContaining({ lineSegment: expect.any(Object) })] },
+      },
+      rightBoundary: {
+        boundaryType: [{ s: 0, types: ['SOLID_YELLOW'] }],
+        curve: { segments: [expect.objectContaining({ lineSegment: expect.any(Object) })] },
+      },
     });
+    expect(lane?.entityType === 'lane' && lane.leftSamples.length).toBeGreaterThan(1);
+    expect(lane?.entityType === 'lane' && lane.leftSamples[0]).toEqual({ s: 0, width: 4 });
+    expect(lane?.entityType === 'lane' && lane.rightSamples[0]).toEqual({ s: 0, width: 4 });
   });
 
   it('rejects Apollo element draw tools that are not in the element tool whitelist', () => {

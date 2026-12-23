@@ -28,6 +28,109 @@ type JoinContext = {
  * - outside miter over limit: bevel with a cap point
  * - inside: exact miter point, so the inside line shortens correctly
  */
+/**
+ * Variable-width offset for imported Apollo lanes whose left/right sample
+ * widths change along the centerline. Falls back to the constant-width
+ * implementation when every vertex shares the same width.
+ */
+export function offsetPolylineVariableDeg(
+  points: GeoPoint[],
+  widths: readonly number[],
+  side: 'left' | 'right',
+): GeoPoint[] {
+  if (points.length < 2) return points;
+  const firstWidth = widths[0] ?? 0;
+  if (widths.every((w) => Math.abs(w - firstWidth) <= 1e-9)) {
+    return offsetPolylineDeg(points, firstWidth, side);
+  }
+
+  const sign = side === 'left' ? 1 : -1;
+  const MAX_MITER = 3;
+  const midLat = points.reduce((s, p) => s + p.y, 0) / points.length;
+  const cosLat = Math.cos((midLat * Math.PI) / 180);
+  const pts: Vec2[] = points.map((p) => [p.x * cosLat * DEG_TO_M, p.y * DEG_TO_M]);
+  const n = pts.length;
+  const segN: Vec2[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    const a = pts[i]!;
+    const b = pts[i + 1]!;
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const len = Math.hypot(dx, dy);
+    segN.push(len < 1e-10 ? [0, sign] : [(-dy / len) * sign, (dx / len) * sign]);
+  }
+  const back = (mx: number, my: number, zi?: number): GeoPoint => ({
+    x: mx / (cosLat * DEG_TO_M),
+    y: my / DEG_TO_M,
+    ...(zi !== undefined ? { z: zi } : {}),
+  });
+  const widthAt = (index: number): number => {
+    const value = widths[Math.min(index, widths.length - 1)] ?? 0;
+    return Math.max(0, value);
+  };
+  const result: GeoPoint[] = [];
+  for (let i = 0; i < n; i++) {
+    const [px, py] = pts[i]!;
+    const width = widthAt(i);
+    const zi = points[i]!.z;
+    if (width <= 0) {
+      result.push(back(px, py, zi));
+    } else if (i === 0 || i === n - 1) {
+      const normal = i === 0 ? segN[0]! : segN[n - 2]!;
+      result.push(back(px + normal[0] * width, py + normal[1] * width, zi));
+    } else {
+      result.push(
+        ...variableJoinPoint({
+          point: pts[i]!,
+          n1: segN[i - 1]!,
+          n2: segN[i]!,
+          width,
+          sign,
+          maxMiter: MAX_MITER,
+          zi,
+          back,
+        }),
+      );
+    }
+  }
+  return result;
+}
+
+interface VariableJoinContext {
+  point: Vec2;
+  n1: Vec2;
+  n2: Vec2;
+  width: number;
+  sign: number;
+  maxMiter: number;
+  zi: number | undefined;
+  back: (mx: number, my: number, zi?: number) => GeoPoint;
+}
+
+function variableJoinPoint(context: VariableJoinContext): GeoPoint[] {
+  const { point, n1, n2, width, sign, maxMiter, zi, back } = context;
+  const [px, py] = point;
+  const denom = 1 + n1[0] * n2[0] + n1[1] * n2[1];
+  const crossN = n1[0] * n2[1] - n1[1] * n2[0];
+  const isInner = crossN * sign < 0;
+  if (denom < 0.01) {
+    const avg: Vec2 = [n1[0] + n2[0], n1[1] + n2[1]];
+    const avgLen = Math.hypot(avg[0], avg[1]);
+    if (avgLen <= 1e-10) return [back(px, py, zi)];
+    return [back(px + (avg[0] / avgLen) * width, py + (avg[1] / avgLen) * width, zi)];
+  }
+  const miter: Vec2 = [(n1[0] + n2[0]) / denom, (n1[1] + n2[1]) / denom];
+  if (Math.hypot(miter[0], miter[1]) > maxMiter && !isInner) {
+    const cap: Vec2 = crossN > 0 ? [n1[1], -n1[0]] : [-n1[1], n1[0]];
+    return [
+      back(px + n1[0] * width, py + n1[1] * width, zi),
+      back(px + cap[0] * width, py + cap[1] * width, zi),
+      back(px + n2[0] * width, py + n2[1] * width, zi),
+    ];
+  }
+  return [back(px + miter[0] * width, py + miter[1] * width, zi)];
+}
+
 export function offsetPolylineDeg(
   points: GeoPoint[],
   widthMeters: number,

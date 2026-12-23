@@ -54,6 +54,7 @@ import {
 import type { EnumCategory } from '@/lib/enumLabels';
 import { DEFAULT_LANE_HALF_WIDTH } from '@/config/mapConstants';
 import { markUserOverride } from '@/core/elements/derive';
+import { deriveLaneBoundaryGeometry } from '@/core/elements/derive/rules/laneGeometry';
 import { createElement } from 'react';
 import { LaneRef, LaneRefList } from '@/components/layout/panels/LaneRefList';
 
@@ -227,11 +228,17 @@ const kmhToMps = (speedLimitKmh: number): number => speedLimitKmh / 3.6;
 
 const writeLeftWidth = (e: LaneEntity, width: number | undefined): LaneEntity => {
   const next = width ?? DEFAULT_LANE_HALF_WIDTH;
-  return { ...e, leftSamples: applySampleWidth(e.leftSamples, next, e.length ?? 0) };
+  return deriveLaneBoundaryGeometry({
+    ...e,
+    leftSamples: applySampleWidth(e.leftSamples, next, e.length ?? 0),
+  });
 };
 const writeRightWidth = (e: LaneEntity, width: number | undefined): LaneEntity => {
   const next = width ?? DEFAULT_LANE_HALF_WIDTH;
-  return { ...e, rightSamples: applySampleWidth(e.rightSamples, next, e.length ?? 0) };
+  return deriveLaneBoundaryGeometry({
+    ...e,
+    rightSamples: applySampleWidth(e.rightSamples, next, e.length ?? 0),
+  });
 };
 const writeLeftBoundary = (e: LaneEntity, type: BoundaryLineType): LaneEntity => ({
   ...e,
