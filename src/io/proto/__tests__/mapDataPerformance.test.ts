@@ -1,20 +1,22 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodeMapBin } from '../binCodec';
 import { apolloMapToLonLat, readHeaderProjString } from '../adapter';
 import { apolloMapToEntities } from '../entityBridge';
-import { reconcileLaneTopology } from '@/core/geometry/laneTopology';
-import { reconcileLaneTopologyIncremental } from '@/core/geometry/laneTopology';
+import {
+  reconcileLaneTopology,
+  reconcileLaneTopologyIncremental,
+} from '@/core/geometry/laneTopology';
 import { reconcileOverlaps } from '@/core/elements/overlap';
 import { UTM_PRESETS } from '../projection';
-import { resolveMapBin } from './mapDataPaths';
+import { hasMapBin, resolveMapBin } from './mapDataPaths';
 import type { MapEntity } from '@/types/entities';
 
 const SAMPLE = process.env.APOLLO_MAP_PERF_SAMPLE ?? 'sunnyvale';
 const BIN = resolveMapBin(SAMPLE);
 const TOPOLOGY_BUDGET_MS = Number(process.env.APOLLO_MAP_TOPOLOGY_BUDGET_MS ?? 5_000);
 
-describe.skipIf(!existsSync(BIN))('map_data performance regression guard', () => {
+describe.skipIf(!hasMapBin(SAMPLE))('map_data performance regression guard', () => {
   it(
     `keeps ${SAMPLE} topology reconcile within worker-grade budget`,
     { timeout: 10 * 60_000 },

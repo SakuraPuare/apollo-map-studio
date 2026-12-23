@@ -1,25 +1,22 @@
 /**
- * Centralised path resolution for the (gitignored) Apollo `map_data/`
- * reference corpus.
+ * Centralised path resolution for the Apollo `assets/map_data/` reference
+ * corpus (tracked through Git LFS).
  *
- * `map_data/` ships ~2GB of upstream Apollo .bin fixtures used by fidelity
- * tests. It is intentionally *not* committed (see .gitignore). On machines
- * without it, every test below must skip gracefully — never fail.
+ * On machines where LFS objects have not been fetched, `base_map.bin` is a
+ * small pointer file; fidelity tests must still skip gracefully rather than
+ * decode the pointer as protobuf.
  *
  * Usage in a fidelity test:
  *
  *   import { resolveMapBin } from './mapDataPaths';
  *   const APOLLO_BIN = resolveMapBin('sunnyvale_loop');
- *   it.runIf(existsSync(APOLLO_BIN))('...', () => { ... });
- *
- * If you need to add a new sample, drop the directory under `map_data/`
- * (anywhere on disk works) and reference it by basename — no path edits.
+ *   it.runIf(hasMapBin('sunnyvale_loop'))('...', () => { ... });
  */
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 /** Root of the Apollo reference corpus, resolved from this file's location. */
-export const MAP_DATA_ROOT = path.resolve(import.meta.dirname, '../../../../map_data');
+export const MAP_DATA_ROOT = path.resolve(import.meta.dirname, '../../../../assets/map_data');
 
 /**
  * Resolve `<MAP_DATA_ROOT>/<sample>/base_map.bin`. Does not check existence —
@@ -31,5 +28,8 @@ export function resolveMapBin(sample: string, file = 'base_map.bin'): string {
 
 /** True when the corpus root and the given sample's base_map.bin both exist. */
 export function hasMapBin(sample: string, file = 'base_map.bin'): boolean {
-  return existsSync(MAP_DATA_ROOT) && existsSync(resolveMapBin(sample, file));
+  const binPath = resolveMapBin(sample, file);
+  if (!existsSync(binPath)) return false;
+  // Git LFS pointer files are ~130 bytes; real base maps are megabytes.
+  return statSync(binPath).size > 1024;
 }

@@ -16,7 +16,7 @@ import { getMapType } from '../loader';
 import { apolloMapToEntities, entitiesToApolloMap } from '../entityBridge';
 import { MAP_DATA_ROOT } from './mapDataPaths';
 
-const HAS_CORPUS = existsSync(MAP_DATA_ROOT);
+// (HAS_CORPUS is derived from discoverMaps() below so LFS pointer files skip.)
 
 interface MapSample {
   name: string;
@@ -38,8 +38,10 @@ function discoverMaps(): MapSample[] {
     if (entries.includes('base_map.bin')) {
       const binPath = path.join(dir, 'base_map.bin');
       const size = readFileSync(binPath).byteLength;
-      const rel = path.relative(MAP_DATA_ROOT, dir) || path.basename(dir);
-      out.push({ name: rel, binPath, size });
+      if (size > 1024) {
+        const rel = path.relative(MAP_DATA_ROOT, dir) || path.basename(dir);
+        out.push({ name: rel, binPath, size });
+      }
     }
     for (const e of entries) {
       const p = path.join(dir, e);
@@ -191,8 +193,13 @@ function diffValues(
   }
 }
 
+const maps = discoverMaps();
+const HAS_CORPUS = maps.length > 0;
+
 describe('Apollo map_data fidelity audit (TEMP)', () => {
-  const maps = discoverMaps();
+  it.runIf(HAS_CORPUS)('has at least one non-LFS-pointer map', () => {
+    expect(maps.length).toBeGreaterThan(0);
+  });
 
   it.runIf(HAS_CORPUS)('discovers map_data corpus', () => {
     expect(maps.length).toBeGreaterThan(0);
