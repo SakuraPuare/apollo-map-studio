@@ -123,6 +123,29 @@ describe('spatialFeatures helpers', () => {
     ]);
   });
 
+  it('keeps unique source ids untouched and resolves duplicates per group deterministically', () => {
+    const unique = [
+      lineFeature('lane_a:shape', 'lane_a', 0),
+      lineFeature('lane_a:left', 'lane_a', 1),
+    ];
+    const uniqueGroups = groupFeaturesByEntity(unique);
+    expect(uniqueGroups[0]!.features.map((feature) => feature.id)).toEqual([
+      'lane_a:shape',
+      'lane_a:left',
+    ]);
+    expect(uniqueGroups[0]!.features[0]).toBe(unique[0]);
+
+    const crossGroup = [
+      lineFeature('dup', 'lane_a', 0),
+      lineFeature('dup', 'lane_a', 1),
+      lineFeature('dup', 'lane_b', 2),
+      lineFeature('dup', 'lane_b', 3),
+    ];
+    const groups = groupFeaturesByEntity(crossGroup);
+    expect(groups[0]!.features.map((feature) => feature.id)).toEqual(['dup', 'dup:1']);
+    expect(groups[1]!.features.map((feature) => feature.id)).toEqual(['dup', 'dup:1']);
+  });
+
   it('keeps cached lane decorations with feature groups and honors excludeId', () => {
     const base = lineFeature('lane_a:shape', 'lane_a', 0);
     const decoration = lineFeature('lane_a:left', 'lane_a', 1);

@@ -1,5 +1,5 @@
 import { createPrivateKey, createPublicKey } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -80,11 +80,19 @@ function normalizePem(pem) {
 function decodePrivateKey(value, sourceLabel) {
   let pem = value.trim();
   if (!pem.includes('-----BEGIN')) {
-    try {
-      pem = Buffer.from(pem, 'base64').toString('utf8');
-    } catch (error) {
-      throw new Error(`${sourceLabel} is not valid base64 or PEM text`, { cause: error });
+    const compact = pem.replace(/\s+/g, '');
+    if (
+      compact.length === 0 ||
+      compact.length % 4 === 1 ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(compact)
+    ) {
+      throw new Error(`${sourceLabel} is not valid base64 or PEM text`);
     }
+    const decoded = Buffer.from(compact, 'base64').toString('utf8');
+    if (!decoded.includes('-----BEGIN')) {
+      throw new Error(`${sourceLabel} is not valid base64 or PEM text`);
+    }
+    pem = decoded;
   }
   pem = normalizePem(pem.replace(/\\n/g, '\n'));
 
@@ -179,10 +187,25 @@ export function replaceEmbeddedPublicKeySource(source, publicKeyPem) {
   );
 }
 
+export function writeFileAtomic(filePath, content, options) {
+  const tmpPath = `${filePath}.tmp-${process.pid}`;
+  try {
+    writeFileSync(tmpPath, content, options);
+    renameSync(tmpPath, filePath);
+  } catch (error) {
+    try {
+      unlinkSync(tmpPath);
+    } catch {
+      // Temp file may not exist if the write itself failed.
+    }
+    throw error;
+  }
+}
+
 export function syncEmbeddedPublicKey(publicKeyPem, embeddedPath = EMBEDDED_PUBLIC_KEY_PATH) {
   const source = readFileSync(embeddedPath, 'utf8');
   const next = replaceEmbeddedPublicKeySource(source, publicKeyPem);
   if (next === source) return false;
-  writeFileSync(embeddedPath, next, 'utf8');
+  writeFileAtomic(embeddedPath, next, { encoding: 'utf8' });
   return true;
 }

@@ -1,5 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useApolloMapStore, type ApolloMapImportInfo } from '@/store/apolloMapStore';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { useApolloMapStore } from '@/store/apolloMapStore';
+import type { ApolloMapImportInfo } from '@/types/apollo';
 import { useMapStore } from '@/store/mapStore';
 import { useProjDialogStore } from '@/store/projDialogStore';
 import { useTaskProgressStore } from '@/store/taskProgressStore';
@@ -82,8 +83,16 @@ function resetStores() {
   });
 }
 
-async function importMapIOModule() {
-  return import('../mapIO');
+interface FakeBridge {
+  importBin: Mock;
+  importText: Mock;
+  exportBin: Mock;
+  exportText: Mock;
+}
+
+async function importMapIOModule(bridge: FakeBridge) {
+  const { createMapIO } = await import('../mapIO');
+  return createMapIO({ bridge });
 }
 
 beforeEach(() => {
@@ -101,9 +110,8 @@ afterEach(() => {
 
 describe('mapIO edge cases', () => {
   it('records non-Error import rejections as import failures', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = fakeBridge();
-    const restore = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     fileIOMock.pickFile.mockResolvedValue({ name: 'bad.bin' } as File);
     bridge.importBin.mockRejectedValue('decode failed without Error');
@@ -118,14 +126,12 @@ describe('mapIO edge cases', () => {
       expect(errorSpy).toHaveBeenCalledWith('[mapIO] import failed', 'decode failed without Error');
     } finally {
       errorSpy.mockRestore();
-      restore();
     }
   });
 
   it('forwards text import worker progress into the import task', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = fakeBridge();
-    const restore = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     fileIOMock.pickFile.mockResolvedValue({ name: 'base_map.txt' } as File);
     bridge.importText.mockImplementation(
       async (_filename: string, _bytes: Uint8Array, onProgress?: (p: ApolloIOProgress) => void) => {
@@ -152,14 +158,13 @@ describe('mapIO edge cases', () => {
       );
       expect(useTaskProgressStore.getState().activeTask).toBeNull();
     } finally {
-      restore();
+      vi.useRealTimers();
     }
   });
 
   it('records non-Error export rejections as export failures', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = fakeBridge();
-    const restore = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     useApolloMapStore
       .getState()
@@ -178,14 +183,12 @@ describe('mapIO edge cases', () => {
       });
     } finally {
       errorSpy.mockRestore();
-      restore();
     }
   });
 
   it('remembers metadata after exporting a newly drawn map as binary', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = fakeBridge();
-    const restore = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     bridge.exportBin.mockResolvedValue(new Uint8Array([8, 9, 10]));
     useProjDialogStore.setState({ request: vi.fn().mockResolvedValue(UTM_PRESETS.beijing) });
     useMapStore.setState({ entities: new Map([[crosswalk().id, crosswalk()]]) });
@@ -220,14 +223,13 @@ describe('mapIO edge cases', () => {
       });
       expect(useTaskProgressStore.getState().activeTask).toBeNull();
     } finally {
-      restore();
+      vi.useRealTimers();
     }
   });
 
   it('forwards text export progress and falls back when the source filename has no base', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = fakeBridge();
-    const restore = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     bridge.exportText.mockImplementation(
       async (
         _entities: MapEntity[],
@@ -264,7 +266,7 @@ describe('mapIO edge cases', () => {
       );
       expect(useTaskProgressStore.getState().activeTask).toBeNull();
     } finally {
-      restore();
+      vi.useRealTimers();
     }
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { FaXmark } from 'react-icons/fa6';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
@@ -15,8 +15,6 @@ import {
   type SettingsTabDef,
 } from './settingsRegistry';
 
-registerBuiltinSettingsTabs();
-
 interface SettingsPanelProps {
   open: boolean;
   onClose: () => void;
@@ -30,10 +28,6 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
-function getDraftKey(entry: NumberSettingEntryDef): string {
-  return entry.id;
-}
-
 function buildInitialDrafts(
   tabs: readonly SettingsTabDef[],
   settings: ReturnType<typeof useSettingsStore.getState>,
@@ -43,7 +37,7 @@ function buildInitialDrafts(
     for (const section of tab.sections) {
       for (const entry of section.entries) {
         if (entry.kind !== 'number') continue;
-        drafts[getDraftKey(entry)] = formatDraft(entry, entry.value(settings));
+        drafts[entry.id] = formatDraft(entry, entry.value(settings));
       }
     }
   }
@@ -96,20 +90,20 @@ function NumInput({
   );
 }
 
-function TabButton({
+const TabButton = memo(function TabButton({
   tab,
   active,
   onSelect,
 }: {
   tab: SettingsTabDef;
   active: boolean;
-  onSelect: () => void;
+  onSelect: (tabId: string) => void;
 }) {
   const Icon = tab.icon;
   return (
     <button
       type="button"
-      onClick={onSelect}
+      onClick={() => onSelect(tab.id)}
       className={cn(
         'flex h-9 w-full items-center gap-2 rounded px-3 text-left text-xs transition-colors',
         active
@@ -121,7 +115,7 @@ function TabButton({
       <span className="min-w-0 truncate">{tab.label}</span>
     </button>
   );
-}
+});
 
 function SettingsSection({
   section,
@@ -152,7 +146,7 @@ function SettingsSection({
         <NumberSetting
           key={entry.id}
           entry={entry}
-          draftValue={drafts[getDraftKey(entry)] ?? formatDraft(entry, entry.value(settings))}
+          draftValue={drafts[entry.id] ?? formatDraft(entry, entry.value(settings))}
           setDraft={setDraft}
           settings={settings}
         />
@@ -179,7 +173,7 @@ function NumberSetting({
   setDraft: (key: string, value: string) => void;
   settings: ReturnType<typeof useSettingsStore.getState>;
 }) {
-  const draftKey = getDraftKey(entry);
+  const draftKey = entry.id;
   const currentValue = entry.value(settings);
   const rangeLabel = entry.rangeLabel ?? `Range: ${entry.min}-${entry.max}`;
 
@@ -263,7 +257,7 @@ function SelectSetting({
   );
 }
 
-function ActionSetting({ entry }: { entry: ActionSettingEntryDef }) {
+const ActionSetting = memo(function ActionSetting({ entry }: { entry: ActionSettingEntryDef }) {
   return (
     <button
       type="button"
@@ -278,9 +272,15 @@ function ActionSetting({ entry }: { entry: ActionSettingEntryDef }) {
       {entry.label}
     </button>
   );
-}
+});
 
-function SettingsPanelHeader({ label, onClose }: { label: string; onClose: () => void }) {
+const SettingsPanelHeader = memo(function SettingsPanelHeader({
+  label,
+  onClose,
+}: {
+  label: string;
+  onClose: () => void;
+}) {
   return (
     <div className="flex h-12 items-center justify-between border-b border-white/10 px-5">
       <div>
@@ -296,18 +296,20 @@ function SettingsPanelHeader({ label, onClose }: { label: string; onClose: () =>
       </button>
     </div>
   );
-}
+});
 
 export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
-  // Gate: the body mounts fresh every time the panel opens, so its state
-  // (drafts seeded from the live store, active tab) is initialized once per
-  // open with no derived-state or re-seed effect. Closing unmounts it.
+  // WorkspaceLayout keeps this mounted and passes `open`; the body mounts fresh
+  // per open so drafts/tab state initialize once without re-seed effects.
   if (!open) return null;
   return <SettingsPanelBody onClose={onClose} />;
 }
 
 function SettingsPanelBody({ onClose }: { onClose: () => void }) {
-  const tabs = useMemo(() => getSettingsTabs(), []);
+  const [tabs] = useState(() => {
+    registerBuiltinSettingsTabs();
+    return getSettingsTabs();
+  });
   const settings = useSettingsStore();
   const [activeTabId, setActiveTabId] = useState(() => tabs[0]?.id ?? '');
   const [drafts, setDrafts] = useState<Record<string, string>>(() =>
@@ -359,7 +361,7 @@ function SettingsPanelBody({ onClose }: { onClose: () => void }) {
                 key={tab.id}
                 tab={tab}
                 active={tab.id === activeTab.id}
-                onSelect={() => setActiveTabId(tab.id)}
+                onSelect={setActiveTabId}
               />
             ))}
           </div>

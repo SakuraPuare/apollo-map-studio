@@ -95,6 +95,7 @@ export class SpatialWorkerBridge {
       requestId,
       total,
       excludeId: request.excludeId,
+      style: request.style,
     } satisfies Extract<WorkerRequest, { type: 'SYNC_BEGIN' }>);
 
     const chunks = chunkArray(request.entities, SYNC_ENTITY_CHUNK_SIZE);

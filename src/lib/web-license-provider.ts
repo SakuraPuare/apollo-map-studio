@@ -21,6 +21,15 @@ interface WebActivationResponse {
   errorMessage?: string;
 }
 
+interface LoadedWebLicense {
+  record: StoredWebLicense;
+  needsWrite: boolean;
+}
+
+type WebLicenseListener = (state: LicenseState) => void;
+
+const listeners = new Set<WebLicenseListener>();
+
 function nowMs() {
   return Date.now();
 }
@@ -29,15 +38,17 @@ function createInitialRecord(): StoredWebLicense {
   return { trialStart: nowMs() };
 }
 
-function readRecord(): StoredWebLicense {
+function readRecord(): LoadedWebLicense {
   try {
     const raw = localStorage.getItem(WEB_LICENSE_KEY);
-    if (!raw) return createInitialRecord();
+    if (!raw) return { record: createInitialRecord(), needsWrite: true };
     const parsed = JSON.parse(raw) as Partial<StoredWebLicense>;
-    if (typeof parsed.trialStart !== 'number') return createInitialRecord();
-    return parsed as StoredWebLicense;
+    if (typeof parsed.trialStart !== 'number') {
+      return { record: createInitialRecord(), needsWrite: true };
+    }
+    return { record: parsed as StoredWebLicense, needsWrite: false };
   } catch {
-    return createInitialRecord();
+    return { record: createInitialRecord(), needsWrite: true };
   }
 }
 
@@ -45,10 +56,35 @@ function writeRecord(record: StoredWebLicense) {
   localStorage.setItem(WEB_LICENSE_KEY, JSON.stringify(record));
 }
 
+/**
+ * Read the persisted record, writing localStorage only when a fresh record is
+ * created (or a malformed one is healed). Repeated getState/poll reads no
+ * longer rewrite storage every time.
+ */
 function ensureRecord(): StoredWebLicense {
-  const record = readRecord();
-  writeRecord(record);
+  const { record, needsWrite } = readRecord();
+  if (!needsWrite) return record;
+  try {
+    writeRecord(record);
+  } catch {
+    // Storage can be unavailable (private mode / quota). Keep the in-memory
+    // record so the current session still has a coherent trial start.
+  }
   return record;
+}
+
+function resolveState(record: StoredWebLicense): LicenseState {
+  return buildActivatedState(record) ?? buildTrialState(record);
+}
+
+function notify(state: LicenseState): void {
+  for (const listener of [...listeners]) {
+    try {
+      listener(state);
+    } catch {
+      // A broken subscriber must not prevent activation from completing.
+    }
+  }
 }
 
 function machineCode(): string {
@@ -111,11 +147,21 @@ async function requestWebActivation(code: string): Promise<WebActivationResponse
     };
   }
 
-  const response = await fetch(WEB_ACTIVATION_ENDPOINT, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ code, machineCode: machineCode() }),
-  });
+  let response: Response;
+  try {
+    response = await fetch(WEB_ACTIVATION_ENDPOINT, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code, machineCode: machineCode() }),
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return {
+      ok: false,
+      errorCode: 'unknown',
+      errorMessage: `Activation request failed: ${message}`,
+    };
+  }
 
   if (!response.ok) {
     return {
@@ -125,13 +171,29 @@ async function requestWebActivation(code: string): Promise<WebActivationResponse
     };
   }
 
-  return (await response.json()) as WebActivationResponse;
+  try {
+    const body: unknown = await response.json();
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return {
+        ok: false,
+        errorCode: 'unknown',
+        errorMessage: 'Activation server returned an invalid response.',
+      };
+    }
+    return body as WebActivationResponse;
+  } catch {
+    return {
+      ok: false,
+      errorCode: 'unknown',
+      errorMessage: 'Activation server returned invalid JSON.',
+    };
+  }
 }
 
 export const webLicenseProvider = {
   getState(): Promise<LicenseState> {
     const record = ensureRecord();
-    return Promise.resolve(buildActivatedState(record) ?? buildTrialState(record));
+    return Promise.resolve(resolveState(record));
   },
 
   getMachineCode(): Promise<string> {
@@ -144,7 +206,7 @@ export const webLicenseProvider = {
     if (!result.ok || !result.license) {
       return {
         ok: false,
-        state: buildActivatedState(record) ?? buildTrialState(record),
+        state: resolveState(record),
         errorCode: result.errorCode ?? 'unknown',
         errorMessage: result.errorMessage ?? 'Activation failed.',
       };
@@ -159,22 +221,34 @@ export const webLicenseProvider = {
         activatedAt: nowMs(),
       },
     };
-    writeRecord(next);
-
-    return {
-      ok: true,
-      state: buildActivatedState(next) ?? buildTrialState(next),
-    };
+    try {
+      writeRecord(next);
+    } catch {
+      return {
+        ok: false,
+        state: resolveState(record),
+        errorCode: 'storage_error',
+        errorMessage: 'Could not persist the web license in browser storage.',
+      };
+    }
+    const state = resolveState(next);
+    notify(state);
+    return { ok: true, state };
   },
 
   deactivate(): Promise<LicenseState> {
     const record = ensureRecord();
     const next: StoredWebLicense = { trialStart: record.trialStart };
     writeRecord(next);
-    return Promise.resolve(buildTrialState(next));
+    const state = resolveState(next);
+    notify(state);
+    return Promise.resolve(state);
   },
 
-  onChange(_handler: (state: LicenseState) => void): () => void {
-    return () => undefined;
+  onChange(handler: WebLicenseListener): () => void {
+    listeners.add(handler);
+    return () => {
+      listeners.delete(handler);
+    };
   },
 };

@@ -1,12 +1,17 @@
-import { useApolloMapStore, type ApolloMapImportInfo } from '@/store/apolloMapStore';
+import { useApolloMapStore } from '@/store/apolloMapStore';
 import { useMapStore } from '@/store/mapStore';
 import { useProjDialogStore } from '@/store/projDialogStore';
 import { useTaskProgressStore } from '@/store/taskProgressStore';
 import { pickFile, readFileAsBytes, downloadBlob } from './fileIO';
-import { apolloIOBridge, type ApolloImportWorkerResult } from './apolloIOBridge';
+import {
+  apolloIOBridge,
+  type ApolloIOBridge,
+  type ApolloImportWorkerResult,
+} from './apolloIOBridge';
 import type { ApolloExportBaseMapSource, ApolloIOProgress } from './apolloIOProtocol';
 import { createBlankApolloMap } from './proto/blankApolloMap';
 import { isApolloMapEntity } from './proto/entityBridge';
+import type { ApolloMapImportInfo } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
 
 const TASK_IMPORT = 'apollo-import';
@@ -14,17 +19,31 @@ const TASK_EXPORT = 'apollo-export';
 const NEW_MAP_FILENAME = 'apollo-map';
 
 type ApolloIOBridgeLike = Pick<
-  typeof apolloIOBridge,
+  ApolloIOBridge,
   'importBin' | 'importText' | 'exportBin' | 'exportText'
 >;
 
-let activeApolloIOBridge: ApolloIOBridgeLike = apolloIOBridge;
+export interface MapIODeps {
+  bridge?: ApolloIOBridgeLike;
+}
 
-export function setApolloIOBridgeForTests(bridge: ApolloIOBridgeLike): () => void {
-  const previous = activeApolloIOBridge;
-  activeApolloIOBridge = bridge;
-  return () => {
-    activeApolloIOBridge = previous;
+export interface MapIO {
+  pickAndImportApollo(): Promise<ApolloMapImportInfo | null>;
+  exportApolloBin(): Promise<void>;
+  exportApolloText(): Promise<void>;
+}
+
+/**
+ * Create a map import/export controller bound to a specific IO bridge. The
+ * module-level exports below bind the default worker bridge; tests inject a
+ * fake bridge directly through this factory instead of mutating module state.
+ */
+export function createMapIO(deps: MapIODeps = {}): MapIO {
+  const bridge = deps.bridge ?? apolloIOBridge;
+  return {
+    pickAndImportApollo: () => pickAndImportApolloWith(bridge),
+    exportApolloBin: () => exportApolloBinWith(bridge),
+    exportApolloText: () => exportApolloTextWith(bridge),
   };
 }
 
@@ -50,18 +69,20 @@ function endTask(id: string): void {
   useTaskProgressStore.getState().endTask(id);
 }
 
-async function importApolloBinFile(file: File): Promise<ApolloImportWorkerResult> {
+async function importApolloBinFile(
+  bridge: ApolloIOBridgeLike,
+  file: File,
+): Promise<ApolloImportWorkerResult> {
   const bytes = await readFileAsBytes(file);
-  return activeApolloIOBridge.importBin(file.name, bytes, (progress) =>
-    reportProgress(TASK_IMPORT, progress),
-  );
+  return bridge.importBin(file.name, bytes, (progress) => reportProgress(TASK_IMPORT, progress));
 }
 
-async function importApolloTextFile(file: File): Promise<ApolloImportWorkerResult> {
+async function importApolloTextFile(
+  bridge: ApolloIOBridgeLike,
+  file: File,
+): Promise<ApolloImportWorkerResult> {
   const bytes = await readFileAsBytes(file);
-  return activeApolloIOBridge.importText(file.name, bytes, (progress) =>
-    reportProgress(TASK_IMPORT, progress),
-  );
+  return bridge.importText(file.name, bytes, (progress) => reportProgress(TASK_IMPORT, progress));
 }
 
 /**
@@ -70,14 +91,18 @@ async function importApolloTextFile(file: File): Promise<ApolloImportWorkerResul
  * protobuf). Long import work runs in a Web Worker and surfaces progress
  * after 1s, so the browser window remains responsive on official map_data.
  */
-export async function pickAndImportApollo(): Promise<ApolloMapImportInfo | null> {
+async function pickAndImportApolloWith(
+  bridge: ApolloIOBridgeLike,
+): Promise<ApolloMapImportInfo | null> {
   const file = await pickFile('.bin,.txt,.pb.txt,application/octet-stream,text/plain');
   if (!file) return null;
 
   beginTask(TASK_IMPORT, 'Importing Apollo map', file.name);
   try {
     const isText = /\.(pb\.txt|txt)$/i.test(file.name);
-    const result = isText ? await importApolloTextFile(file) : await importApolloBinFile(file);
+    const result = isText
+      ? await importApolloTextFile(bridge, file)
+      : await importApolloBinFile(bridge, file);
     const info: ApolloMapImportInfo = { ...result.info, source: 'imported' };
     useApolloMapStore.getState().setImported(info, result.bounds, result.header);
     useMapStore.getState().replaceImportedEntities(result.entities);
@@ -154,25 +179,31 @@ function rememberCreatedExport(info: ApolloMapImportInfo): void {
   useApolloMapStore.getState().setImported(info, null, header);
 }
 
+function bytesToBlob(bytes: Uint8Array, type: string): Blob {
+  // Blob copies the view's bytes synchronously, so the worker-owned Uint8Array
+  // can be handed over directly (avoids an extra full-size allocation/copy).
+  // TS types Uint8Array over ArrayBufferLike while BlobPart requires an
+  // ArrayBuffer-backed view; the bridge receives transferred ArrayBuffer views.
+  return new Blob([bytes as Uint8Array<ArrayBuffer>], { type });
+}
+
 /**
  * Export the current map as Apollo binary protobuf (`base_map.bin`). Export
  * projection, overlap recompute and protobuf encode are worker-side.
  */
-export async function exportApolloBin(): Promise<void> {
+async function exportApolloBinWith(bridge: ApolloIOBridgeLike): Promise<void> {
   const ctx = await currentExportContext();
   if (!ctx) return;
 
   beginTask(TASK_EXPORT, 'Exporting Apollo map', ctx.info.filename);
   try {
-    const bytes = await activeApolloIOBridge.exportBin(
+    const bytes = await bridge.exportBin(
       ctx.entities,
       ctx.info.projString,
       (progress) => reportProgress(TASK_EXPORT, progress),
       { baseMapSource: ctx.baseMapSource },
     );
-    const copy = new Uint8Array(bytes.byteLength);
-    copy.set(bytes);
-    const blob = new Blob([copy.buffer], { type: 'application/octet-stream' });
+    const blob = bytesToBlob(bytes, 'application/octet-stream');
     downloadBlob(blob, suggestedFilename(ctx.info.filename, 'bin'));
     if (ctx.isCreatedMap) rememberCreatedExport(ctx.info);
   } catch (error) {
@@ -188,21 +219,19 @@ export async function exportApolloBin(): Promise<void> {
  * Export the current map as Apollo text protobuf (`base_map.txt`). Useful for
  * human inspection; heavy serialization still stays off the main thread.
  */
-export async function exportApolloText(): Promise<void> {
+async function exportApolloTextWith(bridge: ApolloIOBridgeLike): Promise<void> {
   const ctx = await currentExportContext();
   if (!ctx) return;
 
   beginTask(TASK_EXPORT, 'Exporting Apollo map', ctx.info.filename);
   try {
-    const bytes = await activeApolloIOBridge.exportText(
+    const bytes = await bridge.exportText(
       ctx.entities,
       ctx.info.projString,
       (progress) => reportProgress(TASK_EXPORT, progress),
       { baseMapSource: ctx.baseMapSource },
     );
-    const copy = new Uint8Array(bytes.byteLength);
-    copy.set(bytes);
-    const blob = new Blob([copy.buffer], { type: 'text/plain' });
+    const blob = bytesToBlob(bytes, 'text/plain');
     downloadBlob(blob, suggestedFilename(ctx.info.filename, 'txt'));
     if (ctx.isCreatedMap) rememberCreatedExport(ctx.info);
   } catch (error) {
@@ -212,4 +241,18 @@ export async function exportApolloText(): Promise<void> {
   } finally {
     endTask(TASK_EXPORT);
   }
+}
+
+const defaultMapIO = createMapIO();
+
+export function pickAndImportApollo(): Promise<ApolloMapImportInfo | null> {
+  return defaultMapIO.pickAndImportApollo();
+}
+
+export function exportApolloBin(): Promise<void> {
+  return defaultMapIO.exportApolloBin();
+}
+
+export function exportApolloText(): Promise<void> {
+  return defaultMapIO.exportApolloText();
 }

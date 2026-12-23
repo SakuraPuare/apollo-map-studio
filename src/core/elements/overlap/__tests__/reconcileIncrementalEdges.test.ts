@@ -125,6 +125,27 @@ describe('reconcileOverlaps incremental edge branches', () => {
     expect(patch.stats.pairsMatched).toBe(0);
   });
 
+  it('produces an empty patch when incremental reconcile derives the same overlap ids', () => {
+    const lane = crossingLane();
+    const crosswalk = crosswalkSquare();
+    const entities = entityMap(lane, crosswalk);
+    const full = reconcileOverlaps(entities, { mode: 'full' });
+    const stable = new Map(entities);
+    for (const [id, entity] of full.changes) stable.set(id, entity);
+    for (const id of full.removedOverlapIds) stable.delete(id);
+    const index = buildIndex(stable);
+
+    const patch = reconcileOverlaps(
+      stable,
+      { mode: 'incremental', dirtyIds: new Set([lane.id]) },
+      index,
+    );
+
+    expect(patch.changes.size).toBe(0);
+    expect(patch.removedOverlapIds.size).toBe(0);
+    expect(patch.stats.pairsMatched).toBe(1);
+  });
+
   it('skips stale overlapIds that point at non-overlap entities', () => {
     const staleId = 'overlap_stale_crosswalk_entity';
     const lane = makeLane('Lane_stale_ref', [pt(116, 39.9), pt(116.0005, 39.9)], {

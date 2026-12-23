@@ -199,7 +199,7 @@ describe('spatialRequests incremental non-lane edges', () => {
     });
   });
 
-  it('rebuilds lane decorations when an incremental request has no affected lanes', () => {
+  it('reuses cached lane decorations when an incremental request has no affected lanes', () => {
     const state = createSpatialState();
     const original = makePolyline('shape_1', [
       [116.01, 30.01],
@@ -210,8 +210,8 @@ describe('spatialRequests incremental non-lane edges', () => {
       [116.03, 30.02],
     ]);
     syncState(state, [lane(), original]);
-    expect(state.decorationCache.get('lane_1')?.length).toBeGreaterThan(0);
-    state.decorationCache.clear();
+    const cachedDecorations = state.decorationCache.get('lane_1');
+    expect(cachedDecorations?.length).toBeGreaterThan(0);
     const { responses, respond } = collectResponses();
 
     handleRequest(
@@ -228,6 +228,59 @@ describe('spatialRequests incremental non-lane edges', () => {
 
     const delta = expectColdDelta(responses[0]);
     expect(changedIds(delta.changed)).toEqual([updated.id]);
-    expect(state.decorationCache.get('lane_1')?.length).toBeGreaterThan(0);
+    expect(state.decorationCache.get('lane_1')).toBe(cachedDecorations);
+  });
+
+  it('restiches affected lanes with the same geometry as a full sync', () => {
+    const state = createSpatialState();
+    const a = makeLane('a', [
+      [116.0, 30.0],
+      [116.001, 30.0],
+    ]);
+    const b = makeLane('b', [
+      [116.001, 30.0],
+      [116.002, 30.0],
+    ]);
+    const c = makeLane('c', [
+      [116.002, 30.0],
+      [116.003, 30.0],
+    ]);
+    syncState(state, [a, b, c]);
+    const cachedDecorationsC = state.decorationCache.get('c');
+
+    const aUpdated = makeLane('a', [
+      [116.0, 30.0001],
+      [116.001, 30.0],
+    ]);
+    const { responses, respond } = collectResponses();
+    handleRequest(
+      state,
+      {
+        type: 'INCREMENTAL',
+        requestId: 'update_a',
+        added: [],
+        removed: [],
+        updated: [aUpdated],
+      },
+      respond,
+    );
+
+    const delta = expectColdDelta(responses[0]);
+    expect(changedIds(delta.changed).sort()).toEqual(['a', 'b']);
+    expect(state.decorationCache.get('c')).toBe(cachedDecorationsC);
+
+    const expectedResponses: WorkerResponse[] = [];
+    const expectedState = createSpatialState();
+    handleRequest(
+      expectedState,
+      { type: 'SYNC', requestId: 'fresh', entities: [aUpdated, b, c] },
+      (response) => expectedResponses.push(response),
+    );
+    const fresh = expectedResponses[0];
+    if (fresh?.type !== 'COLD_READY') throw new Error('expected COLD_READY');
+    const expectedGroups = new Map(fresh.groups.map((group) => [group.id, group]));
+    for (const group of delta.changed) {
+      expect(group.features).toEqual(expectedGroups.get(group.id)!.features);
+    }
   });
 });

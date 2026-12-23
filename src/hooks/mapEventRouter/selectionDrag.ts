@@ -103,7 +103,6 @@ export function handleSelectedMouseDown(
       return { handled: true };
     }
 
-    map.dragPan.disable();
     e.preventDefault();
     actorRef.send({ type: 'START_DRAG', index: idx, pointType: pType, altKey });
     return { handled: true };
@@ -123,7 +122,6 @@ export function handleSelectedMouseDown(
     }
   }
 
-  map.dragPan.disable();
   e.preventDefault();
   actorRef.send({
     type: 'START_DRAG',

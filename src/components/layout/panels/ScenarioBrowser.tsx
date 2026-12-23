@@ -14,7 +14,7 @@ import {
   loadScenariosFromPicker,
   saveActiveScenario,
   newScenarioFromUI,
-} from '@/io/scenario/scenarioLoader';
+} from '@/io/scenario/scenarioController';
 import { obstacleColor } from '@/io/scenario/scenarioFeatures';
 import type { ScenarioFormat } from '@/types/scenario';
 
@@ -224,7 +224,7 @@ function ObstacleList() {
   const activeKey = useScenarioStore((s) => s.activeKey);
   const loaded = useScenarioStore((s) => s.loaded);
   const selectedUid = useScenarioStore((s) => s.selectedObstacleUid);
-  const select = useScenarioStore((s) => s.select);
+  const selectObstacle = useScenarioStore((s) => s.selectObstacle);
   const doc = loaded.find((l) => l.key === activeKey)?.doc;
   if (!doc || doc.obstacles.length === 0) return null;
 
@@ -239,7 +239,7 @@ function ObstacleList() {
             <button
               type="button"
               aria-current={ob.uid === selectedUid}
-              onClick={() => select(ob.uid === selectedUid ? null : ob.uid)}
+              onClick={() => selectObstacle(ob.uid === selectedUid ? null : ob.uid)}
               className={clsx(
                 'flex w-full items-center gap-2 px-3 py-1 text-left hover:bg-white/[0.04]',
                 'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400/60',

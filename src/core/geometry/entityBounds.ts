@@ -1,17 +1,14 @@
-import type { MapEntity, GeoPoint } from '@/types/entities';
+import type { MapEntity } from '@/types/entities';
 import type { ApolloEntity, Curve, RoadEntity } from '@/types/apollo';
 import { rectCorners } from './interpolate';
+import { BoundsAccumulator, type Bounds } from './primitives';
 
-export interface EntityBounds {
-  minX: number;
-  minY: number;
-  maxX: number;
-  maxY: number;
-}
+export type EntityBounds = Bounds;
 
 export function boundsForEntity(entity: MapEntity): EntityBounds | null {
-  const points = pointsForBounds(entity);
-  return boundsOfPoints(points);
+  const accumulator = new BoundsAccumulator();
+  addEntityBounds(entity, accumulator);
+  return accumulator.result();
 }
 
 export function boundsCenter(bounds: EntityBounds): [number, number] {
@@ -22,59 +19,67 @@ export function isTinyBounds(bounds: EntityBounds): boolean {
   return Math.max(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY) < 1e-7;
 }
 
-function pointsForBounds(entity: MapEntity): GeoPoint[] {
+function addEntityBounds(entity: MapEntity, accumulator: BoundsAccumulator): void {
   switch (entity.entityType) {
     case 'polyline':
     case 'catmullRom':
     case 'polygon':
-      return entity.points;
+      accumulator.addPoints(entity.points);
+      return;
     case 'bezier':
-      return entity.anchors.flatMap((anchor) =>
-        [anchor.point, anchor.handleIn, anchor.handleOut].filter((p): p is GeoPoint => p !== null),
-      );
+      for (const anchor of entity.anchors) {
+        accumulator.addPoint(anchor.point);
+        if (anchor.handleIn) accumulator.addPoint(anchor.handleIn);
+        if (anchor.handleOut) accumulator.addPoint(anchor.handleOut);
+      }
+      return;
     case 'arc':
-      return [entity.start, entity.mid, entity.end];
+      accumulator.addPoint(entity.start);
+      accumulator.addPoint(entity.mid);
+      accumulator.addPoint(entity.end);
+      return;
     case 'rect':
-      return rectCorners(
-        [entity.p1.x, entity.p1.y],
-        [entity.p2.x, entity.p2.y],
-        entity.rotation,
-      ).map(([x, y]) => ({ x, y }));
+      accumulator.addCoords(
+        rectCorners([entity.p1.x, entity.p1.y], [entity.p2.x, entity.p2.y], entity.rotation),
+      );
+      return;
     default:
-      return apolloPointsForBounds(entity);
+      addApolloBounds(entity, accumulator);
   }
 }
 
-function apolloPointsForBounds(entity: ApolloEntity): GeoPoint[] {
-  const polygon = polygonPointsForBounds(entity);
-  if (polygon) return polygon;
+function addApolloBounds(entity: ApolloEntity, accumulator: BoundsAccumulator): void {
+  if (addPolygonBounds(entity, accumulator)) return;
 
   switch (entity.entityType) {
     case 'lane':
-      return [
-        ...curvePoints(entity.leftBoundary.curve),
-        ...curvePoints(entity.rightBoundary.curve),
-        ...curvePoints(entity.centralCurve),
-      ];
+      accumulator.addCurve(entity.leftBoundary.curve);
+      accumulator.addCurve(entity.rightBoundary.curve);
+      accumulator.addCurve(entity.centralCurve);
+      return;
     case 'signal':
-      return [
-        ...entity.boundary.points,
-        ...stopLinePoints(entity.stopLines),
-        ...subsignalPoints(entity.subsignals),
-      ];
+      accumulator.addPoints(entity.boundary.points);
+      addCurveListBounds(entity.stopLines, accumulator);
+      for (const subsignal of entity.subsignals) {
+        if (subsignal.location) accumulator.addPoint(subsignal.location);
+      }
+      return;
     case 'stopSign':
     case 'yieldSign':
-      return stopLinePoints(entity.stopLines);
+      addCurveListBounds(entity.stopLines, accumulator);
+      return;
     case 'speedBump':
-      return stopLinePoints(entity.position);
+      addCurveListBounds(entity.position, accumulator);
+      return;
     case 'road':
-      return roadPoints(entity);
+      addRoadBounds(entity, accumulator);
+      return;
     default:
-      return [];
+      return;
   }
 }
 
-function polygonPointsForBounds(entity: ApolloEntity): GeoPoint[] | null {
+function addPolygonBounds(entity: ApolloEntity, accumulator: BoundsAccumulator): boolean {
   switch (entity.entityType) {
     case 'junction':
     case 'parkingSpace':
@@ -85,55 +90,24 @@ function polygonPointsForBounds(entity: ApolloEntity): GeoPoint[] | null {
     case 'barrierGate':
     case 'area':
     case 'speedControl':
-      return entity.polygon.points;
+      accumulator.addPoints(entity.polygon.points);
+      return true;
     default:
-      return null;
+      return false;
   }
 }
 
-function stopLinePoints(curves: readonly Curve[]): GeoPoint[] {
-  return curves.flatMap(curvePoints);
+function addCurveListBounds(curves: readonly Curve[], accumulator: BoundsAccumulator): void {
+  for (const curve of curves) accumulator.addCurve(curve);
 }
 
-function subsignalPoints(subsignals: readonly { location?: GeoPoint }[]): GeoPoint[] {
-  const out: GeoPoint[] = [];
-  for (const subsignal of subsignals) {
-    if (subsignal.location) out.push(subsignal.location);
-  }
-  return out;
-}
-
-function roadPoints(road: RoadEntity): GeoPoint[] {
-  const out: GeoPoint[] = [];
+function addRoadBounds(road: RoadEntity, accumulator: BoundsAccumulator): void {
   for (const section of road.sections) {
     const boundary = section.boundary;
     if (!boundary) continue;
-    for (const edge of boundary.outerPolygon.edges) out.push(...curvePoints(edge.curve));
+    for (const edge of boundary.outerPolygon.edges) accumulator.addCurve(edge.curve);
     for (const hole of boundary.holes) {
-      for (const edge of hole.edges) out.push(...curvePoints(edge.curve));
+      for (const edge of hole.edges) accumulator.addCurve(edge.curve);
     }
   }
-  return out;
-}
-
-function curvePoints(curve: Curve | undefined): GeoPoint[] {
-  return curve?.segments.flatMap((segment) => segment.lineSegment.points) ?? [];
-}
-
-function boundsOfPoints(points: readonly GeoPoint[]): EntityBounds | null {
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-
-  for (const point of points) {
-    if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) continue;
-    minX = Math.min(minX, point.x);
-    minY = Math.min(minY, point.y);
-    maxX = Math.max(maxX, point.x);
-    maxY = Math.max(maxY, point.y);
-  }
-
-  if (!Number.isFinite(minX)) return null;
-  return { minX, minY, maxX, maxY };
 }

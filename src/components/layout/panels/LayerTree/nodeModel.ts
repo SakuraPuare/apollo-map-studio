@@ -1,5 +1,31 @@
+import type { CSSProperties } from 'react';
 import type { NodeRendererProps } from 'react-arborist';
 import type { TreeNode } from './types';
+
+function sameStyle(prev: CSSProperties, next: CSSProperties): boolean {
+  if (prev === next) return true;
+  const prevKeys = Object.keys(prev) as (keyof CSSProperties)[];
+  const nextKeys = Object.keys(next) as (keyof CSSProperties)[];
+  if (prevKeys.length !== nextKeys.length) return false;
+  return prevKeys.every((key) => prev[key] === next[key]);
+}
+
+// react-arborist keeps node state (selection, open, drop target) on the node
+// object, so compare those fields explicitly instead of relying on identity.
+export function layerTreeNodePropsEqual(
+  prev: Readonly<NodeRendererProps<TreeNode>>,
+  next: Readonly<NodeRendererProps<TreeNode>>,
+): boolean {
+  return (
+    prev.node.data === next.node.data &&
+    prev.node.isSelected === next.node.isSelected &&
+    prev.node.isOpen === next.node.isOpen &&
+    prev.node.isInternal === next.node.isInternal &&
+    prev.node.willReceiveDrop === next.node.willReceiveDrop &&
+    prev.dragHandle === next.dragHandle &&
+    sameStyle(prev.style, next.style)
+  );
+}
 
 type NodeControlApi = Pick<
   NodeRendererProps<TreeNode>['node'],

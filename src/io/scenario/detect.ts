@@ -31,10 +31,9 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** 结构化深拷贝（codec 基线）。优先用 structuredClone，回退 JSON。 */
+/** 结构化深拷贝（codec 基线）。运行时（Node 22+/Electron/浏览器）均原生支持 structuredClone。 */
 export function deepClone<T>(value: T): T {
-  if (typeof structuredClone === 'function') return structuredClone(value);
-  return JSON.parse(JSON.stringify(value)) as T;
+  return structuredClone(value);
 }
 
 /** 安全取数字。 */

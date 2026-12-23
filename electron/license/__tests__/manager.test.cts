@@ -59,7 +59,7 @@ let dir = '';
 let tokens: Map<string, ParsedTokenStub>;
 let storageRecord: StoredLicenseStub | null;
 let storageSaveError: Error | null;
-let saveCalls: { token: string; payload: LicensePayload }[];
+let saveCalls: string[];
 let clearCalls = 0;
 let persistedHint: MachineHintStub;
 let trustedNow = NOW;
@@ -169,11 +169,7 @@ beforeEach(() => {
     if (request === './machine-id.cjs') {
       return {
         computeMachineCode() {
-          return {
-            code: MACHINE,
-            signals: ['test'],
-            digestHex: 'a'.repeat(64),
-          };
+          return { code: MACHINE };
         },
         readPersistedMachineHint() {
           return persistedHint;
@@ -216,11 +212,12 @@ beforeEach(() => {
             return storageRecord;
           }
 
-          save(token: string, payloadValue: LicensePayload): void {
+          save(token: string): void {
             if (storageSaveError) throw storageSaveError;
             const normalized = token.trim().replace(/\s+/g, '');
-            saveCalls.push({ token: normalized, payload: payloadValue });
-            storageRecord = storedLicense(normalized, payloadValue);
+            saveCalls.push(normalized);
+            const savedPayload = tokens.get(normalized)?.payload;
+            if (savedPayload) storageRecord = storedLicense(normalized, savedPayload);
           }
 
           clear(): void {
@@ -286,7 +283,7 @@ test('LicenseManager blocks same-license expiry downgrades but accepts upgrades'
 
   assert.equal(upgrade.ok, true);
   assert.equal(upgrade.state.status, 'activated');
-  assert.deepEqual(saveCalls, [{ token: 'UPGRADED', payload: upgradedPayload }]);
+  assert.deepEqual(saveCalls, ['UPGRADED']);
   assert.equal(upgrade.state.license?.expires, upgradedPayload.expires);
 });
 

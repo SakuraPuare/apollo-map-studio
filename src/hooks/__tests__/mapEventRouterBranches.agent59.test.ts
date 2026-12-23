@@ -226,7 +226,7 @@ describe('eventHandlers branch routing', () => {
     handlers.onMouseDown(mouseEvent({ button: 0, x: 0, y: 0 }) as never);
 
     expect(useMapStore.getState().entities.get(lane.id)).toBe(lane);
-    expect(dragPan.disable).toHaveBeenCalledTimes(1);
+    expect(dragPan.disable).not.toHaveBeenCalled();
     expect(actorRef.send).not.toHaveBeenCalledWith({ type: 'SELECT_ENTITY', id: lane.id });
   });
 });

@@ -70,19 +70,64 @@ function hasMissingJunctionRef(entity: MapEntity, entities: ReadonlyMap<string, 
   return entity.junctionId !== null && !entities.has(entity.junctionId);
 }
 
-export function searchEntities(
+export interface SearchIndexEntry {
+  id: string;
+  entityType: string;
+  idText: string;
+  entityTypeText: string;
+}
+
+export type EntitySearchIndex = readonly SearchIndexEntry[];
+
+function buildSearchIndex(
   entities: ReadonlyMap<string, { id: string; entityType: string }>,
+): EntitySearchIndex {
+  const index: SearchIndexEntry[] = [];
+  for (const e of entities.values()) {
+    index.push({
+      id: e.id,
+      entityType: e.entityType,
+      idText: e.id.toLowerCase(),
+      entityTypeText: e.entityType.toLowerCase(),
+    });
+  }
+  return index;
+}
+
+const searchIndexByEntities = new WeakMap<object, EntitySearchIndex>();
+
+/** Build the lowercase search index once per entities map reference. */
+export function getSearchIndex(
+  entities: ReadonlyMap<string, { id: string; entityType: string }>,
+): EntitySearchIndex {
+  const cached = searchIndexByEntities.get(entities);
+  if (cached) return cached;
+  const index = buildSearchIndex(entities);
+  searchIndexByEntities.set(entities, index);
+  return index;
+}
+
+export function searchEntityIndex(
+  index: EntitySearchIndex,
   query: string,
   limit = 200,
 ): { id: string; entityType: string }[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
   const out: { id: string; entityType: string }[] = [];
-  for (const e of entities.values()) {
-    if (e.id.toLowerCase().includes(q) || e.entityType.toLowerCase().includes(q)) {
-      out.push({ id: e.id, entityType: e.entityType });
+  for (const entry of index) {
+    if (entry.idText.includes(q) || entry.entityTypeText.includes(q)) {
+      out.push({ id: entry.id, entityType: entry.entityType });
       if (out.length >= limit) break;
     }
   }
   return out;
+}
+
+export function searchEntities(
+  entities: ReadonlyMap<string, { id: string; entityType: string }>,
+  query: string,
+  limit = 200,
+): { id: string; entityType: string }[] {
+  return searchEntityIndex(getSearchIndex(entities), query, limit);
 }

@@ -44,7 +44,7 @@ afterEach(() => {
 
 test('LicenseStorage round-trips an intact three-mirror license record', () => {
   const token = tokenFor(payload);
-  storage().save(token, payload);
+  storage().save(token);
 
   const loaded = storage().load();
 
@@ -54,7 +54,7 @@ test('LicenseStorage round-trips an intact three-mirror license record', () => {
 });
 
 test('LicenseStorage marks the install tampered when a mirror file is deleted', () => {
-  storage().save(tokenFor(payload), payload);
+  storage().save(tokenFor(payload));
   unlinkSync(path.join(dir, '.lic-shadow.dat'));
 
   const loaded = storage().load();
@@ -64,7 +64,7 @@ test('LicenseStorage marks the install tampered when a mirror file is deleted', 
 });
 
 test('LicenseStorage marks plaintext state edits tampered even when JSON remains valid', () => {
-  storage().save(tokenFor(payload), payload);
+  storage().save(tokenFor(payload));
   const statePath = path.join(dir, '.lic-state.json');
   const state = JSON.parse(readFileSync(statePath, 'utf8')) as {
     tokenHash: string;
@@ -79,7 +79,7 @@ test('LicenseStorage marks plaintext state edits tampered even when JSON remains
 });
 
 test('LicenseStorage treats malformed plaintext state shapes as tampered', () => {
-  storage().save(tokenFor(payload), payload);
+  storage().save(tokenFor(payload));
   const statePath = path.join(dir, '.lic-state.json');
   const state = JSON.parse(readFileSync(statePath, 'utf8')) as Record<string, unknown>;
   state.nonce = {};
@@ -156,7 +156,7 @@ test('LicenseStorage treats malformed plaintext state shape variants as tampered
   ];
 
   for (const malformedState of malformedStates) {
-    storage().save(tokenFor(payload), payload);
+    storage().save(tokenFor(payload));
     writeFileSync(path.join(dir, '.lic-state.json'), JSON.stringify(malformedState), {
       mode: 0o600,
     });
@@ -169,7 +169,7 @@ test('LicenseStorage treats malformed plaintext state shape variants as tampered
 });
 
 test('LicenseStorage marks copied license blobs tampered on a different machine key', () => {
-  storage().save(tokenFor(payload), payload);
+  storage().save(tokenFor(payload));
 
   const loaded = storage(OTHER_MACHINE).load();
 
@@ -179,7 +179,7 @@ test('LicenseStorage marks copied license blobs tampered on a different machine 
 
 test('LicenseStorage marks encrypted primary and shadow byte edits tampered', () => {
   for (const mirror of ['license.dat', '.lic-shadow.dat']) {
-    storage().save(tokenFor(payload), payload);
+    storage().save(tokenFor(payload));
     const mirrorPath = path.join(dir, mirror);
     const raw = readFileSync(mirrorPath);
     raw[raw.length - 1] = (raw[raw.length - 1] ?? 0) ^ 0xff;
@@ -193,7 +193,7 @@ test('LicenseStorage marks encrypted primary and shadow byte edits tampered', ()
 });
 
 test('LicenseStorage marks unparseable token bodies tampered after mirror checks pass', () => {
-  storage().save('APMS1.not-json.signature', payload);
+  storage().save('APMS1.not-json.signature');
 
   const loaded = storage().load();
 

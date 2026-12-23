@@ -191,7 +191,7 @@ describe('scenarioStore: session actions and selection', () => {
 
   it('switches selection kind consistently', () => {
     const s = useScenarioStore.getState();
-    s.select('ob-1');
+    s.selectObstacle('ob-1');
     expect(useScenarioStore.getState()).toMatchObject({
       selectedObstacleUid: 'ob-1',
       selectedTrafficLightUid: null,

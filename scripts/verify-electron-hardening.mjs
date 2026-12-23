@@ -4,36 +4,15 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import {
+  encryptedPrefix,
+  integrityModuleName,
+  plaintextMarkers,
+  protectedModuleRelPaths,
+} from './electron-hardening-shared.mjs';
+
 const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const encryptedPrefix = '/* APMS_ENC_V1 */\n';
-const integrityModuleName = 'ams-integrity.cjs';
-
-const protectedModuleRelPaths = [
-  'access-guard-runtime.cjs',
-  'license/crypto.cjs',
-  'license/machine-id.cjs',
-  'license/manager.cjs',
-  'license/public-key.cjs',
-  'license/replay-policy.cjs',
-  'license/storage.cjs',
-  'license/time-guard.cjs',
-  'license/types.cjs',
-];
-
-const plaintextMarkers = [
-  'ACCESS_GUARD_BLOCKLIST',
-  'LICENSE_PUBLIC_KEY_PEM',
-  'function parseToken',
-  'function verifyToken',
-  'checkAccessGuardAccess',
-  'class LicenseManager',
-  'class LicenseStorage',
-  'class TimeGuard',
-  'isLicenseExpiryDowngrade',
-  'collectSignals',
-  'deriveMachineCode',
-];
 
 function createVerifyContext(options = {}) {
   const repoRoot = options.repoRoot

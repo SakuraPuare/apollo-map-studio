@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createPrivateKey, randomBytes, sign as edSign } from 'node:crypto';
 import assert from 'node:assert/strict';
 import Module, { createRequire } from 'node:module';
 import path from 'node:path';
@@ -81,7 +81,10 @@ test('license token parser verifies tokens signed by a fixture Ed25519 key', () 
     delete loadCjs.cache[cryptoPath];
     const crypto = loadCjs(cryptoPath) as typeof import('../crypto.cjs');
     const payload = fixturePayload();
-    const token = crypto.signToken(payload, FIXTURE_PRIVATE_KEY_PEM);
+    const body = crypto.b64url(Buffer.from(JSON.stringify(payload), 'utf8'));
+    const privateKey = createPrivateKey({ key: FIXTURE_PRIVATE_KEY_PEM, format: 'pem' });
+    const signature = crypto.b64url(edSign(null, Buffer.from(body, 'utf8'), privateKey));
+    const token = `APMS1.${body}.${signature}`;
     const parsed = crypto.parseToken(token);
 
     assert.deepEqual(parsed?.payload, payload);

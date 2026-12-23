@@ -20,18 +20,11 @@ import { TimeGuard } from './time-guard.cjs';
 import { LicenseStorage } from './storage.cjs';
 import { parseToken, verifyToken, safeEqual } from './crypto.cjs';
 import { isLicenseExpiryDowngrade } from './replay-policy.cjs';
-import type { ActivationResult, LicensePayload, LicenseState, LicenseStatus } from './types.cjs';
+import { LICENSE_IPC, STATUS_BROADCAST_CHANNEL } from './ipc-channels.cjs';
+import type { ActivationResult, LicensePayload, LicenseState } from './types.cjs';
 
 const TRIAL_DAYS = 7;
 const TRIAL_MS = TRIAL_DAYS * 24 * 60 * 60 * 1000;
-const STATUS_BROADCAST_CHANNEL = 'license:state';
-
-export const LICENSE_IPC = {
-  GET_STATE: 'license:get-state',
-  GET_MACHINE_CODE: 'license:get-machine-code',
-  ACTIVATE: 'license:activate',
-  DEACTIVATE: 'license:deactivate',
-} as const;
 
 export class LicenseManager {
   private readonly userDataDir: string;
@@ -129,7 +122,7 @@ export class LicenseManager {
     }
     const cleanToken = code.trim().replace(/\s+/g, '');
     try {
-      this.storage.save(cleanToken, payload);
+      this.storage.save(cleanToken);
     } catch {
       return this.failedActivation(
         'storage_error',
@@ -329,7 +322,3 @@ function summariseLicense(p: LicensePayload): NonNullable<LicenseState['license'
     expires: p.expires,
   };
 }
-
-// Re-exports for the IPC bridge in preload.
-export type { LicenseState, ActivationResult, LicenseStatus };
-export { STATUS_BROADCAST_CHANNEL };

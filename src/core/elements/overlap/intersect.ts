@@ -210,3 +210,36 @@ export function polylinePolylineCrossings(
   }
   return out;
 }
+
+/** 折线 × 折线相交点，同时保留两侧的 segmentIndex/t（lane×lane 双向区间用） */
+export interface PolylineCrossing {
+  a: SegmentParam;
+  b: SegmentParam;
+}
+
+export function polylinePolylineCrossingPairs(
+  a: readonly GeoPoint[],
+  b: readonly GeoPoint[],
+): PolylineCrossing[] {
+  const out: PolylineCrossing[] = [];
+  if (a.length < 2 || b.length < 2) return out;
+  for (let i = 0; i < a.length - 1; i++) {
+    const a1 = a[i]!;
+    const a2 = a[i + 1]!;
+    const r = { x: a2.x - a1.x, y: a2.y - a1.y };
+    for (let j = 0; j < b.length - 1; j++) {
+      const b1 = b[j]!;
+      const b2 = b[j + 1]!;
+      const s = { x: b2.x - b1.x, y: b2.y - b1.y };
+      const denom = r.x * s.y - r.y * s.x;
+      if (Math.abs(denom) < EPS) continue;
+      const dx = b1.x - a1.x;
+      const dy = b1.y - a1.y;
+      const t = (dx * s.y - dy * s.x) / denom;
+      const u = (dx * r.y - dy * r.x) / denom;
+      if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+      out.push({ a: { segmentIndex: i, t }, b: { segmentIndex: j, t: u } });
+    }
+  }
+  return out;
+}

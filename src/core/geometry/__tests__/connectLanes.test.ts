@@ -191,14 +191,14 @@ describe('applyLaneConnection — polyline source', () => {
     expect(pts[1]).toEqual(expect.objectContaining(target));
   });
 
-  it('moves the centerline first point to target (AstartToBend)', () => {
+  it('moves the centerline first point to target when indexToMove points at the start', () => {
     const lane = laneWithCenterline('a', [
       { x: 0.001, y: 0 },
       { x: 0.002, y: 0 },
     ]);
     const target: GeoPoint = { x: 0.0009, y: 0.00005 };
     const out = applyLaneConnection(lane, {
-      mode: 'AstartToBend',
+      mode: 'AendToBstart',
       indexToMove: 0,
       target,
       distanceMeters: 0,
@@ -267,7 +267,7 @@ describe('applyLaneConnection — bezier source', () => {
 
     const target: GeoPoint = { x: -0.0001, y: 0 };
     const out = applyLaneConnection(lane, {
-      mode: 'AstartToBend',
+      mode: 'AendToBstart',
       indexToMove: 0,
       target,
       distanceMeters: 0,
@@ -327,7 +327,7 @@ describe('applyLaneConnection — arc source', () => {
 
     const target: GeoPoint = { x: -0.0001, y: 0 };
     const out = applyLaneConnection(lane, {
-      mode: 'AstartToBend',
+      mode: 'AendToBstart',
       indexToMove: 0,
       target,
       distanceMeters: 0,
@@ -390,7 +390,7 @@ describe('applyLaneConnection — catmullRom source', () => {
 
     const target: GeoPoint = { x: -0.0001, y: 0 };
     const out = applyLaneConnection(lane, {
-      mode: 'AstartToBend',
+      mode: 'AendToBstart',
       indexToMove: 0,
       target,
       distanceMeters: 0,

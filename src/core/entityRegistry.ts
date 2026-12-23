@@ -24,6 +24,7 @@ import {
 import { BiShapePolygon } from 'react-icons/bi';
 import { PiWarningDiamondFill } from 'react-icons/pi';
 import type { MapEntity } from '@/types/entities';
+import { elementColor } from './elementColors';
 
 type EntityType = MapEntity['entityType'];
 
@@ -36,13 +37,12 @@ export interface EntityRegistryEntry {
   topLevelOrder: number;
 }
 
-const ENTITY_REGISTRY = [
+const ENTITY_CONFIG = [
   {
     type: 'road',
     label: '道路',
     pluralLabel: 'Roads',
     icon: FaRoad,
-    color: '#8b9bb4',
     topLevelOrder: 10,
   },
   {
@@ -50,7 +50,6 @@ const ENTITY_REGISTRY = [
     label: '路口',
     pluralLabel: 'Junctions',
     icon: BsFillSignIntersectionFill,
-    color: '#ffcc00',
     topLevelOrder: 20,
   },
   {
@@ -58,7 +57,6 @@ const ENTITY_REGISTRY = [
     label: '车道',
     pluralLabel: 'Lanes',
     icon: FaRoad,
-    color: '#4a9eff',
     topLevelOrder: 30,
   },
   {
@@ -66,7 +64,6 @@ const ENTITY_REGISTRY = [
     label: '信号灯',
     pluralLabel: 'Signals',
     icon: FaTrafficLight,
-    color: '#22cc44',
     topLevelOrder: 40,
   },
   {
@@ -74,7 +71,6 @@ const ENTITY_REGISTRY = [
     label: '人行横道',
     pluralLabel: 'Crosswalks',
     icon: FaPersonWalking,
-    color: '#ffffff',
     topLevelOrder: 50,
   },
   {
@@ -82,7 +78,6 @@ const ENTITY_REGISTRY = [
     label: '停车标志',
     pluralLabel: 'Stop Signs',
     icon: BsSignStop,
-    color: '#ff0000',
     topLevelOrder: 60,
   },
   {
@@ -90,7 +85,6 @@ const ENTITY_REGISTRY = [
     label: '让行标志',
     pluralLabel: 'Yield Signs',
     icon: BsSignYieldFill,
-    color: '#ff6600',
     topLevelOrder: 70,
   },
   {
@@ -98,7 +92,6 @@ const ENTITY_REGISTRY = [
     label: '减速带',
     pluralLabel: 'Speed Bumps',
     icon: PiWarningDiamondFill,
-    color: '#ffaa00',
     topLevelOrder: 80,
   },
   {
@@ -106,7 +99,6 @@ const ENTITY_REGISTRY = [
     label: '禁停区',
     pluralLabel: 'Clear Areas',
     icon: FaBan,
-    color: '#ff4466',
     topLevelOrder: 90,
   },
   {
@@ -114,7 +106,6 @@ const ENTITY_REGISTRY = [
     label: '车位',
     pluralLabel: 'Parking Spaces',
     icon: FaSquareParking,
-    color: '#7c5cbf',
     topLevelOrder: 100,
   },
   {
@@ -122,7 +113,6 @@ const ENTITY_REGISTRY = [
     label: '停车场',
     pluralLabel: 'Parking Lots',
     icon: FaSquareParking,
-    color: '#7c5cbf',
     topLevelOrder: 110,
   },
   {
@@ -130,7 +120,6 @@ const ENTITY_REGISTRY = [
     label: 'PNC 路口',
     pluralLabel: 'PNC Junctions',
     icon: BsFillSignIntersectionFill,
-    color: '#ff9933',
     topLevelOrder: 120,
   },
   {
@@ -138,7 +127,6 @@ const ENTITY_REGISTRY = [
     label: 'RSU',
     pluralLabel: 'RSUs',
     icon: FaSatelliteDish,
-    color: '#66aaff',
     topLevelOrder: 130,
   },
   {
@@ -146,7 +134,6 @@ const ENTITY_REGISTRY = [
     label: '区域',
     pluralLabel: 'Areas',
     icon: BiShapePolygon,
-    color: '#66aaff',
     topLevelOrder: 140,
   },
   {
@@ -154,7 +141,6 @@ const ENTITY_REGISTRY = [
     label: '道闸',
     pluralLabel: 'Barrier Gates',
     icon: FaRoadBarrier,
-    color: '#aa66ff',
     topLevelOrder: 150,
   },
   {
@@ -162,7 +148,6 @@ const ENTITY_REGISTRY = [
     label: 'Overlap',
     pluralLabel: 'Overlaps',
     icon: BsIntersect,
-    color: '#a1a1aa',
     topLevelOrder: 160,
   },
   {
@@ -170,7 +155,6 @@ const ENTITY_REGISTRY = [
     label: '限速',
     pluralLabel: 'Speed Controls',
     icon: FaCircleNodes,
-    color: '#f97316',
     topLevelOrder: 170,
   },
   {
@@ -178,7 +162,6 @@ const ENTITY_REGISTRY = [
     label: '折线',
     pluralLabel: 'Polylines',
     icon: FaVectorSquare,
-    color: '#a1a1aa',
     topLevelOrder: 180,
   },
   {
@@ -186,7 +169,6 @@ const ENTITY_REGISTRY = [
     label: '贝塞尔曲线',
     pluralLabel: 'Bezier Curves',
     icon: FaBezierCurve,
-    color: '#ec4899',
     topLevelOrder: 190,
   },
   {
@@ -194,7 +176,6 @@ const ENTITY_REGISTRY = [
     label: '圆弧',
     pluralLabel: 'Arcs',
     icon: FaRegCircle,
-    color: '#f59e0b',
     topLevelOrder: 200,
   },
   {
@@ -202,7 +183,6 @@ const ENTITY_REGISTRY = [
     label: '矩形',
     pluralLabel: 'Rectangles',
     icon: FaRegSquare,
-    color: '#ef4444',
     topLevelOrder: 210,
   },
   {
@@ -210,7 +190,6 @@ const ENTITY_REGISTRY = [
     label: '多边形',
     pluralLabel: 'Polygons',
     icon: FaDrawPolygon,
-    color: '#a855f7',
     topLevelOrder: 220,
   },
   {
@@ -218,10 +197,14 @@ const ENTITY_REGISTRY = [
     label: 'CatmullRom 曲线',
     pluralLabel: 'CatmullRom Curves',
     icon: FaBezierCurve,
-    color: '#ec4899',
     topLevelOrder: 230,
   },
-] satisfies EntityRegistryEntry[];
+] satisfies Omit<EntityRegistryEntry, 'color'>[];
+
+const ENTITY_REGISTRY: EntityRegistryEntry[] = ENTITY_CONFIG.map((entry) => ({
+  ...entry,
+  color: elementColor(entry.type) ?? '#ffffff',
+}));
 
 const ENTITY_MAP = new Map<EntityType, EntityRegistryEntry>(
   ENTITY_REGISTRY.map((entry) => [entry.type, entry]),
@@ -248,5 +231,5 @@ export function getEntityPluralLabel(entityType: string): string {
 }
 
 export function getEntityColor(entityType: string): string | undefined {
-  return getEntityEntry(entityType)?.color;
+  return elementColor(entityType);
 }

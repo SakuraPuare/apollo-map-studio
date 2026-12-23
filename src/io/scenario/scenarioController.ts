@@ -1,21 +1,19 @@
 import { nanoid } from 'nanoid';
-import { pickFiles, downloadBlob } from '@/io/fileIO';
-import { parseScenario } from './parse';
-import { serializeScenario } from './serialize';
-import { detectScenarioFormat } from './detect';
+import {
+  downloadScenarioDocument,
+  pickScenarioFiles,
+  readScenarioFile,
+  type ScenarioFileFailure,
+} from './scenarioFileIO';
 import { useScenarioStore, type LoadedScenario } from '@/store/scenarioStore';
 import { useApolloMapStore } from '@/store/apolloMapStore';
 import { useProjDialogStore } from '@/store/projDialogStore';
-import type { ScenarioDoc, ScenarioFormat } from '@/types/scenario';
+import type { ScenarioFormat } from '@/types/scenario';
 
 export interface LoadScenariosResult {
   loaded: number;
-  failed: { filename: string; reason: string }[];
+  failed: ScenarioFileFailure[];
 }
-
-/** 场景 JSON 单文件大小上限（字节）。超出则跳过，避免主线程同步 JSON.parse 卡死 UI。
- *  真实语料最大约数百 KB，16 MB 留足余量。 */
-const MAX_SCENARIO_BYTES = 16 * 1024 * 1024;
 
 /**
  * 让用户选择一个或多个场景 JSON 文件并加载进 scenarioStore。
@@ -27,7 +25,7 @@ const MAX_SCENARIO_BYTES = 16 * 1024 * 1024;
  * 不读取本地目录（按用户要求）；纯文件选择器，桌面/Web 通用。
  */
 export async function loadScenariosFromPicker(): Promise<LoadScenariosResult | null> {
-  const files = await pickFiles('application/json,.json');
+  const files = await pickScenarioFiles();
   if (files.length === 0) return null;
 
   const proj = await resolveProjString();
@@ -52,38 +50,12 @@ export async function loadScenariosFromPicker(): Promise<LoadScenariosResult | n
   return result;
 }
 
-type LoadScenarioFileResult =
-  { entry: LoadedScenario } | { failed: LoadScenariosResult['failed'][number] };
+type LoadScenarioFileResult = { entry: LoadedScenario } | { failed: ScenarioFileFailure };
 
 async function loadScenarioFile(file: File): Promise<LoadScenarioFileResult> {
-  try {
-    if (file.size > MAX_SCENARIO_BYTES) {
-      return {
-        failed: {
-          filename: file.name,
-          reason: `file too large (${(file.size / 1024 / 1024).toFixed(1)} MB > 16 MB)`,
-        },
-      };
-    }
-    const text = await file.text();
-    const json = JSON.parse(text);
-    if (detectScenarioFormat(json) === null) {
-      return { failed: { filename: file.name, reason: 'not a recognized scenario file' } };
-    }
-    const doc = parseScenario(json);
-    return { entry: makeLoadedEntry(file.name, doc) };
-  } catch (err) {
-    return {
-      failed: {
-        filename: file.name,
-        reason: err instanceof Error ? err.message : String(err),
-      },
-    };
-  }
-}
-
-function makeLoadedEntry(filename: string, doc: ScenarioDoc): LoadedScenario {
-  return { key: nanoid(), filename, doc };
+  const parsed = await readScenarioFile(file);
+  if ('failed' in parsed) return parsed;
+  return { entry: { key: nanoid(), filename: file.name, doc: parsed.doc } };
 }
 
 /** 解析渲染投影：优先用已加载地图的，缺失则请求用户选择。 */
@@ -100,9 +72,7 @@ export function saveActiveScenario(): boolean {
   const state = useScenarioStore.getState();
   const entry = state.loaded.find((l) => l.key === state.activeKey);
   if (!entry) return false;
-  const json = serializeScenario(entry.doc);
-  const blob = new Blob([JSON.stringify(json, null, 2)], { type: 'application/json' });
-  downloadBlob(blob, entry.filename);
+  downloadScenarioDocument(entry.filename, entry.doc);
   return true;
 }
 

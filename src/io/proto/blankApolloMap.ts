@@ -1,4 +1,4 @@
-import type { ApolloMapBounds } from '@/store/apolloMapStore';
+import type { ApolloMapBounds } from '@/types/apollo';
 
 export function createBlankApolloMap(projString: string): Record<string, unknown> {
   return {

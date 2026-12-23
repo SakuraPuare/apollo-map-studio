@@ -54,4 +54,22 @@ describe('license private key env loader', () => {
     );
     expect(() => derivePublicKeyPem(pem)).toThrow('license private key must be Ed25519, got rsa');
   });
+
+  it('rejects malformed base64 and base64 that does not decode to PEM', () => {
+    const root = path.join(tmpdir(), `apms-license-env-bad-${process.pid}`);
+    mkdirSync(root, { recursive: true });
+    tempRoots.add(root);
+    const envPath = path.join(root, '.env');
+
+    writeFileSync(envPath, `${PRIVATE_KEY_BASE64_ENV}=not@@@base64!!\n`, 'utf8');
+    expect(() => readLicensePrivateKeyPem({ envPath, allowLegacyFile: false })).toThrow(
+      `${PRIVATE_KEY_BASE64_ENV} is not valid base64 or PEM text`,
+    );
+
+    const nonPem = Buffer.from('this is not a pem', 'utf8').toString('base64');
+    writeFileSync(envPath, `${PRIVATE_KEY_BASE64_ENV}=${nonPem}\n`, 'utf8');
+    expect(() => readLicensePrivateKeyPem({ envPath, allowLegacyFile: false })).toThrow(
+      `${PRIVATE_KEY_BASE64_ENV} is not valid base64 or PEM text`,
+    );
+  });
 });

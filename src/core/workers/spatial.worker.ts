@@ -29,7 +29,7 @@ function respondChunked(msg: WorkerResponse) {
       total: msg.groups.length,
     });
   }
-  respond({ ...msg, groups: [], featureCollection: undefined });
+  respond({ ...msg, groups: [] });
 }
 
 self.onmessage = (e: MessageEvent<WorkerRequest>) => {

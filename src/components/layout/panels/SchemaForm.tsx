@@ -41,7 +41,7 @@ import {
   diffFormAgainstEntity,
   shouldPersistForm,
   applyFormValuesToEntity,
-} from '@/types/inspectorSchema';
+} from './inspectorSchema';
 import type { MapEntity } from '@/types/entities';
 import { zodResolverZ4 } from './InspectorForms/resolver';
 

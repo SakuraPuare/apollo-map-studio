@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { useApolloMapStore, type ApolloMapBounds } from '@/store/apolloMapStore';
+import { useApolloMapStore } from '@/store/apolloMapStore';
+import type { ApolloMapBounds } from '@/types/apollo';
 import { useMapStore } from '@/store/mapStore';
 import { useProjDialogStore } from '@/store/projDialogStore';
 import { useTaskProgressStore } from '@/store/taskProgressStore';
@@ -304,8 +305,9 @@ function createFixtureBridge(): FixtureBridge {
   return bridge;
 }
 
-async function importMapIOModule() {
-  return import('../mapIO');
+async function importMapIOModule(bridge: FixtureBridge) {
+  const { createMapIO } = await import('../mapIO');
+  return createMapIO({ bridge });
 }
 
 function readFixture(filePath: string): Uint8Array {
@@ -378,9 +380,8 @@ afterEach(() => {
 
 describe('apollo-io fixture-backed import/export E2E', () => {
   it('imports a mocked .bin fixture selection, updates entities and metadata, then downloads bin and text exports', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = createFixtureBridge();
-    const restore = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     const binBytes = readFixture(BIN_FIXTURE);
     const file = fixtureFile('base_map.bin', binBytes);
     fileIOMock.pickFile.mockResolvedValue(file);
@@ -472,14 +473,13 @@ describe('apollo-io fixture-backed import/export E2E', () => {
       expect(readHeaderProjString(decodedText)).toBe(readHeaderProjString(decodedBin));
       expectTaskCleared();
     } finally {
-      restore();
+      vi.useRealTimers();
     }
   });
 
   it('imports a mocked .txt fixture selection through the text route and replaces previous metadata', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = createFixtureBridge();
-    const restore = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     const txtBytes = readFixture(TXT_FIXTURE);
     const staleEntity = crosswalk('stale_crosswalk');
     const staleDrawing = polyline('stale_polyline');
@@ -570,14 +570,13 @@ describe('apollo-io fixture-backed import/export E2E', () => {
       expect(readHeaderProjString(decodedBinExport)).toBe(TEXT_FIXTURE_HEADER_PROJ);
       expectTaskCleared();
     } finally {
-      restore();
+      vi.useRealTimers();
     }
   });
 
   it('surfaces an import error for a mocked JSON fixture without changing existing map state', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = createFixtureBridge();
-    const restore = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const jsonBytes = readFixture(JSON_FIXTURE);
     const existing = crosswalk('existing_crosswalk');
@@ -619,14 +618,13 @@ describe('apollo-io fixture-backed import/export E2E', () => {
       expectTaskCleared();
     } finally {
       errorSpy.mockRestore();
-      restore();
+      vi.useRealTimers();
     }
   });
 
   it('records selected-file read failures before starting bridge import work', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = createFixtureBridge();
-    const restore = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const existing = crosswalk('existing_crosswalk');
     const existingInfo = {
@@ -658,14 +656,13 @@ describe('apollo-io fixture-backed import/export E2E', () => {
       expectTaskCleared();
     } finally {
       errorSpy.mockRestore();
-      restore();
+      vi.useRealTimers();
     }
   });
 
   it('exports a created map after projection selection and records created metadata', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = createFixtureBridge();
-    const restore = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     const created = crosswalk('created_crosswalk');
     useProjDialogStore.setState({ request: vi.fn().mockResolvedValue(UTM_PRESETS.sunnyvale) });
     setEntities(new Map<string, MapEntity>([[created.id, created]]));
@@ -698,14 +695,13 @@ describe('apollo-io fixture-backed import/export E2E', () => {
       });
       expectTaskCleared();
     } finally {
-      restore();
+      vi.useRealTimers();
     }
   });
 
   it('does not remember a created map when the created export download fails', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = createFixtureBridge();
-    const restore = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const created = crosswalk('created_crosswalk');
     useProjDialogStore.setState({ request: vi.fn().mockResolvedValue(UTM_PRESETS.sunnyvale) });
@@ -732,14 +728,13 @@ describe('apollo-io fixture-backed import/export E2E', () => {
       expectTaskCleared();
     } finally {
       errorSpy.mockRestore();
-      restore();
+      vi.useRealTimers();
     }
   });
 
   it('does not export or download when there is no Apollo data', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = createFixtureBridge();
-    const restore = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     useProjDialogStore.setState({ request: vi.fn().mockResolvedValue(UTM_PRESETS.sunnyvale) });
     setEntities(new Map<string, MapEntity>([[polyline().id, polyline()]]));
 
@@ -758,14 +753,13 @@ describe('apollo-io fixture-backed import/export E2E', () => {
       expect(useApolloMapStore.getState().bounds).toBeNull();
       expectTaskCleared();
     } finally {
-      restore();
+      vi.useRealTimers();
     }
   });
 
   it('cancels file selection and created-map export without starting IO work', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = createFixtureBridge();
-    const restore = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     const existing = crosswalk('existing_crosswalk');
     const existingInfo = {
       source: 'imported' as const,
@@ -809,14 +803,13 @@ describe('apollo-io fixture-backed import/export E2E', () => {
       expect([...useMapStore.getState().entities.values()]).toEqual([drawn]);
       expectTaskCleared();
     } finally {
-      restore();
+      vi.useRealTimers();
     }
   });
 
   it('records export failures without downloading or replacing existing import metadata', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = createFixtureBridge();
-    const restore = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const existing = crosswalk('existing_crosswalk');
     const existingInfo = {
@@ -843,7 +836,7 @@ describe('apollo-io fixture-backed import/export E2E', () => {
       expectTaskCleared();
     } finally {
       errorSpy.mockRestore();
-      restore();
+      vi.useRealTimers();
     }
   });
 });

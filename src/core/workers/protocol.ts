@@ -1,11 +1,18 @@
 import type { MapEntity } from '@/types/entities';
+import type { ColdFeatureStyle } from '@/core/geometry/apolloCompile/featureStyle';
 
 /** 序列化实体（可通过 postMessage 传输） */
 export type SerializedEntity = MapEntity;
 
 /** 主线程 → Worker */
 export type WorkerPublicRequest =
-  | { type: 'SYNC'; requestId: string; entities: SerializedEntity[]; excludeId?: string | null }
+  | {
+      type: 'SYNC';
+      requestId: string;
+      entities: SerializedEntity[];
+      excludeId?: string | null;
+      style?: ColdFeatureStyle;
+    }
   | {
       type: 'INCREMENTAL';
       requestId: string;
@@ -13,12 +20,19 @@ export type WorkerPublicRequest =
       removed: string[];
       updated: SerializedEntity[];
       excludeId?: string | null;
+      style?: ColdFeatureStyle;
     }
   | { type: 'HIT_TEST'; requestId: string; point: [number, number]; radius: number };
 
 export type WorkerRequest =
   | WorkerPublicRequest
-  | { type: 'SYNC_BEGIN'; requestId: string; total: number; excludeId?: string | null }
+  | {
+      type: 'SYNC_BEGIN';
+      requestId: string;
+      total: number;
+      excludeId?: string | null;
+      style?: ColdFeatureStyle;
+    }
   | {
       type: 'SYNC_CHUNK';
       requestId: string;
@@ -49,7 +63,6 @@ export type WorkerResponse =
   | {
       type: 'COLD_READY';
       requestId: string;
-      featureCollection?: GeoJSON.FeatureCollection;
       groups: EntityFeatureGroup[];
     }
   /**

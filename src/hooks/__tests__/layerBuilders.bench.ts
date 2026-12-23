@@ -6,10 +6,9 @@ import { buildOverlayFeatures, type OverlayRenderState } from '../useOverlayLaye
 import {
   applyColdDeltaToSource,
   diffEntities,
-  flattenEntityFeatures,
   groupsToFeatureMap,
   rebuildColdSourceFromCache,
-} from '../useColdLayer';
+} from '../coldLayerSync';
 import { buildGrid } from '../useGridLayer';
 import { buildPerfEntityMap, makeLongLane } from '@/test/fixtures/perfEntities';
 import type { BezierAnchor, LngLat } from '@/core/geometry/interpolate';
@@ -85,10 +84,6 @@ describe('cold layer main-thread helpers', () => {
 
     benchCase(`cold layer ${scale.label} — groupsToFeatureMap`, () => {
       groupsToFeatureMap(groups);
-    });
-
-    benchCase(`cold layer ${scale.label} — flattenEntityFeatures`, () => {
-      flattenEntityFeatures(cache);
     });
 
     benchCase(`cold layer ${scale.label} — diffEntities one update one remove`, () => {

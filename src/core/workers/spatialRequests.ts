@@ -1,3 +1,4 @@
+import type { ColdFeatureStyle } from '@/core/geometry/apolloCompile/featureStyle';
 import type {
   EntityFeatureGroup,
   SerializedEntity,
@@ -6,8 +7,9 @@ import type {
 } from './protocol';
 import {
   buildFeatureCollection,
+  buildIncrementalFeatureGroups,
   featureGroupsForState,
-  groupFeaturesByEntity,
+  featureGroupsFromFeatures,
 } from './spatialFeatures';
 import { hitTest } from './spatialHitTest';
 import { insertEntity, removeEntity, syncEntities, type SpatialState } from './spatialState';
@@ -77,10 +79,10 @@ function cancelPendingSyncs(state: SpatialState) {
 
 function changedGroupsForDelta(
   state: SpatialState,
-  features: GeoJSON.Feature[],
+  groups: EntityFeatureGroup[],
   deltaIds: Set<string>,
 ): EntityFeatureGroup[] {
-  const changed = groupFeaturesByEntity(features).filter((group) => deltaIds.has(group.id));
+  const changed = groups.filter((group) => deltaIds.has(group.id));
   const emitted = new Set(changed.map((group) => group.id));
   for (const id of deltaIds) {
     if (!emitted.has(id) && state.entityMap.has(id)) changed.push({ id, features: [] });
@@ -90,16 +92,22 @@ function changedGroupsForDelta(
 
 function handleSync(
   state: SpatialState,
-  req: { requestId: string; entities: SerializedEntity[]; excludeId?: string | null },
+  req: {
+    requestId: string;
+    entities: SerializedEntity[];
+    excludeId?: string | null;
+    style?: ColdFeatureStyle;
+  },
   respond: Respond,
 ) {
   cancelPendingSyncs(state);
+  if (req.style) state.style = req.style;
   syncEntities(state, req.entities);
-  buildFeatureCollection(state, req.excludeId);
+  const features = buildFeatureCollection(state, req.excludeId).features;
   respond({
     type: 'COLD_READY',
     requestId: req.requestId,
-    groups: featureGroupsForState(state, req.excludeId),
+    groups: featureGroupsFromFeatures(state, features, req.excludeId),
   });
 }
 
@@ -110,6 +118,7 @@ function handleSyncBegin(state: SpatialState, req: Extract<WorkerRequest, { type
     entities: [],
     total: req.total,
     excludeId: req.excludeId,
+    style: req.style,
   });
 }
 
@@ -144,7 +153,12 @@ function handleSyncFinish(
   }
   handleSync(
     state,
-    { requestId: req.requestId, entities: pending.entities, excludeId: pending.excludeId },
+    {
+      requestId: req.requestId,
+      entities: pending.entities,
+      excludeId: pending.excludeId,
+      style: pending.style,
+    },
     respond,
   );
 }
@@ -155,14 +169,26 @@ function handleIncremental(
   respond: Respond,
 ) {
   cancelPendingSyncs(state);
+  const styleChanged = req.style != null && !sameColdStyle(req.style, state.style);
+  if (req.style) state.style = req.style;
   const affected = new Set<string>();
   collectPreMutationDependents(state, req, affected);
   applyIncrementalMutations(state, req);
   collectPostMutationDependents(state, req, affected);
 
+  if (styleChanged) {
+    const features = buildFeatureCollection(state, req.excludeId).features;
+    respond({
+      type: 'COLD_READY',
+      requestId: req.requestId,
+      groups: featureGroupsFromFeatures(state, features, req.excludeId),
+    });
+    return;
+  }
+
   const deltaIds = deltaIdsFor(req, affected);
-  const fc = buildFeatureCollection(state, req.excludeId, affected.size > 0 ? affected : null);
-  const changed = changedGroupsForDelta(state, fc.features, deltaIds);
+  const groups = buildIncrementalFeatureGroups(state, deltaIds, req.excludeId);
+  const changed = changedGroupsForDelta(state, groups, deltaIds);
 
   respond({
     type: 'COLD_DELTA',
@@ -170,6 +196,16 @@ function handleIncremental(
     changed,
     removed: [...req.removed],
   });
+}
+
+function sameColdStyle(a: ColdFeatureStyle, b: ColdFeatureStyle): boolean {
+  return (
+    a.laneFillOpacity === b.laneFillOpacity &&
+    a.laneEdgeLineWidth === b.laneEdgeLineWidth &&
+    a.laneEdgeLineOpacity === b.laneEdgeLineOpacity &&
+    a.laneCenterLineWidth === b.laneCenterLineWidth &&
+    a.laneCenterLineOpacity === b.laneCenterLineOpacity
+  );
 }
 
 export function handleRequest(state: SpatialState, req: WorkerRequest, respond: Respond) {

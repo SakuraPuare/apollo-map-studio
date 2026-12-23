@@ -15,22 +15,9 @@
  *   距离量纲和 caller 的 r (lng 度数) 一致，调用端零改动。
  */
 import type { LngLat } from '@/core/geometry/interpolate';
+import { pointInPolygon } from './primitives';
 
-/** 点是否在多边形内（射线法） */
-export function pointInPolygon(point: LngLat, polygon: LngLat[]): boolean {
-  const [px, py] = point;
-  let inside = false;
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-    const pi = polygon[i]!;
-    const pj = polygon[j]!;
-    const [xi, yi] = pi;
-    const [xj, yj] = pj;
-    if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) {
-      inside = !inside;
-    }
-  }
-  return inside;
-}
+export { pointInPolygon };
 
 /** 点到线段的最近距离（Δlat 按 1/cosLat 放大到 lng 度空间） */
 function pointToSegmentDistGeo(point: LngLat, a: LngLat, b: LngLat, invCosLat: number): number {

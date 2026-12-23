@@ -32,6 +32,19 @@ describe('mapEditingApi draw point normalization', () => {
     ]);
   });
 
+  it('collapses the trailing finish cluster before validating and committing', () => {
+    const far: LngLat = [0.0001, 0];
+    const nearFar: LngLat = [0.00012, 0];
+    const entity = createDrawnEntity('drawPolyline', [A, far, nearFar], [], null);
+
+    expect(entity?.entityType).toBe('polyline');
+    if (!entity || entity.entityType !== 'polyline') throw new Error('expected polyline');
+    expect(entity.points).toEqual([
+      { x: A[0], y: A[1] },
+      { x: far[0], y: far[1] },
+    ]);
+  });
+
   it('creates Apollo line elements with allowed Bezier geometry', () => {
     const entity = createDrawnEntity('drawBezier', [], LINE_ANCHORS, 'lane');
 

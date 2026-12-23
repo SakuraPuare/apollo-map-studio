@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   LANE_CENTER_LINE_OPACITY,
   LANE_CENTER_LINE_WIDTH,
@@ -6,7 +6,6 @@ import {
   LANE_EDGE_LINE_WIDTH,
   LANE_FILL_OPACITY,
 } from '@/config/mapConstants';
-import { useSettingsStore } from '@/store/settingsStore';
 import type {
   ApolloEntity,
   ApolloPolygon,
@@ -19,15 +18,25 @@ import type {
   LaneEntity,
   ParkingSpaceEntity,
   PNCJunctionEntity,
+  RoadEntity,
   SignalEntity,
   SpeedBumpEntity,
   StopSignEntity,
   YieldSignEntity,
 } from '@/types/apollo';
 import { pointsToCurve } from '../conversions';
+import { DEFAULT_COLD_FEATURE_STYLE, type ColdFeatureStyle } from '../featureStyle';
 import { compileApolloFeatures } from '../features';
 
 const p = (x: number, y: number, z?: number) => (z === undefined ? { x, y } : { x, y, z });
+
+const STYLE: ColdFeatureStyle = {
+  laneFillOpacity: LANE_FILL_OPACITY,
+  laneEdgeLineWidth: LANE_EDGE_LINE_WIDTH,
+  laneEdgeLineOpacity: LANE_EDGE_LINE_OPACITY,
+  laneCenterLineWidth: LANE_CENTER_LINE_WIDTH,
+  laneCenterLineOpacity: LANE_CENTER_LINE_OPACITY,
+};
 const poly = (...points: { x: number; y: number }[]): ApolloPolygon => ({ points });
 const line = (...points: { x: number; y: number }[]): Curve => pointsToCurve(points);
 
@@ -79,18 +88,12 @@ function makeLane(overrides: Partial<LaneEntity> = {}): LaneEntity {
 }
 
 describe('compileApolloFeatures lane renderer', () => {
-  beforeEach(() => {
-    useSettingsStore.setState({
-      laneFillOpacity: LANE_FILL_OPACITY,
-      laneEdgeLineWidth: LANE_EDGE_LINE_WIDTH,
-      laneEdgeLineOpacity: LANE_EDGE_LINE_OPACITY,
-      laneCenterLineWidth: LANE_CENTER_LINE_WIDTH,
-      laneCenterLineOpacity: LANE_CENTER_LINE_OPACITY,
-    });
+  it('defaults match the prior settings-store defaults', () => {
+    expect(DEFAULT_COLD_FEATURE_STYLE).toEqual(STYLE);
   });
 
   it('emits lane fill, hidden boundary base lines, and a directional center line with stable ids', () => {
-    const features = compileApolloFeatures(makeLane());
+    const features = compileApolloFeatures(makeLane(), STYLE);
 
     expect(features).toHaveLength(4);
     const fill = features.find((feature) => feature.properties?.noStroke === true);
@@ -135,7 +138,7 @@ describe('compileApolloFeatures lane renderer', () => {
 
   it('uses lane type color and reverses backward centerline direction', () => {
     const lane = makeLane({ id: 'lane_back', type: 'BIKING', direction: 'BACKWARD' });
-    const features = compileApolloFeatures(lane);
+    const features = compileApolloFeatures(lane, STYLE);
     const fill = features.find((feature) => feature.properties?.noStroke === true);
     const center = featureByRole(features, 'laneCenter');
 
@@ -149,7 +152,10 @@ describe('compileApolloFeatures lane renderer', () => {
   });
 
   it('emits forward and backward centerlines for bidirectional lanes', () => {
-    const features = compileApolloFeatures(makeLane({ id: 'lane_bi', direction: 'BIDIRECTION' }));
+    const features = compileApolloFeatures(
+      makeLane({ id: 'lane_bi', direction: 'BIDIRECTION' }),
+      STYLE,
+    );
     const centers = featuresByRole(features, 'laneCenter');
 
     expect(centers.map((feature) => feature.id).sort()).toEqual([
@@ -163,7 +169,7 @@ describe('compileApolloFeatures lane renderer', () => {
   });
 
   it('is silent for degenerate lane center geometry', () => {
-    expect(compileApolloFeatures(makeLane({ centralCurve: line(p(0, 0)) }))).toEqual([]);
+    expect(compileApolloFeatures(makeLane({ centralCurve: line(p(0, 0)) }), STYLE)).toEqual([]);
   });
 });
 
@@ -317,6 +323,75 @@ describe('compileApolloFeatures signal and line-control renderers', () => {
     expect(features.filter((feature) => feature.geometry.type === 'Point')).toHaveLength(1);
     expect(pointCoords(featureByRole(features, 'label')!)).toEqual([0, 1]);
   });
+
+  it('emits unique ids for stop-line, position and road-edge variants', () => {
+    const stopSign: StopSignEntity = {
+      id: 'stop_multi',
+      entityType: 'stopSign',
+      stopLines: [line(p(0, 0), p(1, 0)), line(p(0, 1), p(1, 1))],
+      overlapIds: [],
+    };
+    const speedBump: SpeedBumpEntity = {
+      id: 'speed_multi',
+      entityType: 'speedBump',
+      position: [line(p(0, 3), p(1, 3)), line(p(0, 4), p(1, 4))],
+      overlapIds: [],
+    };
+    const road: RoadEntity = {
+      id: 'road_multi',
+      entityType: 'road',
+      junctionId: null,
+      type: 'CITY_ROAD',
+      sections: [
+        {
+          id: 's1',
+          laneIds: [],
+          boundary: {
+            outerPolygon: {
+              edges: [
+                { type: 'LEFT_BOUNDARY', curve: line(p(0, 0), p(1, 0)) },
+                { type: 'RIGHT_BOUNDARY', curve: line(p(0, 1), p(1, 1)) },
+              ],
+            },
+            holes: [],
+          },
+        },
+        {
+          id: 's2',
+          laneIds: [],
+          boundary: {
+            outerPolygon: {
+              edges: [{ type: 'NORMAL', curve: line(p(2, 0), p(3, 0)) }],
+            },
+            holes: [],
+          },
+        },
+      ],
+    };
+
+    const stopIds = compileApolloFeatures(stopSign)
+      .filter((feature) => feature.properties?.role === 'stopLine')
+      .map((feature) => feature.id);
+    const speedIds = compileApolloFeatures(speedBump)
+      .filter((feature) => feature.geometry.type === 'LineString')
+      .map((feature) => feature.id);
+    const roadIds = compileApolloFeatures(road)
+      .filter((feature) => feature.properties?.role === 'roadBoundary')
+      .map((feature) => feature.id);
+
+    expect(stopIds).toEqual(['stop_multi:stopLine:0', 'stop_multi:stopLine:1']);
+    expect(speedIds).toEqual([
+      'speed_multi:speedBumpBase:0',
+      'speed_multi:speedBumpDashed:0',
+      'speed_multi:speedBumpBase:1',
+      'speed_multi:speedBumpDashed:1',
+    ]);
+    expect(roadIds).toEqual([
+      'road_multi:roadBoundary:0:0',
+      'road_multi:roadBoundary:0:1',
+      'road_multi:roadBoundary:1:0',
+    ]);
+  });
 });
 
 describe('compileApolloFeatures polygon renderers', () => {
@@ -428,6 +503,6 @@ describe('compileApolloFeatures unsupported entity variants', () => {
       },
     ];
 
-    expect(unsupported.flatMap(compileApolloFeatures)).toEqual([]);
+    expect(unsupported.flatMap((entity) => compileApolloFeatures(entity))).toEqual([]);
   });
 });

@@ -103,8 +103,6 @@ interface UIActions {
   setLayerLocked(type: string, locked: boolean): void;
   toggleLayerVisible(type: string): void;
   toggleLayerLocked(type: string): void;
-  isLayerVisible(type: string): boolean;
-  isLayerLocked(type: string): boolean;
 
   setCursorLngLat(pos: [number, number] | null): void;
   setCurrentZoom(zoom: number): void;
@@ -212,12 +210,6 @@ function createUIActions(set: UISet, get: UIGet): CoreUIActions {
           locked: !(s.layerStates[type]?.locked ?? false),
         }),
       }));
-    },
-    isLayerVisible(type) {
-      return isEntityTypeVisible(get().layerStates, type);
-    },
-    isLayerLocked(type) {
-      return isEntityTypeLocked(get().layerStates, type);
     },
 
     setCursorLngLat(pos) {

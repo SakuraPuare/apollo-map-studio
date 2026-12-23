@@ -1,46 +1,21 @@
-import { useMemo } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { Section, Value } from '@/components/ui/form-fields';
 import { getEnumLabel } from '@/lib/enumLabels';
 import { useMapStore } from '@/store/mapStore';
 import type { Passage, PassageGroup, PassageType, PNCJunctionEntity } from '@/types/apollo';
-import type { MapEntity } from '@/types/entities';
 import {
   addPassageGroup,
   addPassageToGroup,
+  collectPassageRefIds,
+  filterPassageRefChoices,
   removePassageFromGroup,
   removePassageGroup,
   shortId,
   updatePassageInGroup,
+  type AvailablePassageRefs,
 } from './pncJunctionModel';
 
 const PASSAGE_TYPES: readonly PassageType[] = ['UNKNOWN_PASSAGE', 'ENTRANCE', 'EXIT'];
-
-interface AvailablePassageRefs {
-  lane: string[];
-  signal: string[];
-  stopSign: string[];
-  yieldSign: string[];
-}
-
-function collectIdsByType(entities: ReadonlyMap<string, MapEntity>, entityType: string): string[] {
-  const out: string[] = [];
-  for (const e of entities.values()) {
-    if (e.entityType === entityType) out.push(e.id);
-  }
-  return out.sort();
-}
-
-function useAvailablePassageRefs(entities: ReadonlyMap<string, MapEntity>): AvailablePassageRefs {
-  return useMemo(
-    () => ({
-      lane: collectIdsByType(entities, 'lane'),
-      signal: collectIdsByType(entities, 'signal'),
-      stopSign: collectIdsByType(entities, 'stopSign'),
-      yieldSign: collectIdsByType(entities, 'yieldSign'),
-    }),
-    [entities],
-  );
-}
 
 interface IdMultiSelectProps {
   label: string;
@@ -49,49 +24,162 @@ interface IdMultiSelectProps {
   onChange: (next: string[]) => void;
 }
 
-function IdMultiSelect({ label, currentIds, availableIds, onChange }: IdMultiSelectProps) {
-  const remaining = useMemo(
-    () => availableIds.filter((id) => !currentIds.includes(id)),
-    [availableIds, currentIds],
+function usePassageRefChoices(availableIds: string[], currentIds: string[]) {
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(false);
+  const currentSet = useMemo(() => new Set(currentIds), [currentIds]);
+  const { visible, total } = useMemo(
+    () => filterPassageRefChoices(availableIds, currentSet, query),
+    [availableIds, currentSet, query],
   );
+  return { query, setQuery, open, setOpen, currentSet, visible, total };
+}
+
+function SelectedRefChips({
+  currentIds,
+  onChange,
+}: {
+  currentIds: string[];
+  onChange: (next: string[]) => void;
+}) {
+  return (
+    <>
+      {currentIds.length === 0 && <span className="text-[10px] text-zinc-600 italic">none</span>}
+      {currentIds.map((id) => (
+        <span
+          key={id}
+          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 text-[10px] font-mono border border-cyan-500/20"
+          title={id}
+        >
+          {shortId(id)}
+          <button
+            type="button"
+            onClick={() => onChange(currentIds.filter((x) => x !== id))}
+            className="hover:text-red-400 leading-none"
+            aria-label={`Remove ${id}`}
+          >
+            ×
+          </button>
+        </span>
+      ))}
+    </>
+  );
+}
+
+function RefChoiceMenu({
+  label,
+  listId,
+  visible,
+  total,
+  query,
+  onAdd,
+}: {
+  label: string;
+  listId: string;
+  visible: string[];
+  total: number;
+  query: string;
+  onAdd: (id: string) => void;
+}) {
+  return (
+    <div className="absolute left-0 z-20 mt-1 w-64 rounded border border-white/10 bg-zinc-900 p-1 shadow-xl">
+      <ul id={listId} aria-label={`${label} references`} className="max-h-48 overflow-y-auto">
+        {visible.map((id) => (
+          <li key={id}>
+            <button
+              type="button"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => onAdd(id)}
+              className="block w-full truncate rounded px-1.5 py-0.5 text-left font-mono text-[10px] text-zinc-300 hover:bg-white/10 hover:text-cyan-200"
+              title={id}
+            >
+              {shortId(id)}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {total > visible.length && (
+        <div className="px-1.5 py-1 text-[10px] text-zinc-500">
+          Showing {visible.length} of {total} — keep typing to narrow
+        </div>
+      )}
+      {total === 0 && query.trim().length > 0 && (
+        <div className="px-1.5 py-1 text-[10px] text-zinc-500">
+          Press Enter to add “{query.trim()}”
+        </div>
+      )}
+      {total === 0 && query.trim().length === 0 && (
+        <div className="px-1.5 py-1 text-[10px] text-zinc-600 italic">No available references</div>
+      )}
+    </div>
+  );
+}
+
+function IdMultiSelect({ label, currentIds, availableIds, onChange }: IdMultiSelectProps) {
+  const listId = useId();
+  const { query, setQuery, open, setOpen, currentSet, visible, total } = usePassageRefChoices(
+    availableIds,
+    currentIds,
+  );
+
+  const addId = (rawId: string) => {
+    const id = rawId.trim();
+    if (!id || currentSet.has(id)) return;
+    onChange([...currentIds, id]);
+    setQuery('');
+    setOpen(false);
+  };
+
+  const submitQuery = () => {
+    const trimmed = query.trim();
+    if (!trimmed || currentSet.has(trimmed)) return;
+    const exact = availableIds.find((id) => id === trimmed);
+    if (exact) addId(exact);
+    else if (visible.length > 0) addId(visible[0]!);
+    else addId(trimmed);
+  };
+
   return (
     <div className="flex items-start gap-2 py-1">
       <span className="text-[10px] text-zinc-500 w-16 shrink-0 mt-1">{label}</span>
       <div className="flex-1 min-w-0 flex flex-wrap gap-1 items-center">
-        {currentIds.length === 0 && <span className="text-[10px] text-zinc-600 italic">none</span>}
-        {currentIds.map((id) => (
-          <span
-            key={id}
-            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 text-[10px] font-mono border border-cyan-500/20"
-            title={id}
-          >
-            {shortId(id)}
-            <button
-              type="button"
-              onClick={() => onChange(currentIds.filter((x) => x !== id))}
-              className="hover:text-red-400 leading-none"
-              aria-label={`Remove ${id}`}
-            >
-              ×
-            </button>
-          </span>
-        ))}
-        {remaining.length > 0 && (
-          <select
-            value=""
-            onChange={(e) => {
-              if (e.target.value) onChange([...currentIds, e.target.value]);
+        <SelectedRefChips currentIds={currentIds} onChange={onChange} />
+        <div className="relative">
+          <input
+            type="text"
+            aria-label={`Add ${label}`}
+            aria-controls={open ? listId : undefined}
+            aria-autocomplete="list"
+            placeholder="+ add"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setOpen(true);
             }}
-            className="text-[10px] bg-zinc-800/50 border border-white/10 rounded px-1 py-0.5 text-zinc-400 hover:border-cyan-500/30 focus:border-cyan-500/50 focus:outline-none cursor-pointer"
-          >
-            <option value="">+ add</option>
-            {remaining.map((id) => (
-              <option key={id} value={id} className="bg-zinc-900">
-                {shortId(id)}
-              </option>
-            ))}
-          </select>
-        )}
+            onFocus={() => setOpen(true)}
+            onBlur={() => setOpen(false)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                submitQuery();
+              } else if (event.key === 'Escape') {
+                setOpen(false);
+                setQuery('');
+              }
+            }}
+            className="w-28 rounded border border-white/10 bg-zinc-800/50 px-1.5 py-0.5 text-[10px] text-zinc-300 placeholder:text-zinc-600 hover:border-cyan-500/30 focus:border-cyan-500/50 focus:outline-none"
+          />
+          {open && (
+            <RefChoiceMenu
+              label={label}
+              listId={listId}
+              visible={visible}
+              total={total}
+              query={query}
+              onAdd={addId}
+            />
+          )}
+        </div>
       </div>
     </div>
   );
@@ -234,7 +322,7 @@ function PassageGroupHeader({ group, onRemove }: { group: PassageGroup; onRemove
 export function PNCJunctionForm({ entity }: { entity: PNCJunctionEntity }) {
   const updateEntity = useMapStore((s) => s.updateEntity);
   const entities = useMapStore((s) => s.entities);
-  const available = useAvailablePassageRefs(entities);
+  const available = useMemo(() => collectPassageRefIds(entities), [entities]);
   const setGroups = (passageGroups: PassageGroup[]) => {
     updateEntity(entity.id, { ...entity, passageGroups });
   };

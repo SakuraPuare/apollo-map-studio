@@ -9,7 +9,7 @@
  *   3. 用真实 entity（createApolloEntity）— 不 mock 业务核心
  *
  * 验证项：
- *   - SYNC 返回 COLD_READY + 包含 entity 的 FeatureCollection
+ *   - SYNC 返回 COLD_READY + 每个 entity 的 stitched feature groups
  *   - INCREMENTAL 返回 COLD_DELTA(changed/removed)，且 changed 只覆盖
  *     差量影响范围（受 lane 邻接图约束）
  *   - HIT_TEST 返回 HIT_RESULT，命中 / miss 行为对得上 hit radius
@@ -100,7 +100,7 @@ function rid(): string {
 function coldReadyFeatures(
   resp: Extract<WorkerResponse, { type: 'COLD_READY' }>,
 ): GeoJSON.Feature[] {
-  return resp.featureCollection?.features ?? resp.groups.flatMap((group) => group.features);
+  return resp.groups.flatMap((group) => group.features);
 }
 
 // ── SYNC ──────────────────────────────────────────────────────
@@ -112,6 +112,7 @@ describe('spatial.worker — SYNC', () => {
     const resp = w.send({ type: 'SYNC', requestId, entities: [] });
     expect(resp.type).toBe('COLD_READY');
     expect(resp.requestId).toBe(requestId);
+    expect(resp).not.toHaveProperty('featureCollection');
     if (resp.type === 'COLD_READY') {
       expect(coldReadyFeatures(resp)).toEqual([]);
     }
@@ -139,6 +140,32 @@ describe('spatial.worker — SYNC', () => {
       expect(ids.has('a')).toBe(true);
       expect(ids.has('b')).toBe(true);
     }
+  });
+
+  it('SYNC groups contain stitched junction geometry for connected lanes', async () => {
+    const w = await loadWorker();
+    const a = makeLane('a', [
+      [116.0, 30.0],
+      [116.001, 30.0],
+    ]);
+    const b = makeLane('b', [
+      [116.001, 30.0],
+      [116.002, 30.0],
+    ]);
+    const resp = w.send({ type: 'SYNC', requestId: rid(), entities: [a, b] });
+    if (resp.type !== 'COLD_READY') throw new Error('expected COLD_READY');
+    const features = coldReadyFeatures(resp);
+    const rightEdge = (id: string) =>
+      features.find(
+        (f) => f.properties?.id === id && f.properties?.role === 'laneEdgeRight',
+      ) as GeoJSON.Feature<GeoJSON.LineString>;
+    const aRight = rightEdge('a').geometry.coordinates;
+    const bRight = rightEdge('b').geometry.coordinates;
+    const joinA = aRight[aRight.length - 1] as [number, number];
+    const joinB = bRight[0] as [number, number];
+    expect(joinA[0]).toBeCloseTo(joinB[0], 10);
+    expect(joinA[1]).toBeCloseTo(joinB[1], 10);
+    expect(joinA[1]).toBeLessThan(30.0);
   });
 
   it('单根 lane 的 SYNC 也产出 laneBoundaryDecor features（无 junction 也要画边界）', async () => {

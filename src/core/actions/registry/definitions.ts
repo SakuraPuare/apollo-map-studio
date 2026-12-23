@@ -23,7 +23,7 @@ import {
   FaUpload,
 } from 'react-icons/fa6';
 import type { ActionDef } from './types';
-import { getWorkspaceViewDefs } from '@/core/workspaceViews';
+import { getWorkspaceRegistryRevision, getWorkspaceViewDefs } from '@/core/workspaceViews';
 
 const BASE_ACTION_DEFS: ActionDef[] = [
   {
@@ -298,7 +298,7 @@ function getWorkspaceViewActionDefs(): ActionDef[] {
   }));
 }
 
-export function getActionDefs(): ActionDef[] {
+function buildActionDefs(): ActionDef[] {
   const workspaceViewActions = getWorkspaceViewActionDefs();
   const insertAt = BASE_ACTION_DEFS.findIndex((action) => action.id === 'commandPalette');
   if (insertAt < 0) return [...BASE_ACTION_DEFS, ...workspaceViewActions];
@@ -307,4 +307,14 @@ export function getActionDefs(): ActionDef[] {
     ...workspaceViewActions,
     ...BASE_ACTION_DEFS.slice(insertAt),
   ];
+}
+
+let cachedActionDefs: { revision: number; defs: ActionDef[] } | null = null;
+
+export function getActionDefs(): ActionDef[] {
+  const revision = getWorkspaceRegistryRevision();
+  if (cachedActionDefs?.revision === revision) return cachedActionDefs.defs;
+  const defs = buildActionDefs();
+  cachedActionDefs = { revision, defs };
+  return defs;
 }

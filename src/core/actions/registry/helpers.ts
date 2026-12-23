@@ -1,6 +1,10 @@
 import type { DrawTool } from '@/core/fsm/editorMachine';
 import type { WorkspaceMode } from '@/core/workspaceViews';
-import { isWorkspaceViewActionId, getWorkspaceViewByActionId } from '@/core/workspaceViews';
+import {
+  getWorkspaceRegistryRevision,
+  getWorkspaceViewByActionId,
+  isWorkspaceViewActionId,
+} from '@/core/workspaceViews';
 import { getActionDefs } from './definitions';
 import type { ActionDef, KeyBinding, ToolStripSlot } from './types';
 
@@ -9,48 +13,113 @@ export type KeyBindingEvent = Pick<
   'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'
 >;
 
+interface DerivedActionsCache {
+  revision: number;
+  actionMap: Map<ActionDef['id'], ActionDef>;
+  menuNames: string[];
+  menuActions: Map<string, ActionDef[]>;
+  menuActionsByMode: Map<string, ActionDef[]>;
+  commandPaletteActions: ActionDef[];
+  commandPaletteActionsByMode: Map<WorkspaceMode, ActionDef[]>;
+  keyBindingActions: ActionDef[];
+  toolActions: Map<DrawTool, ActionDef>;
+  toolStripActions: Map<ToolStripSlot, ActionDef[]>;
+}
+
+let derivedCache: DerivedActionsCache | null = null;
+
+function buildDerivedCache(revision: number): DerivedActionsCache {
+  const defs = getActionDefs();
+  const menus = new Set<string>();
+  const toolActions = new Map<DrawTool, ActionDef>();
+  for (const action of defs) {
+    if (action.menu) menus.add(action.menu);
+    if (action.drawTool && !toolActions.has(action.drawTool)) {
+      toolActions.set(action.drawTool, action);
+    }
+  }
+  return {
+    revision,
+    actionMap: new Map(defs.map((a) => [a.id, a] as const)),
+    menuNames: Array.from(menus),
+    menuActions: new Map(),
+    menuActionsByMode: new Map(),
+    commandPaletteActions: defs.filter((a) => a.inCommandPalette),
+    commandPaletteActionsByMode: new Map(),
+    keyBindingActions: defs.filter((a) => a.keybinding),
+    toolActions,
+    toolStripActions: new Map(),
+  };
+}
+
+function getDerivedCache(): DerivedActionsCache {
+  const revision = getWorkspaceRegistryRevision();
+  if (derivedCache?.revision === revision) return derivedCache;
+  derivedCache = buildDerivedCache(revision);
+  return derivedCache;
+}
+
 export function getActionMap(): Map<ActionDef['id'], ActionDef> {
-  return new Map(getActionDefs().map((a) => [a.id, a]));
+  return getDerivedCache().actionMap;
 }
 
 export function getMenuActions(menu: string): ActionDef[] {
-  return getActionDefs()
+  const cache = getDerivedCache();
+  const cached = cache.menuActions.get(menu);
+  if (cached) return cached;
+  const actions = getActionDefs()
     .filter((a) => a.menu === menu)
     .sort((a, b) => (a.menuOrder ?? 99) - (b.menuOrder ?? 99));
+  cache.menuActions.set(menu, actions);
+  return actions;
 }
 
 export function getMenuActionsForMode(menu: string, mode: WorkspaceMode): ActionDef[] {
-  return getMenuActions(menu).filter((action) => isActionAvailableForMode(action, mode));
+  const cache = getDerivedCache();
+  const key = `${menu}\0${mode}`;
+  const cached = cache.menuActionsByMode.get(key);
+  if (cached) return cached;
+  const actions = getMenuActions(menu).filter((action) => isActionAvailableForMode(action, mode));
+  cache.menuActionsByMode.set(key, actions);
+  return actions;
 }
 
 export function getMenuNames(): string[] {
-  const menus = new Set<string>();
-  getActionDefs().forEach((a) => {
-    if (a.menu) menus.add(a.menu);
-  });
-  return Array.from(menus);
+  return getDerivedCache().menuNames;
 }
 
 export function getCommandPaletteActions(): ActionDef[] {
-  return getActionDefs().filter((a) => a.inCommandPalette);
+  return getDerivedCache().commandPaletteActions;
 }
 
 export function getCommandPaletteActionsForMode(mode: WorkspaceMode): ActionDef[] {
-  return getCommandPaletteActions().filter((action) => isActionAvailableForMode(action, mode));
+  const cache = getDerivedCache();
+  const cached = cache.commandPaletteActionsByMode.get(mode);
+  if (cached) return cached;
+  const actions = cache.commandPaletteActions.filter((action) =>
+    isActionAvailableForMode(action, mode),
+  );
+  cache.commandPaletteActionsByMode.set(mode, actions);
+  return actions;
 }
 
 export function getKeyBindingActions(): ActionDef[] {
-  return getActionDefs().filter((a) => a.keybinding);
+  return getDerivedCache().keyBindingActions;
 }
 
 export function getToolAction(drawTool: DrawTool): ActionDef | undefined {
-  return getActionDefs().find((a) => a.drawTool === drawTool);
+  return getDerivedCache().toolActions.get(drawTool);
 }
 
 export function getToolStripSlotActions(slot: ToolStripSlot): ActionDef[] {
-  return getActionDefs()
+  const cache = getDerivedCache();
+  const cached = cache.toolStripActions.get(slot);
+  if (cached) return cached;
+  const actions = getActionDefs()
     .filter((a) => a.uiSlot === slot)
     .sort((a, b) => (a.uiOrder ?? 99) - (b.uiOrder ?? 99));
+  cache.toolStripActions.set(slot, actions);
+  return actions;
 }
 
 function isActionAvailableForMode(action: ActionDef, mode: WorkspaceMode): boolean {

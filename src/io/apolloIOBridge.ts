@@ -8,7 +8,7 @@ import type {
   ApolloIOResponse,
   ApolloImportStats,
 } from './apolloIOProtocol';
-import type { ApolloMapBounds, ApolloMapHeader, ApolloMapImportInfo } from '@/store/apolloMapStore';
+import type { ApolloMapBounds, ApolloMapHeader, ApolloMapImportInfo } from '@/types/apollo';
 import { useProjDialogStore } from '@/store/projDialogStore';
 import type { MapEntity } from '@/types/entities';
 import { chunkArray } from '@/lib/chunking';

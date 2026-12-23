@@ -50,8 +50,6 @@ interface ScenarioActions {
   setActive(key: string | null): void;
   removeLoaded(key: string): void;
   clear(): void;
-  /** 选中障碍物（兼容旧调用：等价 selectObstacle）。 */
-  select(uid: string | null): void;
   selectObstacle(uid: string | null): void;
   selectTrafficLight(uid: string | null): void;
   selectEgo(): void;
@@ -99,7 +97,6 @@ function createSessionActions(
   | 'setActive'
   | 'removeLoaded'
   | 'clear'
-  | 'select'
   | 'selectObstacle'
   | 'selectTrafficLight'
   | 'selectEgo'
@@ -140,11 +137,6 @@ function createSessionActions(
         s.loaded = [];
         s.activeKey = null;
         clearSelection(s);
-      });
-    },
-    select(uid) {
-      set((s) => {
-        selectObstacleIn(s, uid);
       });
     },
     selectObstacle(uid) {
@@ -202,7 +194,6 @@ function createEditActions(
   | 'setActive'
   | 'removeLoaded'
   | 'clear'
-  | 'select'
   | 'selectObstacle'
   | 'selectTrafficLight'
   | 'selectEgo'

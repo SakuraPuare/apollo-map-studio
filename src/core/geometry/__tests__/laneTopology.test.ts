@@ -390,6 +390,40 @@ describe('reconcileLaneTopology', () => {
     expect(changes.size).toBe(0);
   });
 
+  it('reuses cached indices when only dirty lanes changed geometry', () => {
+    const a = laneAt('a', [0, 0], [1, 0], { successorIds: ['b'] });
+    const b = laneAt('b', [1, 0], [2, 0], { predecessorIds: ['a'] });
+    const base = makeMap(a, b);
+    reconcileLaneTopology(base);
+
+    const movedA = laneAt('a', [5, 0], [6, 0], { successorIds: ['b'] });
+    const next = new Map(base);
+    next.set('a', movedA);
+    const { changes } = reconcileLaneTopologyIncremental(next, {
+      dirtyIds: new Set(['a']),
+      previousEntities: new Map([['a', a]]),
+    });
+
+    expect((changes.get('a') as LaneEntity).successorIds).toEqual([]);
+    expect((changes.get('b') as LaneEntity).predecessorIds).toEqual([]);
+  });
+
+  it('removes a deleted lane from the cached index and clears its peers', () => {
+    const a = laneAt('a', [0, 0], [1, 0], { successorIds: ['b'] });
+    const b = laneAt('b', [1, 0], [2, 0], { predecessorIds: ['a'] });
+    const base = makeMap(a, b);
+    reconcileLaneTopology(base);
+
+    const next = new Map<string, MapEntity>(base);
+    next.delete('b');
+    const { changes } = reconcileLaneTopologyIncremental(next, {
+      dirtyIds: new Set(['b']),
+      previousEntities: new Map([['b', b]]),
+    });
+
+    expect((changes.get('a') as LaneEntity).successorIds).toEqual([]);
+  });
+
   it('incremental reconciliation uses previous geometry to clear stale peers after a lane moves', () => {
     const previousA = laneAt('a', [0, 0], [1, 0], { successorIds: ['b'] });
     const previousB = laneAt('b', [1, 0], [2, 0], { predecessorIds: ['a'] });

@@ -32,14 +32,10 @@ const HINT_DOMAIN = 'apms.machine-hint.v1';
 
 // ─── Public API ─────────────────────────────────────────────────────────
 
-let cached: MachineCodeResult | null = null;
+let cachedCode: string | null = null;
 
 export interface MachineCodeResult {
   code: string;
-  /** Source signals actually used (for diagnostics — never logged). */
-  signals: string[];
-  /** Raw 32-byte HMAC digest for downstream HKDF derivation. */
-  digestHex: string;
 }
 
 export interface PersistedMachineHint {
@@ -54,39 +50,19 @@ export interface PersistedMachineHint {
  * detect future drift.
  */
 export function computeMachineCode(userDataDir: string): MachineCodeResult {
-  if (cached) {
-    persistMachineHint(userDataDir, cached.code);
-    return {
-      code: cached.code,
-      signals: [...cached.signals],
-      digestHex: cached.digestHex,
-    };
+  if (cachedCode) {
+    persistMachineHint(userDataDir, cachedCode);
+    return { code: cachedCode };
   }
   const signals = collectSignals();
   const ikm = signals.join('||');
   const digest = createHmac('sha256', APP_PEPPER).update(ikm).digest();
   const code = encodeBase32(digest.subarray(0, 10));
-  const result = {
-    code,
-    signals: signals.map((s) => s.split(':')[0] ?? ''),
-    digestHex: digest.toString('hex'),
-  };
-  cached = result;
+  cachedCode = code;
 
   persistMachineHint(userDataDir, code);
 
-  return result;
-}
-
-/**
- * Read a previously-persisted machine code hint without re-deriving. Used
- * when we want to detect changes in collected signals (e.g. an attacker
- * spoofing one source) — the persisted hint is the *first* code we ever
- * saw on this device.
- */
-export function readPersistedHint(userDataDir: string): string | null {
-  const hint = readPersistedMachineHint(userDataDir);
-  return hint.tampered ? null : hint.code;
+  return { code };
 }
 
 /**
@@ -236,22 +212,30 @@ function stableMac(): string {
   }
 }
 
+function readMachineIdFile(filePath: string): string {
+  try {
+    return execFileSync('cat', [filePath], {
+      timeout: SAFE_TIMEOUT_MS,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return '';
+  }
+}
+
 /**
- * Per-platform best-effort disk/volume serial. Each branch wraps a single
- * shell command in execFileSync with strict argv (no shell interpolation)
- * and a short timeout. Failure returns 'no-disk' rather than throwing.
+ * Best-effort platform machine identifier (Linux machine-id, macOS
+ * IOPlatformUUID, Windows SMBIOS UUID). Each branch uses execFileSync with
+ * strict argv (no shell interpolation) and a short timeout. Returns '' when
+ * unavailable.
  */
-function diskSerial(): string {
+export function readPlatformMachineId(): string {
   try {
     if (platform() === 'linux') {
-      const out = execFileSync('cat', ['/etc/machine-id'], {
-        timeout: SAFE_TIMEOUT_MS,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore'],
-      })
-        .trim()
-        .toLowerCase();
-      if (/^[a-f0-9]{32}$/.test(out)) return out;
+      const out =
+        readMachineIdFile('/etc/machine-id') || readMachineIdFile('/var/lib/dbus/machine-id');
+      if (/^[a-fA-F0-9]{32}$/.test(out)) return out;
     } else if (platform() === 'darwin') {
       const out = execFileSync('ioreg', ['-rd1', '-c', 'IOPlatformExpertDevice'], {
         timeout: SAFE_TIMEOUT_MS,
@@ -260,7 +244,7 @@ function diskSerial(): string {
       });
       const match = out.match(/IOPlatformUUID"\s*=\s*"([^"]+)"/);
       const uuid = match?.[1];
-      if (uuid) return uuid.toLowerCase();
+      if (uuid) return uuid;
     } else if (platform() === 'win32') {
       const out = execFileSync('wmic', ['csproduct', 'get', 'UUID', '/value'], {
         timeout: SAFE_TIMEOUT_MS,
@@ -269,12 +253,21 @@ function diskSerial(): string {
       });
       const match = out.match(/UUID=([A-Fa-f0-9-]{8,})/);
       const uuid = match?.[1];
-      if (uuid) return uuid.toLowerCase();
+      if (uuid) return uuid;
     }
   } catch {
     // fall through
   }
-  return 'no-disk';
+  return '';
+}
+
+/**
+ * Per-platform best-effort disk/volume serial. Failure returns 'no-disk'
+ * rather than throwing.
+ */
+function diskSerial(): string {
+  const id = readPlatformMachineId();
+  return id ? id.toLowerCase() : 'no-disk';
 }
 
 // ─── Encoding ───────────────────────────────────────────────────────────

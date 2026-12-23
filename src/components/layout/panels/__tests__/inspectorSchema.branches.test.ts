@@ -1,6 +1,6 @@
 import { isValidElement } from 'react';
 import { describe, expect, it } from 'vitest';
-import type { BoundaryLineType, LaneEntity, LaneBoundary } from '../apollo';
+import type { BoundaryLineType, LaneEntity, LaneBoundary } from '@/types/apollo';
 import {
   LaneInspectorSchema,
   applyFormValuesToEntity,

@@ -19,7 +19,7 @@ import type { CrosswalkEntity, Curve, JunctionEntity, LaneEntity } from '@/types
 import type { MapEntity } from '@/types/entities';
 import { reconcileOverlaps } from '../reconcile';
 import { resetSharedSpatialIndex, getSharedSpatialIndex } from '../spatialIndex';
-import { clearLaneArcLengthCache } from '../computeLaneS';
+import { clearLaneArcLengthCache, laneArcLength, projectSegmentParam } from '../computeLaneS';
 
 const LAT0 = 39.9;
 const LNG0 = 116.4;
@@ -132,6 +132,21 @@ function buildCityGrid(rows: number, cols: number): Map<string, MapEntity> {
   }
   return map;
 }
+
+describe('overlap lane arc-length cache hit', () => {
+  const lane = makeLane('BenchLane_CacheHit', LNG0, LAT0, 180);
+  clearLaneArcLengthCache();
+  laneArcLength(lane);
+
+  benchCase(
+    'overlap — lane arc-length cache hit (warm centerline/prefix)',
+    () => {
+      laneArcLength(lane);
+      projectSegmentParam(lane, 0, 0.5);
+    },
+    { iterations: 1000 },
+  );
+});
 
 const SCALES = [
   { label: '5k', rows: 50, cols: 100 },

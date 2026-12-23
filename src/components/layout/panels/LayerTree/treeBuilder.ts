@@ -4,6 +4,34 @@ import type { MapEntity } from '@/types/entities';
 import { TOP_LEVEL_ENTITY_TYPES, entityDisplayId, getEntityPluralLabel } from './constants';
 import type { DropKind, TreeNode } from './types';
 
+export interface LayerTreeEntityIndex {
+  junctions: ReadonlyMap<string, MapEntity>;
+  laneSection: ReadonlyMap<string, { roadId: string; sectionId: string }>;
+}
+
+const entityIndexCache = new WeakMap<object, LayerTreeEntityIndex>();
+
+/** Derive junction and lane-section ownership once per entities map reference. */
+export function getLayerTreeEntityIndex(
+  entities: ReadonlyMap<string, MapEntity>,
+): LayerTreeEntityIndex {
+  const cached = entityIndexCache.get(entities);
+  if (cached) return cached;
+
+  const roads: RoadEntity[] = [];
+  const junctions = new Map<string, MapEntity>();
+  for (const e of entities.values()) {
+    if (e.entityType === 'road') roads.push(e);
+    else if (e.entityType === 'junction') junctions.set(e.id, e);
+  }
+  const index: LayerTreeEntityIndex = {
+    junctions,
+    laneSection: collectLaneSections(roads),
+  };
+  entityIndexCache.set(entities, index);
+  return index;
+}
+
 export function buildTree(entities: ReadonlyMap<string, MapEntity>): TreeNode[] {
   const ctx = createBuildContext(entities);
   for (const entity of entities.values()) {
@@ -21,16 +49,10 @@ interface BuildContext {
 }
 
 function createBuildContext(entities: ReadonlyMap<string, MapEntity>): BuildContext {
-  const roads: RoadEntity[] = [];
-  const junctions = new Map<string, MapEntity>();
-  for (const e of entities.values()) {
-    if (e.entityType === 'road') roads.push(e);
-    else if (e.entityType === 'junction') junctions.set(e.id, e);
-  }
-
+  const index = getLayerTreeEntityIndex(entities);
   return {
-    junctions,
-    laneSection: collectLaneSections(roads),
+    junctions: index.junctions,
+    laneSection: index.laneSection,
     junctionChildren: new Map(),
     sectionChildren: new Map(),
     groupChildren: new Map(),

@@ -4,7 +4,7 @@
  *   - Ed25519 detached-signature verification (activation tokens)
  *   - AES-256-GCM authenticated encryption (license blob at rest)
  *   - HMAC-SHA256 (state file tamper detection)
- *   - HKDF-SHA256 derivation of (encKey, macKey) from machine code + pepper
+ *   - HKDF-SHA256 derivation of mac/file keys from machine code + pepper
  *   - Constant-time string compare
  *
  * All routines use Node's built-in `crypto` — no native deps, no third party.
@@ -13,11 +13,9 @@
 import {
   createHash,
   createHmac,
-  createPrivateKey,
   createPublicKey,
   hkdfSync,
   randomBytes,
-  sign as edSign,
   timingSafeEqual,
   verify as edVerify,
   createCipheriv,
@@ -54,17 +52,6 @@ function getPublicKey(): KeyObject {
 }
 
 // ─── Token format ───────────────────────────────────────────────────────
-
-/**
- * Sign a payload with a PEM-encoded Ed25519 private key — used by the CLI
- * generator only. The desktop app never has the private key.
- */
-export function signToken(payload: LicensePayload, privateKeyPem: string): string {
-  const key = createPrivateKey({ key: privateKeyPem, format: 'pem' });
-  const body = b64url(Buffer.from(JSON.stringify(payload), 'utf8'));
-  const sig = b64url(edSign(null, Buffer.from(body, 'utf8'), key));
-  return `${TOKEN_PREFIX}.${body}.${sig}`;
-}
 
 export interface ParsedToken {
   payload: LicensePayload;
@@ -150,9 +137,8 @@ export function verifyToken(parsed: ParsedToken): boolean {
   }
 }
 
-// ─── KDF: machine code → (encKey, macKey) ───────────────────────────────
+// ─── KDF: machine code → (macKey, fileKey) ──────────────────────────────
 
-const HKDF_INFO_ENC = Buffer.from('apms.license.enc.v1', 'utf8');
 const HKDF_INFO_MAC = Buffer.from('apms.license.mac.v1', 'utf8');
 const HKDF_INFO_FILE = Buffer.from('apms.file.key.v1', 'utf8');
 
@@ -169,10 +155,6 @@ function deriveKey(machineCode: string, info: Buffer, length = 32): Buffer {
   ]);
   const salt = createHash('sha256').update(APP_PEPPER).digest();
   return Buffer.from(hkdfSync('sha256', ikm, salt, info, length));
-}
-
-export function getEncKey(machineCode: string): Buffer {
-  return deriveKey(machineCode, HKDF_INFO_ENC, 32);
 }
 
 export function getMacKey(machineCode: string): Buffer {

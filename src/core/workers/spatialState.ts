@@ -2,6 +2,10 @@ import RBush from 'rbush';
 import type { LaneEntity } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
 import { compileColdFeatures, entityBBox } from '@/core/geometry/compile';
+import {
+  DEFAULT_COLD_FEATURE_STYLE,
+  type ColdFeatureStyle,
+} from '@/core/geometry/apolloCompile/featureStyle';
 import { LaneJunctionGraph, laneEndpointKeys } from './laneJunctionGraph';
 
 export interface SpatialItem {
@@ -26,7 +30,16 @@ export interface SpatialState {
   featureCache: Map<string, GeoJSON.Feature[]>;
   decorationCache: Map<string, GeoJSON.Feature[]>;
   junctionGraph: LaneJunctionGraph;
-  pendingSyncs: Map<string, { entities: MapEntity[]; total: number; excludeId?: string | null }>;
+  style: ColdFeatureStyle;
+  pendingSyncs: Map<
+    string,
+    {
+      entities: MapEntity[];
+      total: number;
+      excludeId?: string | null;
+      style?: ColdFeatureStyle;
+    }
+  >;
   cancelledSyncs: Set<string>;
   laneCount: number;
 }
@@ -39,6 +52,7 @@ export function createSpatialState(): SpatialState {
     featureCache: new Map(),
     decorationCache: new Map(),
     junctionGraph: new LaneJunctionGraph(),
+    style: DEFAULT_COLD_FEATURE_STYLE,
     pendingSyncs: new Map(),
     cancelledSyncs: new Set(),
     laneCount: 0,
@@ -135,7 +149,7 @@ function addLaneToGraph(state: SpatialState, entity: MapEntity) {
 
 export function insertEntity(state: SpatialState, entity: MapEntity) {
   state.entityMap.set(entity.id, entity);
-  const features = compileColdFeatures(entity);
+  const features = compileColdFeatures(entity, state.style);
   const item = createSpatialItem(entity, features);
   if (item) {
     state.itemMap.set(entity.id, item);
@@ -167,7 +181,7 @@ export function syncEntities(state: SpatialState, entities: MapEntity[]) {
 
   for (const entity of entities) {
     state.entityMap.set(entity.id, entity);
-    const features = compileColdFeatures(entity);
+    const features = compileColdFeatures(entity, state.style);
     const item = createSpatialItem(entity, features);
     if (item) {
       state.itemMap.set(entity.id, item);

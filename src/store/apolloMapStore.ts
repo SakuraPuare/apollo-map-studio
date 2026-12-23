@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 
+import type { ApolloMapBounds, ApolloMapHeader, ApolloMapImportInfo } from '@/types/apollo';
+
 /**
  * Stores import metadata for Apollo HD maps plus the WGS84 bounds and a
  * shallow copy of `Map.header`. The raw proto tree stays in the IO worker;
@@ -8,21 +10,6 @@ import { create } from 'zustand';
  * This store is intentionally separate from `mapStore` (which holds editor
  * MapEntity records) so import context does not get mixed into undo history.
  */
-export interface ApolloMapImportInfo {
-  /** Whether this context came from a file import or a from-scratch export. */
-  source?: 'imported' | 'created';
-  /** Source filename, used as the suggested name for re-export. */
-  filename: string;
-  /** Per-entity counts surfaced for the status bar / toast. */
-  counts: Record<string, number>;
-  /** PROJ.4 string actually used to project ENU → lon/lat. */
-  projString: string;
-  /** Imported-at timestamp (ms epoch). */
-  importedAt: number;
-}
-
-export type ApolloMapBounds = [[number, number], [number, number]];
-export type ApolloMapHeader = Record<string, unknown>;
 
 interface ApolloMapState {
   /** Lightweight clone of Map.header for metadata UI. */

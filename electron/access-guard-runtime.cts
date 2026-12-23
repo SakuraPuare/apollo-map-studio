@@ -1,6 +1,8 @@
 import os from 'node:os';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+
+import { readPlatformMachineId } from './license/machine-id.cjs';
 
 export const ACCESS_GUARD_BLOCKLIST = ['daohu527', 'wheelos-tools', 'wheelos'];
 
@@ -80,34 +82,47 @@ function detectIdentity(): AccessGuardIdentity {
     // os.userInfo may throw in restricted runtimes; keep empty identity defaults.
   }
 
-  identity.gitName = readGitConfig('user.name');
-  identity.gitEmail = readGitConfig('user.email');
+  const gitIdentity = readGitIdentity();
+  identity.gitName = gitIdentity.name;
+  identity.gitEmail = gitIdentity.email;
   identity.hostname = os.hostname?.() || '';
   identity.platform = process.platform;
   identity.arch = process.arch;
   identity.release = os.release?.() || '';
   identity.envUser = firstEnv('USER', 'USERNAME', 'LOGNAME');
 
-  const machineSeed = readMachineSeed();
+  const machineSeed = readPlatformMachineId();
   identity.machineId = machineSeed ? `sha256:${hash(machineSeed)}` : '';
 
   return identity;
 }
 
-function readGitConfig(key: string): string {
-  return readCommand(`git config ${key}`);
-}
-
-function readCommand(command: string): string {
+/**
+ * Resolve both git identity fields with a single `git config --get-regexp`
+ * process instead of two serial `git config` invocations on the startup path.
+ */
+function readGitIdentity(): { name: string; email: string } {
+  let output: string;
   try {
-    return execSync(command, {
+    output = execFileSync('git', ['config', '--get-regexp', '^user\\.(name|email)$'], {
       encoding: 'utf-8',
       stdio: ['pipe', 'pipe', 'ignore'],
       timeout: 1000,
-    }).trim();
+    });
   } catch {
-    return '';
+    return { name: '', email: '' };
   }
+
+  let name = '';
+  let email = '';
+  for (const line of output.split(/\r?\n/)) {
+    const match = /^(user\.(?:name|email))\s+(.*)$/.exec(line);
+    if (!match) continue;
+    const value = (match[2] ?? '').trim();
+    if (match[1] === 'user.name') name = value;
+    else email = value;
+  }
+  return { name, email };
 }
 
 function firstEnv(...keys: string[]): string {
@@ -121,27 +136,6 @@ function firstEnv(...keys: string[]): string {
 
 function hash(value: string): string {
   return createHash('sha256').update(value).digest('hex');
-}
-
-function readMachineSeed(): string {
-  switch (process.platform) {
-    case 'darwin': {
-      const output = readCommand('ioreg -rd1 -c IOPlatformExpertDevice');
-      return output.match(/"IOPlatformUUID" = "([^"]+)"/)?.[1] ?? '';
-    }
-    case 'win32':
-      return (
-        readCommand('wmic csproduct get UUID')
-          .split(/\r?\n/)
-          .map((line) => line.trim())
-          .filter(Boolean)
-          .find((line) => !/^uuid$/i.test(line)) ?? ''
-      );
-    case 'linux':
-      return readCommand('cat /etc/machine-id') || readCommand('cat /var/lib/dbus/machine-id');
-    default:
-      return '';
-  }
 }
 
 function matchBlocklist(identity: AccessGuardIdentity, blocklist: string[]): AccessGuardMatch {

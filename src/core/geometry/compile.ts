@@ -9,7 +9,11 @@ import { catmullRom, cubicBezier, threePointArc, rectCorners } from '@/core/geom
 import { anchorToRuntime } from '@/core/geometry/anchorConvert';
 import { pointsToCoords, toLngLat } from '@/core/geometry/coords';
 import { polygonGeometry } from '@/core/geometry/polygonGeometry';
+import { boundsTupleOfCoords } from '@/core/geometry/primitives';
 import { compileApolloFeatures, apolloEntityCoords, isApolloAreaEntity } from './apolloCompile';
+import { DEFAULT_COLD_FEATURE_STYLE, type ColdFeatureStyle } from './apolloCompile/featureStyle';
+
+export type { ColdFeatureStyle };
 
 const CURVE_COLORS: Record<string, string> = {
   polyline: '#00d4ff',
@@ -61,10 +65,13 @@ function isDrawingEntity(entity: MapEntity): entity is DrawingEntity {
 }
 
 /** 将实体编译为冷层 GeoJSON features */
-export function compileColdFeatures(entity: MapEntity): GeoJSON.Feature[] {
+export function compileColdFeatures(
+  entity: MapEntity,
+  style: ColdFeatureStyle = DEFAULT_COLD_FEATURE_STYLE,
+): GeoJSON.Feature[] {
   // Apollo 实体走专用编译器
   if (!isDrawingEntity(entity)) {
-    return compileApolloFeatures(entity as ApolloEntity);
+    return compileApolloFeatures(entity as ApolloEntity, style);
   }
 
   const color = CURVE_COLORS[entity.entityType] ?? '#ffffff';
@@ -99,18 +106,7 @@ export function compileColdFeatures(entity: MapEntity): GeoJSON.Feature[] {
 
 /** 计算实体的 AABB 包围盒 [minX, minY, maxX, maxY] */
 export function entityBBox(entity: MapEntity): [number, number, number, number] {
-  const coords = entityCoords(entity);
-  let minX = Infinity,
-    minY = Infinity,
-    maxX = -Infinity,
-    maxY = -Infinity;
-  for (const [x, y] of coords) {
-    if (x < minX) minX = x;
-    if (y < minY) minY = y;
-    if (x > maxX) maxX = x;
-    if (y > maxY) maxY = y;
-  }
-  return [minX, minY, maxX, maxY];
+  return boundsTupleOfCoords(entityCoords(entity));
 }
 
 /** 提取实体的所有坐标点（用于 AABB 和 hitTest） */

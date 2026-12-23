@@ -5,7 +5,7 @@ import Module, { createRequire } from 'node:module';
 import path from 'node:path';
 import test, { afterEach, beforeEach } from 'node:test';
 
-import { computeMachineCode, readPersistedHint, readPersistedMachineHint } from '../machine-id.cjs';
+import { computeMachineCode, readPersistedMachineHint } from '../machine-id.cjs';
 
 type ModuleWithLoad = typeof Module & {
   _load(request: string, parent: NodeJS.Module | null, isMain: boolean): unknown;
@@ -25,15 +25,12 @@ afterEach(() => {
   if (dir) rmSync(dir, { recursive: true, force: true });
 });
 
-test('computeMachineCode returns stable code and digest on cached calls', () => {
+test('computeMachineCode returns a stable cached code', () => {
   const first = computeMachineCode(dir);
   const second = computeMachineCode(dir);
 
   assert.match(first.code, /^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/);
   assert.equal(first.code, second.code);
-  assert.match(first.digestHex, /^[a-f0-9]{64}$/);
-  assert.equal(first.digestHex, second.digestHex);
-  assert.deepEqual(first.signals, second.signals);
 });
 
 test('computeMachineCode writes a tamper-evident persisted hint', () => {
@@ -54,7 +51,7 @@ test('readPersistedMachineHint accepts legacy plaintext hints for migration', ()
     code: 'A6N0-SMBW-ENSG-SDGT',
     tampered: false,
   });
-  assert.equal(readPersistedHint(dir), 'A6N0-SMBW-ENSG-SDGT');
+  assert.equal(readPersistedMachineHint(dir).code, 'A6N0-SMBW-ENSG-SDGT');
 });
 
 test('readPersistedMachineHint reports malformed and HMAC-mismatched hints as tampered', () => {
@@ -64,7 +61,7 @@ test('readPersistedMachineHint reports malformed and HMAC-mismatched hints as ta
   assert.equal(mismatched.code, null);
   assert.equal(mismatched.tampered, true);
   assert.match(mismatched.tamperedReason ?? '', /HMAC/);
-  assert.equal(readPersistedHint(dir), null);
+  assert.equal(readPersistedMachineHint(dir).code, null);
 
   writeFileSync(path.join(dir, '.lic-machine.dat'), 'not-a-machine-code\n');
   const malformed = readPersistedMachineHint(dir);
@@ -75,7 +72,6 @@ test('readPersistedMachineHint reports malformed and HMAC-mismatched hints as ta
 
 test('readPersistedMachineHint distinguishes missing, empty, and malformed envelope variants', () => {
   assert.deepEqual(readPersistedMachineHint(dir), { code: null, tampered: false });
-  assert.equal(readPersistedHint(dir), null);
 
   const cases = [
     { raw: '', reason: /empty/ },
@@ -92,7 +88,7 @@ test('readPersistedMachineHint distinguishes missing, empty, and malformed envel
     assert.equal(hint.code, null, `raw=${JSON.stringify(raw)}`);
     assert.equal(hint.tampered, true, `raw=${JSON.stringify(raw)}`);
     assert.match(hint.tamperedReason ?? '', reason);
-    assert.equal(readPersistedHint(dir), null);
+    assert.equal(readPersistedMachineHint(dir).code, null);
   }
 });
 
@@ -147,17 +143,7 @@ test('computeMachineCode falls back when MAC and disk signals are unavailable', 
     const result = isolated.computeMachineCode(isolatedDir);
 
     assert.match(result.code, /^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/);
-    assert.match(result.digestHex, /^[a-f0-9]{64}$/);
-    assert.deepEqual(result.signals, [
-      'platform',
-      'arch',
-      'release-major',
-      'hostname',
-      'ram-gib',
-      'mac',
-      'disk',
-    ]);
-    assert.equal(isolated.readPersistedHint(isolatedDir), result.code);
+    assert.equal(isolated.readPersistedMachineHint(isolatedDir).code, result.code);
   } finally {
     moduleWithLoad._load = originalLoad;
     delete loadCjs.cache[machineIdPath];

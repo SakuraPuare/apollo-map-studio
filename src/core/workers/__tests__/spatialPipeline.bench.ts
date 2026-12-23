@@ -1,6 +1,10 @@
 import { describe } from 'vitest';
 import { benchCase } from '@/test/benchCase';
-import { buildFeatureCollection, featureGroupsForState } from '../spatialFeatures';
+import {
+  buildFeatureCollection,
+  buildIncrementalFeatureGroups,
+  featureGroupsForState,
+} from '../spatialFeatures';
 import { createSpatialState, syncEntities } from '../spatialState';
 import { handleRequest } from '../spatialRequests';
 import type { WorkerResponse } from '../protocol';
@@ -25,8 +29,8 @@ describe('spatial worker cold pipeline', () => {
       buildFeatureCollection(syncedState);
     });
 
-    benchCase(`spatial ${scale.label} — buildFeatureCollection incremental 1 lane`, () => {
-      buildFeatureCollection(syncedState, null, new Set(['lane_0']));
+    benchCase(`spatial ${scale.label} — buildIncrementalFeatureGroups 1 lane`, () => {
+      buildIncrementalFeatureGroups(syncedState, new Set(['lane_0']));
     });
 
     benchCase(`spatial ${scale.label} — featureGroupsForState`, () => {

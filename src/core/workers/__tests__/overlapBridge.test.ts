@@ -129,25 +129,18 @@ describe('OverlapWorkerBridge', () => {
     }).not.toThrow();
   });
 
-  it('ignores malformed messages without resolving the pending request', async () => {
+  it('ignores non-result messages and responses for unknown requests', async () => {
     vi.useFakeTimers();
     const bridge = new OverlapWorkerBridge();
     const promise = bridge.reconcileFull(new Map(), 100);
 
     worker().respond(null);
-    worker().respond({ type: 'RECONCILE_RESULT', requestId: 'overlap_1' });
-    worker().respond({
-      type: 'RECONCILE_RESULT',
-      requestId: 'overlap_1',
-      changes: [[123, lane('bad')]],
-      removedOverlapIds: [],
-      stats,
-    });
+    worker().respond({ type: 'COLD_READY', requestId: 'overlap_1' });
     worker().respond({
       type: 'RECONCILE_RESULT',
       requestId: 'unknown',
       changes: [],
-      removedOverlapIds: [],
+      removedOverlapIds: ['overlap_other'],
       stats,
     });
 
@@ -162,75 +155,6 @@ describe('OverlapWorkerBridge', () => {
     });
 
     const patch = await promise;
-    expect(patch.removedOverlapIds).toEqual(new Set(['overlap_removed']));
-  });
-
-  it('ignores responses with malformed change containers, removed ids, or stats', async () => {
-    vi.useFakeTimers();
-    const bridge = new OverlapWorkerBridge();
-    const promise = bridge.reconcileFull(new Map(), 100);
-
-    worker().respond({
-      type: 'RECONCILE_RESULT',
-      requestId: 'overlap_1',
-      changes: 'not changes',
-      removedOverlapIds: [],
-      stats,
-    });
-    worker().respond({
-      type: 'RECONCILE_RESULT',
-      requestId: 'overlap_1',
-      changes: [],
-      removedOverlapIds: [123],
-      stats,
-    });
-    worker().respond({
-      type: 'RECONCILE_RESULT',
-      requestId: 'overlap_1',
-      changes: [],
-      removedOverlapIds: [],
-      stats: { ...stats, durationMs: 'slow' },
-    });
-
-    await vi.advanceTimersByTimeAsync(50);
-
-    worker().respond({
-      type: 'RECONCILE_RESULT',
-      requestId: 'overlap_1',
-      changes: [],
-      removedOverlapIds: ['overlap_removed'],
-      stats,
-    });
-
-    const patch = await promise;
-    expect(patch.removedOverlapIds).toEqual(new Set(['overlap_removed']));
-  });
-
-  it('ignores change entries that omit the cloned MapEntity payload', async () => {
-    vi.useFakeTimers();
-    const bridge = new OverlapWorkerBridge();
-    const promise = bridge.reconcileFull(new Map(), 100);
-
-    worker().respond({
-      type: 'RECONCILE_RESULT',
-      requestId: 'overlap_1',
-      changes: [['overlap_missing_payload']],
-      removedOverlapIds: [],
-      stats,
-    });
-
-    await vi.advanceTimersByTimeAsync(50);
-
-    worker().respond({
-      type: 'RECONCILE_RESULT',
-      requestId: 'overlap_1',
-      changes: [],
-      removedOverlapIds: ['overlap_removed'],
-      stats,
-    });
-
-    const patch = await promise;
-    expect(patch.changes.has('overlap_missing_payload')).toBe(false);
     expect(patch.removedOverlapIds).toEqual(new Set(['overlap_removed']));
   });
 

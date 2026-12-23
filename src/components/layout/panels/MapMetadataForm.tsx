@@ -2,29 +2,8 @@ import { useMemo } from 'react';
 import { Section, Value } from '@/components/ui/form-fields';
 import { useApolloMapStore } from '@/store/apolloMapStore';
 
-// ─────────────────────────────────────────────────────────────────────
-// Map Metadata (read-only)
-//
-// Surfaces the imported `apollo.hdmap.Map.header` fields. Apollo's
-// MapHeader carries 12 optional fields (version, date, projection.proj,
-// district, generation, rev_major, rev_minor, left, top, right, bottom,
-// vendor) that the editor previously had no way to display.
-//
-// **Cross-agent gap (intentional, surface clean):**
-// The current `apolloMapStore` is a read-after-import bucket — it has
-// no `setHeader(...)` mutator and `mapStore` doesn't carry a header at
-// all. Wiring an editable header would require:
-//   1. Adding an `updateHeader` action to `apolloMapStore`, OR
-//   2. Promoting `MapHeader` into `mapStore` proper (so undo/redo/zundo
-//      see header edits as part of the history transaction), AND
-//   3. Threading header writes back through the export adapter
-//      (`src/io/proto/adapter.ts` already reads from `map.header`).
-//
-// All three touch cross-cutting concerns (store shape, undo semantics,
-// IO contract) which are explicitly out of scope for this UI patch.
-// Read-only here is the right P8 call: no broken contract, no half-done
-// editor. A follow-up sprint or the data-layer agent owns the wiring.
-// ─────────────────────────────────────────────────────────────────────
+// Read-only view of the imported `apollo.hdmap.Map.header`. The store has no
+// header mutator yet, so this panel only displays the parsed metadata.
 
 interface RawHeader {
   version?: unknown;
@@ -41,6 +20,40 @@ interface RawHeader {
   right?: unknown;
   bottom?: unknown;
   vendor?: unknown;
+}
+
+interface CanonicalHeader {
+  version: string | null;
+  date: string | null;
+  district: string | null;
+  generation: string | null;
+  revMajor: string | null;
+  revMinor: string | null;
+  vendor: string | null;
+  projection: string | null;
+  left: number | null;
+  top: number | null;
+  right: number | null;
+  bottom: number | null;
+}
+
+/** Normalize the wire header once: proto snake_case with camelCase fallback. */
+function parseHeader(header: RawHeader | null): CanonicalHeader {
+  const source: RawHeader = header ?? {};
+  return {
+    version: asString(source.version),
+    date: asString(source.date),
+    district: asString(source.district),
+    generation: asString(source.generation),
+    revMajor: asString(source.rev_major) ?? asString(source.revMajor),
+    revMinor: asString(source.rev_minor) ?? asString(source.revMinor),
+    vendor: asString(source.vendor),
+    projection: asString(source.projection?.proj),
+    left: asNumber(source.left),
+    top: asNumber(source.top),
+    right: asNumber(source.right),
+    bottom: asNumber(source.bottom),
+  };
 }
 
 function asString(value: unknown): string | null {
@@ -82,31 +95,25 @@ interface MetadataRow {
   value: string;
 }
 
-function headerRows(header: RawHeader | null): MetadataRow[] {
-  // Apollo proto uses snake_case on the wire; the bridge may also surface
-  // camelCase. Tolerate both so this panel is useful pre-bridge-finalize.
-  const revMajor = asString(header?.rev_major) ?? asString(header?.revMajor);
-  const revMinor = asString(header?.rev_minor) ?? asString(header?.revMinor);
-  const proj = header?.projection ? asString(header.projection.proj) : null;
-
+function headerRows(header: CanonicalHeader): MetadataRow[] {
   return [
-    { label: '版本', value: fmt(asString(header?.version)) },
-    { label: '日期', value: fmt(asString(header?.date)) },
-    { label: '区域', value: fmt(asString(header?.district)) },
-    { label: '生成方式', value: fmt(asString(header?.generation)) },
-    { label: '主版本', value: fmt(revMajor) },
-    { label: '次版本', value: fmt(revMinor) },
-    { label: '供应方', value: fmt(asString(header?.vendor)) },
-    { label: '投影', value: fmt(proj) },
+    { label: '版本', value: fmt(header.version) },
+    { label: '日期', value: fmt(header.date) },
+    { label: '区域', value: fmt(header.district) },
+    { label: '生成方式', value: fmt(header.generation) },
+    { label: '主版本', value: fmt(header.revMajor) },
+    { label: '次版本', value: fmt(header.revMinor) },
+    { label: '供应方', value: fmt(header.vendor) },
+    { label: '投影', value: fmt(header.projection) },
   ];
 }
 
-function boundsRows(header: RawHeader | null): MetadataRow[] {
+function boundsRows(header: CanonicalHeader): MetadataRow[] {
   return [
-    { label: '左边界', value: fmtNum(asNumber(header?.left)) },
-    { label: '上边界', value: fmtNum(asNumber(header?.top)) },
-    { label: '右边界', value: fmtNum(asNumber(header?.right)) },
-    { label: '下边界', value: fmtNum(asNumber(header?.bottom)) },
+    { label: '左边界', value: fmtNum(header.left) },
+    { label: '上边界', value: fmtNum(header.top) },
+    { label: '右边界', value: fmtNum(header.right) },
+    { label: '下边界', value: fmtNum(header.bottom) },
   ];
 }
 
@@ -131,8 +138,8 @@ function NoMetadataNotice() {
 export function MapMetadataForm() {
   const storedHeader = useApolloMapStore((s) => s.header);
   const info = useApolloMapStore((s) => s.info);
-  const header = useMemo<RawHeader | null>(
-    () => (storedHeader ? (storedHeader as RawHeader) : null),
+  const header = useMemo(
+    () => parseHeader(storedHeader ? (storedHeader as RawHeader) : null),
     [storedHeader],
   );
 

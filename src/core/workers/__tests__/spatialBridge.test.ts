@@ -268,7 +268,6 @@ describe('SpatialWorkerBridge', () => {
       type: 'COLD_READY',
       requestId: 'req_1',
       groups: [{ id: 'final_payload_replaced', features: [] }],
-      featureCollection: { type: 'FeatureCollection', features: [] },
     });
 
     await expect(pending).resolves.toEqual({
@@ -279,7 +278,6 @@ describe('SpatialWorkerBridge', () => {
         { id: 'lane_b', features: [] },
         { id: 'lane_c', features: [] },
       ],
-      featureCollection: { type: 'FeatureCollection', features: [] },
     });
   });
 });

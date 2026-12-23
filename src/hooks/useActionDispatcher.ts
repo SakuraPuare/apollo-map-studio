@@ -323,8 +323,10 @@ function useActionToggleState(
 }
 
 function executeActionWithHandlers(handlers: Map<ActionId, () => void>, actionId: ActionId) {
-  if (actionRequiresEdit(actionId) && !assertEditable(actionId)) return;
-  if (actionRequiresEdit(actionId) && useUIStore.getState().appMode !== 'drawing') return;
+  if (actionRequiresEdit(actionId)) {
+    if (!assertEditable(actionId)) return;
+    if (useUIStore.getState().appMode !== 'drawing') return;
+  }
   const handler = handlers.get(actionId);
   if (handler) handler();
   else console.warn(`[ActionRegistry] No handler for action: ${actionId}`);

@@ -22,6 +22,10 @@ import type {
  *
  * 设计为「派生姿态」而非「改 doc」：返回轻量 PosedScenario，渲染层据此打补丁，
  * 绝不污染 ScenarioDoc.raw 的 round-trip 保真度。
+ *
+ * 性能：store 通过 immer 做不可变更新，编辑会生成新的 doc / obstacle 对象。
+ * 因此按对象身份用 WeakMap 缓存运动剖面（含预计算的累积时间/距离表）与场景时长，
+ * 60fps 采样时不再逐帧重建或数值积分。
  */
 
 /** 某障碍物在某时刻的姿态。 */
@@ -52,11 +56,25 @@ export interface PosedScenario {
 /** 默认仿真时长（秒），当 meta.simulatorTime 缺省时兜底。 */
 export const DEFAULT_SIM_DURATION = 30;
 
+/** 时长上限保护（秒）：openscenario 最终速度为 0 / 恒 0 时走不完全程的 totalTime 兜底。 */
+const MAX_INTEGRATION_T = 3600;
+
+const durationCache = new WeakMap<ScenarioDoc, number>();
+
 /**
  * 场景仿真总时长（秒）。优先 meta.simulatorTime；否则取所有实体运动结束时刻的最大值；
  * 仍无则 DEFAULT_SIM_DURATION。
  */
 export function scenarioDuration(doc: ScenarioDoc): number {
+  const cached = durationCache.get(doc);
+  if (cached !== undefined) return cached;
+
+  const duration = computeScenarioDuration(doc);
+  durationCache.set(doc, duration);
+  return duration;
+}
+
+function computeScenarioDuration(doc: ScenarioDoc): number {
   if (typeof doc.meta.simulatorTime === 'number' && doc.meta.simulatorTime > 0) {
     return doc.meta.simulatorTime;
   }
@@ -85,20 +103,27 @@ export function sampleScenarioAt(doc: ScenarioDoc, t: number): PosedScenario {
 
 /**
  * 障碍物的「时间→弧长」剖面：把 trajectory 折线参数化为按时间推进。
- * cumDist[i] = 起点到第 i 个顶点的累计弧长（米）；
- * cumTime[i] = 到达第 i 个顶点的时刻（相对运动开始，秒）。
+ *
+ * classic 模式用 cumTime[i] / cumDist[i] 段线性反查；
+ * openscenario 模式按速度事件切成恒定速度时间段，预计算每段起点的累计弧长，
+ * 采样时二分定位所在段 + 段内线性外推，不再逐帧数值积分。
  */
 interface MotionProfile {
   startTime: number; // 何时开始动（秒，相对仿真起点）
   totalTime: number; // 走完全程耗时（秒）
   cumDist: number[];
-  cumTime: number[];
   vertices: TrajectoryVertex[];
-  /** classic 模式（顶点带 speed）：用 cumTime 段线性反查距离。 */
-  classic: boolean;
-  /** openscenario 模式速度剖面（localTime→speed）；classic 下不用。 */
-  speedAt: (localTime: number) => number;
+  /** classic 模式（顶点带 speed）：到达第 i 个顶点的时刻。 */
+  cumTime: number[] | null;
+  /** openscenario 模式：恒定速度段的起点时刻（升序，首项 0）。 */
+  segStarts: number[] | null;
+  /** openscenario 模式：各恒定速度段的速度（m/s）。 */
+  segSpeeds: number[] | null;
+  /** openscenario 模式：各速度段起点处的累计弧长。 */
+  segStartDist: number[] | null;
 }
+
+const profileCache = new WeakMap<ScenarioObstacle, MotionProfile | null>();
 
 /** 两点世界距离（米）。 */
 function dist(a: TrajectoryVertex, b: TrajectoryVertex): number {
@@ -114,14 +139,22 @@ function obstacleStartTime(ob: ScenarioObstacle): number {
 }
 
 /**
- * 构造障碍物运动剖面。静态物 / 单点轨迹返回 null（不参与动画，保持初始位置）。
+ * 构造障碍物运动剖面（按 obstacle 身份缓存）。静态物 / 单点轨迹返回 null（不参与动画，保持初始位置）。
  *
  * classic：顶点逐点带 speed → 逐段按两端平均速度求段时长，用 cumTime 段线性反查。
  * openscenario：顶点无 speed，用 initialSpeed + speedAction 事件（simulationTime 触发）
- *   构造**随时间**变化的速度剖面，distanceAtTime 对其在时间上数值积分（不受顶点疏密影响，
- *   故中途变速事件能正确反映在位置上）。
+ *   构造**随时间**变化的速度剖面；构造时一次性积分出累积距离表，采样时查表。
  */
 function obstacleProfile(ob: ScenarioObstacle): MotionProfile | null {
+  const cached = profileCache.get(ob);
+  if (cached !== undefined) return cached;
+
+  const profile = buildObstacleProfile(ob);
+  profileCache.set(ob, profile);
+  return profile;
+}
+
+function buildObstacleProfile(ob: ScenarioObstacle): MotionProfile | null {
   if (!ob.moving || ob.trajectory.length < 2) return null;
 
   const verts = ob.trajectory;
@@ -133,7 +166,6 @@ function obstacleProfile(ob: ScenarioObstacle): MotionProfile | null {
   if (total <= 1e-9) return null;
 
   const startTime = obstacleStartTime(ob);
-  const speedAt = makeSpeedProfile(ob);
   // 任一顶点带 speed → classic 逐点速度模式。
   const classic = verts.some((v) => typeof v.speed === 'number');
 
@@ -148,40 +180,75 @@ function obstacleProfile(ob: ScenarioObstacle): MotionProfile | null {
       startTime,
       totalTime: cumTime[cumTime.length - 1]!,
       cumDist,
-      cumTime,
       vertices: verts,
-      classic: true,
-      speedAt,
+      cumTime,
+      segStarts: null,
+      segSpeeds: null,
+      segStartDist: null,
     };
   }
 
-  // openscenario：按速度剖面在时间上积分到走完全程，求 totalTime。
-  const totalTime = integrateTimeForDistance(speedAt, total);
+  return buildOpenScenarioProfile(verts, cumDist, total, startTime, makeSpeedProfile(ob));
+}
+
+function buildOpenScenarioProfile(
+  vertices: TrajectoryVertex[],
+  cumDist: number[],
+  total: number,
+  startTime: number,
+  speed: SpeedProfile,
+): MotionProfile {
+  // 全程速度恒 0：位置不变，时长取时长上限兜底值。
+  if (speed.maxSpeed <= 0) {
+    return {
+      startTime,
+      totalTime: MAX_INTEGRATION_T,
+      cumDist,
+      vertices,
+      cumTime: null,
+      segStarts: null,
+      segSpeeds: null,
+      segStartDist: null,
+    };
+  }
+
+  const segStarts: number[] = [];
+  const segSpeeds: number[] = [];
+  const segStartDist: number[] = [];
+  let distance = 0;
+  let totalTime = MAX_INTEGRATION_T;
+
+  for (let i = 0; i < speed.segments.length; i++) {
+    const seg = speed.segments[i]!;
+    segStarts.push(seg.start);
+    segSpeeds.push(seg.speed);
+    segStartDist.push(distance);
+
+    if (seg.speed <= 0) continue;
+    const next = speed.segments[i + 1];
+    if (next) {
+      const segDist = (next.start - seg.start) * seg.speed;
+      if (distance + segDist >= total) {
+        totalTime = seg.start + (total - distance) / seg.speed;
+        break;
+      }
+      distance += segDist;
+    } else {
+      totalTime = seg.start + (total - distance) / seg.speed;
+      break;
+    }
+  }
+
   return {
     startTime,
     totalTime,
     cumDist,
-    cumTime: [],
-    vertices: verts,
-    classic: false,
-    speedAt,
+    vertices,
+    cumTime: null,
+    segStarts,
+    segSpeeds,
+    segStartDist,
   };
-}
-
-/** 数值步长（秒）：速度剖面在时间上积分用。 */
-const INTEGRATION_DT = 0.05;
-
-/** 在速度剖面下走完 targetDist（米）所需时间（秒）。速度恒 0 时返回 Infinity 兜底为大值。 */
-function integrateTimeForDistance(speedAt: (t: number) => number, targetDist: number): number {
-  let d = 0;
-  let t = 0;
-  // 上限保护：避免速度恒 0 时死循环。
-  const MAX_T = 3600;
-  while (d < targetDist && t < MAX_T) {
-    d += Math.max(speedAt(t), 0) * INTEGRATION_DT;
-    t += INTEGRATION_DT;
-  }
-  return t;
 }
 
 /** classic 段速度：两端 speed 均值（都缺则 null，交给 openscenario 剖面）。 */
@@ -194,30 +261,90 @@ function segmentClassicSpeed(a: TrajectoryVertex, b: TrajectoryVertex): number |
   return null;
 }
 
+interface SpeedSegment {
+  start: number;
+  speed: number;
+}
+
+interface SpeedProfile {
+  /** 恒定速度时间段（首段 start=0，start 升序；末段延伸到 totalTime）。 */
+  segments: SpeedSegment[];
+  maxSpeed: number;
+}
+
 /**
- * openscenario 速度剖面：初速 + speedAction 事件（simulationTime 触发）的阶梯函数。
- * 返回 `(localTime) → speed`，localTime 相对运动开始（秒）。
+ * openscenario 速度剖面：初速 + speedAction 事件（simulationTime 触发）的阶梯函数，
+ * 归并成有序的恒定速度段（localTime 相对运动开始，秒）。
  * dynamics 的渐变这里简化为「到触发时刻即切到目标速度」（阶梯），位置精度足够动画用。
  */
-function makeSpeedProfile(ob: ScenarioObstacle): (localTime: number) => number {
+function makeSpeedProfile(ob: ScenarioObstacle): SpeedProfile {
   const base = Math.max(ob.initialSpeed, 0);
+  const startTime = obstacleStartTime(ob);
   const steps: Array<{ at: number; speed: number }> = [];
   for (const ev of ob.events) {
     if (ev.action.kind !== 'speed') continue;
     if (ev.trigger?.kind !== 'simulationTime') continue;
     // 事件触发用绝对仿真时刻；剖面是相对运动开始，减去 startTime。
-    const at = ev.trigger.value - obstacleStartTime(ob);
-    steps.push({ at, speed: Math.max(ev.action.targetSpeed, 0) });
+    steps.push({ at: ev.trigger.value - startTime, speed: Math.max(ev.action.targetSpeed, 0) });
   }
   steps.sort((a, b) => a.at - b.at);
-  return (localTime) => {
-    let v = base;
-    for (const s of steps) {
-      if (localTime >= s.at) v = s.speed;
-      else break;
+
+  // <=0 的事件在运动开始即生效；同刻事件后者覆盖前者。
+  let initialSpeed = base;
+  const changes: SpeedSegment[] = [];
+  for (const s of steps) {
+    if (s.at <= 0) {
+      initialSpeed = s.speed;
+      continue;
     }
-    return v;
-  };
+    const last = changes[changes.length - 1];
+    if (last && last.start === s.at) last.speed = s.speed;
+    else changes.push({ start: s.at, speed: s.speed });
+  }
+
+  const segments: SpeedSegment[] = [{ start: 0, speed: initialSpeed }];
+  let maxSpeed = initialSpeed;
+  for (const c of changes) {
+    const prev = segments[segments.length - 1]!;
+    if (c.speed === prev.speed) continue;
+    segments.push(c);
+    if (c.speed > maxSpeed) maxSpeed = c.speed;
+  }
+  return { segments, maxSpeed };
+}
+
+/** 首个满足 arr[i] >= threshold 的索引（从 lo 开始）；不存在返回 -1。 */
+function lowerBound(arr: ArrayLike<number>, threshold: number, lo = 1): number {
+  let left = lo;
+  let right = arr.length - 1;
+  let result = -1;
+  while (left <= right) {
+    const mid = (left + right) >> 1;
+    if (arr[mid]! >= threshold) {
+      result = mid;
+      right = mid - 1;
+    } else {
+      left = mid + 1;
+    }
+  }
+  return result;
+}
+
+/** 最后一个 start <= t 的段索引（starts 升序且首项 0）。 */
+function segmentIndexAt(starts: number[], t: number): number {
+  let lo = 0;
+  let hi = starts.length - 1;
+  let idx = 0;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (starts[mid]! <= t) {
+      idx = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return idx;
 }
 
 /** 沿剖面在 localDist 处插值出世界点（含段方向朝向 h）。 */
@@ -225,18 +352,17 @@ function pointAtDistance(prof: MotionProfile, localDist: number): WorldPoint {
   const { cumDist, vertices } = prof;
   const total = cumDist[cumDist.length - 1]!;
   const d = Math.min(Math.max(localDist, 0), total);
-  for (let i = 1; i < cumDist.length; i++) {
-    if (d <= cumDist[i]! + 1e-9) {
-      const segLen = cumDist[i]! - cumDist[i - 1]!;
-      const frac = segLen > 1e-9 ? (d - cumDist[i - 1]!) / segLen : 0;
-      const a = vertices[i - 1]!;
-      const b = vertices[i]!;
-      return {
-        x: a.x + (b.x - a.x) * frac,
-        y: a.y + (b.y - a.y) * frac,
-        h: Math.atan2(b.y - a.y, b.x - a.x),
-      };
-    }
+  const i = lowerBound(cumDist, d - 1e-9, 1);
+  if (i !== -1) {
+    const segLen = cumDist[i]! - cumDist[i - 1]!;
+    const frac = segLen > 1e-9 ? (d - cumDist[i - 1]!) / segLen : 0;
+    const a = vertices[i - 1]!;
+    const b = vertices[i]!;
+    return {
+      x: a.x + (b.x - a.x) * frac,
+      y: a.y + (b.y - a.y) * frac,
+      h: Math.atan2(b.y - a.y, b.x - a.x),
+    };
   }
   const last = vertices[vertices.length - 1]!;
   const prev = vertices[vertices.length - 2] ?? last;
@@ -249,27 +375,22 @@ function distanceAtTime(prof: MotionProfile, localTime: number): number {
   if (localTime <= 0) return 0;
   if (localTime >= prof.totalTime) return total;
 
-  if (prof.classic) {
-    // classic：按 cumTime 段线性插值。
+  if (prof.cumTime) {
+    // classic：按 cumTime 段线性插值，二分定位所在段。
     const { cumTime, cumDist } = prof;
-    for (let i = 1; i < cumTime.length; i++) {
-      if (localTime <= cumTime[i]!) {
-        const segDt = cumTime[i]! - cumTime[i - 1]!;
-        const frac = segDt > 1e-9 ? (localTime - cumTime[i - 1]!) / segDt : 0;
-        return cumDist[i - 1]! + (cumDist[i]! - cumDist[i - 1]!) * frac;
-      }
-    }
-    return total;
+    const i = lowerBound(cumTime, localTime, 1);
+    if (i === -1) return total;
+    const segDt = cumTime[i]! - cumTime[i - 1]!;
+    const frac = segDt > 1e-9 ? (localTime - cumTime[i - 1]!) / segDt : 0;
+    return cumDist[i - 1]! + (cumDist[i]! - cumDist[i - 1]!) * frac;
   }
 
-  // openscenario：对速度剖面在时间上数值积分到 localTime。
-  let d = 0;
-  for (let t = 0; t < localTime; t += INTEGRATION_DT) {
-    const step = Math.min(INTEGRATION_DT, localTime - t);
-    d += Math.max(prof.speedAt(t), 0) * step;
-    if (d >= total) return total;
-  }
-  return Math.min(d, total);
+  // openscenario：二分定位于恒定速度段，段内按起点的累计弧长 + speed * elapsed 精确求值。
+  if (!prof.segStarts || !prof.segSpeeds || !prof.segStartDist) return 0;
+  const idx = segmentIndexAt(prof.segStarts, localTime);
+  const start = prof.segStarts[idx]!;
+  const d = prof.segStartDist[idx]! + (localTime - start) * prof.segSpeeds[idx]!;
+  return Math.min(Math.max(d, 0), total);
 }
 
 function sampleObstacle(ob: ScenarioObstacle, t: number): ObstaclePose {
@@ -331,42 +452,63 @@ function sampleTrafficLight(tl: ScenarioTrafficLight, t: number): TrafficLightPo
 
 // ─── ego 运动 ────────────────────────────────────────────────────────────────
 
+interface EgoProfile {
+  points: WorldPoint[];
+  cumDist: number[];
+}
+
+const egoProfileCache = new WeakMap<ScenarioDoc, EgoProfile | null>();
+
+function egoProfile(doc: ScenarioDoc): EgoProfile | null {
+  const cached = egoProfileCache.get(doc);
+  if (cached !== undefined) return cached;
+
+  const path: WorldPoint[] = [doc.ego.start, ...doc.ego.waypoints, doc.ego.end];
+  const valid = path.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
+  let profile: EgoProfile | null = null;
+  if (valid.length === 1) {
+    profile = { points: valid, cumDist: [0] };
+  } else if (valid.length >= 2) {
+    const cumDist = [0];
+    for (let i = 1; i < valid.length; i++) {
+      const prev = valid[i - 1]!;
+      const cur = valid[i]!;
+      cumDist.push(cumDist[i - 1]! + Math.hypot(cur.x - prev.x, cur.y - prev.y));
+    }
+    profile = { points: valid, cumDist };
+  }
+  egoProfileCache.set(doc, profile);
+  return profile;
+}
+
 /**
  * ego 在 simulatorTime 内沿 start→waypoints→end 匀速推进。
  * ego 无逐点速度（见 [[apollo-scenario-format]]），只能按总时长均匀分配。
  */
 function sampleEgo(doc: ScenarioDoc, t: number): EgoPose | null {
-  const path: WorldPoint[] = [doc.ego.start, ...doc.ego.waypoints, doc.ego.end];
-  const valid = path.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
-  if (valid.length < 2) {
-    return valid.length === 1 ? { position: valid[0]! } : null;
-  }
-  const cum = [0];
-  for (let i = 1; i < valid.length; i++) {
-    cum.push(
-      cum[i - 1]! + Math.hypot(valid[i]!.x - valid[i - 1]!.x, valid[i]!.y - valid[i - 1]!.y),
-    );
-  }
+  const prof = egoProfile(doc);
+  if (!prof) return null;
+  const valid = prof.points;
+  if (valid.length < 2) return { position: valid[0]! };
+
+  const cum = prof.cumDist;
   const total = cum[cum.length - 1]!;
   if (total <= 1e-9) return { position: valid[0]! };
 
   const duration = scenarioDuration(doc);
   const frac = Math.min(Math.max(t / Math.max(duration, 1e-6), 0), 1);
   const target = total * frac;
-  for (let i = 1; i < cum.length; i++) {
-    if (target <= cum[i]! + 1e-9) {
-      const segLen = cum[i]! - cum[i - 1]!;
-      const f = segLen > 1e-9 ? (target - cum[i - 1]!) / segLen : 0;
-      const a = valid[i - 1]!;
-      const b = valid[i]!;
-      return {
-        position: {
-          x: a.x + (b.x - a.x) * f,
-          y: a.y + (b.y - a.y) * f,
-          h: Math.atan2(b.y - a.y, b.x - a.x),
-        },
-      };
-    }
-  }
-  return { position: valid[valid.length - 1]! };
+  const i = lowerBound(cum, target - 1e-9, 1);
+  if (i === -1) return { position: valid[valid.length - 1]! };
+  const segLen = cum[i]! - cum[i - 1]!;
+  const f = segLen > 1e-9 ? (target - cum[i - 1]!) / segLen : 0;
+  const a = valid[i - 1]!;
+  const b = valid[i]!;
+  return {
+    position: {
+      x: a.x + (b.x - a.x) * f,
+      y: a.y + (b.y - a.y) * f,
+      h: Math.atan2(b.y - a.y, b.x - a.x),
+    },
+  };
 }

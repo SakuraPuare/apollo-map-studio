@@ -1,7 +1,5 @@
-import { create } from 'zustand';
-import { immer } from 'zustand/middleware/immer';
+import { create, type StoreApi } from 'zustand';
 import { temporal } from 'zundo';
-import { enableMapSet } from 'immer';
 import type { MapEntity } from '@/types/entities';
 import { assertEditable } from '@/lib/editable-guard';
 import {
@@ -23,8 +21,6 @@ import {
 } from '@/core/elements/overlap';
 import { OverlapWorkerBridge } from '@/core/workers/overlapBridge';
 import { readHistoryLimit } from './settingsStore';
-
-enableMapSet();
 
 interface MapState {
   entities: Map<string, MapEntity>;
@@ -68,11 +64,8 @@ interface MapActions {
 }
 
 type MapStore = MapState & MapActions;
-type MapSet = (
-  nextStateOrUpdater: MapStore | Partial<MapStore> | ((state: MapStore) => void),
-  replace?: false,
-) => void;
-type MapGet = () => MapStore;
+type MapSet = StoreApi<MapStore>['setState'];
+type MapGet = StoreApi<MapStore>['getState'];
 
 /** lane / junction 几何变化才需要触发拓扑重算（pred/succ/junctionId） */
 function topologyAffectingType(t: MapEntity['entityType']): boolean {
@@ -326,10 +319,10 @@ function createMapActions(set: MapSet, get: MapGet): MapActions {
 
 export const useMapStore = create<MapStore>()(
   temporal(
-    immer((set, get) => ({
+    (set, get) => ({
       entities: new Map(),
       ...createMapActions(set, get),
-    })),
+    }),
     {
       partialize: (state) => ({ entities: state.entities }),
       limit: readHistoryLimit(),

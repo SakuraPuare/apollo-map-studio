@@ -2,7 +2,7 @@ import { DEFAULT_LANE_HALF_WIDTH } from '@/config/mapConstants';
 import type { LngLat } from '@/core/geometry/interpolate';
 import { pointsToCoords } from '@/core/geometry/coords';
 import { polylineLengthMeters } from '@/lib/geo';
-import type { ApolloEntity, Curve, LaneBoundary } from '@/types/apollo';
+import type { ApolloEntity, Curve, CurveSegment, LaneBoundary } from '@/types/apollo';
 import type { GeoPoint } from '@/types/entities';
 import { curvePoints, explicitLaneBoundaryEdges } from './laneBoundaryGeometry';
 import { offsetPolylineDeg } from './offsetPolyline';
@@ -118,11 +118,23 @@ function setLaneEditPoints(
   entity: Extract<ApolloEntity, { entityType: 'lane' }>,
   points: GeoPoint[],
 ) {
-  const segs = [...entity.centralCurve.segments];
-  segs[0] = { ...segs[0]!, lineSegment: { points } };
+  // Edit points are the flattened centerline across every curve segment, so
+  // writing back replaces the whole curve with one edited segment. Keeping
+  // later segments would leave stale points that the next read would surface
+  // again (and duplicate the edited ones).
+  const firstSegment = entity.centralCurve.segments[0];
+  const segment: CurveSegment = firstSegment
+    ? {
+        ...firstSegment,
+        ...(firstSegment.startPosition !== undefined && points[0] !== undefined
+          ? { startPosition: points[0] }
+          : {}),
+        lineSegment: { points },
+      }
+    : { lineSegment: { points } };
   return {
     ...entity,
-    centralCurve: { segments: segs },
+    centralCurve: { segments: [segment] },
     leftBoundary: emptyBoundaryCurve(entity.leftBoundary),
     rightBoundary: emptyBoundaryCurve(entity.rightBoundary),
     length: polylineLengthMeters(points),

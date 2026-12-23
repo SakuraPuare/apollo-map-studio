@@ -21,6 +21,7 @@ import { useUIStore } from '@/store/uiStore';
 import { useMapStore } from '@/store/mapStore';
 import { workerHitTest } from '../mapEventRouter/hitTest';
 import { createMapEventHandlers, createRouterContext } from '../mapEventRouter/eventHandlers';
+import { installCursorManager } from '../useCursorManager';
 import { handleMapKeyDown } from '../mapEventRouter/keyboard';
 import { createEntity, getEditPoints } from '@/lib/entityOps';
 import type { LaneEntity } from '@/types/apollo';
@@ -302,6 +303,7 @@ describe('drawing mouse button routing', () => {
 
   function actorStub(state = 'drawPolyline', context: Partial<ActorContext> = {}) {
     return {
+      subscribe: vi.fn(() => ({ unsubscribe: vi.fn() })),
       getSnapshot: vi.fn(() => ({
         value: state,
         context: {
@@ -465,13 +467,14 @@ describe('drawing mouse button routing', () => {
 
   it('middle-button drag pans during drawPolyline without placing a point', () => {
     const { actorRef, canvas, dragPan, handlers, map } = setup();
+    const cleanupCursor = installCursorManager(canvas, actorRef as never);
     const down = mouseEvent({ button: 1, buttons: 4, x: 10, y: 10 });
     const move = mouseEvent({ button: 0, buttons: 4, x: 14, y: 16 });
     const up = mouseEvent({ button: 1, buttons: 0, x: 14, y: 16 });
 
     handlers.onMouseDown(down as never);
     expect(down.preventDefault).toHaveBeenCalled();
-    expect(dragPan.disable).toHaveBeenCalledTimes(1);
+    expect(dragPan.disable).not.toHaveBeenCalled();
     expect(canvas.style.cursor).toBe('grabbing');
     expect(actorRef.send).not.toHaveBeenCalled();
 
@@ -481,62 +484,10 @@ describe('drawing mouse button routing', () => {
 
     handlers.onMouseUp(up as never);
     expect(up.preventDefault).toHaveBeenCalled();
-    expect(dragPan.enable).toHaveBeenCalledTimes(1);
+    expect(dragPan.enable).not.toHaveBeenCalled();
     expect(canvas.style.cursor).toBe('crosshair');
     expect(actorRef.send).not.toHaveBeenCalled();
-  });
-
-  it('restores middle-pan cursor and dragPan for boundary brush, editing, and selected line states', () => {
-    const boundary = setupWithContext('drawPolyline');
-    const boundaryDown = mouseEvent({ button: 1, buttons: 4, x: 1, y: 1 });
-    boundary.handlers.onMouseDown(boundaryDown as never);
-    useUIStore.getState().setBoundaryBrushType('DOUBLE_YELLOW');
-    boundary.handlers.onMouseUp(mouseEvent({ button: 1, x: 1, y: 1 }) as never);
-    expect(boundary.canvas.style.cursor).toBe('crosshair');
-    useUIStore.getState().exitBoundaryBrush();
-
-    const editing = setupWithContext('drawPolyline');
-    editing.handlers.onMouseDown(mouseEvent({ button: 1, buttons: 4, x: 1, y: 1 }) as never);
-    editing.actorRef.getSnapshot.mockReturnValue({
-      value: 'editingPoint',
-      context: {
-        drawPoints: [],
-        previewPoint: null,
-        bezierAnchors: [],
-        isDraggingHandle: false,
-        selectedEntityId: null,
-        dragPointIndex: -1,
-        dragPointType: 'vertex',
-        dragCurrentPoint: null,
-        dragAltKey: false,
-        activeElement: null,
-      },
-    });
-    editing.handlers.onMouseUp(mouseEvent({ button: 1, x: 1, y: 1 }) as never);
-    expect(editing.canvas.style.cursor).toBe('grabbing');
-
-    const line = polyline();
-    useMapStore.setState({ entities: new Map([[line.id, line]]) });
-    const selected = setupWithContext('drawPolyline');
-    selected.handlers.onMouseDown(mouseEvent({ button: 1, buttons: 4, x: 1, y: 1 }) as never);
-    selected.actorRef.getSnapshot.mockReturnValue({
-      value: 'selected',
-      context: {
-        drawPoints: [],
-        previewPoint: null,
-        bezierAnchors: [],
-        isDraggingHandle: false,
-        selectedEntityId: line.id,
-        dragPointIndex: -1,
-        dragPointType: 'center',
-        dragCurrentPoint: null,
-        dragAltKey: false,
-        activeElement: null,
-      },
-    });
-    selected.handlers.onMouseUp(mouseEvent({ button: 1, x: 1, y: 1 }) as never);
-    expect(selected.dragPan.disable).toHaveBeenCalled();
-    expect(selected.canvas.style.cursor).toBe('');
+    cleanupCursor();
   });
 
   it('ends middle pan from mousemove when the middle button is no longer pressed', () => {
@@ -547,7 +498,7 @@ describe('drawing mouse button routing', () => {
     handlers.onMouseMove(move as never);
 
     expect(move.preventDefault).toHaveBeenCalled();
-    expect(dragPan.enable).toHaveBeenCalled();
+    expect(dragPan.enable).not.toHaveBeenCalled();
   });
 
   it('routes selected and idle clicks through worker hit testing', async () => {
@@ -779,7 +730,7 @@ describe('drawing mouse button routing', () => {
   it('commits editing drags to the map store on mouse up', () => {
     const entity = polyline();
     useMapStore.setState({ entities: new Map([[entity.id, entity]]) });
-    const { actorRef, dragPan, handlers } = setupWithContext('editingPoint', {
+    const { actorRef, handlers } = setupWithContext('editingPoint', {
       selectedEntityId: entity.id,
       dragPointIndex: 1,
       dragPointType: 'vertex',
@@ -792,7 +743,6 @@ describe('drawing mouse button routing', () => {
       y: 10,
     });
     expect(actorRef.send).toHaveBeenCalledWith({ type: 'DRAG_END', point: [9, 10] });
-    expect(dragPan.disable).toHaveBeenCalled();
   });
 
   it('moves editing points on mouse move, clears snap target, and skips locked entity commits', () => {
@@ -823,7 +773,7 @@ describe('drawing mouse button routing', () => {
     expect(useUIStore.getState().currentSnapTarget).toBeNull();
   });
 
-  it('updates selected-state cursor and dragPan on mousemove', () => {
+  it('does not duplicate dragPan, cursor, or hit-test work on selected mousemove', () => {
     const entity = polyline();
     useMapStore.setState({ entities: new Map([[entity.id, entity]]) });
     useUIStore.getState().setSnapTarget({
@@ -838,16 +788,11 @@ describe('drawing mouse button routing', () => {
 
     handlers.onMouseMove(mouseEvent({ button: 0, x: 1, y: 1 }) as never);
 
-    expect(dragPan.disable).toHaveBeenCalled();
-    expect(canvas.style.cursor).toBe('grab');
+    expect(map.queryRenderedFeatures).not.toHaveBeenCalled();
+    expect(dragPan.disable).not.toHaveBeenCalled();
+    expect(dragPan.enable).not.toHaveBeenCalled();
+    expect(canvas.style.cursor).toBe('');
     expect(useUIStore.getState().currentSnapTarget).toBeNull();
-
-    useUIStore.getState().setLayerLocked('polyline', true);
-    map.queryRenderedFeatures.mockReturnValue([{ properties: { index: 0 } }]);
-    handlers.onMouseMove(mouseEvent({ button: 0, x: 2, y: 2 }) as never);
-
-    expect(dragPan.enable).toHaveBeenCalled();
-    expect(canvas.style.cursor).toBe('grab');
   });
 
   it('clears snap target while idle and while drawing into a locked layer', () => {
@@ -894,7 +839,7 @@ describe('drawing mouse button routing', () => {
     expect(selected.actorRef.send).toHaveBeenCalledWith({ type: 'MOUSE_UP', point: [5, 6] });
   });
 
-  it('shows boundary-brush cursor on hover and ignores non-primary brush mousedown', () => {
+  it('shows cursor-managed brush cursor and ignores non-primary brush mousedown', () => {
     useUIStore.getState().setSnapTarget({
       kind: 'vertex',
       entityId: 'other',
@@ -903,6 +848,7 @@ describe('drawing mouse button routing', () => {
     });
     useUIStore.getState().setBoundaryBrushType('CURB');
     const { actorRef, canvas, dragPan, handlers } = setupWithContext('idle');
+    const cleanupCursor = installCursorManager(canvas, actorRef as never);
 
     handlers.onMouseMove(mouseEvent({ x: 10, y: 10 }) as never);
     expect(canvas.style.cursor).toBe('crosshair');
@@ -911,13 +857,15 @@ describe('drawing mouse button routing', () => {
     handlers.onMouseDown(mouseEvent({ button: 2, x: 10, y: 10 }) as never);
     expect(dragPan.disable).not.toHaveBeenCalled();
     expect(actorRef.send).not.toHaveBeenCalled();
+    cleanupCursor();
   });
 
-  it('paints lane boundaries with the boundary brush and keeps drag pan disabled', () => {
+  it('paints lane boundaries with the boundary brush without toggling dragPan', () => {
     const lane = laneAt('lane-1', [0, 0], [0.001, 0]);
     useMapStore.setState({ entities: new Map([[lane.id, lane]]) });
     useUIStore.getState().setBoundaryBrushType('CURB');
     const { actorRef, canvas, dragPan, handlers } = setupWithContext('idle');
+    const cleanupCursor = installCursorManager(canvas, actorRef as never);
 
     handlers.onMouseDown(mouseEvent({ button: 0, x: 0, y: 0 }) as never);
     handlers.onMouseUp(mouseEvent({ button: 0, x: 0, y: 0 }) as never);
@@ -925,8 +873,10 @@ describe('drawing mouse button routing', () => {
     const updated = useMapStore.getState().entities.get(lane.id) as LaneEntity;
     expect(updated.leftBoundary.boundaryType).toEqual([{ s: 0, types: ['CURB'] }]);
     expect(actorRef.send).toHaveBeenCalledWith({ type: 'SELECT_ENTITY', id: lane.id });
-    expect(dragPan.disable).toHaveBeenCalled();
+    expect(dragPan.disable).not.toHaveBeenCalled();
+    expect(dragPan.enable).not.toHaveBeenCalled();
     expect(canvas.style.cursor).toBe('crosshair');
+    cleanupCursor();
   });
 
   it('handles boundary-brush misses and duplicate hits without repeat updates', () => {
@@ -944,19 +894,6 @@ describe('drawing mouse button routing', () => {
     handlers.onMouseMove(mouseEvent({ button: 0, x: 0, y: 0 }) as never);
     expect(useMapStore.getState().entities.get(lane.id)).toBe(once);
     expect(actorRef.send).toHaveBeenCalledTimes(1);
-  });
-
-  it('restores drag pan when boundary brush is released after being disabled', () => {
-    const lane = laneAt('lane-1', [0, 0], [0.001, 0]);
-    useMapStore.setState({ entities: new Map([[lane.id, lane]]) });
-    useUIStore.getState().setBoundaryBrushType('CURB');
-    const { dragPan, handlers } = setupWithContext('idle');
-
-    handlers.onMouseDown(mouseEvent({ button: 0, x: 0, y: 0 }) as never);
-    useUIStore.getState().exitBoundaryBrush();
-    handlers.onMouseUp(mouseEvent({ button: 0, x: 0, y: 0 }) as never);
-
-    expect(dragPan.enable).toHaveBeenCalled();
   });
 
   it('routes keydown through keyboard handlers and clears center grab state', () => {

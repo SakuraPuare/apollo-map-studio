@@ -23,10 +23,22 @@ import { deepClone, detectScenarioFormat, isRecord, num, str } from './detect';
 
 /** 解析一份场景 JSON 为归一化文档。raw 保留原始深拷贝，保证无损 round-trip。 */
 export function parseScenario(input: unknown): ScenarioDoc {
+  const doc = tryParseScenario(input);
+  if (!doc) throw new Error('[scenario] unrecognized scenario JSON (no scenario.storyboard/agent)');
+  return doc;
+}
+
+/** 同 parseScenario，但格式无法识别时返回 null（避免调用方再额外跑一次 detect）。 */
+export function tryParseScenario(input: unknown): ScenarioDoc | null {
   const format = detectScenarioFormat(input);
-  if (!format || !isRecord(input)) {
-    throw new Error('[scenario] unrecognized scenario JSON (no scenario.storyboard/agent)');
-  }
+  if (!format || !isRecord(input)) return null;
+  return parseScenarioWithFormat(input, format);
+}
+
+function parseScenarioWithFormat(
+  input: Record<string, unknown>,
+  format: ScenarioFormat,
+): ScenarioDoc {
   const raw = deepClone(input);
   const scenario = isRecord(raw.scenario) ? raw.scenario : {};
   const meta = parseMeta(raw, scenario, format);

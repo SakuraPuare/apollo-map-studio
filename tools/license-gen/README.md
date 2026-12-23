@@ -12,9 +12,10 @@ tools/license-gen/
   package.json        # npm scripts
   keys/
     .gitkeep
-    private.pem       # 生成后出现，必须保密，0600
     public.pem        # 生成后出现，可用于人工核对
 ```
+
+私有 key 默认不落盘到仓库：`gen-keys.mjs` 把 `APMS_LICENSE_PRIVATE_KEY_BASE64=...` 写进仓库根 `.env`（权限 `0600`，已 gitignore）。旧的 `tools/license-gen/keys/private.pem` 仅作为兼容读取路径。
 
 应用侧相关文件：
 
@@ -63,13 +64,13 @@ node tools/license-gen/gen-keys.mjs
 
 效果：
 
-- 写入 `tools/license-gen/keys/private.pem`，权限 `0600`。
-- 写入 `tools/license-gen/keys/public.pem`。
+- 写入仓库根 `.env` 的 `APMS_LICENSE_PRIVATE_KEY_BASE64=...`，权限 `0600`（原子替换）。
+- 原子写入 `tools/license-gen/keys/public.pem`。
 - 原子替换 `electron/license/public-key.cts` 中的 `LICENSE_PUBLIC_KEY_PEM`。
 
 必须提交并发布被改写的 `electron/license/public-key.cts`，否则应用仍使用旧公钥，无法识别新私钥签出的 activation code。
 
-如果 `private.pem` 已存在，脚本默认拒绝覆盖。
+如果 `.env` 里已有 `APMS_LICENSE_PRIVATE_KEY_BASE64` 或存在旧版 `tools/license-gen/keys/private.pem`，脚本默认拒绝覆盖。
 
 ## 轮换 keypair
 
@@ -120,16 +121,16 @@ node tools/license-gen/issue.mjs \
 
 参数：
 
-| 参数                | 默认值                               | 说明                                         |
-| ------------------- | ------------------------------------ | -------------------------------------------- |
-| `--machine` / `--m` | 必填                                 | 客户机器码，格式必须是 `ABCD-EFGH-JKLM-NPQR` |
-| `--days`            | `365`                                | 从当前时间起多少天后过期，范围 `(0, 36525]`  |
-| `--expires`         | 无                                   | ISO-8601 绝对过期时间；提供后覆盖 `--days`   |
-| `--name`            | 空                                   | 客户名，显示在授权弹窗                       |
-| `--lic`             | 自动生成                             | 授权 ID，默认形如 `LIC-YYYY-MM-DD-XXXXXX`    |
-| `--features`        | 无                                   | 逗号分隔 feature flags，当前预留             |
-| `--key`             | `tools/license-gen/keys/private.pem` | 签名私钥路径                                 |
-| `--quiet`           | false                                | 只向 stdout 输出 code                        |
+| 参数                | 默认值   | 说明                                                            |
+| ------------------- | -------- | --------------------------------------------------------------- |
+| `--machine` / `--m` | 必填     | 客户机器码，格式必须是 `ABCD-EFGH-JKLM-NPQR`                    |
+| `--days`            | `365`    | 从当前时间起多少天后过期，范围 `(0, 36525]`                     |
+| `--expires`         | 无       | ISO-8601 绝对过期时间；提供后覆盖 `--days`                      |
+| `--name`            | 空       | 客户名，显示在授权弹窗                                          |
+| `--lic`             | 自动生成 | 授权 ID，默认形如 `LIC-YYYY-MM-DD-XXXXXX`                       |
+| `--features`        | 无       | 逗号分隔 feature flags（每项 `[a-zA-Z0-9:_-]{1,64}`），当前预留 |
+| `--key`             | 无       | 签名私钥 PEM 文件路径；不传时从环境变量 / `.env` 读取           |
+| `--quiet`           | false    | 只向 stdout 输出 code                                           |
 
 `issue.mjs` 把 activation code 输出到 stdout，把签发摘要输出到 stderr，因此可直接重定向：
 
@@ -164,8 +165,8 @@ node tools/license-gen/verify.mjs \
 - `0`：签名有效。
 - `1`：缺少 `--code`。
 - `2`：token 格式错误。
-- `3`：无法从 `electron/license/public-key.cts` 提取内置公钥。
-- `4`：签名无效。
+- `3`：无法从 `electron/license/public-key.cts` 提取内置公钥，或公钥文件无法解析。
+- `4`：签名无效或 payload 校验失败。
 
 ## 桌面端激活链路
 
@@ -225,7 +226,6 @@ interface LicenseState {
 - 5 分钟 grace 之外的系统时间回拨检测。
 - Electron app path、package.json、process.execPath 的 mtime 锚点。
 - session / tick 计数。
-- `Date.now()` 与 `performance.now()` 漂移检测。
 
 tampered 是 sticky flag。生产 IPC 没有暴露 reset。恢复通常需要支持流程指导清理用户数据目录下授权/clock 文件并重新激活。
 
@@ -294,7 +294,7 @@ node tools/license-gen/verify.mjs --code "$(cat code.txt)"
 node tools/license-gen/gen-keys.mjs
 ```
 
-如果私钥在外部安全目录，用 `--key /path/to/private.pem`。
+如果私钥在外部安全目录，用 `--key /path/to/private.pem`。也可以用 `APMS_LICENSE_PRIVATE_KEY_PEM` / `APMS_LICENSE_PRIVATE_KEY_PATH` 指定。
 
 ### invalid signature
 

@@ -5,7 +5,7 @@ import {
   diffFormAgainstEntity,
   formValuesFromEntity,
   shouldPersistForm,
-} from '@/types/inspectorSchema';
+} from '../inspectorSchema';
 import { SchemaForm } from '../SchemaForm';
 
 export function laneFormValuesFromEntity(entity: LaneEntity): LaneFormValues {

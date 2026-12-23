@@ -6,7 +6,12 @@
  */
 import type { LaneEntity } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
-import { buildTopologyIndices, collectAffectedLanes } from './laneTopologyIndex';
+import {
+  buildTopologyIndices,
+  collectAffectedLanes,
+  syncTopologyIndicesIncremental,
+  type TopologyIndices,
+} from './laneTopologyIndex';
 import { deriveChangesForLanes } from './laneTopologyDerive';
 
 export interface LaneTopologyDiff {
@@ -18,8 +23,11 @@ export interface LaneTopologyIncrementalOptions {
   previousEntities?: ReadonlyMap<string, MapEntity>;
 }
 
+let cachedIndices: TopologyIndices | null = null;
+
 export function reconcileLaneTopology(entities: ReadonlyMap<string, MapEntity>): LaneTopologyDiff {
   const indices = buildTopologyIndices(entities);
+  cachedIndices = indices;
   return {
     changes: deriveChangesForLanes(
       indices,
@@ -33,7 +41,15 @@ export function reconcileLaneTopologyIncremental(
   options: LaneTopologyIncrementalOptions,
 ): LaneTopologyDiff {
   if (options.dirtyIds.size === 0) return { changes: new Map() };
-  const indices = buildTopologyIndices(entities);
+
+  let indices: TopologyIndices;
+  if (cachedIndices && syncTopologyIndicesIncremental(cachedIndices, entities, options.dirtyIds)) {
+    indices = cachedIndices;
+  } else {
+    indices = buildTopologyIndices(entities);
+    cachedIndices = indices;
+  }
+
   const affected = collectAffectedLanes(indices, options.dirtyIds, options.previousEntities);
   return { changes: deriveChangesForLanes(indices, affected) };
 }

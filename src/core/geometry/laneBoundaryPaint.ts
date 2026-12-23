@@ -21,24 +21,26 @@ export interface LaneBoundaryPaintOptions {
 const DEFAULT_MAX_DISTANCE_METERS = 8;
 const EPSILON_S = 1e-4;
 
-type ProjectedPoint = { x: number; y: number };
-
-function project(point: GeoPoint | LngLat, cosLat: number): ProjectedPoint {
-  const x = Array.isArray(point) ? point[0] : point.x;
-  const y = Array.isArray(point) ? point[1] : point.y;
-  return { x: x * cosLat * DEG_TO_M, y: y * DEG_TO_M };
-}
-
-function boundaryPoints(lane: LaneEntity, side: LaneBoundarySide): GeoPoint[] {
-  const explicit = explicitLaneBoundaryEdges(lane);
-  if (explicit) return side === 'left' ? explicit.left : explicit.right;
-
-  const centerPoints = curvePoints(lane.centralCurve);
-  if (centerPoints.length < 2) return [];
-  const samples = side === 'left' ? lane.leftSamples : lane.rightSamples;
+function offsetBoundarySide(
+  centerPoints: GeoPoint[],
+  samples: LaneEntity['leftSamples'] | LaneEntity['rightSamples'],
+  side: LaneBoundarySide,
+): GeoPoint[] {
   const width = samples[0]?.width ?? 0;
   if (Math.abs(width) <= 1e-9) return centerPoints;
   return offsetPolylineDeg(centerPoints, width, side);
+}
+
+function boundaryPointsPair(lane: LaneEntity): { left: GeoPoint[]; right: GeoPoint[] } {
+  const centerPoints = curvePoints(lane.centralCurve);
+  const explicit = explicitLaneBoundaryEdges(lane, centerPoints);
+  if (explicit) return explicit;
+
+  if (centerPoints.length < 2) return { left: [], right: [] };
+  return {
+    left: offsetBoundarySide(centerPoints, lane.leftSamples, 'left'),
+    right: offsetBoundarySide(centerPoints, lane.rightSamples, 'right'),
+  };
 }
 
 function closestSOnPolyline(
@@ -50,9 +52,8 @@ function closestSOnPolyline(
   for (const point of points) latSum += point.y;
   const avgLat = latSum / points.length;
   const cosLat = Math.cos((avgLat * Math.PI) / 180);
-  const targetProjected = project(target, cosLat);
-  const targetX = targetProjected.x;
-  const targetY = targetProjected.y;
+  const targetX = target[0] * cosLat * DEG_TO_M;
+  const targetY = target[1] * DEG_TO_M;
   let accumulated = 0;
   let best: { s: number; distanceMeters: number } | null = null;
   let ax = points[0]!.x * cosLat * DEG_TO_M;
@@ -185,8 +186,9 @@ export function findLaneBoundaryPaintHit(
   let best: LaneBoundaryPaintHit | null = null;
 
   for (const lane of lanes) {
+    const boundaries = boundaryPointsPair(lane);
     for (const side of ['left', 'right'] as const) {
-      const match = closestSOnPolyline(boundaryPoints(lane, side), point);
+      const match = closestSOnPolyline(side === 'left' ? boundaries.left : boundaries.right, point);
       if (!match || match.distanceMeters > maxDistanceMeters) continue;
       if (!best || match.distanceMeters < best.distanceMeters) {
         best = {

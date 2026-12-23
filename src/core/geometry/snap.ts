@@ -89,9 +89,11 @@ export interface SnapMatch {
   distanceMeters: number;
 }
 
+type SnapSourceKind = 'polyline' | 'polygon' | 'lane';
+
 interface SnapSourceGeometry {
   points: GeoPoint[];
-  collector?: CandidateCollector;
+  kind: SnapSourceKind;
 }
 
 // ─── Pixel ↔ meters at current zoom ────────────────────────────────────────
@@ -114,7 +116,7 @@ export function pixelsToMeters(pixels: number, lat: number, zoom: number): numbe
 
 function pushPolylineVertices(
   out: VertexCandidate[],
-  edges: EdgeCandidate[],
+  edges: EdgeCandidate[] | null,
   pts: GeoPoint[],
   entityId: string,
   entityType: string,
@@ -125,6 +127,7 @@ function pushPolylineVertices(
   for (let i = 0; i < pts.length; i++) {
     out.push({ point: pts[i]!, entityId, entityType, vertexIndex: i });
   }
+  if (!edges) return;
   for (let i = 0; i < pts.length - 1; i++) {
     edges.push({ a: pts[i]!, b: pts[i + 1]!, entityId, entityType });
   }
@@ -132,7 +135,7 @@ function pushPolylineVertices(
 
 function pushPolygonVertices(
   out: VertexCandidate[],
-  edges: EdgeCandidate[],
+  edges: EdgeCandidate[] | null,
   pts: GeoPoint[],
   entityId: string,
   entityType: string,
@@ -141,6 +144,7 @@ function pushPolygonVertices(
   for (let i = 0; i < pts.length; i++) {
     out.push({ point: pts[i]!, entityId, entityType, vertexIndex: i });
   }
+  if (!edges) return;
   for (let i = 0; i < pts.length; i++) {
     const next = (i + 1) % pts.length;
     edges.push({ a: pts[i]!, b: pts[next]!, entityId, entityType });
@@ -162,140 +166,21 @@ function laneCenterPoints(lane: LaneEntity): GeoPoint[] {
   return curvePoints(lane.centralCurve);
 }
 
-type CandidateCollector = (
+function pushSourceCandidates(
+  source: SnapSourceGeometry,
   entity: MapEntity,
   vertices: VertexCandidate[],
-  edges: EdgeCandidate[],
-) => void;
-
-const SNAP_COLLECTORS: Partial<Record<MapEntity['entityType'], CandidateCollector>> = {
-  lane: (entity, vertices, edges) => {
-    pushLaneEndpointVertices(vertices, edges, laneCenterPoints(entity as LaneEntity), entity.id);
-  },
-  junction: (entity, vertices, edges) => {
-    pushPolygonVertices(
-      vertices,
-      edges,
-      polygonControlPoints(entity, (entity as JunctionEntity).polygon.points),
-      entity.id,
-      entity.entityType,
-    );
-  },
-  pncJunction: (entity, vertices, edges) => {
-    pushPolygonVertices(
-      vertices,
-      edges,
-      polygonControlPoints(entity, (entity as PNCJunctionEntity).polygon.points),
-      entity.id,
-      entity.entityType,
-    );
-  },
-  parkingSpace: (entity, vertices, edges) => {
-    pushPolygonVertices(
-      vertices,
-      edges,
-      polygonControlPoints(entity, (entity as ParkingSpaceEntity).polygon.points),
-      entity.id,
-      entity.entityType,
-    );
-  },
-  parkingLot: (entity, vertices, edges) => {
-    pushPolygonVertices(
-      vertices,
-      edges,
-      (entity as ParkingLotEntity).polygon.points,
-      entity.id,
-      entity.entityType,
-    );
-  },
-  crosswalk: (entity, vertices, edges) => {
-    pushPolygonVertices(
-      vertices,
-      edges,
-      polygonControlPoints(entity, (entity as CrosswalkEntity).polygon.points),
-      entity.id,
-      entity.entityType,
-    );
-  },
-  clearArea: (entity, vertices, edges) => {
-    pushPolygonVertices(
-      vertices,
-      edges,
-      polygonControlPoints(entity, (entity as ClearAreaEntity).polygon.points),
-      entity.id,
-      entity.entityType,
-    );
-  },
-  area: (entity, vertices, edges) => {
-    pushPolygonVertices(
-      vertices,
-      edges,
-      polygonControlPoints(entity, (entity as AreaEntity).polygon.points),
-      entity.id,
-      entity.entityType,
-    );
-  },
-  speedControl: (entity, vertices, edges) => {
-    pushPolygonVertices(
-      vertices,
-      edges,
-      (entity as SpeedControlEntity).polygon.points,
-      entity.id,
-      entity.entityType,
-    );
-  },
-  signal: (entity, vertices, edges) => {
-    pushPolygonVertices(
-      vertices,
-      edges,
-      (entity as SignalEntity).boundary.points,
-      entity.id,
-      entity.entityType,
-    );
-  },
-  polygon: (entity, vertices, edges) => {
-    pushPolygonVertices(
-      vertices,
-      edges,
-      (entity as PolygonEntity).points,
-      entity.id,
-      entity.entityType,
-    );
-  },
-  rect: (entity, vertices, edges) => {
-    pushPolygonVertices(
-      vertices,
-      edges,
-      rectPoints(entity as RectEntity),
-      entity.id,
-      entity.entityType,
-    );
-  },
-  arc: (entity, vertices, edges) => {
-    const arc = entity as ArcEntity;
-    pushPolylineVertices(
-      vertices,
-      edges,
-      [arc.start, arc.mid, arc.end],
-      entity.id,
-      entity.entityType,
-    );
-  },
-};
-
-function collectGenericCandidates(
-  entity: MapEntity,
-  vertices: VertexCandidate[],
-  edges: EdgeCandidate[],
+  edges: EdgeCandidate[] | null,
 ): void {
-  if ('points' in entity && Array.isArray(entity.points)) {
-    pushPolylineVertices(vertices, edges, entity.points, entity.id, entity.entityType);
+  if (source.kind === 'lane') {
+    pushLaneEndpointVertices(vertices, edges, source.points, entity.id);
     return;
   }
-  if ('anchors' in entity && Array.isArray(entity.anchors)) {
-    const anchorPts = entity.anchors.map((a) => a.point);
-    pushPolylineVertices(vertices, edges, anchorPts, entity.id, entity.entityType);
+  if (source.kind === 'polygon') {
+    pushPolygonVertices(vertices, edges, source.points, entity.id, entity.entityType);
+    return;
   }
+  pushPolylineVertices(vertices, edges, source.points, entity.id, entity.entityType);
 }
 
 /**
@@ -315,7 +200,7 @@ function collectGenericCandidates(
  */
 function pushLaneEndpointVertices(
   out: VertexCandidate[],
-  edges: EdgeCandidate[],
+  edges: EdgeCandidate[] | null,
   pts: GeoPoint[],
   entityId: string,
 ): void {
@@ -336,6 +221,7 @@ function pushLaneEndpointVertices(
       endpointRole: 'end',
     });
   }
+  if (!edges) return;
   // Edge segments still cover the whole polyline so mid-lane proximity
   // can produce an 'edge' snap (not an endpoint snap).
   for (let i = 0; i < pts.length - 1; i++) {
@@ -358,73 +244,68 @@ export function collectCandidates(
 
   for (const e of entities) {
     if (excludeId && e.id === excludeId) continue;
-    const collector = SNAP_COLLECTORS[e.entityType as keyof typeof SNAP_COLLECTORS];
-    if (collector) {
-      collector(e, vertices, edges);
-      continue;
-    }
-    collectGenericCandidates(e, vertices, edges);
+    const source = snapSourceGeometry(e);
+    if (!source) continue;
+    pushSourceCandidates(source, e, vertices, edges);
   }
 
   return { vertices, edges };
 }
 
 function snapSourceGeometry(entity: MapEntity): SnapSourceGeometry | null {
-  const collector = SNAP_COLLECTORS[entity.entityType as keyof typeof SNAP_COLLECTORS];
-
   switch (entity.entityType) {
     case 'lane':
-      return { points: laneCenterPoints(entity as LaneEntity), collector };
+      return { points: laneCenterPoints(entity as LaneEntity), kind: 'lane' };
     case 'junction':
       return {
         points: polygonControlPoints(entity, (entity as JunctionEntity).polygon.points),
-        collector,
+        kind: 'polygon',
       };
     case 'pncJunction':
       return {
         points: polygonControlPoints(entity, (entity as PNCJunctionEntity).polygon.points),
-        collector,
+        kind: 'polygon',
       };
     case 'parkingSpace':
       return {
         points: polygonControlPoints(entity, (entity as ParkingSpaceEntity).polygon.points),
-        collector,
+        kind: 'polygon',
       };
     case 'parkingLot':
-      return { points: (entity as ParkingLotEntity).polygon.points, collector };
+      return { points: (entity as ParkingLotEntity).polygon.points, kind: 'polygon' };
     case 'crosswalk':
       return {
         points: polygonControlPoints(entity, (entity as CrosswalkEntity).polygon.points),
-        collector,
+        kind: 'polygon',
       };
     case 'clearArea':
       return {
         points: polygonControlPoints(entity, (entity as ClearAreaEntity).polygon.points),
-        collector,
+        kind: 'polygon',
       };
     case 'area':
       return {
         points: polygonControlPoints(entity, (entity as AreaEntity).polygon.points),
-        collector,
+        kind: 'polygon',
       };
     case 'speedControl':
-      return { points: (entity as SpeedControlEntity).polygon.points, collector };
+      return { points: (entity as SpeedControlEntity).polygon.points, kind: 'polygon' };
     case 'signal':
-      return { points: (entity as SignalEntity).boundary.points, collector };
+      return { points: (entity as SignalEntity).boundary.points, kind: 'polygon' };
     case 'polygon':
-      return { points: (entity as PolygonEntity).points, collector };
+      return { points: (entity as PolygonEntity).points, kind: 'polygon' };
     case 'rect':
-      return { points: rectPoints(entity as RectEntity), collector };
+      return { points: rectPoints(entity as RectEntity), kind: 'polygon' };
     case 'arc': {
       const arc = entity as ArcEntity;
-      return { points: [arc.start, arc.mid, arc.end], collector };
+      return { points: [arc.start, arc.mid, arc.end], kind: 'polyline' };
     }
     default:
       if ('points' in entity && Array.isArray(entity.points)) {
-        return { points: entity.points };
+        return { points: entity.points, kind: 'polyline' };
       }
       if ('anchors' in entity && Array.isArray(entity.anchors)) {
-        return { points: entity.anchors.map((a) => a.point) };
+        return { points: entity.anchors.map((a) => a.point), kind: 'polyline' };
       }
       return null;
   }
@@ -475,11 +356,7 @@ function collectCandidatesNearPoint(
     if (!source || !pointsMayIntersectRadius(source.points, point, radiusXDeg, radiusYDeg)) {
       continue;
     }
-    if (source.collector) {
-      source.collector(entity, vertices, edges);
-    } else {
-      collectGenericCandidates(entity, vertices, edges);
-    }
+    pushSourceCandidates(source, entity, vertices, edges);
   }
 
   return { vertices, edges };
@@ -488,7 +365,10 @@ function collectCandidatesNearPoint(
 export function collectSnapGuidePoints(entity: MapEntity): GeoPoint[] {
   // Move snapping should only use editable control points, not edge midpoints.
   // Edge projections stay available in the generic draw snap path.
-  const { vertices } = collectCandidates([entity], null);
+  const source = snapSourceGeometry(entity);
+  if (!source) return [];
+  const vertices: VertexCandidate[] = [];
+  pushSourceCandidates(source, entity, vertices, null);
   return vertices.map((candidate) => candidate.point);
 }
 

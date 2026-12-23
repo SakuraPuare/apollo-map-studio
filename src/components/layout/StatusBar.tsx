@@ -13,7 +13,7 @@ import { isDesktopRuntime } from '@/lib/app-bridge';
 import { useUIStore } from '@/store/uiStore';
 import { useApolloMapStore } from '@/store/apolloMapStore';
 import { useLicenseStore } from '@/store/licenseStore';
-import type { ApolloMapImportInfo } from '@/store/apolloMapStore';
+import type { ApolloMapImportInfo } from '@/types/apollo';
 import type { LicenseState } from '@/lib/license-bridge';
 import type { LngLat } from '@/core/geometry/interpolate';
 

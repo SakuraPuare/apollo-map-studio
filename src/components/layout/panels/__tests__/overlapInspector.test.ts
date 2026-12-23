@@ -11,6 +11,8 @@ import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import {
   addPassageGroup,
   addPassageToGroup,
+  collectPassageRefIds,
+  filterPassageRefChoices,
   makeBlankPassage,
   removePassageFromGroup,
   removePassageGroup,
@@ -33,6 +35,7 @@ import { useLicenseStore } from '@/store/licenseStore';
 import { useMapStore } from '@/store/mapStore';
 import type { LicenseState } from '@/lib/license-bridge';
 import type { ObjectOverlapInfo, OverlapEntity, PassageGroup } from '@/types/apollo';
+import type { MapEntity } from '@/types/entities';
 
 const editableLicenseState: LicenseState = {
   status: 'trial',
@@ -315,5 +318,43 @@ describe('PNC junction passage group transforms', () => {
 
     expect(next[0]?.passages).toEqual([]);
     expect(next[1]).toBe(groups[1]);
+  });
+});
+
+describe('PNC junction reference combobox data', () => {
+  it('buckets reference ids by type in one pass and sorts each bucket', () => {
+    const entities = new Map<string, MapEntity>([
+      ['lane-z', { id: 'lane-z', entityType: 'lane' } as MapEntity],
+      ['signal-a', { id: 'signal-a', entityType: 'signal' } as MapEntity],
+      ['road-1', { id: 'road-1', entityType: 'road' } as MapEntity],
+      ['lane-a', { id: 'lane-a', entityType: 'lane' } as MapEntity],
+      ['stop-b', { id: 'stop-b', entityType: 'stopSign' } as MapEntity],
+      ['yield-a', { id: 'yield-a', entityType: 'yieldSign' } as MapEntity],
+    ]);
+
+    expect(collectPassageRefIds(entities)).toEqual({
+      lane: ['lane-a', 'lane-z'],
+      signal: ['signal-a'],
+      stopSign: ['stop-b'],
+      yieldSign: ['yield-a'],
+    });
+  });
+
+  it('filters selected ids, matches queries case-insensitively, and caps visible choices', () => {
+    const available = ['lane-1', 'lane-2', 'lane-3', 'Lane-4'];
+    const current = new Set(['lane-1']);
+
+    expect(filterPassageRefChoices(available, current, '')).toEqual({
+      visible: ['lane-2', 'lane-3', 'Lane-4'],
+      total: 3,
+    });
+    expect(filterPassageRefChoices(available, current, 'LANE-3')).toEqual({
+      visible: ['lane-3'],
+      total: 1,
+    });
+    expect(filterPassageRefChoices(available, current, 'lane', 2)).toEqual({
+      visible: ['lane-2', 'lane-3'],
+      total: 3,
+    });
   });
 });

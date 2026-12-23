@@ -5,6 +5,7 @@ import {
   pointInPolygon,
   polylineIntersectsPolygon,
   polylinePolygonCrossings,
+  polylinePolylineCrossingPairs,
   polylinePolylineCrossings,
   polylinesIntersect,
   segmentsIntersect,
@@ -54,6 +55,19 @@ describe('intersect edge cases', () => {
     expect(crossings[0]?.t).toBeCloseTo(1 / 3);
     expect(crossings[1]?.segmentIndex).toBe(1);
     expect(crossings[1]?.t).toBeCloseTo(2 / 3);
+  });
+
+  it('reports both sides of line-line crossings', () => {
+    expect(polylinePolylineCrossingPairs([pt(0, 0)], [pt(0, 0), pt(1, 0)])).toEqual([]);
+
+    const pairs = polylinePolylineCrossingPairs([pt(0, 0), pt(2, 0)], [pt(0.5, -1), pt(0.5, 1)]);
+
+    expect(pairs).toEqual([
+      {
+        a: { segmentIndex: 0, t: 0.25 },
+        b: { segmentIndex: 0, t: 0.5 },
+      },
+    ]);
   });
 
   it('reports line-line crossing params and ignores degenerate inputs', () => {

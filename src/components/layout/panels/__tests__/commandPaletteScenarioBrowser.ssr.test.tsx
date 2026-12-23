@@ -61,7 +61,7 @@ vi.mock('react/jsx-dev-runtime', async () => {
   return { ...actual, jsxDEV };
 });
 
-vi.mock('@/io/scenario/scenarioLoader', () => scenarioLoaderMock);
+vi.mock('@/io/scenario/scenarioController', () => scenarioLoaderMock);
 
 const initialUIState = useUIStore.getState();
 

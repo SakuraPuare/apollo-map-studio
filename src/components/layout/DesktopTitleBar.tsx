@@ -4,7 +4,6 @@ import {
   FaSquare,
   FaXmark,
   FaDesktop,
-  FaGlobe,
   FaShield,
   FaTriangleExclamation,
 } from 'react-icons/fa6';
@@ -102,7 +101,7 @@ export function DesktopTitleBar({ windowState }: DesktopTitleBarProps) {
   if (!desktop) return null;
 
   const platform = windowState?.platform ?? window.apolloMapStudio?.platform;
-  const PlatformIcon = desktop ? FaDesktop : FaGlobe;
+  const PlatformIcon = FaDesktop;
 
   return (
     <div
@@ -123,7 +122,7 @@ export function DesktopTitleBar({ windowState }: DesktopTitleBarProps) {
         <div className="flex min-w-0 flex-1 items-center gap-2 text-[11px]">
           <span className="inline-flex items-center gap-1 rounded border border-white/10 px-2 py-0.5 text-zinc-500">
             <PlatformIcon className="size-3" />
-            {platformLabel(desktop ? platform : undefined)}
+            {platformLabel(platform)}
           </span>
           {windowState?.isFullscreen ? (
             <span className="rounded border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-cyan-200">

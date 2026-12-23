@@ -2,8 +2,9 @@
  * Benchmark for `reconcileLaneTopology` / `reconcileLaneTopologyIncremental`.
  *
  * The full path rebuilds topology indices from the whole entity map and then
- * derives pred/succ/neighbour/junction state. The incremental path still
- * builds indices, but the affected set should stay local to the dirty lanes.
+ * derives pred/succ/neighbour/junction state. The incremental path reuses the
+ * cached indices when only dirty lanes/junctions changed, and the affected set
+ * stays local to the dirty lanes.
  */
 import { describe } from 'vitest';
 import { benchCase } from '@/test/benchCase';

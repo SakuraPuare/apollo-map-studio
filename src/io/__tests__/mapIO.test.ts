@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { UTM_PRESETS } from '../proto/projection';
-import { useApolloMapStore, type ApolloMapImportInfo } from '@/store/apolloMapStore';
+import { useApolloMapStore } from '@/store/apolloMapStore';
+import type { ApolloMapImportInfo } from '@/types/apollo';
 import { useMapStore } from '@/store/mapStore';
 import { useProjDialogStore } from '@/store/projDialogStore';
 import { useTaskProgressStore } from '@/store/taskProgressStore';
@@ -103,8 +104,16 @@ function resetStores() {
   });
 }
 
-async function importMapIOModule() {
-  return import('../mapIO');
+interface FakeBridge {
+  importBin: Mock;
+  importText: Mock;
+  exportBin: Mock;
+  exportText: Mock;
+}
+
+async function importMapIOModule(bridge: FakeBridge) {
+  const { createMapIO } = await import('../mapIO');
+  return createMapIO({ bridge });
 }
 
 beforeEach(() => {
@@ -122,9 +131,8 @@ afterEach(() => {
 
 describe('mapIO import flow', () => {
   it('returns null without starting a task when the picker is cancelled', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = fakeBridge();
-    const restore = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     fileIOMock.pickFile.mockResolvedValue(null);
 
     await expect(mapIO.pickAndImportApollo()).resolves.toBeNull();
@@ -132,13 +140,11 @@ describe('mapIO import flow', () => {
     expect(bridge.importBin).not.toHaveBeenCalled();
     expect(bridge.importText).not.toHaveBeenCalled();
     expect(useTaskProgressStore.getState().activeTask).toBeNull();
-    restore();
   });
 
   it('imports .bin files through the binary worker path and writes stores', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = fakeBridge();
-    const restore = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     fileIOMock.pickFile.mockResolvedValue(makeFile('base_map.bin'));
     bridge.importBin.mockImplementation(
       async (_filename: string, _bytes: Uint8Array, onProgress?: (p: ApolloIOProgress) => void) => {
@@ -176,13 +182,11 @@ describe('mapIO import flow', () => {
     });
     expect([...useMapStore.getState().entities.keys()]).toEqual(['cw_1']);
     expect(useTaskProgressStore.getState().activeTask).toBeNull();
-    restore();
   });
 
   it('imports .txt and .pb.txt files through the text worker path', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = fakeBridge();
-    const restore = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     bridge.importText.mockResolvedValue(importResult('base_map.pb.txt'));
 
     fileIOMock.pickFile.mockResolvedValue(makeFile('base_map.pb.txt'));
@@ -204,13 +208,11 @@ describe('mapIO import flow', () => {
     });
     expect(bridge.importText).toHaveBeenCalledTimes(2);
     expect(bridge.importBin).not.toHaveBeenCalled();
-    restore();
   });
 
   it('records import errors and still ends the task', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = fakeBridge();
-    const restore = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     fileIOMock.pickFile.mockResolvedValue(makeFile('bad.bin'));
     bridge.importBin.mockRejectedValue(new Error('decode failed'));
@@ -221,13 +223,11 @@ describe('mapIO import flow', () => {
     expect(useTaskProgressStore.getState().activeTask).toBeNull();
     expect(errorSpy).toHaveBeenCalledWith('[mapIO] import failed', expect.any(Error));
     errorSpy.mockRestore();
-    restore();
   });
 
   it('keeps stores unchanged when reading the selected import file fails', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = fakeBridge();
-    const restore = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     fileIOMock.pickFile.mockResolvedValue(makeFile('unreadable.bin'));
     fileIOMock.readFileAsBytes.mockRejectedValue(new Error('read failed'));
@@ -240,15 +240,13 @@ describe('mapIO import flow', () => {
     expect([...useMapStore.getState().entities.keys()]).toEqual(['cw_1']);
     expect(useTaskProgressStore.getState().activeTask).toBeNull();
     errorSpy.mockRestore();
-    restore();
   });
 });
 
 describe('mapIO export flow', () => {
   it('does not export when there is no import context and no Apollo entity', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = fakeBridge();
-    const restore = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     useMapStore.setState({ entities: new Map([[polyline().id, polyline()]]) });
 
     await mapIO.exportApolloBin();
@@ -258,13 +256,11 @@ describe('mapIO export flow', () => {
     expect(useApolloMapStore.getState().lastError).toBe(
       'Nothing to export - draw or import Apollo map elements first.',
     );
-    restore();
   });
 
   it('exports imported maps from cached base data and downloads a defensive copy', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = fakeBridge();
-    const restore = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     const sourceBytes = new Uint8Array([9, 8, 7]);
     bridge.exportBin.mockImplementation(
       async (_entities, _proj, onProgress?: (p: ApolloIOProgress) => void) => {
@@ -303,13 +299,11 @@ describe('mapIO export flow', () => {
     const defensiveCopy = new Uint8Array(await downloadedBlob.arrayBuffer());
     expect([...defensiveCopy]).toEqual([9, 8, 7]);
     expect(useTaskProgressStore.getState().activeTask).toBeNull();
-    restore();
   });
 
   it('strips .pb.txt as a full suffix when suggesting export filenames', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = fakeBridge();
-    const restore = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     bridge.exportText.mockResolvedValue(new Uint8Array([123, 10]));
     useApolloMapStore
       .getState()
@@ -324,13 +318,11 @@ describe('mapIO export flow', () => {
       expect.any(Blob),
       'base_map-20260608123456.txt',
     );
-    restore();
   });
 
   it('prompts for projection and remembers metadata when exporting a newly drawn map', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = fakeBridge();
-    const restore = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     bridge.exportText.mockResolvedValue(new Uint8Array([123, 10]));
     useProjDialogStore.setState({ request: vi.fn().mockResolvedValue(UTM_PRESETS.beijing) });
     useMapStore.setState({ entities: new Map([[crosswalk().id, crosswalk()]]) });
@@ -354,13 +346,11 @@ describe('mapIO export flow', () => {
       projString: UTM_PRESETS.beijing,
     });
     expect(useApolloMapStore.getState().header).toBeTruthy();
-    restore();
   });
 
   it('cancels created-map export when projection selection is cancelled', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = fakeBridge();
-    const restore = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     useProjDialogStore.setState({ request: vi.fn().mockResolvedValue(null) });
     useMapStore.setState({ entities: new Map([[crosswalk().id, crosswalk()]]) });
 
@@ -369,13 +359,11 @@ describe('mapIO export flow', () => {
     expect(bridge.exportBin).not.toHaveBeenCalled();
     expect(fileIOMock.downloadBlob).not.toHaveBeenCalled();
     expect(useTaskProgressStore.getState().activeTask).toBeNull();
-    restore();
   });
 
   it('records export errors and still ends the task', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = fakeBridge();
-    const restore = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     useApolloMapStore
       .getState()
@@ -390,13 +378,11 @@ describe('mapIO export flow', () => {
     expect(useTaskProgressStore.getState().activeTask).toBeNull();
     expect(errorSpy).toHaveBeenCalledWith('[mapIO] export failed', expect.any(Error));
     errorSpy.mockRestore();
-    restore();
   });
 
   it('records download failures without remembering a newly created map export', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = fakeBridge();
-    const restore = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     bridge.exportText.mockResolvedValue(new Uint8Array([123, 10]));
     fileIOMock.downloadBlob.mockImplementation(() => {
@@ -418,6 +404,5 @@ describe('mapIO export flow', () => {
     expect(useTaskProgressStore.getState().activeTask).toBeNull();
     expect(errorSpy).toHaveBeenCalledWith('[mapIO] export failed', expect.any(Error));
     errorSpy.mockRestore();
-    restore();
   });
 });

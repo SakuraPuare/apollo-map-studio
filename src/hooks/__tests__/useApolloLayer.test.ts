@@ -9,7 +9,6 @@ const reactMocks = vi.hoisted(() => {
     useEffect: vi.fn((effect: () => unknown) => {
       cleanups.push(effect());
     }),
-    useRef: vi.fn(<T>(initial: T) => ({ current: initial })),
   };
 });
 
@@ -27,7 +26,6 @@ vi.mock('react', async (importActual) => {
   return {
     ...actual,
     useEffect: reactMocks.useEffect,
-    useRef: reactMocks.useRef,
   };
 });
 
@@ -35,31 +33,12 @@ vi.mock('@/store/apolloMapStore', () => ({
   useApolloMapStore: apolloStoreMock.useApolloMapStore,
 }));
 
-class FakeGeoJsonSource {
-  setData = vi.fn();
-}
-
-function makeMap(styleLayers: Array<{ id: string }> = [{ id: 'cold-fill' }]) {
-  const sources = new Map<string, FakeGeoJsonSource>();
-  const layers = new Set<string>();
-  const map = {
-    sources,
-    layers,
-    getSource: vi.fn((id: string) => sources.get(id)),
-    addSource: vi.fn((id: string) => {
-      const source = new FakeGeoJsonSource();
-      sources.set(id, source);
-    }),
-    getLayer: vi.fn((id: string) => layers.has(id)),
-    addLayer: vi.fn((layer: { id: string }) => {
-      layers.add(layer.id);
-    }),
-    getStyle: vi.fn(() => ({ layers: styleLayers })),
+function makeMap() {
+  return {
     fitBounds: vi.fn(),
     once: vi.fn(),
     off: vi.fn(),
   };
-  return map;
 }
 
 beforeEach(() => {
@@ -73,7 +52,7 @@ afterEach(() => {
 });
 
 describe('useApolloLayer', () => {
-  it('installs Apollo sources and layers on loaded maps, then fits imported bounds', () => {
+  it('fits imported bounds on a loaded map without registering viewer layers', () => {
     const bounds = [
       [1, 2],
       [3, 4],
@@ -83,19 +62,6 @@ describe('useApolloLayer', () => {
 
     useApolloLayer({ current: map } as never, { current: true });
 
-    expect(map.addSource).toHaveBeenCalledTimes(10);
-    expect(map.addSource).toHaveBeenCalledWith('apollo-lane-center', {
-      type: 'geojson',
-      data: { type: 'FeatureCollection', features: [] },
-    });
-    expect(map.addLayer).toHaveBeenCalledTimes(12);
-    expect(map.addLayer).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'apollo-junction-fill' }),
-      'cold-fill',
-    );
-    expect(
-      [...map.sources.values()].every((source) => source.setData.mock.calls.length === 1),
-    ).toBe(true);
     expect(map.fitBounds).toHaveBeenCalledWith(bounds, {
       padding: 60,
       animate: true,
@@ -105,19 +71,28 @@ describe('useApolloLayer', () => {
   });
 
   it('waits for map load and unregisters the load listener on cleanup', () => {
+    const bounds = [
+      [1, 2],
+      [3, 4],
+    ];
+    apolloStoreMock.state.bounds = bounds;
     const map = makeMap();
     const mapLoadedRef = { current: false };
 
     useApolloLayer({ current: map } as never, mapLoadedRef);
 
-    expect(map.addSource).not.toHaveBeenCalled();
+    expect(map.fitBounds).not.toHaveBeenCalled();
     expect(map.once).toHaveBeenCalledWith('load', expect.any(Function));
 
     mapLoadedRef.current = true;
     const onLoad = map.once.mock.calls[0]![1] as () => void;
     onLoad();
 
-    expect(map.addSource).toHaveBeenCalledTimes(10);
+    expect(map.fitBounds).toHaveBeenCalledWith(bounds, {
+      padding: 60,
+      animate: true,
+      duration: 600,
+    });
     const cleanup = reactMocks.cleanups.find(
       (value): value is () => void => typeof value === 'function',
     );
@@ -126,9 +101,14 @@ describe('useApolloLayer', () => {
     expect(map.off).toHaveBeenCalledWith('load', onLoad);
   });
 
-  it('returns without touching MapLibre when the map ref is empty', () => {
+  it('does nothing until bounds exist and skips missing map refs', () => {
+    const map = makeMap();
+
+    useApolloLayer({ current: map } as never, { current: true });
     useApolloLayer({ current: null } as never, { current: true });
 
-    expect(reactMocks.useEffect).toHaveBeenCalledTimes(1);
+    expect(map.fitBounds).not.toHaveBeenCalled();
+    expect(map.once).not.toHaveBeenCalled();
+    expect(reactMocks.useEffect).toHaveBeenCalledTimes(2);
   });
 });

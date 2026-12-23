@@ -6,6 +6,7 @@ import {
   buildLaneFeatureMap,
   cloneFeature,
   endpointDirection,
+  laneCurveEndpointKeys,
   laneEndpointsFromEntity,
   sideJoinOffset,
   syncPolygonFromEdges,
@@ -175,16 +176,82 @@ function decorateLaneBoundaries(
   return out;
 }
 
+function collectLaneTargetIds(decorateOnly: Set<string>, laneEntities: LaneEntity[]): Set<string> {
+  const target = new Set(decorateOnly);
+  if (target.size === 0) return target;
+
+  const keysByLane = new Map<string, [string, string]>();
+  const lanesByKey = new Map<string, string[]>();
+  for (const lane of laneEntities) {
+    const keys = laneCurveEndpointKeys(lane);
+    if (!keys) continue;
+    keysByLane.set(lane.id, keys);
+    for (const key of keys) {
+      const bucket = lanesByKey.get(key);
+      if (bucket) bucket.push(lane.id);
+      else lanesByKey.set(key, [lane.id]);
+    }
+  }
+
+  for (const id of decorateOnly) {
+    const keys = keysByLane.get(id);
+    if (!keys) continue;
+    for (const key of keys) {
+      for (const other of lanesByKey.get(key) ?? []) {
+        if (other !== id) target.add(other);
+      }
+    }
+  }
+  return target;
+}
+
+function laneFeatureId(feature: GeoJSON.Feature): string | null {
+  if (feature.properties?.entityType !== 'lane') return null;
+  const id = feature.properties.id;
+  if (typeof id === 'string') return id;
+  return id == null ? null : String(id);
+}
+
 export function applyLaneJunctions(
   features: GeoJSON.Feature[],
   entities: Iterable<MapEntity>,
   excludeId?: string | null,
   decorateOnly?: Set<string> | null,
 ): GeoJSON.Feature[] {
-  const result = features.map(cloneFeature);
-  const featureMap = buildLaneFeatureMap(result);
-  const { endpoints, laneMap } = collectLaneEndpoints(entities, featureMap, excludeId);
+  if (decorateOnly == null) {
+    const result = features.map(cloneFeature);
+    const featureMap = buildLaneFeatureMap(result);
+    const { endpoints, laneMap } = collectLaneEndpoints(entities, featureMap, excludeId);
 
+    const junctions = findEndpointJunctions(endpoints);
+    stitchLaneJunctions(junctions, featureMap);
+
+    result.push(...decorateLaneBoundaries(featureMap, laneMap, null));
+    return result;
+  }
+
+  const laneEntities: LaneEntity[] = [];
+  for (const entity of entities) {
+    if (entity.entityType !== 'lane' || entity.id === excludeId) continue;
+    laneEntities.push(entity as LaneEntity);
+  }
+
+  const targetIds = collectLaneTargetIds(decorateOnly, laneEntities);
+  const result: GeoJSON.Feature[] = [];
+  const workFeatures: GeoJSON.Feature[] = [];
+  for (const feature of features) {
+    const id = laneFeatureId(feature);
+    if (id == null || !targetIds.has(id)) {
+      result.push(feature);
+      continue;
+    }
+    const cloned = cloneFeature(feature);
+    result.push(cloned);
+    workFeatures.push(cloned);
+  }
+
+  const featureMap = buildLaneFeatureMap(workFeatures);
+  const { endpoints, laneMap } = collectLaneEndpoints(laneEntities, featureMap, excludeId);
   const junctions = findEndpointJunctions(endpoints);
   stitchLaneJunctions(junctions, featureMap);
 

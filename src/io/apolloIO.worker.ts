@@ -18,7 +18,7 @@ import {
 import { reconcileLaneTopology } from '@/core/geometry/laneTopology';
 import { reconcileOverlaps } from '@/core/elements/overlap';
 import { SpatialIndex } from '@/core/elements/overlap/spatialIndex';
-import type { ApolloMapBounds, ApolloMapHeader, ApolloMapImportInfo } from '@/store/apolloMapStore';
+import type { ApolloMapBounds, ApolloMapHeader, ApolloMapImportInfo } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
 import type {
   ApolloExportBaseMapSource,
@@ -161,10 +161,13 @@ function postImportEntities(requestId: string, entities: MapEntity[]) {
   }
 }
 
-function cloneHeader(map: Record<string, unknown>): ApolloMapHeader | null {
+function extractHeader(map: Record<string, unknown>): ApolloMapHeader | null {
   const header = map.header;
-  if (!header || typeof header !== 'object') return null;
-  return structuredClone(header) as ApolloMapHeader;
+  if (!header || typeof header !== 'object' || Array.isArray(header)) return null;
+  // Do not structuredClone here: postMessage below already structured-clones
+  // the response once. Returning the worker-owned object avoids a second copy;
+  // the cached map keeps its own copy, and the main thread receives the clone.
+  return header as ApolloMapHeader;
 }
 
 async function requestProjection(requestId: string): Promise<string> {
@@ -332,7 +335,7 @@ async function runImport(
         type: 'IMPORT_RESULT',
         requestId,
         info,
-        header: cloneHeader(lonLatMap),
+        header: extractHeader(lonLatMap),
         bounds,
         stats,
       });

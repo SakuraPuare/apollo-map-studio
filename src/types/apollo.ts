@@ -10,6 +10,31 @@
 
 import type { GeoPoint, BezierAnchorData } from './entities';
 
+// ─── Apollo map import/export wire types ─────────────────────────────
+//
+// Shared by the IO worker protocol, the main-thread bridge and the UI stores.
+// These live here (instead of the store) so the worker/protocol layer never
+// depends on a UI store module.
+
+export interface ApolloMapImportInfo {
+  /** Whether this context came from a file import or a from-scratch export. */
+  source?: 'imported' | 'created';
+  /** Source filename, used as the suggested name for re-export. */
+  filename: string;
+  /** Per-entity counts surfaced for the status bar / toast. */
+  counts: Record<string, number>;
+  /** PROJ.4 string actually used to project ENU → lon/lat. */
+  projString: string;
+  /** Imported-at timestamp (ms epoch). */
+  importedAt: number;
+}
+
+/** WGS84 bounds as `[[minLon, minLat], [maxLon, maxLat]]`. */
+export type ApolloMapBounds = [[number, number], [number, number]];
+
+/** Shallow-cloned Apollo `Map.header` metadata surfaced to the UI. */
+export type ApolloMapHeader = Record<string, unknown>;
+
 // Re-export for Apollo context
 export type PointENU = GeoPoint;
 
@@ -492,51 +517,6 @@ export type ApolloEntity =
   | RSUEntity
   | AreaEntity
   | SpeedControlEntity;
-
-/** All Apollo entity type discriminators */
-type _ApolloEntityType = ApolloEntity['entityType'];
-
-// ─── map.proto (top-level Map container) ─────────────────────────────
-
-interface MapProjection {
-  /** PROJ.4 projection string */
-  proj: string;
-}
-
-interface MapHeader {
-  version?: string;
-  date?: string;
-  projection?: MapProjection;
-  district?: string;
-  generation?: string;
-  revMajor?: string;
-  revMinor?: string;
-  left?: number;
-  top?: number;
-  right?: number;
-  bottom?: number;
-  vendor?: string;
-}
-
-/** Top-level Apollo HD Map container — matches map.proto Map message */
-interface _ApolloMapProto {
-  header?: MapHeader;
-  crosswalks: CrosswalkEntity[];
-  junctions: JunctionEntity[];
-  lanes: LaneEntity[];
-  stopSigns: StopSignEntity[];
-  signals: SignalEntity[];
-  yieldSigns: YieldSignEntity[];
-  overlaps: OverlapEntity[];
-  clearAreas: ClearAreaEntity[];
-  speedBumps: SpeedBumpEntity[];
-  roads: RoadEntity[];
-  parkingSpaces: ParkingSpaceEntity[];
-  pncJunctions: PNCJunctionEntity[];
-  rsus: RSUEntity[];
-  areas: AreaEntity[];
-  barrierGates: BarrierGateEntity[];
-}
 
 // ─── Editor source-info accessors ────────────────────────────────────
 //

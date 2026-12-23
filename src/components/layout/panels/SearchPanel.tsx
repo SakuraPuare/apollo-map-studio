@@ -4,7 +4,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { useMapStore } from '@/store/mapStore';
 import { useSidebar } from '@/context/SidebarContext';
 import { clsx } from 'clsx';
-import { searchEntities } from './panelData';
+import { getSearchIndex, searchEntityIndex } from './panelData';
 
 interface SearchPanelProps {
   selectedId?: string | null;
@@ -19,9 +19,11 @@ export function SearchPanel({ selectedId, onSelect }: SearchPanelProps) {
   const entities = useMapStore((s) => s.entities);
   const { searchQuery, setSearchQuery } = useSidebar();
 
-  const results = useMemo(() => {
-    return searchEntities(entities, searchQuery);
-  }, [entities, searchQuery]);
+  const searchIndex = useMemo(() => getSearchIndex(entities), [entities]);
+  const results = useMemo(
+    () => searchEntityIndex(searchIndex, searchQuery),
+    [searchIndex, searchQuery],
+  );
 
   // Focus the search box when the panel mounts — it mounts in response to the
   // user opening the Search tab, so taking focus here is expected (unlike a

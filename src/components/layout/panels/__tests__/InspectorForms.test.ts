@@ -392,7 +392,7 @@ import {
   LaneInspectorSchema,
   formValuesFromEntity,
   applyFormValuesToEntity,
-} from '@/types/inspectorSchema';
+} from '../inspectorSchema';
 
 describe('LaneInspectorSchema: schema-driven path', () => {
   it('declares the editable fields the Lane inspector renders', () => {

@@ -13,7 +13,7 @@ import { LaneRef, LaneRefList } from '../LaneRefList';
 import { laneRefDisplayLabel, selectLaneRef } from '../laneRefModel';
 import { SchemaForm } from '../SchemaForm';
 import { EditorProvider } from '@/context/EditorContext';
-import type { EntitySchema } from '@/types/inspectorSchema';
+import type { EntitySchema } from '../inspectorSchema';
 import { useMapStore } from '@/store/mapStore';
 import { useScenarioStore } from '@/store/scenarioStore';
 import { useUIStore } from '@/store/uiStore';
@@ -789,7 +789,9 @@ describe('Apollo inspector SSR rendering', () => {
     expect(html).toContain('Unknown');
     expect(html).toContain('none');
     expect(html).toContain('—');
-    expect(html).not.toContain('+ add');
+    expect(html).toContain('placeholder="+ add"');
+    expect(html).toContain('aria-label="Add Lanes"');
+    expect(html).not.toContain('role="listbox"');
   });
 
   it('renders PNC junction with no passage groups', () => {
@@ -819,7 +821,7 @@ describe('Apollo inspector SSR rendering', () => {
     expect(html).not.toContain('Signals');
   });
 
-  it('seeds PNC junction reference add selectors from the map store', () => {
+  it('renders filterable PNC junction reference comboboxes backed by the map store', () => {
     const extraSignal: SignalEntity = { ...signal(), id: 'signal_0000000002' };
     const extraStopSign: StopSignEntity = { ...stopSign(), id: 'stop_sign_0000000002' };
     const extraYieldSign: YieldSignEntity = { ...yieldSign(), id: 'yield_sign_0000000002' };
@@ -834,11 +836,13 @@ describe('Apollo inspector SSR rendering', () => {
 
     const html = renderWithClientStoreSnapshot(<EntityForm entity={pncJunction()} />);
 
-    expect(html).toContain('+ add');
-    expect(html).toContain('value="lane_0000000003"');
-    expect(html).toContain('value="signal_0000000002"');
-    expect(html).toContain('value="stop_sign_0000000002"');
-    expect(html).toContain('value="yield_sign_0000000002"');
+    expect(html).toContain('aria-label="Add Lanes"');
+    expect(html).toContain('aria-label="Add Signals"');
+    expect(html).toContain('aria-label="Add Stop"');
+    expect(html).toContain('aria-label="Add Yield"');
+    expect(html).toContain('placeholder="+ add"');
+    expect(html.match(/aria-label="Add /g)).toHaveLength(4);
+    expect(html).not.toContain('role="listbox"');
   });
 
   it('renders overlap participants, lane semantics, and pinned region summaries', () => {

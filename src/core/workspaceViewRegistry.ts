@@ -75,6 +75,68 @@ const workspacePanels = new Map<WorkspacePanelId, WorkspacePanelDef>();
 const workspacePanelViews = new Map<WorkspaceViewId, WorkspacePanelViewDef>();
 const sidebarViews = new Map<SidebarViewId, SidebarViewDef>();
 
+let registryRevision = 0;
+
+interface RegistrySnapshot {
+  panelDefs: WorkspacePanelDef[];
+  panelDefsByMode: Map<WorkspaceMode | undefined, WorkspacePanelDef[]>;
+  sidebarDefs: SidebarViewDef[];
+  sidebarViewsByPlacement: Map<string, SidebarViewDef[]>;
+  workspaceViewDefs: WorkspaceViewDef[];
+  workspaceViewByActionId: Map<string, WorkspaceViewDef>;
+  defaultSidebarViewIdByMode: Map<WorkspaceMode | undefined, SidebarViewId>;
+}
+
+let snapshot: RegistrySnapshot | null = null;
+
+export function getWorkspaceRegistryRevision(): number {
+  return registryRevision;
+}
+
+function invalidateRegistrySnapshot(): void {
+  registryRevision += 1;
+  snapshot = null;
+}
+
+function getRegistrySnapshot(): RegistrySnapshot {
+  if (snapshot) return snapshot;
+  const panelDefs = [...workspacePanels.values()].toSorted((a, b) => a.order - b.order);
+  const sidebarDefs = [...sidebarViews.values()].toSorted((a, b) => a.order - b.order);
+  const sidebarWorkspaceViews: SidebarWorkspaceViewDef[] = [];
+  for (const view of sidebarDefs) {
+    if (view.kind === 'panel' && view.action) {
+      sidebarWorkspaceViews.push({
+        id: view.id,
+        actionId: view.action.actionId,
+        label: view.label,
+        icon: view.icon,
+        menuOrder: view.action.menuOrder,
+        kind: 'sidebar',
+        panelId: 'sidebar',
+        sidebarViewId: view.id,
+        when: view.when,
+      });
+    }
+  }
+  const workspaceViewDefs = [...sidebarWorkspaceViews, ...workspacePanelViews.values()].toSorted(
+    (a, b) => a.menuOrder - b.menuOrder,
+  );
+  const workspaceViewByActionId = new Map<string, WorkspaceViewDef>();
+  for (const view of workspaceViewDefs) {
+    workspaceViewByActionId.set(view.actionId, view);
+  }
+  snapshot = {
+    panelDefs,
+    panelDefsByMode: new Map(),
+    sidebarDefs,
+    sidebarViewsByPlacement: new Map(),
+    workspaceViewDefs,
+    workspaceViewByActionId,
+    defaultSidebarViewIdByMode: new Map(),
+  };
+  return snapshot;
+}
+
 interface RegisterOptions {
   duplicate?: 'error' | 'ignore';
 }
@@ -88,6 +150,7 @@ export function registerWorkspacePanel(
     throw new Error(`Duplicate workspace panel: ${panel.id}`);
   }
   workspacePanels.set(panel.id, panel);
+  invalidateRegistrySnapshot();
 }
 
 export function registerWorkspacePanelView(
@@ -101,11 +164,11 @@ export function registerWorkspacePanelView(
     if (options.duplicate === 'ignore') return;
     throw new Error(`Duplicate workspace panel view: ${view.id}`);
   }
-  const duplicateAction = getWorkspaceViewDefs().find(
-    (candidate) => candidate.actionId === view.actionId,
-  );
-  if (duplicateAction) throw new Error(`Duplicate workspace view action: ${view.actionId}`);
+  if (getRegistrySnapshot().workspaceViewByActionId.has(view.actionId)) {
+    throw new Error(`Duplicate workspace view action: ${view.actionId}`);
+  }
   workspacePanelViews.set(view.id, { ...view, kind: 'panel' });
+  invalidateRegistrySnapshot();
 }
 
 export function registerSidebarView(view: SidebarViewDef, options: RegisterOptions = {}): void {
@@ -113,57 +176,29 @@ export function registerSidebarView(view: SidebarViewDef, options: RegisterOptio
     if (options.duplicate === 'ignore') return;
     throw new Error(`Duplicate sidebar view: ${view.id}`);
   }
-  if (view.action) {
-    const duplicateAction = getWorkspaceViewDefs().find(
-      (candidate) => candidate.actionId === view.action?.actionId,
-    );
-    if (duplicateAction) {
-      throw new Error(`Duplicate workspace view action: ${view.action.actionId}`);
-    }
+  if (view.action && getRegistrySnapshot().workspaceViewByActionId.has(view.action.actionId)) {
+    throw new Error(`Duplicate workspace view action: ${view.action.actionId}`);
   }
   sidebarViews.set(view.id, view);
+  invalidateRegistrySnapshot();
 }
 
 export function getWorkspacePanelDefs(mode?: WorkspaceMode): WorkspacePanelDef[] {
-  return [...workspacePanels.values()]
-    .filter((panel) => isWorkspacePanelAvailable(panel, mode))
-    .toSorted((a, b) => a.order - b.order);
+  const snap = getRegistrySnapshot();
+  const cached = snap.panelDefsByMode.get(mode);
+  if (cached) return cached;
+  const defs = snap.panelDefs.filter((panel) => isWorkspacePanelAvailable(panel, mode));
+  snap.panelDefsByMode.set(mode, defs);
+  return defs;
 }
 
 export function getWorkspaceViewDefs(): WorkspaceViewDef[] {
-  return [...getSidebarWorkspaceViewDefs(), ...workspacePanelViews.values()].toSorted(
-    (a, b) => a.menuOrder - b.menuOrder,
-  );
-}
-
-function getSidebarWorkspaceViewDefs(): SidebarWorkspaceViewDef[] {
-  const result: SidebarWorkspaceViewDef[] = [];
-  for (const view of getSidebarViewDefs()) {
-    if (view.kind === 'panel' && view.action) {
-      result.push({
-        id: view.id,
-        actionId: view.action.actionId,
-        label: view.label,
-        icon: view.icon,
-        menuOrder: view.action.menuOrder,
-        kind: 'sidebar',
-        panelId: 'sidebar',
-        sidebarViewId: view.id,
-        when: view.when,
-      });
-    }
-  }
-  return result;
-}
-
-function getSidebarViewDefs(): SidebarViewDef[] {
-  return [...sidebarViews.values()].toSorted((a, b) => a.order - b.order);
+  return getRegistrySnapshot().workspaceViewDefs;
 }
 
 export function isWorkspaceViewActionId(actionId: string): actionId is WorkspaceViewActionId {
   return (
-    actionId.startsWith('view:') &&
-    getWorkspaceViewDefs().some((view) => view.actionId === actionId)
+    actionId.startsWith('view:') && getRegistrySnapshot().workspaceViewByActionId.has(actionId)
   );
 }
 
@@ -181,9 +216,9 @@ export function getWorkspaceViewByActionId(
   actionId: WorkspaceViewActionId,
   mode?: WorkspaceMode,
 ): WorkspaceViewDef | undefined {
-  return getWorkspaceViewDefs().find(
-    (view) => view.actionId === actionId && isWorkspaceViewAvailable(view, mode),
-  );
+  const view = getRegistrySnapshot().workspaceViewByActionId.get(actionId);
+  if (!view || !isWorkspaceViewAvailable(view, mode)) return undefined;
+  return view;
 }
 
 export function getSidebarViewDef(viewId: SidebarViewId): SidebarViewDef | undefined {
@@ -191,10 +226,14 @@ export function getSidebarViewDef(viewId: SidebarViewId): SidebarViewDef | undef
 }
 
 export function getDefaultSidebarViewId(mode?: WorkspaceMode): SidebarViewId {
-  const view = getSidebarViewDefs().find(
+  const snap = getRegistrySnapshot();
+  const cached = snap.defaultSidebarViewIdByMode.get(mode);
+  if (cached) return cached;
+  const view = snap.sidebarDefs.find(
     (candidate) => candidate.kind === 'panel' && isSidebarViewAvailable(candidate, mode),
   );
   if (!view) throw new Error(`No sidebar panel view is available for mode: ${mode ?? 'any'}`);
+  snap.defaultSidebarViewIdByMode.set(mode, view.id);
   return view.id;
 }
 
@@ -202,9 +241,15 @@ export function getSidebarViewsByPlacement(
   placement: SidebarViewDef['placement'],
   mode?: WorkspaceMode,
 ): SidebarViewDef[] {
-  return getSidebarViewDefs().filter(
+  const snap = getRegistrySnapshot();
+  const key = `${placement}\0${mode ?? ''}`;
+  const cached = snap.sidebarViewsByPlacement.get(key);
+  if (cached) return cached;
+  const views = snap.sidebarDefs.filter(
     (view) => view.placement === placement && isSidebarViewAvailable(view, mode),
   );
+  snap.sidebarViewsByPlacement.set(key, views);
+  return views;
 }
 
 export function isSidebarViewAvailable(

@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { FaGear } from 'react-icons/fa6';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSettingsStore } from '@/store/settingsStore';
+import { registerBuiltinSettingsTabs } from '../builtinSettingsTabs';
 import { SettingsPanel } from '../SettingsPanel';
 import {
   getSettingsTabs,
@@ -10,6 +11,8 @@ import {
   type SettingsStoreSnapshot,
   type SettingsTabDef,
 } from '../settingsRegistry';
+
+registerBuiltinSettingsTabs();
 
 const initialSettingsState = useSettingsStore.getState();
 const builtinGeneralTab = getRequiredTab('general');

@@ -4,21 +4,13 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from '
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const integrityModuleName = 'ams-integrity.cjs';
-const encryptedPrefix = '/* APMS_ENC_V1 */\n';
+import {
+  encryptedPrefix,
+  integrityModuleName,
+  protectedModuleRelPaths,
+} from './electron-hardening-shared.mjs';
 
-const protectedModuleRelPaths = [
-  'access-guard-runtime.cjs',
-  'license/crypto.cjs',
-  'license/machine-id.cjs',
-  'license/manager.cjs',
-  'license/public-key.cjs',
-  'license/replay-policy.cjs',
-  'license/storage.cjs',
-  'license/time-guard.cjs',
-  'license/types.cjs',
-];
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 function createHardeningContext(options = {}) {
   const repoRoot = options.repoRoot
@@ -147,7 +139,21 @@ function loaderBootstrap(protectedRelPaths, keyParts) {
     return mod._compile(source, filename);
   };
 })();
-require('./${integrityModuleName}').verify(require('node:path').join(__dirname, '..'));
+;(() => {
+  const integrity = require('./${integrityModuleName}');
+  const appRoot = require('node:path').join(__dirname, '..');
+  // Fail closed synchronously for tampered critical code (loader + sealed
+  // modules), then verify the whole packaged tree asynchronously so startup
+  // does not hash every renderer asset before the window can appear.
+  integrity.verifyCritical(appRoot);
+  setImmediate(() => {
+    integrity.verifyAsync(appRoot).catch((error) => {
+      const message = error && error.message ? error.message : String(error);
+      console.error('[electron integrity] ' + message);
+      process.exit(1);
+    });
+  });
+})();
 `;
 }
 
@@ -176,16 +182,21 @@ function manifestFiles(context) {
   return manifest;
 }
 
-function writeIntegrityModule(context, manifest) {
+function writeIntegrityModule(context, manifest, criticalFiles) {
   const source = `'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
 const MANIFEST = Object.freeze(${JSON.stringify(manifest, null, 2)});
+const CRITICAL_FILES = Object.freeze(${JSON.stringify(criticalFiles, null, 2)});
 
 function sha256(absPath) {
   return crypto.createHash('sha256').update(fs.readFileSync(absPath)).digest('hex');
+}
+
+async function sha256Async(absPath) {
+  return crypto.createHash('sha256').update(await fs.promises.readFile(absPath)).digest('hex');
 }
 
 function walkFiles(rootDir) {
@@ -195,6 +206,22 @@ function walkFiles(rootDir) {
   while (stack.length > 0) {
     const current = stack.pop();
     for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+      const abs = path.join(current, entry.name);
+      if (entry.isDirectory()) stack.push(abs);
+      else if (entry.isFile()) out.push(abs);
+    }
+  }
+  return out.sort();
+}
+
+async function walkFilesAsync(rootDir) {
+  if (!fs.existsSync(rootDir)) return [];
+  const out = [];
+  const stack = [rootDir];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    const entries = await fs.promises.readdir(current, { withFileTypes: true });
+    for (const entry of entries) {
       const abs = path.join(current, entry.name);
       if (entry.isDirectory()) stack.push(abs);
       else if (entry.isFile()) out.push(abs);
@@ -213,38 +240,90 @@ function manifestEligibleFiles(appRoot) {
     ...walkFiles(path.join(appRoot, 'dist')),
   ]
     .map((absPath) => toPosix(path.relative(appRoot, absPath)))
-    .filter((relPath) => relPath !== 'dist-electron/${integrityModuleName}' && !relPath.endsWith('.map'))
+    .filter(
+      (relPath) =>
+        relPath !== 'dist-electron/${integrityModuleName}' && !relPath.endsWith('.map'),
+    )
     .sort();
 }
 
-function assertManifestMatchesFiles(appRoot) {
-  const expected = new Set(Object.keys(MANIFEST));
-  const actual = new Set(manifestEligibleFiles(appRoot));
-  const missing = [...actual].filter((relPath) => !expected.has(relPath));
+async function manifestEligibleFilesAsync(appRoot) {
+  return [
+    ...(await walkFilesAsync(path.join(appRoot, 'dist-electron'))),
+    ...(await walkFilesAsync(path.join(appRoot, 'dist'))),
+  ]
+    .map((absPath) => toPosix(path.relative(appRoot, absPath)))
+    .filter(
+      (relPath) =>
+        relPath !== 'dist-electron/${integrityModuleName}' && !relPath.endsWith('.map'),
+    )
+    .sort();
+}
+
+function assertManifestMatches(expected, actual) {
+  const expectedSet = new Set(expected);
+  const actualSet = new Set(actual);
+  const missing = [...actual].filter((relPath) => !expectedSet.has(relPath));
   if (missing.length > 0) {
     throw new Error('Integrity manifest is missing packaged files:\\n' + missing.join('\\n'));
   }
-  const stale = [...expected].filter((relPath) => !actual.has(relPath));
+  const stale = [...expectedSet].filter((relPath) => !actualSet.has(relPath));
   if (stale.length > 0) {
     throw new Error('Integrity manifest references missing packaged files:\\n' + stale.join('\\n'));
   }
 }
 
-function verify(appRoot) {
-  assertManifestMatchesFiles(appRoot);
-  for (const [relPath, expected] of Object.entries(MANIFEST)) {
-    const absPath = path.join(appRoot, relPath);
-    if (!fs.existsSync(absPath)) {
-      throw new Error('Packaged file is missing: ' + relPath);
-    }
-    const actual = sha256(absPath);
-    if (actual !== expected) {
-      throw new Error('Packaged file integrity mismatch: ' + relPath);
-    }
+function verifyOne(appRoot, relPath, expected) {
+  const absPath = path.join(appRoot, relPath);
+  if (!fs.existsSync(absPath)) {
+    throw new Error('Packaged file is missing: ' + relPath);
+  }
+  const actual = sha256(absPath);
+  if (actual !== expected) {
+    throw new Error('Packaged file integrity mismatch: ' + relPath);
   }
 }
 
-module.exports = { MANIFEST, verify };
+async function verifyOneAsync(appRoot, relPath, expected) {
+  let actual;
+  try {
+    actual = await sha256Async(path.join(appRoot, relPath));
+  } catch {
+    throw new Error('Packaged file is missing: ' + relPath);
+  }
+  if (actual !== expected) {
+    throw new Error('Packaged file integrity mismatch: ' + relPath);
+  }
+}
+
+function criticalEntry(relPath) {
+  if (!Object.prototype.hasOwnProperty.call(MANIFEST, relPath)) {
+    throw new Error('Integrity manifest has no entry for critical file: ' + relPath);
+  }
+  return MANIFEST[relPath];
+}
+
+function verifyCritical(appRoot) {
+  for (const relPath of CRITICAL_FILES) {
+    verifyOne(appRoot, relPath, criticalEntry(relPath));
+  }
+}
+
+function verify(appRoot) {
+  assertManifestMatches(Object.keys(MANIFEST), manifestEligibleFiles(appRoot));
+  for (const [relPath, expected] of Object.entries(MANIFEST)) {
+    verifyOne(appRoot, relPath, expected);
+  }
+}
+
+async function verifyAsync(appRoot) {
+  assertManifestMatches(Object.keys(MANIFEST), await manifestEligibleFilesAsync(appRoot));
+  for (const [relPath, expected] of Object.entries(MANIFEST)) {
+    await verifyOneAsync(appRoot, relPath, expected);
+  }
+}
+
+module.exports = { CRITICAL_FILES, MANIFEST, verify, verifyAsync, verifyCritical };
 `;
   writeFileSync(context.integrityPath, source, 'utf8');
 }
@@ -262,7 +341,12 @@ export function hardenElectronBuild(options = {}) {
   const keyParts = makeKeyParts(key);
 
   injectMainBootstrap(context, encryptedRelPaths, keyParts);
-  writeIntegrityModule(context, manifestFiles(context));
+  const manifest = manifestFiles(context);
+  const criticalFiles = [
+    'dist-electron/main.cjs',
+    ...protectedModuleRelPaths.map((relPath) => `dist-electron/${relPath}`),
+  ];
+  writeIntegrityModule(context, manifest, criticalFiles);
 
   console.log(
     `[electron hardening] encrypted ${encryptedRelPaths.length} modules and wrote ${path.relative(
@@ -274,7 +358,7 @@ export function hardenElectronBuild(options = {}) {
   return {
     encryptedRelPaths,
     integrityPath: context.integrityPath,
-    manifest: manifestFiles(context),
+    manifest,
   };
 }
 

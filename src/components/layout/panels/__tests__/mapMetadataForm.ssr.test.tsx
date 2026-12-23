@@ -1,11 +1,8 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  useApolloMapStore,
-  type ApolloMapHeader,
-  type ApolloMapImportInfo,
-} from '@/store/apolloMapStore';
+import { useApolloMapStore } from '@/store/apolloMapStore';
+import type { ApolloMapHeader, ApolloMapImportInfo } from '@/types/apollo';
 import { MapMetadataForm } from '../MapMetadataForm';
 
 function resetApolloMapStore() {

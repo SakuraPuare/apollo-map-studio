@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { computeStats, searchEntities } from '../panelData';
+import { describe, expect, it, vi } from 'vitest';
+import { computeStats, getSearchIndex, searchEntities, searchEntityIndex } from '../panelData';
 import type { LaneEntity, RoadEntity, RSUEntity } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
 
@@ -103,5 +103,22 @@ describe('panelData pure helpers', () => {
       { id: 'Road-Beta', entityType: 'road' },
     ]);
     expect(searchEntities(entities, '')).toEqual([]);
+  });
+
+  it('lowercases entity ids and types once into a reusable index', () => {
+    const entities = new Map<string, MapEntity>([
+      ['Lane-Alpha', lane('Lane-Alpha')],
+      ['Road-Beta', road('Road-Beta', [])],
+    ]);
+    const index = getSearchIndex(entities);
+    expect(getSearchIndex(entities)).toBe(index);
+
+    const lower = vi.spyOn(String.prototype, 'toLowerCase');
+    const result = searchEntityIndex(index, 'LANE');
+    const lowerCalls = lower.mock.calls.length;
+    lower.mockRestore();
+
+    expect(result).toEqual([{ id: 'Lane-Alpha', entityType: 'lane' }]);
+    expect(lowerCalls).toBe(1);
   });
 });

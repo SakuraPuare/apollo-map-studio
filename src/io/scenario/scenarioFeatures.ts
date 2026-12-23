@@ -13,20 +13,29 @@ import {
  * 把一份场景文档编译成分类 GeoJSON FeatureCollection，供 MapLibre 各图层消费。
  * 纯函数：输入 doc + projection，输出 features，便于单测。
  *
- * 传入 `posed`（来自 [[scenarioSampler]] 的某时刻采样）时进入**动态模式**：
- *   障碍框/朝向/标签用该时刻位置，红绿灯用该时刻颜色，并产出 egoCurrent 实时点；
- *   轨迹线/ego 路线/起止点仍画静态全程（作为运动参照）。
+ * 按播放热路径拆成两组：
+ *   - 静态（trajectories / trajectoryVertices / ego）：只随 doc/proj 变化，播放期间不重建；
+ *   - 动态（obstacleBoxes / obstacleHeading / obstacleLabels / trafficLights / egoCurrent）：
+ *     随采样时刻变化，每帧只重建这 5 个集合。
+ *
+ * `buildScenarioFeatures` 保留为两者的兼容组合（静态 + 动态）。
  */
-export interface ScenarioFeatureCollections {
-  obstacleBoxes: GeoJSON.FeatureCollection;
-  obstacleHeading: GeoJSON.FeatureCollection;
-  obstacleLabels: GeoJSON.FeatureCollection;
+export interface ScenarioStaticFeatureCollections {
   trajectories: GeoJSON.FeatureCollection;
   trajectoryVertices: GeoJSON.FeatureCollection;
   ego: GeoJSON.FeatureCollection;
-  egoCurrent: GeoJSON.FeatureCollection;
-  trafficLights: GeoJSON.FeatureCollection;
 }
+
+export interface ScenarioDynamicFeatureCollections {
+  obstacleBoxes: GeoJSON.FeatureCollection;
+  obstacleHeading: GeoJSON.FeatureCollection;
+  obstacleLabels: GeoJSON.FeatureCollection;
+  trafficLights: GeoJSON.FeatureCollection;
+  egoCurrent: GeoJSON.FeatureCollection;
+}
+
+export interface ScenarioFeatureCollections
+  extends ScenarioStaticFeatureCollections, ScenarioDynamicFeatureCollections {}
 
 const KIND_COLOR: Record<string, string> = {
   vehicle: '#f97316',
@@ -50,62 +59,86 @@ function fc(features: GeoJSON.Feature[]): GeoJSON.FeatureCollection {
   return { type: 'FeatureCollection', features };
 }
 
+function obstacleProps(ob: ScenarioObstacle): Record<string, unknown> {
+  return {
+    uid: ob.uid,
+    name: ob.name,
+    kind: ob.kind,
+    color: obstacleColor(ob.kind),
+  };
+}
+
+/** 兼容组合：静态集合 + 按 posed（缺省为文档初始姿态）生成的动态集合。 */
 export function buildScenarioFeatures(
   proj: Projection,
   doc: ScenarioDoc,
   posed?: PosedScenario | null,
 ): ScenarioFeatureCollections {
+  return {
+    ...buildScenarioStaticFeatures(proj, doc),
+    ...buildScenarioDynamicFeatures(proj, doc, posed),
+  };
+}
+
+/** 静态集合：轨迹线/顶点、ego 起止点/路线/途经点。只随 doc/proj 变化。 */
+export function buildScenarioStaticFeatures(
+  proj: Projection,
+  doc: ScenarioDoc,
+): ScenarioStaticFeatureCollections {
+  const trajectories: GeoJSON.Feature[] = [];
+  const trajVerts: GeoJSON.Feature[] = [];
+
+  for (const ob of doc.obstacles) {
+    appendTrajectory(proj, ob, obstacleProps(ob), trajectories, trajVerts);
+  }
+
+  return {
+    trajectories: fc(trajectories),
+    trajectoryVertices: fc(trajVerts),
+    ego: fc(buildEgoFeatures(proj, doc)),
+  };
+}
+
+/** 动态集合：障碍框/朝向/标签、红绿灯颜色、ego 当前点。缺省 posed 时用文档初始姿态。 */
+export function buildScenarioDynamicFeatures(
+  proj: Projection,
+  doc: ScenarioDoc,
+  posed?: PosedScenario | null,
+): ScenarioDynamicFeatureCollections {
   const boxes: GeoJSON.Feature[] = [];
   const headings: GeoJSON.Feature[] = [];
   const labels: GeoJSON.Feature[] = [];
-  const trajectories: GeoJSON.Feature[] = [];
-  const trajVerts: GeoJSON.Feature[] = [];
 
   const obPoseByUid = new Map<string, WorldPoint>();
   if (posed) for (const p of posed.obstacles) obPoseByUid.set(p.uid, p.position);
 
+  const sink: DynamicObstacleSink = { boxes, headings, labels };
   for (const ob of doc.obstacles) {
-    appendObstacle(proj, ob, obPoseByUid.get(ob.uid) ?? ob.position, {
-      boxes,
-      headings,
-      labels,
-      trajectories,
-      trajVerts,
-    });
+    appendDynamicObstacle(proj, ob, obPoseByUid.get(ob.uid) ?? ob.position, sink);
   }
 
   return {
     obstacleBoxes: fc(boxes),
     obstacleHeading: fc(headings),
     obstacleLabels: fc(labels),
-    trajectories: fc(trajectories),
-    trajectoryVertices: fc(trajVerts),
-    ego: fc(buildEgoFeatures(proj, doc)),
-    egoCurrent: fc(buildEgoCurrentFeatures(proj, posed)),
     trafficLights: fc(buildTrafficLightFeatures(proj, doc, posed)),
+    egoCurrent: fc(buildEgoCurrentFeatures(proj, posed)),
   };
 }
 
-interface ObstacleSink {
+interface DynamicObstacleSink {
   boxes: GeoJSON.Feature[];
   headings: GeoJSON.Feature[];
   labels: GeoJSON.Feature[];
-  trajectories: GeoJSON.Feature[];
-  trajVerts: GeoJSON.Feature[];
 }
 
-function appendObstacle(
+function appendDynamicObstacle(
   proj: Projection,
   ob: ScenarioObstacle,
   pose: WorldPoint,
-  sink: ObstacleSink,
+  sink: DynamicObstacleSink,
 ): void {
-  const props = {
-    uid: ob.uid,
-    name: ob.name,
-    kind: ob.kind,
-    color: obstacleColor(ob.kind),
-  };
+  const props = obstacleProps(ob);
 
   // oriented box polygon — 用采样姿态（动态时是当前时刻位置/朝向）。
   const corners = obstacleBoxCorners(pose, ob.dimensions.length, ob.dimensions.width);
@@ -134,26 +167,24 @@ function appendObstacle(
     properties: { ...props, label: `${ob.name} · ${ob.kind}` },
     geometry: { type: 'Point', coordinates: center },
   });
-
-  // 轨迹线/顶点恒画全程（静态参照），不随时刻变动。
-  appendTrajectory(proj, ob, props, sink);
 }
 
 function appendTrajectory(
   proj: Projection,
   ob: ScenarioObstacle,
   props: Record<string, unknown>,
-  sink: ObstacleSink,
+  trajectories: GeoJSON.Feature[],
+  trajVerts: GeoJSON.Feature[],
 ): void {
   if (ob.trajectory.length < 2) return;
   const path = worldPathToLngLat(proj, ob.trajectory);
-  sink.trajectories.push({
+  trajectories.push({
     type: 'Feature',
     properties: props,
     geometry: { type: 'LineString', coordinates: path },
   });
   path.forEach((c, i) => {
-    sink.trajVerts.push({
+    trajVerts.push({
       type: 'Feature',
       properties: { ...props, role: 'trajVertex', index: i },
       geometry: { type: 'Point', coordinates: c },

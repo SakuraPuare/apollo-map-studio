@@ -1,6 +1,6 @@
 import { useRef, useEffect } from 'react';
 import type * as maplibregl from 'maplibre-gl';
-import type { ActorRefFrom } from 'xstate';
+import type { ActorRefFrom, SnapshotFrom } from 'xstate';
 import type { editorMachine } from '@/core/fsm/editorMachine';
 import { getDragCenter } from '@/components/map/entityMutations';
 import { isPolygonEditEntity } from '@/lib/entityOps';
@@ -8,7 +8,7 @@ import { useMapStore } from '@/store/mapStore';
 import { isEntityTypeInteractive, useUIStore } from '@/store/uiStore';
 import { getSource } from '@/types/apollo';
 
-type EditorSnapshot = ReturnType<ActorRefFrom<typeof editorMachine>['getSnapshot']>;
+type EditorSnapshot = SnapshotFrom<typeof editorMachine>;
 
 export function shouldDisableDragPan(
   currentState: string,
@@ -67,12 +67,21 @@ export function installDragPanSync(
   syncDragPan();
   const subscription = actorRef.subscribe(syncDragPan);
   const unsubUI = useUIStore.subscribe((state, prev) => {
-    if (state.boundaryBrush.active !== prev.boundaryBrush.active) syncDragPan();
+    if (
+      state.boundaryBrush.active !== prev.boundaryBrush.active ||
+      state.layerStates !== prev.layerStates
+    ) {
+      syncDragPan();
+    }
+  });
+  const unsubMap = useMapStore.subscribe((state, prev) => {
+    if (state.entities !== prev.entities) syncDragPan();
   });
 
   return () => {
     subscription.unsubscribe();
     unsubUI();
+    unsubMap();
   };
 }
 

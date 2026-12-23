@@ -275,25 +275,48 @@ describe('edit point writers', () => {
     ]);
   });
 
-  it('updates lane centerlines, preserves later segments, and clears derived boundaries', () => {
+  it('replaces multi-segment lane centerlines with one edited segment and clears derived boundaries', () => {
     const lane = makeLane();
-    lane.centralCurve = sparseCurve(segment([pt(0, 0), pt(1, 0)]), segment([pt(2, 0), pt(3, 0)]));
+    lane.centralCurve = sparseCurve(
+      { ...segment([pt(0, 0), pt(1, 0)], pt(0, 0)), s: 0, heading: 0.5, length: 10 },
+      segment([pt(2, 0), pt(3, 0)]),
+    );
     lane.leftBoundary = laneBoundary([pt(0, 1), pt(1, 1)], 12);
     lane.rightBoundary = laneBoundary([pt(0, -1), pt(1, -1)], 13);
 
     const next = setAllApolloEditPoints(lane, [pt(10, 10), pt(11, 10), pt(12, 10)]) as LaneEntity;
 
-    expect(next.centralCurve.segments[0]?.lineSegment.points).toEqual([
-      pt(10, 10),
-      pt(11, 10),
-      pt(12, 10),
-    ]);
-    expect(next.centralCurve.segments[1]?.lineSegment.points).toEqual([pt(2, 0), pt(3, 0)]);
+    expect(next.centralCurve.segments).toHaveLength(1);
+    expect(next.centralCurve.segments[0]).toMatchObject({
+      s: 0,
+      heading: 0.5,
+      length: 10,
+      startPosition: pt(10, 10),
+      lineSegment: { points: [pt(10, 10), pt(11, 10), pt(12, 10)] },
+    });
     expect(next.leftBoundary.curve.segments).toEqual([]);
     expect(next.rightBoundary.curve.segments).toEqual([]);
     expect(next.leftBoundary.length).toBe(0);
     expect(next.rightBoundary.length).toBe(0);
     expect(next.length).toBeGreaterThan(0);
+  });
+
+  it('round-trips a multi-segment lane centerline through edit points', () => {
+    const lane = makeLane();
+    lane.centralCurve = sparseCurve(
+      segment([pt(0, 0), pt(1, 0)], pt(0, 0)),
+      segment([pt(1, 0), pt(2, 0), pt(3, 0)], pt(1, 0)),
+    );
+
+    expect(getApolloEditPoints(lane)).toEqual([pt(0, 0), pt(1, 0), pt(2, 0), pt(3, 0)]);
+
+    const edited = setApolloEditPoint(lane, 2, pt(2, 5)) as LaneEntity;
+    expect(edited.centralCurve.segments).toHaveLength(1);
+    expect(getApolloEditPoints(edited)).toEqual([pt(0, 0), pt(1, 0), pt(2, 5), pt(3, 0)]);
+
+    const movedStart = setApolloEditPoint(edited, 0, pt(-1, 0)) as LaneEntity;
+    expect(movedStart.centralCurve.segments[0]?.startPosition).toEqual(pt(-1, 0));
+    expect(getApolloEditPoints(movedStart)).toEqual([pt(-1, 0), pt(1, 0), pt(2, 5), pt(3, 0)]);
   });
 
   it('creates a first lane segment when setting an empty center curve', () => {

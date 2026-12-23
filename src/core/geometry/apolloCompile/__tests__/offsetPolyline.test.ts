@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { GeoPoint } from '@/types/entities';
-import { __offsetPolylineInternals, offsetPolylineDeg } from '../offsetPolyline';
+import { offsetPolylineDeg } from '../offsetPolyline';
+import {
+  collapseOffsetLoops,
+  dedupeProjected,
+  denseJoin,
+  rebuildDenseOffset,
+  segmentIntersection,
+} from '../offsetPolylineOps';
 
 const DEG_TO_M = 111320;
 
@@ -186,14 +193,14 @@ describe('offsetPolylineDeg', () => {
       point(10 / DEG_TO_M, 0),
     ];
 
-    const collapsed = __offsetPolylineInternals.collapseOffsetLoops(loop, 1);
+    const collapsed = collapseOffsetLoops(loop, 1);
 
     expect(collapsed.length).toBeLessThan(loop.length);
     expect(collapsed.some((p) => p.x > 0 && p.y > 0)).toBe(true);
   });
 
   it('dedupes projected points and ignores parallel or endpoint-only intersections', () => {
-    const deduped = __offsetPolylineInternals.dedupeProjected([
+    const deduped = dedupeProjected([
       { x: 0, y: 0 },
       { x: 1e-7, y: 1e-7 },
       { x: 2, y: 0 },
@@ -204,33 +211,18 @@ describe('offsetPolylineDeg', () => {
       { x: 2, y: 0 },
     ]);
     expect(
-      __offsetPolylineInternals.segmentIntersection(
-        { x: 0, y: 0 },
-        { x: 1, y: 0 },
-        { x: 0, y: 1 },
-        { x: 1, y: 1 },
-      ),
+      segmentIntersection({ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }),
     ).toBeNull();
     expect(
-      __offsetPolylineInternals.segmentIntersection(
-        { x: 0, y: 0 },
-        { x: 1, y: 0 },
-        { x: 1, y: 0 },
-        { x: 1, y: 1 },
-      ),
+      segmentIntersection({ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }),
     ).toBeNull();
     expect(
-      __offsetPolylineInternals.segmentIntersection(
-        { x: 0, y: 0 },
-        { x: 2, y: 2 },
-        { x: 0, y: 2 },
-        { x: 2, y: 0 },
-      ),
+      segmentIntersection({ x: 0, y: 0 }, { x: 2, y: 2 }, { x: 0, y: 2 }, { x: 2, y: 0 }),
     ).toEqual({ x: 1, y: 1 });
   });
 
   it('falls back to midpoint dense joins when offset lines are parallel', () => {
-    const join = __offsetPolylineInternals.denseJoin(
+    const join = denseJoin(
       {
         start: [0, 0],
         end: [10, 0],
@@ -262,7 +254,7 @@ describe('offsetPolylineDeg', () => {
       [0, 1],
     ];
 
-    const rebuilt = __offsetPolylineInternals.rebuildDenseOffset(sourcePts, segN, 1, 1);
+    const rebuilt = rebuildDenseOffset(sourcePts, segN, 1, 1);
 
     expect(rebuilt.length).toBeGreaterThanOrEqual(2);
     expect(rebuilt.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))).toBe(true);

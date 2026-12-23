@@ -2,7 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { makeProjection, utmProjString } from '@/io/proto/projection';
 import { parseScenario } from '../parse';
 import type { PosedScenario } from '../scenarioSampler';
-import { buildScenarioFeatures, obstacleColor } from '../scenarioFeatures';
+import {
+  buildScenarioDynamicFeatures,
+  buildScenarioFeatures,
+  buildScenarioStaticFeatures,
+  obstacleColor,
+} from '../scenarioFeatures';
 import { worldToLngLat } from '../scenarioProjection';
 
 const proj = makeProjection(utmProjString(50, 'N'));
@@ -152,6 +157,36 @@ describe('buildScenarioFeatures', () => {
 
     expect(label.coordinates).toEqual(worldToLngLat(proj, ob.position));
     expect(f.egoCurrent.features).toEqual([]);
+  });
+
+  it('builds static collections independently of posed state and composes with dynamic ones', () => {
+    const doc = fixture();
+    const ob = doc.obstacles[0]!;
+    const posedObstacle = { x: 423320, y: 4438820, h: Math.PI / 2 };
+    const posed: PosedScenario = {
+      obstacles: [{ uid: ob.uid, position: posedObstacle }],
+      trafficLights: [],
+      ego: { position: { x: 423350, y: 4438850, h: 0.25 } },
+    };
+
+    const staticFeatures = buildScenarioStaticFeatures(proj, doc);
+    const dynamicFeatures = buildScenarioDynamicFeatures(proj, doc, posed);
+    const combined = buildScenarioFeatures(proj, doc, posed);
+
+    expect(combined).toEqual({ ...staticFeatures, ...dynamicFeatures });
+    expect(Object.keys(staticFeatures)).toEqual(['trajectories', 'trajectoryVertices', 'ego']);
+    expect(Object.keys(dynamicFeatures)).toEqual([
+      'obstacleBoxes',
+      'obstacleHeading',
+      'obstacleLabels',
+      'trafficLights',
+      'egoCurrent',
+    ]);
+
+    const trajectory = staticFeatures.trajectories.features[0]!.geometry as GeoJSON.LineString;
+    const label = dynamicFeatures.obstacleLabels.features[0]!.geometry as GeoJSON.Point;
+    expect(trajectory.coordinates[0]).toEqual(worldToLngLat(proj, ob.trajectory[0]!));
+    expect(label.coordinates).toEqual(worldToLngLat(proj, posedObstacle));
   });
 
   it('uses posed traffic light colors and falls back to neutral for unsupported colors', () => {

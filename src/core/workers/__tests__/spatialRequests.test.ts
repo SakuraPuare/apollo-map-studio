@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createApolloEntity } from '@/core/geometry/apolloCompile';
+import { DEFAULT_COLD_FEATURE_STYLE } from '@/core/geometry/apolloCompile/featureStyle';
 import type { LngLat } from '@/core/geometry/interpolate';
 import type { LaneEntity } from '@/types/apollo';
 import type { WorkerResponse } from '../protocol';
@@ -55,6 +56,48 @@ describe('spatialRequests handleRequest', () => {
     expect(responses[0]).toMatchObject({ type: 'COLD_READY', requestId: 'sync_1' });
     if (responses[0]?.type !== 'COLD_READY') throw new Error('expected COLD_READY');
     expect(responses[0].groups.map((group) => group.id)).toEqual(['a', 'b']);
+  });
+
+  it('applies a non-default style snapshot to compiled features across chunked sync', () => {
+    const state = createSpatialState();
+    const { responses, respond } = collectResponses();
+    const lane = makeLane('styled', [
+      [116.0, 30.0],
+      [116.001, 30.0],
+    ]);
+    const style = {
+      ...DEFAULT_COLD_FEATURE_STYLE,
+      laneFillOpacity: 0.25,
+      laneCenterLineWidth: 9,
+    };
+
+    handleRequest(state, { type: 'SYNC_BEGIN', requestId: 'sync_style', total: 1, style }, respond);
+    handleRequest(
+      state,
+      {
+        type: 'SYNC_CHUNK',
+        requestId: 'sync_style',
+        entities: [lane],
+        offset: 0,
+        total: 1,
+      },
+      respond,
+    );
+    handleRequest(state, { type: 'SYNC_FINISH', requestId: 'sync_style' }, respond);
+
+    expect(state.style).toEqual(style);
+    const features = state.featureCache.get('styled') ?? [];
+    expect(
+      features.find((feature) => feature.properties?.noStroke === true)?.properties,
+    ).toMatchObject({
+      fillOpacity: 0.25,
+    });
+    expect(
+      features.find((feature) => feature.properties?.role === 'laneCenter')?.properties,
+    ).toMatchObject({
+      lineWidth: 9,
+    });
+    expect(responses[0]).toMatchObject({ type: 'COLD_READY' });
   });
 
   it('keeps chunked sync excludeId and filters the ready groups', () => {

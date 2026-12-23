@@ -10,7 +10,7 @@
  *   - 不 mock 业务核心
  */
 import { describe, it, expect, beforeEach } from 'vitest';
-import { useUIStore } from '../uiStore';
+import { isEntityTypeLocked, isEntityTypeVisible, useUIStore } from '../uiStore';
 import { useSettingsStore } from '../settingsStore';
 
 // 在每个 it 前把 store 还原到模块初始态
@@ -62,8 +62,8 @@ describe('uiStore — 默认 state', () => {
     const s = useUIStore.getState();
     expect(Object.keys(s.layerStates)).toEqual(types);
     for (const t of types) {
-      expect(s.isLayerVisible(t)).toBe(true);
-      expect(s.isLayerLocked(t)).toBe(false);
+      expect(isEntityTypeVisible(s.layerStates, t)).toBe(true);
+      expect(isEntityTypeLocked(s.layerStates, t)).toBe(false);
     }
   });
 
@@ -156,33 +156,33 @@ describe('uiStore — layer state', () => {
   it('setLayerVisible 关闭某个图层而不影响别的', () => {
     const s = useUIStore.getState();
     s.setLayerVisible('lane', false);
-    expect(useUIStore.getState().isLayerVisible('lane')).toBe(false);
+    expect(isEntityTypeVisible(useUIStore.getState().layerStates, 'lane')).toBe(false);
     // 别的图层保持默认 visible
-    expect(useUIStore.getState().isLayerVisible('crosswalk')).toBe(true);
+    expect(isEntityTypeVisible(useUIStore.getState().layerStates, 'crosswalk')).toBe(true);
   });
 
   it('setLayerLocked 锁定单个图层', () => {
     useUIStore.getState().setLayerLocked('signal', true);
-    expect(useUIStore.getState().isLayerLocked('signal')).toBe(true);
+    expect(isEntityTypeLocked(useUIStore.getState().layerStates, 'signal')).toBe(true);
   });
 
   it('toggleLayerVisible 在 visible/false 间翻转', () => {
     const s = useUIStore.getState();
     s.toggleLayerVisible('lane');
-    expect(useUIStore.getState().isLayerVisible('lane')).toBe(false);
+    expect(isEntityTypeVisible(useUIStore.getState().layerStates, 'lane')).toBe(false);
     s.toggleLayerVisible('lane');
-    expect(useUIStore.getState().isLayerVisible('lane')).toBe(true);
+    expect(isEntityTypeVisible(useUIStore.getState().layerStates, 'lane')).toBe(true);
   });
 
   it('toggleLayerLocked 翻转锁定态', () => {
     useUIStore.getState().toggleLayerLocked('lane');
-    expect(useUIStore.getState().isLayerLocked('lane')).toBe(true);
+    expect(isEntityTypeLocked(useUIStore.getState().layerStates, 'lane')).toBe(true);
   });
 
   it('未注册的 type 回退默认（visible=true / locked=false）', () => {
     const s = useUIStore.getState();
-    expect(s.isLayerVisible('not-a-type')).toBe(true);
-    expect(s.isLayerLocked('not-a-type')).toBe(false);
+    expect(isEntityTypeVisible(s.layerStates, 'not-a-type')).toBe(true);
+    expect(isEntityTypeLocked(s.layerStates, 'not-a-type')).toBe(false);
   });
 });
 

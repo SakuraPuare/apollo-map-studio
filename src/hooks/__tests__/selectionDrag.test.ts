@@ -3,6 +3,7 @@ import { createActor } from 'xstate';
 import { editorMachine } from '@/core/fsm/editorMachine';
 import { handleSelectedMouseDown } from '../mapEventRouter/selectionDrag';
 import { createMapEventHandlers } from '../mapEventRouter/eventHandlers';
+import { installDragPanSync } from '../useDragPan';
 import { useMapStore } from '@/store/mapStore';
 import { useUIStore } from '@/store/uiStore';
 import { createEntity, getEditPoints } from '@/lib/entityOps';
@@ -197,7 +198,7 @@ describe('handleSelectedMouseDown', () => {
     const result = handleSelectedMouseDown(map as never, actor as never, event as never);
 
     expect(result).toEqual({ handled: true });
-    expect(map.dragPan.disable).toHaveBeenCalledTimes(1);
+    expect(map.dragPan.disable).not.toHaveBeenCalled();
     expect(event.preventDefault).toHaveBeenCalledTimes(1);
     expect(actor.send).toHaveBeenCalledWith({
       type: 'START_DRAG',
@@ -261,7 +262,7 @@ describe('handleSelectedMouseDown', () => {
     const result = handleSelectedMouseDown(map as never, actor as never, event as never);
 
     expect(result).toEqual({ handled: true, centerGrabOffset: [2, 3] });
-    expect(map.dragPan.disable).toHaveBeenCalledTimes(1);
+    expect(map.dragPan.disable).not.toHaveBeenCalled();
     expect(event.preventDefault).toHaveBeenCalledTimes(1);
     expect(actor.send).toHaveBeenCalledWith({
       type: 'START_DRAG',
@@ -284,7 +285,7 @@ describe('handleSelectedMouseDown', () => {
     expect(map.queryRenderedFeatures).toHaveBeenCalledWith(expect.anything(), {
       layers: ['hot-line-hit', 'hot-line'],
     });
-    expect(map.dragPan.disable).toHaveBeenCalledTimes(1);
+    expect(map.dragPan.disable).not.toHaveBeenCalled();
     expect(event.preventDefault).toHaveBeenCalledTimes(1);
     expect(actor.send).toHaveBeenCalledWith({
       type: 'START_DRAG',
@@ -304,7 +305,7 @@ describe('handleSelectedMouseDown', () => {
     const result = handleSelectedMouseDown(map as never, actor as never, event as never);
 
     expect(result).toEqual({ handled: true, centerGrabOffset: [0, 0] });
-    expect(map.dragPan.disable).toHaveBeenCalledTimes(1);
+    expect(map.dragPan.disable).not.toHaveBeenCalled();
     expect(event.preventDefault).toHaveBeenCalledTimes(1);
     expect(actor.send).toHaveBeenCalledWith({
       type: 'START_DRAG',
@@ -324,7 +325,7 @@ describe('handleSelectedMouseDown', () => {
     const result = handleSelectedMouseDown(map as never, actor as never, event as never);
 
     expect(result).toEqual({ handled: true, centerGrabOffset: [1, 1] });
-    expect(map.dragPan.disable).toHaveBeenCalledTimes(1);
+    expect(map.dragPan.disable).not.toHaveBeenCalled();
     expect(event.preventDefault).toHaveBeenCalledTimes(1);
     expect(actor.send).toHaveBeenCalledWith({
       type: 'START_DRAG',
@@ -356,6 +357,7 @@ describe('handleSelectedMouseDown', () => {
     const actor = createActor(editorMachine).start();
     actor.send({ type: 'SELECT_ENTITY', id: entity.id });
     const map = makeRouterMap(true);
+    const cleanupDragPan = installDragPanSync(map as never, actor as never, { current: false });
     const handlers = createMapEventHandlers({
       map,
       actorRef: actor,
@@ -389,6 +391,7 @@ describe('handleSelectedMouseDown', () => {
     ]);
     expect(map.dragPan.disable).toHaveBeenCalled();
     expect(map.dragPan.enable).not.toHaveBeenCalled();
+    cleanupDragPan();
   });
 
   it('moves a selected Apollo vertex through the map event router hot-point drag path', () => {
@@ -404,6 +407,7 @@ describe('handleSelectedMouseDown', () => {
       dragPan: { disable: vi.fn(), enable: vi.fn() },
       getCanvas: () => ({ style: { cursor: '' } }),
     };
+    const cleanupDragPan = installDragPanSync(map as never, actor as never, { current: false });
     const handlers = createMapEventHandlers({
       map,
       actorRef: actor,
@@ -439,6 +443,7 @@ describe('handleSelectedMouseDown', () => {
     expect(actor.getSnapshot().value).toBe('selected');
     expect(map.dragPan.disable).toHaveBeenCalled();
     expect(map.dragPan.enable).not.toHaveBeenCalled();
+    cleanupDragPan();
   });
 
   it('does not start selected-entity drag from a non-primary mouse button', () => {

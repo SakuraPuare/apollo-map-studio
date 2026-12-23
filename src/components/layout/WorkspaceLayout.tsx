@@ -8,11 +8,11 @@ import { StatusBar } from './StatusBar';
 import { ToolStrip } from './ToolStrip';
 import { ActivityBar, type ActivityTab } from './ActivityBar';
 import { TaskProgressOverlay } from './TaskProgressOverlay';
-import { registerBuiltinWorkspaceContributions } from './workspaceContributions';
 import { AboutDialog } from '@/components/dialogs/AboutDialog';
 import { LicenseBanner } from '@/components/license/LicenseBanner';
 import { ActivationDialog } from '@/components/license/ActivationDialog';
 import { useLicenseSync } from '@/hooks/useLicense';
+import { usePlaybackClock } from '@/hooks/usePlaybackClock';
 import { useDesktopWindowState } from '@/hooks/useDesktopWindowState';
 import { isDesktopRuntime } from '@/lib/app-bridge';
 import { useMapStore } from '@/store/mapStore';
@@ -54,12 +54,11 @@ import {
   isSidebarViewAvailable,
 } from '@/core/workspaceViews';
 
-registerBuiltinWorkspaceContributions();
-
 // ─── Inner Layout ─────────────────────────────────────────
 
 function WorkspaceLayoutInner() {
   useLicenseSync();
+  usePlaybackClock();
   const windowState = useDesktopWindowState();
   const desktopRuntime = isDesktopRuntime();
   const actorRef = useEditorActor();

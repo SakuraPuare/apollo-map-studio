@@ -272,4 +272,32 @@ describe('Electron hardening scripts', () => {
       'Integrity manifest is missing packaged files:\ndist/assets/injected.js',
     );
   });
+
+  it('verifies critical sealed modules synchronously and defers full-tree verification', async () => {
+    const root = await createBuildFixture();
+    hardenFixture(root);
+    const integrity = loadIntegrity(root);
+
+    expect(integrity.CRITICAL_FILES).toContain('dist-electron/main.cjs');
+    expect(integrity.CRITICAL_FILES).toContain('dist-electron/license/manager.cjs');
+
+    writeFixtureFile(root, 'dist/assets/app.js', "console.log('tampered');\n");
+    expect(() => integrity.verifyCritical(root)).not.toThrow();
+    await expect(integrity.verifyAsync(root)).rejects.toThrow(
+      'Packaged file integrity mismatch: dist/assets/app.js',
+    );
+
+    writeFixtureFile(
+      root,
+      'dist-electron/license/manager.cjs',
+      `${encryptedPrefix}tampered-sealed-module\n`,
+    );
+    expect(() => integrity.verifyCritical(root)).toThrow(
+      'Packaged file integrity mismatch: dist-electron/license/manager.cjs',
+    );
+
+    const mainSource = readFixtureFile(root, 'dist-electron/main.cjs');
+    expect(mainSource).toContain('verifyCritical');
+    expect(mainSource).toContain('verifyAsync');
+  });
 });

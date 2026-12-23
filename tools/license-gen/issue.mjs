@@ -62,24 +62,37 @@ if (!/^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/.test(machine)) {
   fail('--machine is required and must look like ABCD-EFGH-JKLM-NPQR');
 }
 
+const issued = Date.now();
 const expires = (() => {
   if (!args.expires) {
     const days = Number(args.days ?? 365);
     if (!Number.isFinite(days) || days <= 0 || days > 36525) {
       fail('--days must be a positive number ≤ 36525');
     }
-    return Date.now() + Math.round(days * 24 * 60 * 60 * 1000);
+    const value = issued + Math.round(days * 24 * 60 * 60 * 1000);
+    if (!Number.isSafeInteger(value)) fail('--days produces an out-of-range expiry timestamp');
+    return value;
   }
 
+  if (typeof args.expires !== 'string') {
+    fail('--expires requires an ISO-8601 timestamp value');
+  }
   const ts = Date.parse(args.expires);
   if (Number.isNaN(ts)) fail(`--expires not a valid ISO-8601 timestamp: ${args.expires}`);
+  if (!Number.isSafeInteger(ts) || ts <= issued) {
+    fail('--expires must be in the future');
+  }
   return ts;
 })();
 
 const lic =
   args.lic ??
   `LIC-${new Date().toISOString().slice(0, 10)}-${randomBytes(3).toString('hex').toUpperCase()}`;
+if (typeof lic !== 'string' || lic.trim().length === 0 || lic.length > 256) {
+  fail('--lic must be a non-empty string up to 256 characters');
+}
 const name = typeof args.name === 'string' ? args.name : '';
+if (name.length > 256) fail('--name must be at most 256 characters');
 const features =
   typeof args.features === 'string'
     ? args.features
@@ -87,6 +100,8 @@ const features =
         .map((s) => s.trim())
         .filter(Boolean)
     : [];
+const invalidFeature = features.find((feature) => !/^[a-zA-Z0-9:_-]{1,64}$/.test(feature));
+if (invalidFeature) fail(`invalid --features entry: ${invalidFeature}`);
 
 let keySource;
 try {
@@ -100,7 +115,7 @@ const payload = {
   v: 1,
   lic,
   machine,
-  issued: Date.now(),
+  issued,
   expires,
   features: features.length > 0 ? features : undefined,
   name: name || undefined,

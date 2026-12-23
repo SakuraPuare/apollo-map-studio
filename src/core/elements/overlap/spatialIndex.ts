@@ -16,7 +16,8 @@
 import RBush from 'rbush';
 import type { MapEntity } from '@/types/entities';
 import { OVERLAP_STOPLINE_PROBE_DEG } from '@/config/mapConstants';
-import { getCenterline, getPolygon, getStopLines, getPolylines } from './geometryAdapters';
+import { getPolygon, getStopLines, getPolylines } from './geometryAdapters';
+import { getLaneArcTrack } from './computeLaneS';
 import { bboxOfPoints, bboxUnion } from './intersect';
 import type { BBox, IndexNode } from './types';
 
@@ -36,9 +37,9 @@ class OverlapRBush extends RBush<IndexNode> {
 /** 算单个实体的 bbox。返回 null 表示该实体不进索引 */
 export function bboxForEntity(entity: MapEntity): BBox | null {
   if (entity.entityType === 'lane') {
-    const pts = getCenterline(entity);
-    if (pts.length < 2) return null;
-    return bboxOfPoints(pts);
+    const track = getLaneArcTrack(entity);
+    if (!track) return null;
+    return bboxOfPoints(track.centerline);
   }
   const poly = getPolygon(entity);
   if (poly && poly.length >= 3) return bboxOfPoints(poly);

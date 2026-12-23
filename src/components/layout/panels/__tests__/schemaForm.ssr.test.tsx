@@ -13,7 +13,7 @@ import {
 } from '@/core/elements/overlap/overridePaths';
 import { useMapStore } from '@/store/mapStore';
 import { useUIStore } from '@/store/uiStore';
-import type { EntitySchema } from '@/types/inspectorSchema';
+import type { EntitySchema } from '../inspectorSchema';
 import type { LaneEntity, OverlapEntity } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
 

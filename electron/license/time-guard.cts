@@ -123,12 +123,6 @@ export class TimeGuard {
     this.persist();
   }
 
-  /** Force-clear (admin recovery). Not exposed in production. */
-  reset(anchorPaths: string[]): void {
-    this.state = this.bootstrap(anchorPaths);
-    this.persist();
-  }
-
   // ─── Internal ─────────────────────────────────────────────────────────
 
   private tick(): void {

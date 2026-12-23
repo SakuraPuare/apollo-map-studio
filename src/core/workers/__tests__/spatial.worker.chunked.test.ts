@@ -64,7 +64,6 @@ describe('spatial.worker chunked cold responses', () => {
         respond({
           type: 'COLD_READY',
           requestId: req.requestId,
-          featureCollection: { type: 'FeatureCollection', features: [] },
           groups,
         });
       },
@@ -95,6 +94,5 @@ describe('spatial.worker chunked cold responses', () => {
 
     if (ready?.type !== 'COLD_READY') throw new Error('expected final COLD_READY');
     expect(ready).toMatchObject({ requestId, groups: [] });
-    expect(ready.featureCollection).toBeUndefined();
   });
 });

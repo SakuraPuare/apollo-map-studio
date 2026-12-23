@@ -34,6 +34,29 @@ describe('computeLaneS', () => {
     expect(projectSegmentParam(lane, 1, 0.5)).toBeCloseTo(total * 0.75, 6);
   });
 
+  it('reuses cached centerline and prefix while centralCurve reference is unchanged', () => {
+    const lane = makeLane('cache_lane', [pt(116, 39.9), pt(116.001, 39.9), pt(116.002, 39.9)]);
+    const source = lane.centralCurve;
+    let segmentsReads = 0;
+    lane.centralCurve = {
+      get segments() {
+        segmentsReads++;
+        return source.segments;
+      },
+    };
+
+    const total = laneArcLength(lane);
+    const half = projectSegmentParam(lane, 0, 0.5);
+    const seg1Start = projectSegmentParam(lane, 1, 0);
+    const seg1End = projectSegmentParam(lane, 1, 1);
+    expect(segmentsReads).toBe(1);
+
+    expect(laneArcLength(lane)).toBe(total);
+    expect(projectSegmentParam(lane, 1, 0.5)).toBeCloseTo((seg1Start + seg1End) / 2, 6);
+    expect(segmentsReads).toBe(1);
+    expect(half).toBeGreaterThan(0);
+  });
+
   it('recomputes after invalidation and centerline replacement', () => {
     const lane = makeLane('lane', [pt(116, 39.9), pt(116.001, 39.9)]);
     const initial = laneArcLength(lane);

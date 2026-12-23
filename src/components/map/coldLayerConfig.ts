@@ -46,15 +46,3 @@ export const COLD_LAYER_FILTERS: Record<ColdLayerId, maplibregl.FilterSpecificat
   'cold-labels': ['==', 'role', 'label'],
   'cold-lane-arrows': ['all', ['==', '$type', 'LineString'], ['==', 'role', 'laneCenter']],
 };
-
-export function buildColdLayerFilter(
-  layerId: ColdLayerId,
-  hiddenEntityId: string | null,
-): maplibregl.FilterSpecification {
-  const baseFilter = COLD_LAYER_FILTERS[layerId];
-  if (!hiddenEntityId) return baseFilter;
-  // Keep the selected entity in the cold layers. The hot layer only adds
-  // editable geometry and handles, while cold layers own shadows, lane
-  // boundaries, arrows, labels, and patterned fills.
-  return baseFilter;
-}

@@ -1,42 +1,28 @@
-/**
- * Unit tests for useColdLayer pure helper logic.
- *
- * The hook has several private pure functions that have no side-effects and
- * can be tested without MapLibre or any store. We replicate them verbatim
- * here (same strategy as undoCancel.test.ts).
- *
- * Functions under test:
- *   groupFeaturesByEntity  — group a flat feature array into per-entity buckets
- *   flattenEntityFeatures  — flatten bucketed cache back to a FeatureCollection
- *   diffEntities           — compute added/updated/removed between two snapshots
- *   hasEntityChanges       — true when diff has any change
- */
-
-import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as ReactModule from 'react';
 import type { SerializedEntity } from '@/core/workers/protocol';
 import {
-  __coldLayerInternals,
-  groupFeaturesByEntity,
-  groupsToFeatureMap,
-  flattenEntityFeatures,
-  rebuildColdSourceFromCache,
+  applyColdDeltaResult,
   applyColdDeltaToSource,
+  applyColdReadyResult,
+  applyIncrementalColdSync,
+  cancelScheduledSync,
   diffEntities,
-  hasEntityChanges,
+  groupsToFeatureMap,
   hasColdRenderSettingsChanged,
-} from '../useColdLayer';
-import { filterVisibleEntities, selectedInteractiveEntityId } from '@/lib/layerState';
+  hasEntityChanges,
+  rebuildColdSourceFromCache,
+  setupColdLayerSync,
+  syncAllColdFeatures,
+  syncColdLayer,
+  unsubscribeColdLayer,
+} from '../coldLayerSync';
+import { filterVisibleEntities } from '@/lib/layerState';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useMapStore } from '@/store/mapStore';
 import { useUIStore } from '@/store/uiStore';
 import { useTaskProgressStore } from '@/store/taskProgressStore';
 
-type _EntitySnapshot = Map<string, SerializedEntity>;
-
-// ---------------------------------------------------------------------------
-// Helper: make a minimal GeoJSON feature with properties.id
-// ---------------------------------------------------------------------------
 function makeFeature(id: string, idx = 0): GeoJSON.Feature {
   return {
     type: 'Feature',
@@ -45,9 +31,6 @@ function makeFeature(id: string, idx = 0): GeoJSON.Feature {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Helper: make a minimal SerializedEntity stub
-// ---------------------------------------------------------------------------
 function makeEntity(id: string, entityType = 'polyline'): SerializedEntity {
   return { id, entityType, points: [] } as SerializedEntity;
 }
@@ -73,9 +56,8 @@ const initialSettingsState = useSettingsStore.getState();
 function refs() {
   return {
     prevEntitiesRef: { current: null as Map<string, SerializedEntity> | null },
-    syncFrameRef: { current: null },
+    syncFrameRef: { current: null as number | null },
     syncVersionRef: { current: 0 },
-    selectedEntityIdRef: { current: null },
     entityFeatureCacheRef: { current: new Map<string, GeoJSON.Feature[]>() },
   };
 }
@@ -95,8 +77,6 @@ function context({
 } = {}) {
   const map = {
     getSource: vi.fn((id: string) => (id === 'cold' ? source : undefined)),
-    getLayer: vi.fn(() => true),
-    setFilter: vi.fn(),
     once: vi.fn(),
     off: vi.fn(),
   };
@@ -112,20 +92,6 @@ function context({
     source,
     bridgeSend,
     refs: coldRefs,
-  };
-}
-
-function actorStub(selectedEntityId: string | null = null) {
-  const listeners: Array<() => void> = [];
-  return {
-    getSnapshot: vi.fn(() => ({ context: { selectedEntityId } })),
-    subscribe: vi.fn((listener: () => void) => {
-      listeners.push(listener);
-      return { unsubscribe: vi.fn() };
-    }),
-    emit() {
-      for (const listener of listeners) listener();
-    },
   };
 }
 
@@ -146,91 +112,6 @@ afterEach(() => {
   useUIStore.setState(initialUIState, true);
   useSettingsStore.setState(initialSettingsState, true);
   useTaskProgressStore.setState({ activeTask: null });
-});
-
-// ---------------------------------------------------------------------------
-// groupFeaturesByEntity
-// ---------------------------------------------------------------------------
-
-describe('groupFeaturesByEntity', () => {
-  it('returns empty map for empty array', () => {
-    const result = groupFeaturesByEntity([]);
-    expect(result.size).toBe(0);
-  });
-
-  it('groups features by properties.id', () => {
-    const f1 = makeFeature('lane-1', 0);
-    const f2 = makeFeature('lane-1', 1);
-    const f3 = makeFeature('lane-2', 2);
-    const buckets = groupFeaturesByEntity([f1, f2, f3]);
-    expect(buckets.size).toBe(2);
-    expect(buckets.get('lane-1')).toHaveLength(2);
-    expect(buckets.get('lane-2')).toHaveLength(1);
-  });
-
-  it('places features with no id under __unkeyed', () => {
-    const noId: GeoJSON.Feature = {
-      type: 'Feature',
-      properties: null,
-      geometry: { type: 'Point', coordinates: [0, 0] },
-    };
-    const buckets = groupFeaturesByEntity([noId]);
-    expect(buckets.get('__unkeyed')).toHaveLength(1);
-  });
-
-  it('places features with non-string id under __unkeyed', () => {
-    const numId: GeoJSON.Feature = {
-      type: 'Feature',
-      properties: { id: 42 },
-      geometry: { type: 'Point', coordinates: [0, 0] },
-    };
-    const buckets = groupFeaturesByEntity([numId]);
-    expect(buckets.get('__unkeyed')).toHaveLength(1);
-  });
-
-  it('preserves feature order within a bucket', () => {
-    const f1 = makeFeature('eid', 0);
-    const f2 = makeFeature('eid', 1);
-    const f3 = makeFeature('eid', 2);
-    const buckets = groupFeaturesByEntity([f1, f2, f3]);
-    expect(buckets.get('eid')).toEqual([f1, f2, f3]);
-  });
-
-  it('handles single feature', () => {
-    const f = makeFeature('solo');
-    const buckets = groupFeaturesByEntity([f]);
-    expect(buckets.get('solo')).toHaveLength(1);
-    expect(buckets.get('solo')![0]).toBe(f);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// flattenEntityFeatures
-// ---------------------------------------------------------------------------
-
-describe('flattenEntityFeatures', () => {
-  it('returns empty FeatureCollection for empty cache', () => {
-    const fc = flattenEntityFeatures(new Map());
-    expect(fc.type).toBe('FeatureCollection');
-    expect(fc.features).toHaveLength(0);
-  });
-
-  it('flattens all buckets into a single features array', () => {
-    const cache = new Map<string, GeoJSON.Feature[]>([
-      ['a', [makeFeature('a', 0), makeFeature('a', 1)]],
-      ['b', [makeFeature('b', 2)]],
-    ]);
-    const fc = flattenEntityFeatures(cache);
-    expect(fc.features).toHaveLength(3);
-  });
-
-  it('round-trips with groupFeaturesByEntity', () => {
-    const origFeatures = [makeFeature('x', 0), makeFeature('y', 1), makeFeature('x', 2)];
-    const cache = groupFeaturesByEntity(origFeatures);
-    const fc = flattenEntityFeatures(cache);
-    // Order may differ between groups, but total count matches.
-    expect(fc.features).toHaveLength(origFeatures.length);
-  });
 });
 
 describe('groupsToFeatureMap', () => {
@@ -372,18 +253,7 @@ describe('cold source update helpers', () => {
 });
 
 describe('cold layer sync internals', () => {
-  it('applyColdSelectionFilter updates every existing cold layer filter', () => {
-    const { map } = context();
-    map.getLayer.mockImplementation((id?: string) => id !== 'cold-labels');
-
-    __coldLayerInternals.applyColdSelectionFilter(map as never, 'lane-1');
-
-    expect(map.setFilter).toHaveBeenCalled();
-    expect(map.setFilter).not.toHaveBeenCalledWith('cold-labels', expect.anything());
-    expect(map.setFilter).toHaveBeenCalledWith('cold-fill', expect.anything());
-  });
-
-  it('syncAllColdFeatures sends all entities, caches worker groups, and clears progress', async () => {
+  it('syncAllColdFeatures sends all entities, caches groups, and rebuilds the source', async () => {
     const feature = makeFeature('lane-1');
     const entity = makeEntity('lane-1', 'lane');
     const {
@@ -394,21 +264,40 @@ describe('cold layer sync internals', () => {
       bridgeSend: vi.fn().mockResolvedValue({
         type: 'COLD_READY',
         groups: [{ id: 'lane-1', features: [feature] }],
-        featureCollection: { type: 'FeatureCollection', features: [feature] },
       }),
     });
 
-    await __coldLayerInternals.syncAllColdFeatures(
-      ctx as never,
-      source as never,
-      new Map([[entity.id, entity]]),
-      0,
-    );
+    await syncAllColdFeatures(ctx as never, source as never, new Map([[entity.id, entity]]), 0);
 
     expect(bridgeSend).toHaveBeenCalledWith({ type: 'SYNC', entities: [entity] });
     expect(ctx.refs.entityFeatureCacheRef.current.get('lane-1')).toEqual([feature]);
-    expect(source.setDataCalls).toEqual([[{ type: 'FeatureCollection', features: [feature] }]]);
+    expect(source.setDataCalls).toEqual([[{ type: 'FeatureCollection', features: [] }]]);
+    expect(source.updateDataCalls).toEqual([[{ add: [feature] }]]);
     expect(useTaskProgressStore.getState().activeTask).toBeNull();
+  });
+
+  it('sends the non-default render style snapshot with sync requests', async () => {
+    const feature = makeFeature('lane-1');
+    const entity = makeEntity('lane-1', 'lane');
+    useSettingsStore.setState({ laneFillOpacity: 0.33 });
+    const {
+      context: ctx,
+      source,
+      bridgeSend,
+    } = context({
+      bridgeSend: vi.fn().mockResolvedValue({
+        type: 'COLD_READY',
+        groups: [{ id: 'lane-1', features: [feature] }],
+      }),
+    });
+
+    await syncAllColdFeatures(ctx as never, source as never, new Map([[entity.id, entity]]), 0);
+
+    expect(bridgeSend).toHaveBeenCalledWith({
+      type: 'SYNC',
+      entities: [entity],
+      style: expect.objectContaining({ laneFillOpacity: 0.33 }),
+    });
   });
 
   it('syncAllColdFeatures ignores stale worker responses after version changes', async () => {
@@ -421,7 +310,7 @@ describe('cold layer sync internals', () => {
     });
     ctx.refs.syncVersionRef.current = 2;
 
-    await __coldLayerInternals.syncAllColdFeatures(
+    await syncAllColdFeatures(
       ctx as never,
       source as never,
       new Map([['lane-1', makeEntity('lane-1', 'lane')]]),
@@ -443,7 +332,7 @@ describe('cold layer sync internals', () => {
       }),
     });
 
-    await __coldLayerInternals.syncAllColdFeatures(
+    await syncAllColdFeatures(
       cancelledCase.context as never,
       cancelledCase.source as never,
       new Map([['lane-1', makeEntity('lane-1', 'lane')]]),
@@ -456,7 +345,7 @@ describe('cold layer sync internals', () => {
     const nonReadyCase = context({
       bridgeSend: vi.fn().mockResolvedValue({ type: 'COLD_DELTA', removed: [], changed: [] }),
     });
-    await __coldLayerInternals.syncAllColdFeatures(
+    await syncAllColdFeatures(
       nonReadyCase.context as never,
       nonReadyCase.source as never,
       new Map(),
@@ -465,7 +354,7 @@ describe('cold layer sync internals', () => {
     expect(nonReadyCase.source.setDataCalls).toEqual([]);
 
     const failedCase = context({ bridgeSend: vi.fn().mockRejectedValue(new Error('offline')) });
-    await __coldLayerInternals.syncAllColdFeatures(
+    await syncAllColdFeatures(
       failedCase.context as never,
       failedCase.source as never,
       new Map([['lane-1', makeEntity('lane-1', 'lane')]]),
@@ -491,7 +380,7 @@ describe('cold layer sync internals', () => {
     const { context: ctx, source } = context();
     ctx.refs.entityFeatureCacheRef.current.set('lane-1', [previous]);
 
-    await __coldLayerInternals.applyColdDeltaResult(ctx as never, source as never, {
+    await applyColdDeltaResult(ctx as never, source as never, {
       type: 'COLD_DELTA',
       requestId: 'delta-1',
       removed: ['removed-lane'],
@@ -505,7 +394,7 @@ describe('cold layer sync internals', () => {
     });
   });
 
-  it('applyColdReadyResult uses featureCollection snapshots without rebuilding chunks', async () => {
+  it('applyColdReadyResult rebuilds the source from worker groups', async () => {
     const feature = {
       type: 'Feature' as const,
       id: 'ready-feature',
@@ -515,23 +404,21 @@ describe('cold layer sync internals', () => {
     const { context: ctx, source } = context();
     ctx.refs.entityFeatureCacheRef.current.set('stale-lane', [makeFeature('stale-lane')]);
 
-    await __coldLayerInternals.applyColdReadyResult(ctx as never, source as never, {
+    await applyColdReadyResult(ctx as never, source as never, {
       type: 'COLD_READY',
       requestId: 'ready-1',
       groups: [{ id: 'lane-2', features: [feature] }],
-      featureCollection: { type: 'FeatureCollection', features: [feature] },
     });
 
     expect([...ctx.refs.entityFeatureCacheRef.current.keys()]).toEqual(['lane-2']);
-    expect(source.setDataCalls).toEqual([
+    expect(source.setDataCalls).toEqual([[{ type: 'FeatureCollection', features: [] }]]);
+    expect(source.updateDataCalls).toEqual([
       [
         {
-          type: 'FeatureCollection',
-          features: [{ ...feature, properties: { id: 'lane-2', featureId: 'ready-feature' } }],
+          add: [{ ...feature, properties: { id: 'lane-2', featureId: 'ready-feature' } }],
         },
       ],
     ]);
-    expect(source.updateDataCalls).toEqual([]);
   });
 
   it('applyIncrementalColdSync applies delta responses and ignores stale, unknown, or failed responses', async () => {
@@ -556,7 +443,7 @@ describe('cold layer sync internals', () => {
     });
     deltaCase.context.refs.entityFeatureCacheRef.current.set('lane-1', [oldFeature]);
 
-    await __coldLayerInternals.applyIncrementalColdSync(
+    await applyIncrementalColdSync(
       deltaCase.context as never,
       deltaCase.source as never,
       { added: [], updated: [makeEntity('lane-1', 'lane')], removed: [] },
@@ -576,7 +463,7 @@ describe('cold layer sync internals', () => {
       }),
     });
     staleCase.context.refs.syncVersionRef.current = 2;
-    await __coldLayerInternals.applyIncrementalColdSync(
+    await applyIncrementalColdSync(
       staleCase.context as never,
       staleCase.source as never,
       { added: [], updated: [], removed: ['lane-1'] },
@@ -585,7 +472,7 @@ describe('cold layer sync internals', () => {
     expect(staleCase.source.updateDataCalls).toEqual([]);
 
     const unknownCase = context({ bridgeSend: vi.fn().mockResolvedValue({ type: 'NOOP' }) });
-    await __coldLayerInternals.applyIncrementalColdSync(
+    await applyIncrementalColdSync(
       unknownCase.context as never,
       unknownCase.source as never,
       { added: [], updated: [], removed: [] },
@@ -595,7 +482,7 @@ describe('cold layer sync internals', () => {
     expect(unknownCase.source.updateDataCalls).toEqual([]);
 
     const failedCase = context({ bridgeSend: vi.fn().mockRejectedValue(new Error('offline')) });
-    await __coldLayerInternals.applyIncrementalColdSync(
+    await applyIncrementalColdSync(
       failedCase.context as never,
       failedCase.source as never,
       { added: [], updated: [], removed: [] },
@@ -611,11 +498,10 @@ describe('cold layer sync internals', () => {
       bridgeSend: vi.fn().mockResolvedValue({
         type: 'COLD_READY',
         groups: [{ id: 'lane-1', features: [feature] }],
-        featureCollection: { type: 'FeatureCollection', features: [feature] },
       }),
     });
 
-    await __coldLayerInternals.applyIncrementalColdSync(
+    await applyIncrementalColdSync(
       cancelledCase.context as never,
       cancelledCase.source as never,
       { added: [makeEntity('lane-1', 'lane')], updated: [], removed: [] },
@@ -641,7 +527,7 @@ describe('cold layer sync internals', () => {
     });
     const added = makeEntity('lane-2', 'lane');
 
-    await __coldLayerInternals.applyIncrementalColdSync(
+    await applyIncrementalColdSync(
       ctx as never,
       source as never,
       { added: [added], updated: [], removed: [] },
@@ -664,14 +550,14 @@ describe('cold layer sync internals', () => {
 
     const unloaded = context({ mapLoaded: false });
     useMapStore.setState({ entities: new Map([[lane.id, lane]]) });
-    __coldLayerInternals.syncColdLayer(unloaded.context as never);
+    syncColdLayer(unloaded.context as never);
     await Promise.resolve();
     expect(unloaded.bridgeSend).not.toHaveBeenCalled();
     expect(unloaded.context.refs.syncFrameRef.current).toBeNull();
 
     const missingSource = context();
     missingSource.map.getSource.mockReturnValue(undefined);
-    __coldLayerInternals.syncColdLayer(missingSource.context as never);
+    syncColdLayer(missingSource.context as never);
     await Promise.resolve();
     expect(missingSource.bridgeSend).not.toHaveBeenCalled();
 
@@ -680,7 +566,7 @@ describe('cold layer sync internals', () => {
     });
     unchanged.context.refs.prevEntitiesRef.current = new Map([[lane.id, lane]]);
     useMapStore.setState({ entities: new Map([[lane.id, lane]]) });
-    __coldLayerInternals.syncColdLayer(unchanged.context as never);
+    syncColdLayer(unchanged.context as never);
     await Promise.resolve();
     expect(unchanged.bridgeSend).not.toHaveBeenCalled();
   });
@@ -694,7 +580,6 @@ describe('cold layer sync internals', () => {
         .mockResolvedValueOnce({
           type: 'COLD_READY',
           groups: [{ id: 'lane-1', features: [makeFeature('lane-1')] }],
-          featureCollection: { type: 'FeatureCollection', features: [] },
         })
         .mockResolvedValueOnce({
           type: 'COLD_DELTA',
@@ -704,7 +589,7 @@ describe('cold layer sync internals', () => {
     });
 
     useMapStore.setState({ entities: new Map([[lane1.id, lane1]]) });
-    __coldLayerInternals.syncColdLayer(ctx as never);
+    syncColdLayer(ctx as never);
     await Promise.resolve();
 
     useMapStore.setState({
@@ -713,7 +598,7 @@ describe('cold layer sync internals', () => {
         [lane2.id, lane2],
       ]),
     });
-    __coldLayerInternals.syncColdLayer(ctx as never);
+    syncColdLayer(ctx as never);
     await Promise.resolve();
 
     expect(bridgeSend).toHaveBeenNthCalledWith(1, { type: 'SYNC', entities: [lane1] });
@@ -723,6 +608,27 @@ describe('cold layer sync internals', () => {
       updated: [],
       removed: [],
     });
+  });
+
+  it('syncColdLayer snapshot excludes hidden entity types', async () => {
+    const lane = makeEntity('lane-1', 'lane');
+    const signal = makeEntity('signal-1', 'signal');
+    useMapStore.setState({
+      entities: new Map([
+        [lane.id, lane],
+        [signal.id, signal],
+      ]),
+    });
+    useUIStore.getState().setLayerVisible('lane', false);
+    const { context: ctx, bridgeSend } = context({
+      bridgeSend: vi.fn().mockResolvedValue({ type: 'COLD_READY', groups: [] }),
+    });
+
+    syncColdLayer(ctx as never);
+    await Promise.resolve();
+
+    expect(bridgeSend).toHaveBeenCalledWith({ type: 'SYNC', entities: [signal] });
+    expect([...ctx.refs.prevEntitiesRef.current!.keys()]).toEqual([signal.id]);
   });
 
   it('syncColdLayer falls back to full sync when the diff is too large', async () => {
@@ -739,7 +645,7 @@ describe('cold layer sync internals', () => {
     ctx.refs.prevEntitiesRef.current = previous;
     useMapStore.setState({ entities: next });
 
-    __coldLayerInternals.syncColdLayer(ctx as never);
+    syncColdLayer(ctx as never);
     await Promise.resolve();
 
     expect(bridgeSend).toHaveBeenCalledWith({
@@ -765,13 +671,11 @@ describe('cold layer sync internals', () => {
         }),
     );
     const { map, source, refs: coldRefs } = context();
-    const actor = actorStub();
     useMapStore.setState({ entities: new Map([[lane.id, lane]]) });
 
-    const cleanup = __coldLayerInternals.setupColdLayerSync({
+    const cleanup = setupColdLayerSync({
       map: map as never,
       mapLoadedRef: { current: true },
-      actorRef: actor as never,
       bridge: { send: bridgeSend } as never,
       refs: coldRefs as never,
     });
@@ -783,7 +687,6 @@ describe('cold layer sync internals', () => {
     resolveReady({
       type: 'COLD_READY',
       groups: [{ id: lane.id, features: [readyFeature] }],
-      featureCollection: { type: 'FeatureCollection', features: [readyFeature] },
     });
     await Promise.resolve();
 
@@ -797,8 +700,8 @@ describe('cold layer sync internals', () => {
     vi.stubGlobal('cancelAnimationFrame', cancel);
     const syncFrameRef = { current: 42 };
 
-    __coldLayerInternals.cancelScheduledSync(syncFrameRef);
-    __coldLayerInternals.cancelScheduledSync(syncFrameRef);
+    cancelScheduledSync(syncFrameRef);
+    cancelScheduledSync(syncFrameRef);
 
     expect(cancel).toHaveBeenCalledTimes(1);
     expect(cancel).toHaveBeenCalledWith(42);
@@ -807,21 +710,19 @@ describe('cold layer sync internals', () => {
 
   it('unsubscribeColdLayer tears down all subscriptions', () => {
     const subscriptions = {
-      actorSubscription: { unsubscribe: vi.fn() },
       unsubscribeStore: vi.fn(),
       unsubscribeUI: vi.fn(),
       unsubscribeSettings: vi.fn(),
     };
 
-    __coldLayerInternals.unsubscribeColdLayer(subscriptions);
+    unsubscribeColdLayer(subscriptions);
 
-    expect(subscriptions.actorSubscription.unsubscribe).toHaveBeenCalledTimes(1);
     expect(subscriptions.unsubscribeStore).toHaveBeenCalledTimes(1);
     expect(subscriptions.unsubscribeUI).toHaveBeenCalledTimes(1);
     expect(subscriptions.unsubscribeSettings).toHaveBeenCalledTimes(1);
   });
 
-  it('setupColdLayerSync schedules loaded maps, applies selection filters, and cleans up', () => {
+  it('setupColdLayerSync schedules loaded maps and cleans up', () => {
     const rafCallbacks: FrameRequestCallback[] = [];
     const cancel = vi.fn();
     vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
@@ -832,18 +733,15 @@ describe('cold layer sync internals', () => {
     const lane = makeEntity('lane-1', 'lane');
     useMapStore.setState({ entities: new Map([[lane.id, lane]]) });
     const { map, refs: coldRefs } = context({ bridgeSend: vi.fn() });
-    const actor = actorStub('lane-1');
 
-    const cleanup = __coldLayerInternals.setupColdLayerSync({
+    const cleanup = setupColdLayerSync({
       map: map as never,
       mapLoadedRef: { current: true },
-      actorRef: actor as never,
       bridge: { send: vi.fn().mockResolvedValue({ type: 'COLD_READY', groups: [] }) } as never,
       refs: coldRefs as never,
     });
 
     expect(rafCallbacks).toHaveLength(1);
-    expect(map.setFilter).toHaveBeenCalled();
     expect(typeof cleanup).toBe('function');
 
     cleanup?.();
@@ -853,12 +751,10 @@ describe('cold layer sync internals', () => {
 
   it('setupColdLayerSync waits for map load when the map is not loaded yet', () => {
     const { map, refs: coldRefs } = context({ mapLoaded: false });
-    const actor = actorStub();
 
-    const cleanup = __coldLayerInternals.setupColdLayerSync({
+    const cleanup = setupColdLayerSync({
       map: map as never,
       mapLoadedRef: { current: false },
-      actorRef: actor as never,
       bridge: { send: vi.fn() } as never,
       refs: coldRefs as never,
     });
@@ -870,7 +766,7 @@ describe('cold layer sync internals', () => {
     expect(map.off).toHaveBeenCalledWith('load', expect.any(Function));
   });
 
-  it('setupColdLayerSync schedules and applies selection after a deferred map load', () => {
+  it('setupColdLayerSync schedules sync after a deferred map load', () => {
     const rafCallbacks: FrameRequestCallback[] = [];
     vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
       rafCallbacks.push(cb);
@@ -880,50 +776,22 @@ describe('cold layer sync internals', () => {
     const lane = makeEntity('lane-1', 'lane');
     useMapStore.setState({ entities: new Map([[lane.id, lane]]) });
     const { map, refs: coldRefs } = context();
-    const actor = actorStub(lane.id);
     const mapLoadedRef = { current: false };
 
-    const cleanup = __coldLayerInternals.setupColdLayerSync({
+    const cleanup = setupColdLayerSync({
       map: map as never,
       mapLoadedRef,
-      actorRef: actor as never,
       bridge: { send: vi.fn() } as never,
       refs: coldRefs as never,
     });
 
     expect(rafCallbacks).toHaveLength(0);
-    expect(map.setFilter).not.toHaveBeenCalled();
 
     mapLoadedRef.current = true;
     const onLoad = map.once.mock.calls[0]![1] as () => void;
     onLoad();
 
     expect(rafCallbacks).toHaveLength(1);
-    expect(map.setFilter).toHaveBeenCalled();
-
-    cleanup?.();
-  });
-
-  it('setupColdLayerSync skips selection work before load and ignores unchanged actor selection', () => {
-    const { map, refs: coldRefs } = context();
-    const actor = actorStub(null);
-    const lane = makeEntity('lane-1', 'lane');
-    useMapStore.setState({ entities: new Map([[lane.id, lane]]) });
-
-    const cleanup = __coldLayerInternals.setupColdLayerSync({
-      map: map as never,
-      mapLoadedRef: { current: false },
-      actorRef: actor as never,
-      bridge: { send: vi.fn() } as never,
-      refs: coldRefs as never,
-    });
-
-    actor.emit();
-    actor.getSnapshot.mockReturnValue({ context: { selectedEntityId: lane.id } });
-    actor.emit();
-
-    expect(coldRefs.selectedEntityIdRef.current).toBe(lane.id);
-    expect(map.setFilter).not.toHaveBeenCalled();
 
     cleanup?.();
   });
@@ -936,25 +804,21 @@ describe('cold layer sync internals', () => {
     });
     vi.stubGlobal('cancelAnimationFrame', vi.fn());
     const { map, refs: coldRefs } = context();
-    const actor = actorStub();
 
-    const cleanup = __coldLayerInternals.setupColdLayerSync({
+    const cleanup = setupColdLayerSync({
       map: map as never,
       mapLoadedRef: { current: true },
-      actorRef: actor as never,
       bridge: { send: vi.fn().mockResolvedValue({ type: 'COLD_READY', groups: [] }) } as never,
       refs: coldRefs as never,
     });
 
     rafCallbacks[0]!(0);
-    map.setFilter.mockClear();
     useMapStore.setState({});
     useUIStore.getState().setCursorLngLat([1, 2]);
     useSettingsStore.setState({ snapRadius: useSettingsStore.getState().snapRadius + 1 });
 
     expect(rafCallbacks).toHaveLength(1);
     expect(coldRefs.prevEntitiesRef.current).not.toBeNull();
-    expect(map.setFilter).not.toHaveBeenCalled();
 
     cleanup?.();
   });
@@ -981,29 +845,20 @@ describe('cold layer sync internals', () => {
       events.push('settings');
     });
     const { map, refs: coldRefs } = context();
-    const actor = {
-      getSnapshot: vi.fn(() => ({ context: { selectedEntityId: null } })),
-      subscribe: vi.fn(() => ({
-        unsubscribe: () => {
-          events.push('actor');
-        },
-      })),
-    };
 
-    const cleanup = __coldLayerInternals.setupColdLayerSync({
+    const cleanup = setupColdLayerSync({
       map: map as never,
       mapLoadedRef: { current: true },
-      actorRef: actor as never,
       bridge: { send: vi.fn() } as never,
       refs: coldRefs as never,
     });
 
     cleanup?.();
 
-    expect(events).toEqual(['actor', 'store', 'ui', 'settings', 'cancel']);
+    expect(events).toEqual(['store', 'ui', 'settings', 'cancel']);
   });
 
-  it('setupColdLayerSync reacts to actor, store, UI, and settings subscriptions', () => {
+  it('setupColdLayerSync reacts to store, UI, and settings subscriptions', () => {
     const rafCallbacks: FrameRequestCallback[] = [];
     vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
       rafCallbacks.push(cb);
@@ -1013,39 +868,27 @@ describe('cold layer sync internals', () => {
     const lane = makeEntity('lane-1', 'lane');
     useMapStore.setState({ entities: new Map([[lane.id, lane]]) });
     const { map, refs: coldRefs } = context();
-    const actor = actorStub(null);
 
-    const cleanup = __coldLayerInternals.setupColdLayerSync({
+    const cleanup = setupColdLayerSync({
       map: map as never,
       mapLoadedRef: { current: true },
-      actorRef: actor as never,
       bridge: { send: vi.fn().mockResolvedValue({ type: 'COLD_READY', groups: [] }) } as never,
       refs: coldRefs as never,
     });
 
     expect(rafCallbacks).toHaveLength(1);
-    map.setFilter.mockClear();
-
-    actor.getSnapshot.mockReturnValue({ context: { selectedEntityId: lane.id } });
-    actor.emit();
-    expect(coldRefs.selectedEntityIdRef.current).toBe(lane.id);
-    expect(map.setFilter).toHaveBeenCalled();
-
-    useMapStore.setState({ entities: new Map([[lane.id, lane]]) });
-    expect(rafCallbacks).toHaveLength(1);
-
     rafCallbacks[0]!(0);
+
     useMapStore.setState({ entities: new Map([[lane.id, lane]]) });
     expect(rafCallbacks).toHaveLength(2);
-
     rafCallbacks[1]!(1);
+
     useUIStore.getState().setLayerLocked('lane', true);
     expect(rafCallbacks).toHaveLength(3);
-    expect(map.setFilter).toHaveBeenCalled();
+    rafCallbacks[2]!(2);
 
     coldRefs.prevEntitiesRef.current = new Map([[lane.id, lane]]);
     coldRefs.entityFeatureCacheRef.current.set(lane.id, [makeFeature(lane.id)]);
-    rafCallbacks[2]!(2);
     useSettingsStore.setState({
       laneFillOpacity: useSettingsStore.getState().laneFillOpacity === 0.5 ? 0.51 : 0.5,
     });
@@ -1077,12 +920,10 @@ describe('cold layer sync internals', () => {
     const { useColdLayer } = await import('../useColdLayer');
     const map = {
       getSource: vi.fn(),
-      getLayer: vi.fn(() => true),
-      setFilter: vi.fn(),
       once: vi.fn(),
       off: vi.fn(),
     };
-    const actor = actorStub();
+    const actor = { getSnapshot: vi.fn() };
     const bridge = { send: vi.fn() };
 
     refCursor = 0;
@@ -1092,7 +933,7 @@ describe('cold layer sync internals', () => {
       actor as never,
       { current: bridge } as never,
     );
-    expect(refSlots[4]!.current).toBeInstanceOf(Map);
+    expect(refSlots[3]!.current).toBeInstanceOf(Map);
     expect(cleanups.at(-1)).toBeUndefined();
 
     refCursor = 0;
@@ -1137,32 +978,7 @@ describe('layer visibility helpers', () => {
 
     expect([...visible.keys()]).toEqual(['signal-1']);
   });
-
-  it('only excludes selected entities from cold layers when the hot layer can render them', () => {
-    const lane = makeEntity('lane-1', 'lane');
-    const entities = new Map([[lane.id, lane]]);
-
-    expect(
-      selectedInteractiveEntityId('lane-1', entities, {
-        lane: { visible: true, locked: false },
-      }),
-    ).toBe('lane-1');
-    expect(
-      selectedInteractiveEntityId('lane-1', entities, {
-        lane: { visible: false, locked: false },
-      }),
-    ).toBeNull();
-    expect(
-      selectedInteractiveEntityId('lane-1', entities, {
-        lane: { visible: true, locked: true },
-      }),
-    ).toBeNull();
-  });
 });
-
-// ---------------------------------------------------------------------------
-// diffEntities
-// ---------------------------------------------------------------------------
 
 describe('diffEntities', () => {
   it('all entities added when prev is empty', () => {
@@ -1175,7 +991,7 @@ describe('diffEntities', () => {
         ['e2', e2],
       ]),
     );
-    expect(diff.added).toHaveLength(2);
+    expect(diff.added).toEqual([e1, e2]);
     expect(diff.updated).toHaveLength(0);
     expect(diff.removed).toHaveLength(0);
   });
@@ -1190,7 +1006,7 @@ describe('diffEntities', () => {
 
   it('detects updated entity when reference changes', () => {
     const e1v1 = makeEntity('e1');
-    const e1v2 = makeEntity('e1'); // different object reference
+    const e1v2 = makeEntity('e1');
     const prev = new Map([['e1', e1v1]]);
     const next = new Map([['e1', e1v2]]);
     const diff = diffEntities(prev, next);
@@ -1203,7 +1019,7 @@ describe('diffEntities', () => {
   it('unchanged reference is not marked updated (identity check)', () => {
     const e1 = makeEntity('e1');
     const prev = new Map([['e1', e1]]);
-    const next = new Map([['e1', e1]]); // same reference
+    const next = new Map([['e1', e1]]);
     const diff = diffEntities(prev, next);
     expect(diff.updated).toHaveLength(0);
     expect(diff.added).toHaveLength(0);
@@ -1213,7 +1029,7 @@ describe('diffEntities', () => {
   it('handles add + update + remove in one diff', () => {
     const eKeep = makeEntity('keep');
     const eUpdate = makeEntity('update');
-    const eUpdateV2 = makeEntity('update'); // new ref
+    const eUpdateV2 = makeEntity('update');
     const eRemove = makeEntity('remove');
     const eAdd = makeEntity('add');
 
@@ -1234,17 +1050,14 @@ describe('diffEntities', () => {
     expect(diff.removed).toEqual(['remove']);
   });
 
-  it('empty diff for identical prev/next', () => {
+  it('returns empty diff for identical maps without scanning', () => {
     const e1 = makeEntity('e1');
     const shared = new Map([['e1', e1]]);
     const diff = diffEntities(shared, shared);
+    expect(diff).toEqual({ added: [], updated: [], removed: [] });
     expect(hasEntityChanges(diff)).toBe(false);
   });
 });
-
-// ---------------------------------------------------------------------------
-// hasEntityChanges
-// ---------------------------------------------------------------------------
 
 describe('hasEntityChanges', () => {
   it('false for all-empty diff', () => {

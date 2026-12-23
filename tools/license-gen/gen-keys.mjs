@@ -14,7 +14,7 @@
  */
 
 import { generateKeyPairSync } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 
 import {
   EMBEDDED_PUBLIC_KEY_PATH,
@@ -25,6 +25,7 @@ import {
   ROOT_ENV_PATH,
   parseDotenv,
   replaceEmbeddedPublicKeySource,
+  writeFileAtomic,
 } from './env.mjs';
 
 const args = new Set(process.argv.slice(2));
@@ -54,8 +55,8 @@ const envLine = `${PRIVATE_KEY_BASE64_ENV}=${privateKeyBase64}`;
 const nextEnv = existingEnvValues[PRIVATE_KEY_BASE64_ENV]
   ? existingEnv.replace(new RegExp(`^(?:export\\s+)?${PRIVATE_KEY_BASE64_ENV}=.*$`, 'm'), envLine)
   : `${existingEnv.trimEnd()}${existingEnv.trimEnd() ? '\n' : ''}${envLine}\n`;
-writeFileSync(ROOT_ENV_PATH, nextEnv, { mode: 0o600 });
-writeFileSync(PUBLIC_KEY_PATH, pubPem, { mode: 0o644 });
+writeFileAtomic(ROOT_ENV_PATH, nextEnv, { mode: 0o600 });
+writeFileAtomic(PUBLIC_KEY_PATH, pubPem, { mode: 0o644 });
 
 // Patch the embedded public key in the source tree.
 let src;
@@ -71,9 +72,7 @@ try {
   console.error(error instanceof Error ? error.message : String(error));
   process.exit(3);
 }
-const tmp = `${EMBEDDED_PUBLIC_KEY_PATH}.tmp-${process.pid}`;
-writeFileSync(tmp, src);
-renameSync(tmp, EMBEDDED_PUBLIC_KEY_PATH);
+writeFileAtomic(EMBEDDED_PUBLIC_KEY_PATH, src, { encoding: 'utf8' });
 
 console.log('wrote', ROOT_ENV_PATH, `(0600, ${PRIVATE_KEY_BASE64_ENV})`);
 console.log('wrote', PUBLIC_KEY_PATH);

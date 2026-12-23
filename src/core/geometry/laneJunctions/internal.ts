@@ -1,7 +1,7 @@
 import { DEFAULT_LANE_HALF_WIDTH } from '@/config/mapConstants';
 import type { LngLat } from '@/core/geometry/interpolate';
 import type { GeoPoint } from '@/types/entities';
-import type { LaneEntity } from '@/types/apollo';
+import type { Curve, LaneEntity } from '@/types/apollo';
 import {
   curvePoints,
   explicitLaneBoundaryEdges,
@@ -194,7 +194,9 @@ function projectCoord(coord: LngLat, cosLat: number): Vec2 {
   return [coord[0] * cosLat * DEG_TO_M, coord[1] * DEG_TO_M];
 }
 
-function shouldTrimBoundaryOnStitch(lane: LaneEntity, pts: GeoPoint[], _isStart: boolean): boolean {
+// Trimming is a property of the whole lane geometry, not of the selected
+// endpoint: both ends share the same density/source-tool criteria.
+function shouldTrimBoundaryOnStitch(lane: LaneEntity, pts: GeoPoint[]): boolean {
   const sourceTool = lane._source?.drawTool;
   if (sourceTool === 'drawArc' || sourceTool === 'drawBezier' || sourceTool === 'drawCatmullRom') {
     return false;
@@ -216,16 +218,65 @@ export function syncPolygonFromEdges(refs: LaneFeatureRefs | undefined) {
   refs.polygon.geometry.coordinates[0] = ring;
 }
 
+function curveSpan(curve: Curve | undefined): [GeoPoint, GeoPoint] | null {
+  let first: GeoPoint | null = null;
+  let last: GeoPoint | null = null;
+  let count = 0;
+  for (const segment of curve?.segments ?? []) {
+    for (const point of segment.lineSegment.points) {
+      if (!first) {
+        first = point;
+        last = point;
+        count = 1;
+        continue;
+      }
+      if (last && last.x === point.x && last.y === point.y) continue;
+      last = point;
+      count++;
+    }
+  }
+  return first && last && count >= 2 ? [first, last] : null;
+}
+
+/** Quantized centerline endpoints, matching laneJunctionGraph's endpoint keys. */
+export function laneCurveEndpointKeys(lane: LaneEntity): [string, string] | null {
+  const span = curveSpan(lane.centralCurve);
+  if (!span) return null;
+  const [start, end] = span;
+  return [`${start.x.toFixed(6)},${start.y.toFixed(6)}`, `${end.x.toFixed(6)},${end.y.toFixed(6)}`];
+}
+
+/**
+ * Cheap structural check for imported explicit boundary corridors. Identical
+ * endpoint spans are usually centerline placeholders and are left to the exact
+ * explicitLaneBoundaryEdges check instead of being treated as explicit.
+ */
+function hasExplicitBoundaryCurves(lane: LaneEntity): boolean {
+  const left = curveSpan(lane.leftBoundary?.curve);
+  const right = curveSpan(lane.rightBoundary?.curve);
+  if (!left || !right) return false;
+  const forwardSpan =
+    left[0].x === right[0].x &&
+    left[0].y === right[0].y &&
+    left[1].x === right[1].x &&
+    left[1].y === right[1].y;
+  const reversedSpan =
+    left[0].x === right[1].x &&
+    left[0].y === right[1].y &&
+    left[1].x === right[0].x &&
+    left[1].y === right[0].y;
+  return !forwardSpan && !reversedSpan;
+}
+
 export function laneEndpointsFromEntity(lane: LaneEntity): LaneEndpoint[] {
-  if (explicitLaneBoundaryEdges(lane)) return [];
+  if (hasExplicitBoundaryCurves(lane) || explicitLaneBoundaryEdges(lane)) return [];
 
   const pts = curvePoints(lane.centralCurve);
   if (pts.length < 2) return [];
 
   const leftWidth = lane.leftSamples[0]?.width ?? DEFAULT_LANE_HALF_WIDTH;
   const rightWidth = lane.rightSamples[0]?.width ?? DEFAULT_LANE_HALF_WIDTH;
-  const trimStartBoundaryOnStitch = shouldTrimBoundaryOnStitch(lane, pts, true);
-  const trimEndBoundaryOnStitch = shouldTrimBoundaryOnStitch(lane, pts, false);
+  const trimBoundaryOnStitch = shouldTrimBoundaryOnStitch(lane, pts);
 
   return [
     {
@@ -234,7 +285,7 @@ export function laneEndpointsFromEntity(lane: LaneEntity): LaneEndpoint[] {
       pts,
       leftWidth,
       rightWidth,
-      trimBoundaryOnStitch: trimStartBoundaryOnStitch,
+      trimBoundaryOnStitch,
     },
     {
       id: lane.id,
@@ -242,7 +293,7 @@ export function laneEndpointsFromEntity(lane: LaneEntity): LaneEndpoint[] {
       pts,
       leftWidth,
       rightWidth,
-      trimBoundaryOnStitch: trimEndBoundaryOnStitch,
+      trimBoundaryOnStitch,
     },
   ];
 }

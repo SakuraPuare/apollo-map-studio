@@ -9,7 +9,7 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { isEntityTypeInteractive, useUIStore } from '@/store/uiStore';
 import type { LaneEntity } from '@/types/apollo';
 import type { SpatialWorkerBridge } from '@/core/workers/spatialBridge';
-import { shouldDisableDragPanForSnapshot } from '@/hooks/useDragPan';
+import { setInteractionCursor } from '@/hooks/useCursorManager';
 import { createCursorScheduler } from './cursorScheduler';
 import { hitBbox, toLngLat, workerHitTest } from './hitTest';
 import { isDuplicateInput, sampleInput, type InputSample } from './inputDedup';
@@ -61,41 +61,9 @@ function isMiddleMouseDragging(e: maplibregl.MapMouseEvent): boolean {
   return (e.originalEvent.buttons & MIDDLE_MOUSE_BUTTON_MASK) !== 0;
 }
 
-function restoreDragPan(ctx: RouterContext): void {
-  if (shouldDisableDragPanForSnapshot(ctx.actorRef.getSnapshot())) {
-    ctx.map.dragPan.disable();
-  } else {
-    ctx.map.dragPan.enable();
-  }
-}
-
-function restoreCursor(ctx: RouterContext): void {
-  const snapshot = ctx.actorRef.getSnapshot();
-  const state = snapshot.value as string;
-  const ui = useUIStore.getState();
-
-  if (ui.boundaryBrush.active) {
-    ctx.map.getCanvas().style.cursor = 'crosshair';
-    return;
-  }
-
-  if (state === 'editingPoint') {
-    ctx.map.getCanvas().style.cursor = 'grabbing';
-    return;
-  }
-
-  if (isDrawingState(state)) {
-    ctx.map.getCanvas().style.cursor = 'crosshair';
-    return;
-  }
-
-  ctx.map.getCanvas().style.cursor = '';
-}
-
 function startMiddlePan(ctx: RouterContext, e: maplibregl.MapMouseEvent): void {
   ctx.mutable.middlePanLastScreenPos = { x: e.point.x, y: e.point.y };
-  ctx.map.dragPan.disable();
-  ctx.map.getCanvas().style.cursor = 'grabbing';
+  setInteractionCursor(ctx.map, 'grabbing');
   e.preventDefault();
 }
 
@@ -114,8 +82,7 @@ function updateMiddlePan(ctx: RouterContext, e: maplibregl.MapMouseEvent): void 
 function endMiddlePan(ctx: RouterContext, e?: maplibregl.MapMouseEvent): void {
   if (!ctx.mutable.middlePanLastScreenPos) return;
   ctx.mutable.middlePanLastScreenPos = null;
-  restoreDragPan(ctx);
-  restoreCursor(ctx);
+  setInteractionCursor(ctx.map, null);
   if (e) e.preventDefault();
 }
 
@@ -235,7 +202,6 @@ function onMouseDown(ctx: RouterContext, e: maplibregl.MapMouseEvent): void {
     if (!isPrimaryMouseButton(e)) return;
     ctx.mutable.boundaryBrushDragging = true;
     ctx.mutable.lastBoundaryBrushHit = null;
-    ctx.map.dragPan.disable();
     handleBoundaryBrushInput(ctx, e);
     return;
   }
@@ -295,17 +261,11 @@ function onMouseMove(ctx: RouterContext, e: maplibregl.MapMouseEvent): void {
   }
 
   if (useUIStore.getState().boundaryBrush.active) {
-    ctx.map.getCanvas().style.cursor = 'crosshair';
     clearSnapTargetIfAny();
     return;
   }
 
   if (state === 'selected') {
-    const shouldDisable = shouldDisableDragPanForSnapshot(snap);
-    if (shouldDisable) ctx.map.dragPan.disable();
-    else ctx.map.dragPan.enable();
-    const hotHits = ctx.map.queryRenderedFeatures(hitBbox(e.point), { layers: ['hot-points'] });
-    ctx.map.getCanvas().style.cursor = shouldDisable || hotHits.length > 0 ? 'grab' : '';
     clearSnapTargetIfAny();
     return;
   }
@@ -335,12 +295,6 @@ function onMouseUp(ctx: RouterContext, e: maplibregl.MapMouseEvent): void {
     handleBoundaryBrushInput(ctx, e);
     ctx.mutable.boundaryBrushDragging = false;
     ctx.mutable.lastBoundaryBrushHit = null;
-    if (useUIStore.getState().boundaryBrush.active) {
-      ctx.map.getCanvas().style.cursor = 'crosshair';
-      ctx.map.dragPan.disable();
-    } else {
-      ctx.map.dragPan.enable();
-    }
     return;
   }
 
@@ -374,9 +328,6 @@ function handleEditingMouseUp(
   ctx.actorRef.send({ type: 'DRAG_END', point: pt });
   useUIStore.getState().setSnapTarget(null);
   ctx.mutable.centerGrabOffset = null;
-  const nextSnap = ctx.actorRef.getSnapshot();
-  if (shouldDisableDragPanForSnapshot(nextSnap)) ctx.map.dragPan.disable();
-  else ctx.map.dragPan.enable();
 }
 
 function onDblClick(ctx: RouterContext, e: maplibregl.MapMouseEvent): void {

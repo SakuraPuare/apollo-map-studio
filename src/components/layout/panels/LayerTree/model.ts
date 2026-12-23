@@ -4,6 +4,7 @@ import { nextEntityId, nextSubId, SUB_PREFIX } from '@/lib/idGenerator';
 import { isEntityTypeLocked, type LayerStates } from '@/store/uiStore';
 import type { LaneEntity, RoadEntity, RSUEntity } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
+import { getLayerTreeEntityIndex } from './treeBuilder';
 import type { TreeNode } from './types';
 
 export function createLayerTreeRoad(
@@ -148,24 +149,12 @@ function laneTouchesLockedRoad(
 ): boolean {
   if (!isEntityTypeLocked(layerStates, 'road')) return false;
   if (target.kind === 'road' || target.kind === 'roadSection') return true;
-  return laneIsAssignedToRoad(laneId, entities);
+  return getLayerTreeEntityIndex(entities).laneSection.has(laneId);
 }
 
 function parentJunctionIsLocked(child: MapEntity, layerStates: LayerStates): boolean {
   if (!isEntityTypeLocked(layerStates, 'junction')) return false;
   if (child.entityType === 'road') return Boolean(child.junctionId);
   if (child.entityType === 'rsu') return Boolean(child.junctionId);
-  return false;
-}
-
-function laneIsAssignedToRoad(laneId: string, entities: ReadonlyMap<string, MapEntity>): boolean {
-  for (const entity of entities.values()) {
-    if (entity.entityType !== 'road') continue;
-    // Fixed needle (laneId) over a per-section-varying haystack; runs once per
-    // drag-drop validation on small laneIds arrays, not a hot path. A Set would
-    // have to be rebuilt per section, so .includes() is the cheaper choice here.
-    // react-doctor-disable-next-line react-doctor/js-set-map-lookups
-    if (entity.sections.some((section) => section.laneIds.includes(laneId))) return true;
-  }
   return false;
 }

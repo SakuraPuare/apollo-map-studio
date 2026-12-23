@@ -24,20 +24,27 @@ import type {
   OverlapEntity,
   RegionOverlapInfo,
 } from '@/types/apollo';
-import { getCenterline, isOverlapParticipant } from './geometryAdapters';
+import { isOverlapParticipant } from './geometryAdapters';
 import { bboxOfPoints } from './intersect';
 import { type SpatialIndex, bboxForEntity, getSharedSpatialIndex } from './spatialIndex';
-import { detectPair, detectLaneLanePair, emitLaneLaneObjects, findPairRule } from './pairTable';
-import { makeOverlapId, isDerivedOverlapId } from './overlapId';
+import {
+  detectPair,
+  detectLaneLanePairHits,
+  emitLaneLaneObjects,
+  findPairRule,
+  type PairGeoHit,
+} from './pairTable';
+import { makeOverlapId } from './overlapId';
 import { makeRegionId } from './regionId';
-import { REGION_OVERLAPS_OVERRIDE_PATH, parseLaneIsMergeOverride } from './overridePaths';
-import { invalidateLaneArcLength } from './computeLaneS';
+import { getLaneArcTrack, invalidateLaneArcLength } from './computeLaneS';
 import type { BBox, ReconcileMode, ReconcilePatch } from './types';
 import {
   isRegionOverlapsPinned,
+  mergeWithOverrides,
   objectsExactlyEqual,
   regionOverlapsEqual,
 } from './reconcileDiffHelpers';
+import { applyOverlapIdsBack } from './reconcileIds';
 
 type EntityWithOverlap = MapEntity & { overlapIds?: string[] };
 
@@ -83,9 +90,8 @@ function addLanePairOverlap(
 ): boolean {
   const dedupId = makeOverlapId([lane.id, other.id]);
   if (derived.has(dedupId)) return false;
-  const hitA = detectLaneLanePair(lane, other);
+  const { hitA, hitB } = detectLaneLanePairHits(lane, other);
   if (!hitA.intersects) return false;
-  const hitB = detectLaneLanePair(other, lane);
   const objects = emitLaneLaneObjects(lane, other, hitA, hitB);
   const ov = buildDerivedOverlap([lane.id, other.id], objects);
   derived.set(ov.id, ov);
@@ -95,7 +101,7 @@ function addLanePairOverlap(
 function regionInfoForHit(
   lane: LaneEntity,
   other: MapEntity,
-  hit: ReturnType<typeof detectPair>,
+  hit: PairGeoHit,
 ): { regionId?: string; regions: RegionOverlapInfo[] } {
   if (!hit.regionPolygon || hit.regionPolygon.length < 3) return { regions: [] };
   const regionId = makeRegionId([lane.id, other.id], 0);
@@ -133,13 +139,13 @@ function scanDerivedOverlaps(
   let pairsMatched = 0;
 
   for (const lane of dirtyLanes) {
-    const centerline = getCenterline(lane);
-    if (centerline.length < 2) continue;
-    const bbox = bboxOfPoints(centerline);
+    const track = getLaneArcTrack(lane);
+    if (!track) continue;
+    const bbox = bboxOfPoints(track.centerline);
     if (!bbox) continue;
 
-    const neighbors = idx.queryBBox(bbox).filter((n) => n.id !== lane.id);
-    for (const n of neighbors) {
+    for (const n of idx.queryBBox(bbox)) {
+      if (n.id === lane.id) continue;
       const other = entities.get(n.id);
       if (!other) continue;
       pairsTested++;
@@ -348,142 +354,6 @@ function addExistingOverlapsForEntity(
 
 function addOverlapParticipants(overlap: OverlapEntity, participantIds: Set<string>): void {
   for (const object of overlap.objects) participantIds.add(object.objectId);
-}
-
-/**
- * 把派生出的 objects 与 existing._userOverrides 合并：
- *   - `objects.<i>.laneOverlapInfo.isMerge` 路径在 overrides 里 → 保留旧值
- *   - `regionOverlaps` 路径在 overrides 里 → 同时把所有 ObjectOverlapInfo 的
- *     regionOverlapId 也保留（保证 lane/crosswalk 一侧的引用与钉住的 region
- *     id 一致），由 mergeRegionOverlapIds 处理。
- * 其它字段（startS/endS）跟随几何派生。
- */
-function mergeWithOverrides(
-  existing: OverlapEntity,
-  derivedObjects: ObjectOverlapInfo[],
-): ObjectOverlapInfo[] {
-  const overrides = existing._userOverrides;
-  if (!overrides || overrides.length === 0) return derivedObjects;
-  const overrideSet = new Set(overrides);
-  const regionPinned = overrideSet.has(REGION_OVERLAPS_OVERRIDE_PATH);
-  // 把 isMerge 钉位 set 提前折叠成 indices —— 否则每个 object 都做一次正则解析
-  const isMergePinnedIndices = new Set<number>();
-  for (const path of overrides) {
-    const idx = parseLaneIsMergeOverride(path);
-    if (idx !== null) isMergePinnedIndices.add(idx);
-  }
-  return derivedObjects.map((newObj, i) =>
-    mergeOneObject(newObj, i, existing, isMergePinnedIndices.has(i), regionPinned),
-  );
-}
-
-/**
- * 单条 ObjectOverlapInfo 的 override 合并。拆出独立函数让每个 union 分支能
- * 各自做窄化（直接在 union 类型上 spread laneOverlapInfo 会触发 TS2322）.
- */
-function mergeOneObject(
-  newObj: ObjectOverlapInfo,
-  i: number,
-  existing: OverlapEntity,
-  isMergePinned: boolean,
-  regionPinned: boolean,
-): ObjectOverlapInfo {
-  if (newObj.objectType === 'lane') {
-    let lane = newObj;
-    if (isMergePinned) {
-      const oldObj = existing.objects[i];
-      if (oldObj?.objectType === 'lane') {
-        lane = {
-          ...lane,
-          laneOverlapInfo: {
-            ...lane.laneOverlapInfo,
-            isMerge: oldObj.laneOverlapInfo.isMerge,
-          },
-        };
-      }
-    }
-    if (regionPinned) {
-      const oldObj = existing.objects[i];
-      if (oldObj?.objectType === 'lane' && oldObj.objectId === lane.objectId) {
-        lane = {
-          ...lane,
-          laneOverlapInfo: {
-            ...lane.laneOverlapInfo,
-            regionOverlapId: oldObj.laneOverlapInfo.regionOverlapId,
-          },
-        };
-      }
-    }
-    return lane;
-  }
-
-  if (newObj.objectType === 'crosswalk' && regionPinned) {
-    const oldObj = existing.objects[i];
-    if (oldObj?.objectType === 'crosswalk' && oldObj.objectId === newObj.objectId) {
-      const next: typeof newObj = { ...newObj };
-      if (oldObj.regionOverlapId !== undefined) {
-        next.regionOverlapId = oldObj.regionOverlapId;
-      } else {
-        delete next.regionOverlapId;
-      }
-      return next;
-    }
-  }
-
-  return newObj;
-}
-
-function applyOverlapIdsBack(
-  entities: ReadonlyMap<string, MapEntity>,
-  derived: ReadonlyMap<string, DerivedOverlap>,
-  removedOverlapIds: ReadonlySet<string>,
-  changes: Map<string, MapEntity>,
-  participantScope: ReadonlySet<string> | null,
-): void {
-  const targetSets = new Map<string, Set<string>>();
-
-  const participantEntities =
-    participantScope === null ? entities.values() : scopedEntities(entities, participantScope);
-
-  for (const e of participantEntities) {
-    const cur = (e as EntityWithOverlap).overlapIds;
-    if (!Array.isArray(cur)) continue;
-    const keep = cur.filter((id) => !removedOverlapIds.has(id) && !isDerivedOverlapId(id));
-    targetSets.set(e.id, new Set(keep));
-  }
-
-  for (const ov of derived.values()) {
-    for (const pid of ov.participantIds) {
-      const set = targetSets.get(pid);
-      if (set) set.add(ov.id);
-    }
-  }
-
-  for (const [id, set] of targetSets) {
-    const e = entities.get(id);
-    if (!e) continue;
-    const cur = (e as EntityWithOverlap).overlapIds ?? [];
-    const next = Array.from(set).sort();
-    if (arraysEqual(cur, next)) continue;
-    const draft = changes.get(id) ?? e;
-    changes.set(id, { ...draft, overlapIds: next } as MapEntity);
-  }
-}
-
-function* scopedEntities(
-  entities: ReadonlyMap<string, MapEntity>,
-  ids: ReadonlySet<string>,
-): Iterable<MapEntity> {
-  for (const id of ids) {
-    const entity = entities.get(id);
-    if (entity) yield entity;
-  }
-}
-
-function arraysEqual(a: readonly string[], b: readonly string[]): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-  return true;
 }
 
 export function invalidateLaneCaches(removedLaneIds: Iterable<string>): void {

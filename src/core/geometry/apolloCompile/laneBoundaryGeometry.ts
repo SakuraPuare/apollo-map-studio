@@ -1,21 +1,12 @@
-import type { Curve, LaneEntity } from '@/types/apollo';
+import type { LaneEntity } from '@/types/apollo';
 import type { GeoPoint } from '@/types/entities';
+import { curvePoints } from '../primitives';
+
+export { curvePoints };
 
 export interface LaneBoundaryEdges {
   left: GeoPoint[];
   right: GeoPoint[];
-}
-
-export function curvePoints(curve: Curve | undefined): GeoPoint[] {
-  const out: GeoPoint[] = [];
-  for (const segment of curve?.segments ?? []) {
-    for (const point of segment.lineSegment.points) {
-      const prev = out[out.length - 1];
-      if (prev && prev.x === point.x && prev.y === point.y) continue;
-      out.push(point);
-    }
-  }
-  return out;
 }
 
 function samePolyline(a: GeoPoint[], b: GeoPoint[]): boolean {

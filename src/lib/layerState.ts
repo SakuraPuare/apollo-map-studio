@@ -1,4 +1,4 @@
-import { isEntityTypeInteractive, isEntityTypeVisible, type LayerStates } from '@/store/uiStore';
+import { isEntityTypeVisible, type LayerStates } from '@/store/uiStore';
 
 interface LayerBackedEntity {
   id: string;
@@ -14,15 +14,4 @@ export function filterVisibleEntities<T extends LayerBackedEntity>(
     if (isEntityTypeVisible(layerStates, entity.entityType)) visible.set(id, entity);
   }
   return visible;
-}
-
-export function selectedInteractiveEntityId<T extends LayerBackedEntity>(
-  selectedEntityId: string | null,
-  entities: ReadonlyMap<string, T>,
-  layerStates: LayerStates,
-): string | null {
-  if (!selectedEntityId) return null;
-  const entity = entities.get(selectedEntityId);
-  if (!entity) return null;
-  return isEntityTypeInteractive(layerStates, entity.entityType) ? selectedEntityId : null;
 }

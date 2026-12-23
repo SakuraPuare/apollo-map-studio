@@ -277,6 +277,75 @@ describe('webLicenseProvider', () => {
     expect(stored.activation.activatedAt).toBe(issued);
   });
 
+  it('does not rewrite localStorage on repeated getState reads', async () => {
+    vi.mocked(localStorage.setItem).mockClear();
+    vi.setSystemTime(new Date('2026-05-05T00:00:00.000Z'));
+
+    const first = await webLicenseProvider.getState();
+    const second = await webLicenseProvider.getState();
+
+    expect(second.trialStart).toBe(first.trialStart);
+    expect(localStorage.setItem).toHaveBeenCalledTimes(1);
+  });
+
+  it('notifies onChange subscribers when activation state changes', async () => {
+    vi.stubEnv('VITE_AMS_WEB_LICENSE_ENDPOINT', 'https://license.example/activate');
+    vi.resetModules();
+    const now = new Date('2026-05-05T00:00:00.000Z').getTime();
+    vi.setSystemTime(now);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: vi.fn().mockResolvedValue({
+          ok: true,
+          license: { id: 'lic_notify', name: 'Notify', issued: now, expires: now + 10 * DAY_MS },
+        }),
+      }),
+    );
+    const { webLicenseProvider: provider } = await import('../web-license-provider');
+    const states: string[] = [];
+    const unsubscribe = provider.onChange((state) => states.push(state.status));
+
+    const activated = await provider.activate('CODE');
+    const trial = await provider.deactivate();
+
+    expect(activated.ok).toBe(true);
+    expect(trial.status).toBe('trial');
+    expect(states).toEqual(['activated', 'trial']);
+    unsubscribe();
+  });
+
+  it('returns clean errors when the activation fetch rejects or JSON is invalid', async () => {
+    vi.stubEnv('VITE_AMS_WEB_LICENSE_ENDPOINT', 'https://license.example/activate');
+    vi.resetModules();
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network down')));
+    const { webLicenseProvider: failingProvider } = await import('../web-license-provider');
+
+    const networkFailure = await failingProvider.activate('CODE');
+
+    expect(networkFailure.ok).toBe(false);
+    expect(networkFailure.errorCode).toBe('unknown');
+    expect(networkFailure.errorMessage).toContain('Activation request failed: network down');
+    expect(networkFailure.state.status).toBe('trial');
+
+    vi.resetModules();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: vi.fn().mockRejectedValue(new SyntaxError('bad json')),
+      }),
+    );
+    const { webLicenseProvider: invalidJsonProvider } = await import('../web-license-provider');
+
+    const invalidJson = await invalidJsonProvider.activate('CODE');
+
+    expect(invalidJson.ok).toBe(false);
+    expect(invalidJson.errorMessage).toBe('Activation server returned invalid JSON.');
+    expect(invalidJson.state.status).toBe('trial');
+  });
+
   it('successful activation falls back to the license expiry when the response omits one', async () => {
     vi.stubEnv('VITE_AMS_WEB_LICENSE_ENDPOINT', 'https://license.example/activate');
     vi.resetModules();

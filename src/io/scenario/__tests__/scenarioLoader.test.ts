@@ -3,7 +3,11 @@ import { useApolloMapStore } from '@/store/apolloMapStore';
 import { useProjDialogStore } from '@/store/projDialogStore';
 import { useScenarioStore } from '@/store/scenarioStore';
 import { parseScenario } from '../parse';
-import { loadScenariosFromPicker, newScenarioFromUI, saveActiveScenario } from '../scenarioLoader';
+import {
+  loadScenariosFromPicker,
+  newScenarioFromUI,
+  saveActiveScenario,
+} from '../scenarioController';
 
 const fileIOMock = vi.hoisted(() => ({
   pickFiles: vi.fn(),

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useApolloMapStore, type ApolloMapImportInfo } from '../apolloMapStore';
+import { useApolloMapStore } from '../apolloMapStore';
+import type { ApolloMapImportInfo } from '@/types/apollo';
 import { usePlaybackStore } from '../playbackStore';
 import { useTaskProgressStore } from '../taskProgressStore';
 

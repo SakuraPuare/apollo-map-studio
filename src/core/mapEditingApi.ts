@@ -93,12 +93,11 @@ function hasNonDegenerateBezier(anchors: BezierAnchor[]): boolean {
   return countDistinctPoints(anchors.map((anchor) => anchor.point)) >= 2;
 }
 
-export function hasDrawableGeometry(
+function hasDrawableNormalizedGeometry(
   state: string,
-  points: LngLat[],
+  drawPoints: LngLat[],
   anchors: BezierAnchor[],
 ): boolean {
-  const drawPoints = normalizePolylineDrawPoints(state, points);
   return (
     (state === 'drawBezier' && hasNonDegenerateBezier(anchors)) ||
     (state === 'drawArc' && hasNonDegenerateArc(drawPoints)) ||
@@ -106,6 +105,14 @@ export function hasDrawableGeometry(
     (state === 'drawPolygon' && hasNonDegeneratePolygon(drawPoints)) ||
     ((state === 'drawPolyline' || state === 'drawCatmullRom') && drawPoints.length >= 2)
   );
+}
+
+export function hasDrawableGeometry(
+  state: string,
+  points: LngLat[],
+  anchors: BezierAnchor[],
+): boolean {
+  return hasDrawableNormalizedGeometry(state, normalizePolylineDrawPoints(state, points), anchors);
 }
 
 function isDrawToolCompatibleWithElement(
@@ -191,7 +198,7 @@ export function createDrawnEntity(
   const drawPoints = normalizePolylineDrawPoints(state, points, {
     finishClusterMeters: finishClusterMetersForElement(element, options),
   });
-  if (!hasDrawableGeometry(state, drawPoints, anchors)) return null;
+  if (!hasDrawableNormalizedGeometry(state, drawPoints, anchors)) return null;
 
   if (element) {
     if (!isDrawToolCompatibleWithElement(element, state)) return null;

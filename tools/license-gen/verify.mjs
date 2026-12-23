@@ -38,8 +38,53 @@ function parseArgs(argv) {
 }
 
 function fromB64url(str) {
+  if (!/^[A-Za-z0-9_-]+$/.test(str)) throw new Error('invalid base64url');
   const pad = (4 - (str.length % 4)) % 4;
   return Buffer.from(str.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat(pad), 'base64');
+}
+
+const MACHINE_CODE_RE = /^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/;
+const MAX_STRING_FIELD = 256;
+
+function isValidPayload(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return false;
+  if (payload.v !== 1) return false;
+  if (
+    typeof payload.lic !== 'string' ||
+    typeof payload.machine !== 'string' ||
+    typeof payload.issued !== 'number' ||
+    typeof payload.expires !== 'number' ||
+    typeof payload.nonce !== 'string'
+  ) {
+    return false;
+  }
+  if (payload.lic.trim().length === 0 || payload.lic.length > MAX_STRING_FIELD) return false;
+  if (!MACHINE_CODE_RE.test(payload.machine)) return false;
+  if (!Number.isSafeInteger(payload.issued) || payload.issued < 0) return false;
+  if (!Number.isSafeInteger(payload.expires) || payload.expires < 0) return false;
+  if (payload.expires !== 0 && payload.expires <= payload.issued) return false;
+  if (!/^[a-fA-F0-9]{16,128}$/.test(payload.nonce)) return false;
+  if (
+    payload.name !== undefined &&
+    (typeof payload.name !== 'string' || payload.name.length > MAX_STRING_FIELD)
+  ) {
+    return false;
+  }
+  if (payload.features !== undefined) {
+    if (!Array.isArray(payload.features) || payload.features.length > 64) return false;
+    if (
+      payload.features.some(
+        (feature) =>
+          typeof feature !== 'string' ||
+          feature.length === 0 ||
+          feature.length > 64 ||
+          !/^[a-zA-Z0-9:_-]+$/.test(feature),
+      )
+    ) {
+      return false;
+    }
+  }
+  return true;
 }
 
 const args = parseArgs(process.argv.slice(2));
@@ -49,32 +94,35 @@ if (!code) {
   process.exit(1);
 }
 const parts = code.split('.');
-if (parts.length !== 3 || parts[0] !== TOKEN_PREFIX) {
+if (parts.length !== 3 || parts[0] !== TOKEN_PREFIX || !parts[1] || !parts[2]) {
   console.error('invalid token format');
   process.exit(2);
 }
 
 let publicPem;
-if (args.key) {
-  publicPem = readFileSync(path.resolve(args.key), 'utf8');
-} else {
-  const src = readFileSync(EMBEDDED_PATH, 'utf8');
-  const m = src.match(/LICENSE_PUBLIC_KEY_PEM = `([\s\S]*?)`/);
-  if (!m) {
-    console.error('cannot extract embedded key');
-    process.exit(3);
+try {
+  if (args.key) {
+    publicPem = readFileSync(path.resolve(args.key), 'utf8');
+  } else {
+    const src = readFileSync(EMBEDDED_PATH, 'utf8');
+    const m = src.match(/LICENSE_PUBLIC_KEY_PEM = `([\s\S]*?)`/);
+    if (!m) {
+      console.error('cannot extract embedded key');
+      process.exit(3);
+    }
+    publicPem = m[1];
   }
-  publicPem = m[1];
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exit(3);
 }
-const publicKey = createPublicKey({ key: publicPem, format: 'pem' });
-
-const ok = (() => {
-  try {
-    return edVerify(null, Buffer.from(parts[1], 'utf8'), publicKey, fromB64url(parts[2]));
-  } catch {
-    return false;
-  }
-})();
+let publicKey;
+try {
+  publicKey = createPublicKey({ key: publicPem, format: 'pem' });
+} catch (error) {
+  console.error(`invalid public key: ${error instanceof Error ? error.message : String(error)}`);
+  process.exit(3);
+}
 
 const payload = (() => {
   try {
@@ -83,5 +131,16 @@ const payload = (() => {
     return null;
   }
 })();
-console.log(JSON.stringify({ valid: ok, payload }, null, 2));
-process.exit(ok ? 0 : 4);
+
+const signatureValid = (() => {
+  try {
+    const signature = fromB64url(parts[2]);
+    if (signature.length !== 64) return false;
+    return edVerify(null, Buffer.from(parts[1], 'utf8'), publicKey, signature);
+  } catch {
+    return false;
+  }
+})();
+const valid = signatureValid && isValidPayload(payload);
+console.log(JSON.stringify({ valid, payload }, null, 2));
+process.exit(valid ? 0 : 4);

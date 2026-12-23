@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { detectLaneLanePair, detectPair, emitLaneLaneObjects, findPairRule } from '../pairTable';
+import {
+  detectLaneLanePair,
+  detectLaneLanePairHits,
+  detectPair,
+  emitLaneLaneObjects,
+  findPairRule,
+} from '../pairTable';
 import {
   curve,
   makeBarrierGate,
@@ -219,6 +225,19 @@ describe('detectLaneLanePair', () => {
     );
     expect(split.intersects).toBe(true);
     expect(split.isMerge).toBe(false);
+  });
+
+  it('derives both lane intervals from one crossing pass', () => {
+    const a = makeLane('A', [pt(0, 0), pt(1, 0)]);
+    const b = makeLane('B', [pt(0.25, -0.5), pt(0.25, 0.5)]);
+
+    const both = detectLaneLanePairHits(a, b);
+
+    expect(both.hitA).toEqual(detectLaneLanePair(a, b));
+    expect(both.hitB).toEqual(detectLaneLanePair(b, a));
+    expect(both.hitA.intersects).toBe(true);
+    expect(both.hitB.intersects).toBe(true);
+    expect(both.hitB.laneInterval!.startS).toBeGreaterThan(both.hitA.laneInterval!.startS);
   });
 
   it('emits lane-lane object pairs from asymmetric hits', () => {

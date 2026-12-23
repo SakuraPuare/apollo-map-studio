@@ -6,7 +6,7 @@ import { useProjDialogStore } from '@/store/projDialogStore';
 import { useTaskProgressStore } from '@/store/taskProgressStore';
 import type { ApolloImportWorkerResult } from '../apolloIOBridge';
 import type { ApolloExportBaseMapSource, ApolloIOProgress } from '../apolloIOProtocol';
-import type { ApolloMapBounds, ApolloMapHeader, ApolloMapImportInfo } from '@/store/apolloMapStore';
+import type { ApolloMapBounds, ApolloMapHeader, ApolloMapImportInfo } from '@/types/apollo';
 import type { CrosswalkEntity, MapEntity } from '@/types/entities';
 
 const fileIOMock = vi.hoisted(() => ({
@@ -50,8 +50,6 @@ type BridgeLike = {
   exportBin: ReturnType<typeof vi.fn<ExportFn>>;
   exportText: ReturnType<typeof vi.fn<ExportFn>>;
 };
-
-let restoreBridge: (() => void) | null = null;
 
 function makeFile(name: string): File {
   return { name } as File;
@@ -137,8 +135,9 @@ function expectProgressTask(id: string, progress: ApolloIOProgress): void {
   });
 }
 
-async function importMapIOModule() {
-  return import('../mapIO');
+async function importMapIOModule(bridge: BridgeLike) {
+  const { createMapIO } = await import('../mapIO');
+  return createMapIO({ bridge });
 }
 
 function resetStores(): void {
@@ -161,17 +160,14 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  restoreBridge?.();
-  restoreBridge = null;
   vi.useRealTimers();
   resetStores();
 });
 
 describe('mapIO workflow integration', () => {
   it('imports, records metadata, exports edited entities from the cached base, and reimports', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = makeBridge();
-    restoreBridge = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     const importedCrosswalk = crosswalk();
     const originalHeader: ApolloMapHeader = {
       projection: { proj: UTM_PRESETS.sunnyvale },
@@ -323,9 +319,8 @@ describe('mapIO workflow integration', () => {
   });
 
   it('stores the worker-selected fallback projection for text imports without a header', async () => {
-    const mapIO = await importMapIOModule();
     const bridge = makeBridge();
-    restoreBridge = mapIO.setApolloIOBridgeForTests(bridge);
+    const mapIO = await importMapIOModule(bridge);
     fileIOMock.pickFile.mockResolvedValue(makeFile('missing_projection.pb.txt'));
     fileIOMock.readFileAsBytes.mockResolvedValue(new TextEncoder().encode('header {}'));
 

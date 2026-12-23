@@ -249,11 +249,11 @@ describe('scenarioSampler: obstacle motion', () => {
       ],
     });
     const doc = baseDoc({ obstacles: [ob], meta: { id: 's', tags: [], simulatorTime: 30 } });
-    // by t=5 obstacle has gone 50m, then speed→0 so it should stay near 50m afterwards
+    // by t=5 obstacle has gone exactly 50m, then speed→0 so it stays at 50m afterwards
     const at5 = sampleScenarioAt(doc, 5).obstacles[0]!.position.x;
     const at10 = sampleScenarioAt(doc, 10).obstacles[0]!.position.x;
-    expect(at5).toBeCloseTo(50, 0);
-    expect(at10).toBeCloseTo(at5, 0);
+    expect(at5).toBeCloseTo(50, 5);
+    expect(at10).toBeCloseTo(50, 5);
   });
 
   it('sorts speed events, ignores non-time/non-speed events, and clamps negative speeds', () => {
@@ -325,6 +325,36 @@ describe('scenarioSampler: obstacle motion', () => {
     expect(stopped).toBeGreaterThanOrEqual(50);
     expect(stopped).toBeLessThan(52);
     expect(sampleScenarioAt(doc, 8).obstacles[0]!.position.x).toBeCloseTo(stopped, 0);
+  });
+
+  it('refreshes cached profile and duration when doc/obstacle are replaced immutably', () => {
+    const trajectory = [
+      { x: 0, y: 0 },
+      { x: 200, y: 0 },
+    ];
+    const ob = obstacle({
+      moving: true,
+      initialSpeed: 10,
+      trajectory,
+    });
+    const doc = baseDoc({
+      obstacles: [ob],
+      meta: { id: 's', tags: [], simulatorTime: 20 },
+    });
+
+    expect(scenarioDuration(doc)).toBe(20);
+    expect(sampleScenarioAt(doc, 5).obstacles[0]!.position.x).toBeCloseTo(50, 1);
+
+    // store 的 immer 更新会生成新 doc 与新 obstacle 对象 → 缓存键自然失效。
+    const faster = { ...ob, initialSpeed: 20 };
+    const updatedDoc = {
+      ...doc,
+      meta: { ...doc.meta, simulatorTime: 10 },
+      obstacles: [faster],
+    };
+
+    expect(scenarioDuration(updatedDoc)).toBe(10);
+    expect(sampleScenarioAt(updatedDoc, 5).obstacles[0]!.position.x).toBeCloseTo(100, 1);
   });
 
   it('does not advance an openscenario obstacle with no usable speed', () => {

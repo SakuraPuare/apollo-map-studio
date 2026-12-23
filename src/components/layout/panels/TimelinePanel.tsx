@@ -1,4 +1,4 @@
-import { useRef, useState, useLayoutEffect, useMemo } from 'react';
+import { useRef, useState, useLayoutEffect, useMemo, memo } from 'react';
 import { FaPlay, FaPause, FaStop, FaBackwardStep, FaForwardStep } from 'react-icons/fa6';
 import { clsx } from 'clsx';
 import { usePlaybackStore } from '@/store/playbackStore';
@@ -13,7 +13,9 @@ const PLAYBACK_SPEEDS = [0.25, 0.5, 1, 2, 4];
 
 // ─── Playhead ──────────────────────────────────────────────
 
-function Playhead({ time, zoom }: { time: number; zoom: number }) {
+/** 只订阅 currentTime 的叶子组件：每帧仅重渲染这条竖线。 */
+const Playhead = function Playhead({ zoom }: { zoom: number }) {
+  const time = usePlaybackStore((s) => s.currentTime);
   const left = time * zoom;
 
   return (
@@ -24,7 +26,7 @@ function Playhead({ time, zoom }: { time: number; zoom: number }) {
       <div className="absolute -top-1 -translate-x-1/2 size-3 bg-cyan-400 rounded-full" />
     </div>
   );
-}
+};
 
 // ─── Time Ruler ────────────────────────────────────────────
 
@@ -42,13 +44,18 @@ function pickRulerStep(duration: number, zoom: number): number {
   return Math.max(1, Math.ceil(duration / 10));
 }
 
-function TimeRuler({ duration, zoom }: { duration: number; zoom: number }) {
+function buildRulerMarks(duration: number, zoom: number): number[] {
   const marks: number[] = [];
   const step = pickRulerStep(duration, zoom);
 
   for (let t = 0; t <= duration + 1e-9; t += step) {
     marks.push(Number(t.toFixed(3)));
   }
+  return marks;
+}
+
+const TimeRuler = memo(function TimeRuler({ duration, zoom }: { duration: number; zoom: number }) {
+  const marks = useMemo(() => buildRulerMarks(duration, zoom), [duration, zoom]);
 
   return (
     <div className="relative h-6 bg-zinc-900/50 border-b border-white/[0.07]">
@@ -66,7 +73,7 @@ function TimeRuler({ duration, zoom }: { duration: number; zoom: number }) {
       ))}
     </div>
   );
-}
+});
 
 function useTrackAreaWidth() {
   const trackAreaRef = useRef<HTMLDivElement>(null);
@@ -104,57 +111,55 @@ function formatTime(t: number) {
   return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}.${ms.toString().padStart(2, '0')}`;
 }
 
-interface TransportControlsProps {
-  currentTime: number;
-  duration: number;
-  isPlaying: boolean;
-  speed: number;
-  onSkipBack: () => void;
-  onTogglePlay: () => void;
-  onStop: () => void;
-  onSkipForward: () => void;
-  onSetSpeed: (s: number) => void;
+/** 只订阅 currentTime 的叶子组件：每帧仅重渲染时间文本。 */
+function PlaybackTimeLabel() {
+  const currentTime = usePlaybackStore((s) => s.currentTime);
+  return <span className="font-mono text-xs text-cyan-400 w-24">{formatTime(currentTime)}</span>;
 }
 
-function TransportControls({
-  currentTime,
-  duration,
-  isPlaying,
-  speed,
-  onSkipBack,
-  onTogglePlay,
-  onStop,
-  onSkipForward,
-  onSetSpeed,
-}: TransportControlsProps) {
+interface TransportControlsProps {
+  duration: number;
+}
+
+function skipPlaybackBy(delta: number): void {
+  const state = usePlaybackStore.getState();
+  state.setCurrentTime(Math.min(Math.max(state.currentTime + delta, 0), state.duration));
+}
+
+function TransportControls({ duration }: TransportControlsProps) {
+  // 只订阅非逐帧状态；currentTime 留给叶子组件 / 事件处理按需读取。
+  const isPlaying = usePlaybackStore((s) => s.isPlaying);
+  const speed = usePlaybackStore((s) => s.speed);
+  const { toggle, stop, setSpeed } = usePlaybackStore.getState();
+
   return (
     <div className="h-9 flex items-center gap-2 px-3 border-b border-white/[0.07] shrink-0">
-      <IconButton ariaLabel="Step back" onClick={onSkipBack}>
+      <IconButton ariaLabel="Step back" onClick={() => skipPlaybackBy(-1)}>
         <FaBackwardStep className="size-4" />
       </IconButton>
       <IconButton
         ariaLabel={isPlaying ? 'Pause playback' : 'Play playback'}
-        onClick={onTogglePlay}
+        onClick={toggle}
         prominent
       >
         {isPlaying ? <FaPause className="size-4" /> : <FaPlay className="size-4" />}
       </IconButton>
-      <IconButton ariaLabel="Stop playback" onClick={onStop}>
+      <IconButton ariaLabel="Stop playback" onClick={stop}>
         <FaStop className="size-4" />
       </IconButton>
-      <IconButton ariaLabel="Step forward" onClick={onSkipForward}>
+      <IconButton ariaLabel="Step forward" onClick={() => skipPlaybackBy(1)}>
         <FaForwardStep className="size-4" />
       </IconButton>
 
       <div className="w-px h-4 bg-white/10 mx-1" />
-      <span className="font-mono text-xs text-cyan-400 w-24">{formatTime(currentTime)}</span>
+      <PlaybackTimeLabel />
       <span className="text-zinc-600 text-xs">/</span>
       <span className="font-mono text-xs text-zinc-500 w-24">{formatTime(duration)}</span>
 
       <div className="flex-1" />
       <select
         value={speed}
-        onChange={(e) => onSetSpeed(Number(e.target.value))}
+        onChange={(e) => setSpeed(Number(e.target.value))}
         className="bg-zinc-800 text-xs text-zinc-300 rounded px-1.5 py-0.5 border border-white/10 focus:outline-none"
         title="Playback speed"
       >
@@ -195,7 +200,7 @@ function IconButton({
   );
 }
 
-function TrackHeaders({ tracks }: { tracks: TimelineTrack[] }) {
+const TrackHeaders = memo(function TrackHeaders({ tracks }: { tracks: TimelineTrack[] }) {
   return (
     <div
       className="shrink-0 flex flex-col border-r border-white/[0.07] bg-zinc-900/30"
@@ -207,27 +212,25 @@ function TrackHeaders({ tracks }: { tracks: TimelineTrack[] }) {
       ))}
     </div>
   );
-}
+});
 
-function TrackHeader({ track }: { track: TimelineTrack }) {
+const TrackHeader = memo(function TrackHeader({ track }: { track: TimelineTrack }) {
   return (
     <div className="flex items-center gap-1.5 px-2 h-8 border-b border-white/[0.05]">
       <div className="size-2 rounded-full shrink-0" style={{ backgroundColor: track.color }} />
       <span className="text-[11px] text-zinc-400 truncate">{track.name}</span>
     </div>
   );
-}
+});
 
-function TimelineTracks({
+const TimelineTracks = memo(function TimelineTracks({
   tracks,
   duration,
-  currentTime,
   zoom,
   trackAreaRef,
 }: {
   tracks: TimelineTrack[];
   duration: number;
-  currentTime: number;
   zoom: number;
   trackAreaRef: React.RefObject<HTMLDivElement | null>;
 }) {
@@ -240,13 +243,19 @@ function TimelineTracks({
         ))}
       </div>
       <div className="absolute top-0 bottom-0 left-0 right-0 pointer-events-none">
-        <Playhead time={currentTime} zoom={zoom} />
+        <Playhead zoom={zoom} />
       </div>
     </div>
   );
-}
+});
 
-function KeyframeTrack({ track, zoom }: { track: TimelineTrack; zoom: number }) {
+const KeyframeTrack = memo(function KeyframeTrack({
+  track,
+  zoom,
+}: {
+  track: TimelineTrack;
+  zoom: number;
+}) {
   return (
     <div className="relative h-8 border-b border-white/[0.05]">
       {track.keyframes.map((kf, i) => (
@@ -263,16 +272,13 @@ function KeyframeTrack({ track, zoom }: { track: TimelineTrack; zoom: number }) 
       ))}
     </div>
   );
-}
+});
 
 // ─── Main Component ────────────────────────────────────────
 
 export function TimelinePanel() {
-  const currentTime = usePlaybackStore((s) => s.currentTime);
+  // 根组件不订阅 currentTime：播放时只有 Playhead / PlaybackTimeLabel 重渲染。
   const duration = usePlaybackStore((s) => s.duration);
-  const isPlaying = usePlaybackStore((s) => s.isPlaying);
-  const speed = usePlaybackStore((s) => s.speed);
-  const { toggle, stop, setCurrentTime, setSpeed } = usePlaybackStore.getState();
 
   const activeKey = useScenarioStore((s) => s.activeKey);
   const loaded = useScenarioStore((s) => s.loaded);
@@ -287,23 +293,12 @@ export function TimelinePanel() {
 
   return (
     <div className="h-full flex flex-col bg-zinc-950">
-      <TransportControls
-        currentTime={currentTime}
-        duration={duration}
-        isPlaying={isPlaying}
-        speed={speed}
-        onSkipBack={() => setCurrentTime(Math.max(0, currentTime - 1))}
-        onTogglePlay={toggle}
-        onStop={stop}
-        onSkipForward={() => setCurrentTime(Math.min(duration, currentTime + 1))}
-        onSetSpeed={setSpeed}
-      />
+      <TransportControls duration={duration} />
       <div className="flex-1 flex overflow-hidden">
         <TrackHeaders tracks={tracks} />
         <TimelineTracks
           tracks={tracks}
           duration={duration}
-          currentTime={currentTime}
           zoom={effectiveZoom}
           trackAreaRef={trackAreaRef}
         />

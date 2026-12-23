@@ -721,6 +721,34 @@ describe('lane junction internals and boundary decoration edge cases', () => {
     expect(cappedByBevel[1]).toBeCloseTo(0.2909, 4);
   });
 
+  it('short-circuits endpoints for explicit boundary curves but keeps placeholders on the centerline path', () => {
+    const explicit = makeLane('explicit', [
+      [116, LAT],
+      [116.001, LAT],
+    ]);
+    explicit.leftBoundary.curve = pointsToCurve([
+      { x: 116, y: LAT + 2 / mPerLat },
+      { x: 116.001, y: LAT + 2 / mPerLat },
+    ]);
+    explicit.rightBoundary.curve = pointsToCurve([
+      { x: 116, y: LAT - 2 / mPerLat },
+      { x: 116.001, y: LAT - 2 / mPerLat },
+    ]);
+    const placeholder = makeLane('placeholder', [
+      [116, LAT],
+      [116.001, LAT],
+    ]);
+    const centerline = pointsToCurve([
+      { x: 116, y: LAT },
+      { x: 116.001, y: LAT },
+    ]);
+    placeholder.leftBoundary.curve = centerline;
+    placeholder.rightBoundary.curve = centerline;
+
+    expect(laneEndpointsFromEntity(explicit)).toEqual([]);
+    expect(laneEndpointsFromEntity(placeholder)).toHaveLength(2);
+  });
+
   it('reports trim decisions for source tools, dense samples, degenerate curves, and default widths', () => {
     const sparse = makeLane('sparse', [
       [116, LAT],
@@ -960,9 +988,35 @@ describe('applyLaneJunctions — decorateOnly (incremental cache support)', () =
     const rightB = laneLine(result, 'laneB', 'laneEdgeRight');
     const joinA = rightA.geometry.coordinates[rightA.geometry.coordinates.length - 1] as LngLat;
     const joinB = rightB.geometry.coordinates[0] as LngLat;
-    // Junction stitching is global — laneB's edge is still pulled to the join.
+    // laneB is an endpoint dependent of laneA, so it is still stitched.
     expect(joinA[0]).toBeCloseTo(joinB[0], 10);
     expect(joinA[1]).toBeCloseTo(joinB[1], 10);
+  });
+
+  it('decorateOnly only clones target lanes and passes unrelated features through', () => {
+    const { laneA, laneB } = makeLanePair();
+    const laneC = makeLane('laneC', [
+      [117.0, LAT],
+      [117.001, LAT],
+    ]);
+    const input = [laneA, laneB, laneC].flatMap((lane) => compileApolloFeatures(lane));
+    const result = applyLaneJunctions([...input], [laneA, laneB, laneC], null, new Set(['laneA']));
+    const inputLeftC = input.find(
+      (item) => item.properties?.id === 'laneC' && item.properties?.role === 'laneEdgeLeft',
+    );
+    const resultLeftC = result.find(
+      (item) => item.properties?.id === 'laneC' && item.properties?.role === 'laneEdgeLeft',
+    );
+    const inputLeftA = input.find(
+      (item) => item.properties?.id === 'laneA' && item.properties?.role === 'laneEdgeLeft',
+    );
+    const resultLeftA = result.find(
+      (item) => item.properties?.id === 'laneA' && item.properties?.role === 'laneEdgeLeft',
+    );
+
+    expect(resultLeftC).toBe(inputLeftC);
+    expect(resultLeftA).not.toBe(inputLeftA);
+    expect(laneDecorLines(result, 'laneC', 'left')).toHaveLength(0);
   });
 });
 

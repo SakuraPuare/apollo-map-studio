@@ -19,15 +19,28 @@
  * branches reproduced inline — no React renderer needed.
  */
 
-import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { isDrawingState } from '@/core/fsm/editorMachine';
+import { useMapStore } from '@/store/mapStore';
 import { useUIStore } from '@/store/uiStore';
-import { cursorForState as applyCursor, installCursorManager } from '../useCursorManager';
+import type { MapEntity, PolylineEntity } from '@/types/entities';
+import {
+  cursorForState as applyCursor,
+  installCursorManager,
+  setInteractionCursor,
+} from '../useCursorManager';
 
 const initialUISnapshot = useUIStore.getState();
 
 beforeEach(() => {
   useUIStore.setState(initialUISnapshot, true);
+  useMapStore.setState({ entities: new Map() });
+  useMapStore.temporal.getState().clear();
+});
+
+afterEach(() => {
+  useMapStore.setState({ entities: new Map() });
+  useMapStore.temporal.getState().clear();
 });
 
 // ---------------------------------------------------------------------------
@@ -178,5 +191,71 @@ describe('installCursorManager', () => {
     expect(canvas.style.cursor).toBe('crosshair');
 
     cleanup();
+  });
+
+  it('layers transient interaction overrides over the derived base cursor', () => {
+    const canvas = { style: { cursor: '' } };
+    const actor = actorStub('drawPolyline');
+    const map = { getCanvas: () => canvas };
+
+    const cleanup = installCursorManager(canvas, actor as never);
+
+    expect(canvas.style.cursor).toBe('crosshair');
+    setInteractionCursor(map, 'grabbing');
+    expect(canvas.style.cursor).toBe('grabbing');
+    setInteractionCursor(map, null);
+    expect(canvas.style.cursor).toBe('crosshair');
+
+    cleanup();
+  });
+
+  it('derives grab for selected draggable lines and hot-point hover', () => {
+    const polyline: PolylineEntity = {
+      id: 'line-1',
+      entityType: 'polyline',
+      points: [
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+      ],
+    };
+    useMapStore.setState({ entities: new Map<string, MapEntity>([[polyline.id, polyline]]) });
+    const canvas = { style: { cursor: '' } };
+    const handlers = new Map<string, () => void>();
+    const map = {
+      on: vi.fn((event: string, layer: string, handler: () => void) => {
+        handlers.set(`${event}:${layer}`, handler);
+      }),
+      off: vi.fn(),
+    };
+    let value = 'selected';
+    const listeners: Array<() => void> = [];
+    const actor = {
+      getSnapshot: vi.fn(() => ({
+        value,
+        context: { selectedEntityId: polyline.id, isDraggingHandle: false },
+      })),
+      subscribe: vi.fn((fn: () => void) => {
+        listeners.push(fn);
+        return { unsubscribe: vi.fn() };
+      }),
+    };
+
+    const cleanup = installCursorManager(canvas, actor as never, map as never);
+    expect(canvas.style.cursor).toBe('grab');
+
+    value = 'idle';
+    listeners[0]?.();
+    expect(canvas.style.cursor).toBe('');
+
+    value = 'selected';
+    listeners[0]?.();
+    handlers.get('mouseenter:hot-points')?.();
+    expect(canvas.style.cursor).toBe('grab');
+    handlers.get('mouseleave:hot-points')?.();
+    expect(canvas.style.cursor).toBe('grab');
+
+    cleanup();
+    expect(map.off).toHaveBeenCalledWith('mouseenter', 'hot-points', expect.any(Function));
+    expect(map.off).toHaveBeenCalledWith('mouseleave', 'hot-points', expect.any(Function));
   });
 });

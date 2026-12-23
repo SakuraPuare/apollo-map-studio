@@ -12,16 +12,21 @@ import type { GeoPoint } from '@/types/entities';
 import type { LaneEntity, ObjectOverlapInfo } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
 import { OVERLAP_LANE_ENDPOINT_TOL_M } from '@/config/mapConstants';
-import { getCenterline, getPolygon, getPolylines, getStopLines } from './geometryAdapters';
+import { getPolygon, getPolylines, getStopLines } from './geometryAdapters';
 import {
-  polylineIntersectsPolygon,
-  polylinesIntersect,
+  pointInPolygon,
   polylinePolygonCrossings,
+  polylinePolylineCrossingPairs,
   polylinePolylineCrossings,
   endpointsCoincide,
   type SegmentParam,
 } from './intersect';
-import { laneArcLength, projectSegmentParam } from './computeLaneS';
+import {
+  getLaneArcTrack,
+  laneArcLength,
+  projectTrackParam,
+  type LaneArcTrack,
+} from './computeLaneS';
 import { intersectPolygons, largestRing } from './polyClip';
 import { laneCorridorPolygon } from './laneCorridor';
 
@@ -144,12 +149,20 @@ function mergeInterval(acc: Interval | undefined, next: Interval): Interval {
   };
 }
 
-function detectPolygonHit(lane: LaneEntity, centerline: GeoPoint[], other: MapEntity): PairGeoHit {
+function detectPolygonHit(track: LaneArcTrack, other: MapEntity): PairGeoHit {
   const poly = getPolygon(other);
   if (!poly || poly.length < 3) return { intersects: false };
-  if (!polylineIntersectsPolygon(centerline, poly)) return { intersects: false };
+  const centerline = track.centerline;
+  // 只做一次边-边求交：crossings 非空即相交；否则检查起/终点是否落在多边形内。
   const crossings = polylinePolygonCrossings(centerline, poly);
-  return { intersects: true, laneInterval: laneIntervalFromCrossings(lane, crossings) };
+  if (
+    crossings.length === 0 &&
+    !pointInPolygon(centerline[0]!, poly) &&
+    !pointInPolygon(centerline[centerline.length - 1]!, poly)
+  ) {
+    return { intersects: false };
+  }
+  return { intersects: true, laneInterval: laneIntervalFromCrossings(track, crossings) };
 }
 
 /**
@@ -168,49 +181,48 @@ function computeRegionPolygon(lane: LaneEntity, other: MapEntity): GeoPoint[] | 
   return ring ?? undefined;
 }
 
-function detectLineGroupHit(
-  lane: LaneEntity,
-  centerline: GeoPoint[],
-  groups: GeoPoint[][],
-): PairGeoHit {
+function detectLineGroupHit(track: LaneArcTrack, groups: GeoPoint[][]): PairGeoHit {
   let hit: Interval | undefined;
   for (const line of groups) {
-    if (!polylinesIntersect(centerline, line)) continue;
-    const crossings = polylinePolylineCrossings(centerline, line);
+    const crossings = polylinePolylineCrossings(track.centerline, line);
     if (crossings.length === 0) continue;
-    const ss = crossings.map((c) => projectSegmentParam(lane, c.segmentIndex, c.t));
-    hit = mergeInterval(hit, { startS: Math.min(...ss), endS: Math.max(...ss) });
+    let startS = Infinity;
+    let endS = -Infinity;
+    for (const crossing of crossings) {
+      const s = projectTrackParam(track, crossing.segmentIndex, crossing.t);
+      if (s < startS) startS = s;
+      if (s > endS) endS = s;
+    }
+    hit = mergeInterval(hit, { startS, endS });
   }
   return hit ? { intersects: true, laneInterval: hit } : { intersects: false };
 }
 
 /** 几何检测分发器（pairTable 的"算"函数；emit 在 reconcile 主流程里走） */
 export function detectPair(lane: LaneEntity, other: MapEntity, rule: PairRule): PairGeoHit {
-  const centerline = getCenterline(lane);
-  if (centerline.length < 2) return { intersects: false };
+  const track = getLaneArcTrack(lane);
+  if (!track) return { intersects: false };
   if (rule.geometry === 'polygon') {
-    const hit = detectPolygonHit(lane, centerline, other);
+    const hit = detectPolygonHit(track, other);
     if (hit.intersects && rule.computeRegion) {
       const region = computeRegionPolygon(lane, other);
       if (region) return { ...hit, regionPolygon: region };
     }
     return hit;
   }
-  if (rule.geometry === 'stopLines')
-    return detectLineGroupHit(lane, centerline, getStopLines(other));
-  return detectLineGroupHit(lane, centerline, getPolylines(other));
+  if (rule.geometry === 'stopLines') return detectLineGroupHit(track, getStopLines(other));
+  return detectLineGroupHit(track, getPolylines(other));
 }
 
 function laneIntervalFromCrossings(
-  lane: LaneEntity,
-  crossings: SegmentParam[],
+  track: LaneArcTrack,
+  crossings: readonly SegmentParam[],
 ): { startS: number; endS: number } {
-  const total = laneArcLength(lane);
-  if (crossings.length === 0) return { startS: 0, endS: total };
+  if (crossings.length === 0) return { startS: 0, endS: track.totalLength };
   const first = crossings[0]!;
   const last = crossings[crossings.length - 1]!;
-  const s0 = projectSegmentParam(lane, first.segmentIndex, first.t);
-  const s1 = projectSegmentParam(lane, last.segmentIndex, last.t);
+  const s0 = projectTrackParam(track, first.segmentIndex, first.t);
+  const s1 = projectTrackParam(track, last.segmentIndex, last.t);
   return { startS: Math.min(s0, s1), endS: Math.max(s0, s1) };
 }
 
@@ -227,10 +239,19 @@ function laneIntervalFromCrossings(
  * cosLat：使用 laneA 起点纬度的局部 cosLat，避免大范围跨纬度地图用全图
  * 均值导致的米空间偏差。
  */
-export function detectLaneLanePair(laneA: LaneEntity, laneB: LaneEntity): PairGeoHit {
-  const centerA = getCenterline(laneA);
-  const centerB = getCenterline(laneB);
-  if (centerA.length < 2 || centerB.length < 2) return { intersects: false };
+export interface LaneLaneHits {
+  hitA: PairGeoHit;
+  hitB: PairGeoHit;
+}
+
+function detectLaneLanePairHitsInternal(laneA: LaneEntity, laneB: LaneEntity): LaneLaneHits {
+  const trackA = getLaneArcTrack(laneA);
+  const trackB = getLaneArcTrack(laneB);
+  if (!trackA || !trackB) {
+    return { hitA: { intersects: false }, hitB: { intersects: false } };
+  }
+  const centerA = trackA.centerline;
+  const centerB = trackB.centerline;
 
   const aStart = centerA[0]!;
   const aEnd = centerA[centerA.length - 1]!;
@@ -248,7 +269,8 @@ export function detectLaneLanePair(laneA: LaneEntity, laneB: LaneEntity): PairGe
   const isMerge = mergeAtEnd;
 
   const sameJunction = laneA.junctionId !== null && laneA.junctionId === laneB.junctionId;
-  const crosses = polylinesIntersect(centerA, centerB);
+  const pairs = polylinePolylineCrossingPairs(centerA, centerB);
+  const crosses = pairs.length > 0;
 
   const hits = sameJunction
     ? // junction 内：穿越 / 端点合流（merge）/ 端点分流（split）都算 ——
@@ -259,13 +281,41 @@ export function detectLaneLanePair(laneA: LaneEntity, laneB: LaneEntity): PairGe
       // 都属于 pred/succ 或 selfReverse 拓扑关系，由 laneTopology 维护，不进
       // overlap 表。「内部穿越且端点也碰巧重合」是退化场景，统一归到拓扑层处理。
       crosses && !anyEndpointTouch;
-  if (!hits) return { intersects: false };
+  if (!hits) {
+    return { hitA: { intersects: false }, hitB: { intersects: false } };
+  }
 
-  const crossings = polylinePolylineCrossings(centerA, centerB);
-  const total = laneArcLength(laneA);
-  const interval =
-    crossings.length > 0 ? laneIntervalFromCrossings(laneA, crossings) : { startS: 0, endS: total };
-  return { intersects: true, laneInterval: interval, isMerge };
+  // a 侧 crossings 已按 a segmentIndex 升序；b 侧按 b segmentIndex 稳定排序，
+  // 与旧的「反向再算一次 crossings」顺序一致（first/last 端点语义保持）。
+  const crossingsA: SegmentParam[] = new Array<SegmentParam>(pairs.length);
+  const crossingsB: SegmentParam[] = new Array<SegmentParam>(pairs.length);
+  for (let i = 0; i < pairs.length; i++) {
+    const pair = pairs[i]!;
+    crossingsA[i] = pair.a;
+    crossingsB[i] = pair.b;
+  }
+  if (pairs.length > 1) crossingsB.sort((x, y) => x.segmentIndex - y.segmentIndex);
+
+  return {
+    hitA: {
+      intersects: true,
+      laneInterval: laneIntervalFromCrossings(trackA, crossingsA),
+      isMerge,
+    },
+    hitB: {
+      intersects: true,
+      laneInterval: laneIntervalFromCrossings(trackB, crossingsB),
+      isMerge,
+    },
+  };
+}
+
+export function detectLaneLanePairHits(laneA: LaneEntity, laneB: LaneEntity): LaneLaneHits {
+  return detectLaneLanePairHitsInternal(laneA, laneB);
+}
+
+export function detectLaneLanePair(laneA: LaneEntity, laneB: LaneEntity): PairGeoHit {
+  return detectLaneLanePairHitsInternal(laneA, laneB).hitA;
 }
 
 export function emitLaneLaneObjects(

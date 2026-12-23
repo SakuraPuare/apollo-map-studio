@@ -21,6 +21,7 @@ import {
   getFileKey,
   hmacHex,
   getMacKey,
+  randomNonce,
   sha256Hex,
   safeEqual,
 } from './crypto.cjs';
@@ -95,7 +96,7 @@ export class LicenseStorage {
   }
 
   /** Atomically persist all three mirrors. */
-  save(token: string, payload: LicensePayload): void {
+  save(token: string): void {
     const now = Date.now();
     const primary: PrimaryV1 = {
       v: 1,
@@ -104,7 +105,7 @@ export class LicenseStorage {
       machineAtActivation: this.machineCode,
     };
     const tokenHash = sha256Hex(token);
-    const nonce = sha256Hex(`${now}|${tokenHash}|${this.machineCode}`);
+    const nonce = randomNonce(32);
     const stateBody: Omit<StateV1, 'mac'> = {
       v: 1,
       tokenHash,
@@ -124,7 +125,6 @@ export class LicenseStorage {
     this.writePrimary(primary);
     this.writeState(state);
     this.writeShadow(state);
-    void payload; // keep parameter for future expansion (ABI surface)
   }
 
   load(): StoredLicense | null {

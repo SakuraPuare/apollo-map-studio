@@ -8,9 +8,9 @@
  * then call useMapStore.setState({ entities: new Map() }, true) to wipe data
  * and reset zundo history before each test.
  *
- * NOTE: immer+zundo wraps the store so setState(snapshot, true) on the main
- * store replaces the data slice. We also call temporal.getState().clear() to
- * flush undo history so tests cannot bleed history state.
+ * NOTE: zundo wraps the store; setState(snapshot, true) on the main store
+ * replaces the data slice. We also call temporal.getState().clear() to flush
+ * undo history so tests cannot bleed history state.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useMapStore } from '../mapStore';

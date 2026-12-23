@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Tree, type NodeApi, type TreeApi } from 'react-arborist';
 import { FaPlus } from 'react-icons/fa6';
 import { clsx } from 'clsx';
@@ -62,6 +62,11 @@ export function LayerTree({ onSelect, selectedId }: LayerTreeProps) {
     [entities, layerStates, reparentEntity],
   );
 
+  const handleDisableDrag = useCallback(
+    (node: TreeNode) => layerTreeDisableDrag(node, layerStates),
+    [layerStates],
+  );
+
   return (
     <div className="h-full min-h-0 flex flex-col" data-testid="layer-tree">
       <LayerTreeActions
@@ -79,7 +84,7 @@ export function LayerTree({ onSelect, selectedId }: LayerTreeProps) {
           selectedId={selectedId}
           onSelect={handleSelect}
           onMove={handleMove}
-          disableDrag={(node) => layerTreeDisableDrag(node, layerStates)}
+          disableDrag={handleDisableDrag}
           disableDrop={checkDisableDrop}
         />
       )}
@@ -87,7 +92,7 @@ export function LayerTree({ onSelect, selectedId }: LayerTreeProps) {
   );
 }
 
-function LayerTreeActions({
+const LayerTreeActions = memo(function LayerTreeActions({
   roadLocked,
   rsuLocked,
   onCreateRoad,
@@ -124,7 +129,7 @@ function LayerTreeActions({
       </button>
     </div>
   );
-}
+});
 
 function createButtonClass(disabled: boolean) {
   return clsx(
@@ -135,13 +140,13 @@ function createButtonClass(disabled: boolean) {
   );
 }
 
-function LayerTreeEmpty() {
+const LayerTreeEmpty = memo(function LayerTreeEmpty() {
   return (
     <div className="flex items-center justify-center h-32 text-zinc-600 text-xs">
       No entities yet. Start drawing!
     </div>
   );
-}
+});
 
 interface LayerTreeViewProps {
   treeRef: RefObject<TreeApi<TreeNode> | null>;
@@ -161,7 +166,7 @@ interface LayerTreeViewProps {
   }) => boolean;
 }
 
-function LayerTreeView({
+const LayerTreeView = memo(function LayerTreeView({
   treeRef,
   treeData,
   selectedId,
@@ -197,7 +202,7 @@ function LayerTreeView({
       )}
     </div>
   );
-}
+});
 
 function useElementHeight(ref: RefObject<HTMLElement | null>) {
   const [height, setHeight] = useState(0);
