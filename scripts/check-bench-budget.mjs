@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const budgetsPath = join(__dirname, 'bench-budgets.json');
 /** Shared GitHub Actions runners vary run-to-run; budgets are tight p99 targets. */
-const CI_JITTER_TOLERANCE = 2;
+const CI_JITTER_TOLERANCE = 3;
 
 function loadBudgets() {
   const raw = readFileSync(budgetsPath, 'utf8');

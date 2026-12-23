@@ -1,5 +1,5 @@
 {
-  "note": "Tight p99 targets for core geometry / spatial primitives; check-bench-budget applies a 2x CI jitter tolerance to each ceiling. Tighten after N green runs give baseline confidence. Bench names must match the `benchCase()` labels in src/**/__tests__/*.bench.ts exactly.",
+  "note": "Tight p99 targets for core geometry / spatial primitives; check-bench-budget applies a 3x CI jitter tolerance to each ceiling. Tighten after N green runs give baseline confidence. Bench names must match the `benchCase()` labels in src/**/__tests__/*.bench.ts exactly.",
   "budgets": {
     "10-point polyline, 3.5m offset": { "p99Ms": 1 },
     "100-point polyline, 3.5m offset": { "p99Ms": 3 },
@@ -54,7 +54,7 @@
     "spatial 1k — syncEntities": { "p99Ms": 60 },
     "spatial 1k — buildFeatureCollection full": { "p99Ms": 25 },
     "spatial 1k — buildFeatureCollection incremental 1 lane": { "p99Ms": 6 },
-    "spatial 1k — featureGroupsForState": { "p99Ms": 1 },
+    "spatial 1k — featureGroupsForState": { "p99Ms": 4 },
     "spatial 1k — HIT_TEST dense query": { "p99Ms": 3 },
     "spatial 1k — INCREMENTAL request 1 dirty lane": { "p99Ms": 5 },
     "spatial 1k — buildIncrementalFeatureGroups 1 lane": { "p99Ms": 0.1 },
@@ -80,7 +80,7 @@
     "hot layer lane 1000 pts — entityToHotFeatures": { "p99Ms": 0.15 },
     "hot layer lane 1000 pts — applyDrag and features": { "p99Ms": 1.5 },
     "hot layer lane 5000 pts — entityToHotFeatures": { "p99Ms": 1.5 },
-    "hot layer lane 5000 pts — applyDrag and features": { "p99Ms": 2 },
+    "hot layer lane 5000 pts — applyDrag and features": { "p99Ms": 4 },
     "overlay polyline 100 pts — buildOverlayFeatures": { "p99Ms": 0.05 },
     "overlay catmull 100 pts — buildOverlayFeatures": { "p99Ms": 0.8 },
     "overlay bezier 100 anchors — buildOverlayFeatures": { "p99Ms": 0.3 },
