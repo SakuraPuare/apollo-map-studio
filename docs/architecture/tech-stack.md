@@ -15,7 +15,7 @@ description: Apollo Map Studio 全部直接依赖的版本、角色与选型动�
 - 状态：`zustand@5`、`zundo@2`、`immer@11`
 - 状态机：`xstate@5`、`@xstate/react@6`
 - 渲染：`maplibre-gl@5`
-- 几何：`polygon-clipping`、`rbush`、`proj4`
+- 几何：`martinez-polygon-clipping`、`rbush`、`proj4`
 - 协议：`protobufjs@8`
 - 表单：`react-hook-form`、`@hookform/resolvers`、`zod@4`
 - 桌面端：`electron@41`、`electron-builder`
@@ -71,12 +71,12 @@ description: Apollo Map Studio 全部直接依赖的版本、角色与选型动�
 
 ### 1.5 渲染与几何
 
-| 包                 | 版本      | 角色            | 动机                                                                                          |
-| ------------------ | --------- | --------------- | --------------------------------------------------------------------------------------------- |
-| `maplibre-gl`      | `^5.22.0` | WebGL 地图      | 开源 fork (BSD)，与 Mapbox v1 风格兼容；`GeoJSONSource.updateData` 增量 patch 是 5.x 才稳定。 |
-| `polygon-clipping` | `^0.15.7` | 多边形布尔运算  | overlap 计算与 lane junction 切割。                                                           |
-| `rbush`            | `^4.0.1`  | R-tree 空间索引 | `core/spatial/SharedSpatialIndex` 与 `spatial.worker` 内部使用。                              |
-| `proj4`            | `^2.20.8` | 大地坐标转换    | UTM / WGS84 / 用户自定义 PROJ.4 字符串相互转换；与 `projDialogStore` 联动。                   |
+| 包                          | 版本      | 角色            | 动机                                                                                          |
+| --------------------------- | --------- | --------------- | --------------------------------------------------------------------------------------------- |
+| `maplibre-gl`               | `^5.22.0` | WebGL 地图      | 开源 fork (BSD)，与 Mapbox v1 风格兼容；`GeoJSONSource.updateData` 增量 patch 是 5.x 才稳定。 |
+| `martinez-polygon-clipping` | `^0.9.1`  | 多边形布尔运算  | overlap 计算与 lane junction 切割；Martinez-Rueda 扫描线 + robust-predicates。                |
+| `rbush`                     | `^4.0.1`  | R-tree 空间索引 | `core/spatial/SharedSpatialIndex` 与 `spatial.worker` 内部使用。                              |
+| `proj4`                     | `^2.20.8` | 大地坐标转换    | UTM / WGS84 / 用户自定义 PROJ.4 字符串相互转换；与 `projDialogStore` 联动。                   |
 
 ### 1.6 协议与序列化
 
@@ -245,9 +245,9 @@ zundo 内部用 `structuredClone` 做 deep copy。Map<string, MapEntity> 的克�
 (`mapStore.ts:27`)。否则 producer 内 `state.entities.set(id, e)` 会抛
 `MapSet support not enabled`。
 
-### 9.4 polygon-clipping 的精度
+### 9.4 martinez-polygon-clipping 的精度
 
-polygon-clipping 内部用 64-bit float + Bentley-Ottmann 扫描线；坐标范围超过
+martinez-polygon-clipping 使用 robust-predicates + 扫描线；坐标范围超过
 ~1e7 时累积误差会让 boolean 结果出现锐角伪影。我们的 lane corridor 都在百米尺度，
 WGS84 坐标差约 1e-3，安全。
 
@@ -295,23 +295,23 @@ RHF + zod 是事实标准，添加 formik 会与 RHF 互斥。
 
 ## 12. 包重要 API 速查
 
-| 包               | 关键 API                                                                             | 出现位置                                                                        |
-| ---------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| zustand          | `create<T>()(...)` `useStore.getState()` `useStore.setState()` `useStore.temporal`   | `store/*`                                                                       |
-| immer            | `enableMapSet()` `produce(state, draft => ...)`                                      | `mapStore.ts:27`                                                                |
-| zundo            | `temporal(immer(...))` `temporal.undo()` `temporal.pause()` `temporal.clear()`       | `mapStore.ts:87, 209-216`                                                       |
-| xstate           | `setup({ types, guards, actions }).createMachine(...)` `assign({...})`               | `editorMachine.ts:130`                                                          |
-| @xstate/react    | `useActorRef` `useSelector`                                                          | `WorkspaceLayout.tsx:187`                                                       |
-| maplibre-gl      | `new Map(...)` `GeoJSONSource.setData` `setStyle`                                    | `core/map/createMap.ts`                                                         |
-| polygon-clipping | `union(a, b)` `intersection(a, b)` `difference(a, b)`                                | overlap engine                                                                  |
-| rbush            | `RBush()` `insert(item)` `search(bbox)` `remove(item)`                               | `src/core/workers/spatialState.ts`、`src/core/elements/overlap/spatialIndex.ts` |
-| proj4            | `proj4(from, to, [x, y])`                                                            | `src/io/proto/projection.ts`                                                    |
-| protobufjs       | `new Root()` `root.load('map_msgs/map.proto')` `Type.encode(msg)` `Type.decode(buf)` | `src/io/proto/loader.ts`、`src/io/proto/binCodec.ts`                            |
-| react-hook-form  | `useForm({ resolver })` `register(name)`                                             | `InspectorForms.tsx`                                                            |
-| zod              | `z.object({...})` `z.union([...])`                                                   | `lib/schemas.ts`                                                                |
-| dockview         | `api.addPanel({...})` `api.toJSON()` `api.fromJSON()`                                | `WorkspaceLayout/dockviewLayout.ts`                                             |
-| nanoid           | `nanoid(12)`                                                                         | `lib/idGenerator.ts`                                                            |
-| cmdk             | `<Command>` `<Command.Input>` `<Command.Item>`                                       | `panels/CommandPalette.tsx`                                                     |
+| 包                        | 关键 API                                                                             | 出现位置                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| zustand                   | `create<T>()(...)` `useStore.getState()` `useStore.setState()` `useStore.temporal`   | `store/*`                                                                       |
+| immer                     | `enableMapSet()` `produce(state, draft => ...)`                                      | `mapStore.ts:27`                                                                |
+| zundo                     | `temporal(immer(...))` `temporal.undo()` `temporal.pause()` `temporal.clear()`       | `mapStore.ts:87, 209-216`                                                       |
+| xstate                    | `setup({ types, guards, actions }).createMachine(...)` `assign({...})`               | `editorMachine.ts:130`                                                          |
+| @xstate/react             | `useActorRef` `useSelector`                                                          | `WorkspaceLayout.tsx:187`                                                       |
+| maplibre-gl               | `new Map(...)` `GeoJSONSource.setData` `setStyle`                                    | `core/map/createMap.ts`                                                         |
+| martinez-polygon-clipping | `union(a, b)` `intersection(a, b)` `diff(a, b)`                                      | overlap engine                                                                  |
+| rbush                     | `RBush()` `insert(item)` `search(bbox)` `remove(item)`                               | `src/core/workers/spatialState.ts`、`src/core/elements/overlap/spatialIndex.ts` |
+| proj4                     | `proj4(from, to, [x, y])`                                                            | `src/io/proto/projection.ts`                                                    |
+| protobufjs                | `new Root()` `root.load('map_msgs/map.proto')` `Type.encode(msg)` `Type.decode(buf)` | `src/io/proto/loader.ts`、`src/io/proto/binCodec.ts`                            |
+| react-hook-form           | `useForm({ resolver })` `register(name)`                                             | `InspectorForms.tsx`                                                            |
+| zod                       | `z.object({...})` `z.union([...])`                                                   | `lib/schemas.ts`                                                                |
+| dockview                  | `api.addPanel({...})` `api.toJSON()` `api.fromJSON()`                                | `WorkspaceLayout/dockviewLayout.ts`                                             |
+| nanoid                    | `nanoid(12)`                                                                         | `lib/idGenerator.ts`                                                            |
+| cmdk                      | `<Command>` `<Command.Input>` `<Command.Item>`                                       | `panels/CommandPalette.tsx`                                                     |
 
 ## 13. See also
 

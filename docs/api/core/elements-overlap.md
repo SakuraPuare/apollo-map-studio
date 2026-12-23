@@ -55,7 +55,7 @@ lane 上的弧长区间 `start_s/end_s`、合流标记 `is_merge`、可选的 re
 | `regionId.ts`         | 区域 id（`makeRegionId([a,b], idx)`）                                                |
 | `overridePaths.ts`    | `_userOverrides` 路径解析                                                            |
 | `laneCorridor.ts`     | lane corridor 多边形（GAP-5：lane × crosswalk 区域相交）                             |
-| `polyClip.ts`         | polygon-clipping 包装（`intersectPolygons` / `largestRing`）                         |
+| `polyClip.ts`         | martinez-polygon-clipping 包装（`intersectPolygons` / `largestRing`）                |
 | `types.ts`            | `BBox` / `IndexNode` / `ReconcileMode` / `ReconcilePatch` / `PairHit`                |
 
 ## Public API

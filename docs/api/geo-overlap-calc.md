@@ -12,7 +12,7 @@ Overlap pipeline 位于 `src/core/elements/overlap/`，负责：
 2. **空间索引**：基于 RBush 的增量 R-tree，5 万实体下查询 < 0.5ms；
 3. **配对规则**：`pairTable.ts` 集中收口 lane × secondary 的几何
    检测策略与 `ObjectOverlapInfo` 工厂；
-4. **多边形布尔**：通过 `polygon-clipping`（Martinez）求 lane
+4. **多边形布尔**：通过 `martinez-polygon-clipping`（Martinez-Rueda）求 lane
    corridor × secondary polygon 的精确相交区域 → `RegionOverlapInfo`。
 
 ## 公共入口（`src/core/elements/overlap/index.ts`）

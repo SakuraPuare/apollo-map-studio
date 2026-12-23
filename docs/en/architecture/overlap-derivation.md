@@ -99,7 +99,7 @@ Intent:
 lane × crosswalk additionally computes the "exact intersection
 polygon" via `computeRegionPolygon`: lane corridor (left + right
 boundary closed into a ring) clipped against the crosswalk polygon
-using `polygon-clipping`, taking the largest piece. The result lands
+using `martinez-polygon-clipping`, taking the largest piece. The result lands
 in `OverlapEntity.regionOverlaps[]` as a `RegionOverlapInfo`, and the
 `regionOverlapId` is embedded into both the lane-side
 `LaneOverlapInfo` and the crosswalk-side `ObjectOverlapInfo`.
@@ -296,7 +296,7 @@ worker synchronises the cold layer.
   `mode.dirtyIds` coverage.
 - **Region polygon always null**: lane corridor + crosswalk polygon
   produce degenerate input. After `largestRing(pieces)` the empty
-  array means polygon-clipping produced no polygon (extreme
+  array means martinez-polygon-clipping produced no polygon (extreme
   collinearity / self-intersection).
 
 ## 14. Performance monitoring

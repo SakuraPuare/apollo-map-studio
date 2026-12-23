@@ -1,5 +1,6 @@
 import { DEFAULT_LANE_HALF_WIDTH } from '@/config/mapConstants';
 import type { LngLat } from '@/core/geometry/interpolate';
+import { lineIntersectionT } from '@/core/geometry/primitives';
 import type { GeoPoint } from '@/types/entities';
 import type { Curve, LaneEntity } from '@/types/apollo';
 import {
@@ -44,11 +45,8 @@ function normalForSide(dir: Vec2, side: 'left' | 'right'): Vec2 {
 }
 
 function intersectLines(p1: Vec2, d1: Vec2, p2: Vec2, d2: Vec2): Vec2 | null {
-  const det = cross2(d1, d2);
-  if (Math.abs(det) < 1e-8) return null;
-
-  const delta: Vec2 = [p2[0] - p1[0], p2[1] - p1[1]];
-  const t = cross2(delta, d2) / det;
+  const t = lineIntersectionT(p1, d1, p2, d2, 1e-8);
+  if (t === null) return null;
   return [p1[0] + d1[0] * t, p1[1] + d1[1] * t];
 }
 

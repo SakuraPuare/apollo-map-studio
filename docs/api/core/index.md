@@ -40,7 +40,7 @@ src/core/
 │       ├── computeLaneS.ts      lane 弧长缓存 + projectSegmentParam
 │       ├── geometryAdapters.ts  proto → 几何适配器
 │       ├── laneCorridor.ts      lane corridor 多边形（lane × crosswalk 区域相交）
-│       ├── polyClip.ts          polygon-clipping 包装
+│       ├── polyClip.ts          martinez-polygon-clipping 包装
 │       └── types.ts             ReconcileMode / ReconcilePatch / BBox / IndexNode
 ├── fsm/
 │   └── editorMachine.ts ← XState 5 编辑器状态机（idle/selected/editingPoint/draw*）

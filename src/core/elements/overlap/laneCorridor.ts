@@ -12,7 +12,7 @@
  *   - leftSamples/rightSamples 现状只取第一个采样点的 width（与 laneJunctions.ts
  *     现有口径对齐）；后续要变宽 lane 再升级到 per-segment 采样。
  *
- * 返回值是闭合环（首尾点重复一次），方便直接喂给 polygon-clipping。
+ * 返回值是闭合环（首尾点重复一次），方便直接喂给 martinez-polygon-clipping。
  */
 import type { GeoPoint } from '@/types/entities';
 import type { LaneEntity } from '@/types/apollo';

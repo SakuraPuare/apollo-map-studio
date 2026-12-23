@@ -9,9 +9,26 @@
  */
 import type { GeoPoint } from '@/types/entities';
 import { METERS_PER_DEGREE } from '@/config/mapConstants';
+import {
+  pointInPolygon,
+  segmentIntersectionParams,
+  type SegmentIntersectionParams,
+} from '@/core/geometry/primitives';
 import type { BBox } from './types';
 
+export { pointInPolygon };
+
 const EPS = 1e-12;
+
+function segmentParams(
+  a1: GeoPoint,
+  a2: GeoPoint,
+  b1: GeoPoint,
+  b2: GeoPoint,
+  out: SegmentIntersectionParams,
+): boolean {
+  return segmentIntersectionParams(a1, a2, b1, b2, { detEpsilon: EPS, out });
+}
 
 /**
  * 折线 bbox。空数组返回 null —— 历史上的「零 bbox 退化」会在 (0,0) 凭空命中
@@ -60,50 +77,26 @@ export function segmentsIntersect(
   b1: GeoPoint,
   b2: GeoPoint,
 ): GeoPoint | null {
-  const r = { x: a2.x - a1.x, y: a2.y - a1.y };
-  const s = { x: b2.x - b1.x, y: b2.y - b1.y };
-  const denom = r.x * s.y - r.y * s.x;
-  if (Math.abs(denom) < EPS) return null;
-  const dx = b1.x - a1.x;
-  const dy = b1.y - a1.y;
-  const t = (dx * s.y - dy * s.x) / denom;
-  const u = (dx * r.y - dy * r.x) / denom;
-  if (t < 0 || t > 1 || u < 0 || u > 1) return null;
-  return { x: a1.x + t * r.x, y: a1.y + t * r.y };
-}
-
-/**
- * 半开射线法判定点是否在多边形内。
- *
- * 通过 `(pi.y > py) !== (pj.y > py)` 显式跳过水平边 —— 因为该判别式只在
- * 两端点跨越扫描线时为真，必然蕴含 `pi.y !== pj.y`，所以分母安全，
- * 不需要 EPS bias（旧版 `+ EPS` 会把水平边的交叉点算成一个微小但非零
- * 的偏置，反而引入 false-positive）。
- */
-export function pointInPolygon(point: GeoPoint, polygon: readonly GeoPoint[]): boolean {
-  if (polygon.length < 3) return false;
-  const px = point.x;
-  const py = point.y;
-  let inside = false;
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-    const pi = polygon[i]!;
-    const pj = polygon[j]!;
-    // 水平边在半开约定下不会切换 inside；该断言同时保证 pi.y !== pj.y，
-    // 后续除法不会触发 0/0。
-    if (pi.y > py !== pj.y > py) {
-      const xCross = ((pj.x - pi.x) * (py - pi.y)) / (pj.y - pi.y) + pi.x;
-      if (px < xCross) inside = !inside;
-    }
-  }
-  return inside;
+  const params: SegmentIntersectionParams = { t: 0, u: 0 };
+  if (!segmentParams(a1, a2, b1, b2, params)) return null;
+  if (params.t < 0 || params.t > 1 || params.u < 0 || params.u > 1) return null;
+  return {
+    x: a1.x + params.t * (a2.x - a1.x),
+    y: a1.y + params.t * (a2.y - a1.y),
+  };
 }
 
 /** 折线与折线的相交命中（任一对线段交叉即返回 true） */
 export function polylinesIntersect(a: readonly GeoPoint[], b: readonly GeoPoint[]): boolean {
   if (a.length < 2 || b.length < 2) return false;
+  const params: SegmentIntersectionParams = { t: 0, u: 0 };
   for (let i = 0; i < a.length - 1; i++) {
+    const a1 = a[i]!;
+    const a2 = a[i + 1]!;
     for (let j = 0; j < b.length - 1; j++) {
-      if (segmentsIntersect(a[i]!, a[i + 1]!, b[j]!, b[j + 1]!)) return true;
+      if (!segmentParams(a1, a2, b[j]!, b[j + 1]!, params)) continue;
+      if (params.t < 0 || params.t > 1 || params.u < 0 || params.u > 1) continue;
+      return true;
     }
   }
   return false;
@@ -117,9 +110,14 @@ export function polylineIntersectsPolygon(
   if (line.length < 2 || polygon.length < 3) return false;
   if (pointInPolygon(line[0]!, polygon)) return true;
   if (pointInPolygon(line[line.length - 1]!, polygon)) return true;
+  const params: SegmentIntersectionParams = { t: 0, u: 0 };
   for (let i = 0; i < line.length - 1; i++) {
+    const a1 = line[i]!;
+    const a2 = line[i + 1]!;
     for (let j = 0, k = polygon.length - 1; j < polygon.length; k = j++) {
-      if (segmentsIntersect(line[i]!, line[i + 1]!, polygon[k]!, polygon[j]!)) return true;
+      if (!segmentParams(a1, a2, polygon[k]!, polygon[j]!, params)) continue;
+      if (params.t < 0 || params.t > 1 || params.u < 0 || params.u > 1) continue;
+      return true;
     }
   }
   return false;
@@ -142,22 +140,14 @@ export function polylinePolygonCrossings(
 ): SegmentParam[] {
   const out: SegmentParam[] = [];
   if (line.length < 2 || polygon.length < 3) return out;
+  const params: SegmentIntersectionParams = { t: 0, u: 0 };
   for (let i = 0; i < line.length - 1; i++) {
     const a1 = line[i]!;
     const a2 = line[i + 1]!;
-    const r = { x: a2.x - a1.x, y: a2.y - a1.y };
     for (let j = 0, k = polygon.length - 1; j < polygon.length; k = j++) {
-      const b1 = polygon[k]!;
-      const b2 = polygon[j]!;
-      const s = { x: b2.x - b1.x, y: b2.y - b1.y };
-      const denom = r.x * s.y - r.y * s.x;
-      if (Math.abs(denom) < EPS) continue;
-      const dx = b1.x - a1.x;
-      const dy = b1.y - a1.y;
-      const t = (dx * s.y - dy * s.x) / denom;
-      const u = (dx * r.y - dy * r.x) / denom;
-      if (t < 0 || t > 1 || u < 0 || u > 1) continue;
-      out.push({ segmentIndex: i, t });
+      if (!segmentParams(a1, a2, polygon[k]!, polygon[j]!, params)) continue;
+      if (params.t < 0 || params.t > 1 || params.u < 0 || params.u > 1) continue;
+      out.push({ segmentIndex: i, t: params.t });
     }
   }
   out.sort((a, b) =>
@@ -190,22 +180,14 @@ export function polylinePolylineCrossings(
 ): SegmentParam[] {
   const out: SegmentParam[] = [];
   if (a.length < 2 || b.length < 2) return out;
+  const params: SegmentIntersectionParams = { t: 0, u: 0 };
   for (let i = 0; i < a.length - 1; i++) {
     const a1 = a[i]!;
     const a2 = a[i + 1]!;
-    const r = { x: a2.x - a1.x, y: a2.y - a1.y };
     for (let j = 0; j < b.length - 1; j++) {
-      const b1 = b[j]!;
-      const b2 = b[j + 1]!;
-      const s = { x: b2.x - b1.x, y: b2.y - b1.y };
-      const denom = r.x * s.y - r.y * s.x;
-      if (Math.abs(denom) < EPS) continue;
-      const dx = b1.x - a1.x;
-      const dy = b1.y - a1.y;
-      const t = (dx * s.y - dy * s.x) / denom;
-      const u = (dx * r.y - dy * r.x) / denom;
-      if (t < 0 || t > 1 || u < 0 || u > 1) continue;
-      out.push({ segmentIndex: i, t });
+      if (!segmentParams(a1, a2, b[j]!, b[j + 1]!, params)) continue;
+      if (params.t < 0 || params.t > 1 || params.u < 0 || params.u > 1) continue;
+      out.push({ segmentIndex: i, t: params.t });
     }
   }
   return out;
@@ -223,22 +205,14 @@ export function polylinePolylineCrossingPairs(
 ): PolylineCrossing[] {
   const out: PolylineCrossing[] = [];
   if (a.length < 2 || b.length < 2) return out;
+  const params: SegmentIntersectionParams = { t: 0, u: 0 };
   for (let i = 0; i < a.length - 1; i++) {
     const a1 = a[i]!;
     const a2 = a[i + 1]!;
-    const r = { x: a2.x - a1.x, y: a2.y - a1.y };
     for (let j = 0; j < b.length - 1; j++) {
-      const b1 = b[j]!;
-      const b2 = b[j + 1]!;
-      const s = { x: b2.x - b1.x, y: b2.y - b1.y };
-      const denom = r.x * s.y - r.y * s.x;
-      if (Math.abs(denom) < EPS) continue;
-      const dx = b1.x - a1.x;
-      const dy = b1.y - a1.y;
-      const t = (dx * s.y - dy * s.x) / denom;
-      const u = (dx * r.y - dy * r.x) / denom;
-      if (t < 0 || t > 1 || u < 0 || u > 1) continue;
-      out.push({ a: { segmentIndex: i, t }, b: { segmentIndex: j, t: u } });
+      if (!segmentParams(a1, a2, b[j]!, b[j + 1]!, params)) continue;
+      if (params.t < 0 || params.t > 1 || params.u < 0 || params.u > 1) continue;
+      out.push({ a: { segmentIndex: i, t: params.t }, b: { segmentIndex: j, t: params.u } });
     }
   }
   return out;

@@ -94,7 +94,7 @@ if (sameJunction) {
 
 lane × crosswalk 额外计算"精确相交多边形"（`computeRegionPolygon`）：
 用 lane corridor（左右边界 + close ring）与 crosswalk polygon 做
-polygon clipping（`polygon-clipping` 包），取面积最大块。结果作为
+polygon clipping（`martinez-polygon-clipping` 包），取面积最大块。结果作为
 `RegionOverlapInfo` 嵌进 `OverlapEntity.regionOverlaps[]`，并把
 `regionOverlapId` 嵌进 lane 一侧的 `LaneOverlapInfo` 与 crosswalk 一侧
 的 `ObjectOverlapInfo`。
@@ -278,7 +278,7 @@ reconcile → overlap reconcile`，最后 worker 同步 cold layer。
 - **lane.overlapIds 与 OverlapEntity 不一致**：`applyOverlapIdsBack`
   的 `inScope` filter 漏了某个实体；查看 mode.dirtyIds 是否覆盖。
 - **region polygon 始终为 null**：lane corridor 与 crosswalk polygon
-  的退化输入；用 `largestRing(pieces)` 后空数组说明 polygon-clipping
+  的退化输入；用 `largestRing(pieces)` 后空数组说明 martinez-polygon-clipping
   没产出多边形（极端共线 / 自交）。
 
 ## 十四、扩展指南

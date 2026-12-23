@@ -1,5 +1,5 @@
 /**
- * Tests for polyClip — polygon-clipping 包装层.
+ * Tests for polyClip — martinez-polygon-clipping 包装层.
  *
  * 覆盖：基本求交 / 退化输入 / 多块结果选最大 / 不相交 / 包含关系.
  */
@@ -8,7 +8,7 @@ import { intersectPolygons, largestRing } from '../polyClip';
 import type { GeoPoint } from '@/types/entities';
 
 afterEach(() => {
-  vi.doUnmock('polygon-clipping');
+  vi.doUnmock('martinez-polygon-clipping');
   vi.restoreAllMocks();
 });
 
@@ -71,12 +71,10 @@ describe('intersectPolygons', () => {
 
   it('logs and returns empty when polygon clipping throws on malformed geometry', async () => {
     vi.resetModules();
-    vi.doMock('polygon-clipping', () => ({
-      default: {
-        intersection: vi.fn(() => {
-          throw new Error('bad polygon');
-        }),
-      },
+    vi.doMock('martinez-polygon-clipping', () => ({
+      intersection: vi.fn(() => {
+        throw new Error('bad polygon');
+      }),
     }));
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { intersectPolygons: mockedIntersectPolygons } = await import('../polyClip');

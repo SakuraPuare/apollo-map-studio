@@ -11,6 +11,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { buildActionHandlers, createActionExecutor } from '../useActionDispatcher';
 
 // Mock the temporal/store singletons before importing the dispatcher so the
 // module-level references resolve to our spies.
@@ -57,7 +58,7 @@ describe('R1 undo/redo FSM closure', () => {
     temporalRedo.mockClear();
   });
 
-  it('sends CANCEL to the FSM actor before calling temporal.undo()', async () => {
+  it('sends CANCEL to the FSM actor before calling temporal.undo()', () => {
     const callLog: string[] = [];
 
     const actorRef = {
@@ -74,7 +75,6 @@ describe('R1 undo/redo FSM closure', () => {
       callLog.push('temporal.redo');
     });
 
-    const { buildActionHandlers, createActionExecutor } = await import('../useActionDispatcher');
     const execute = createActionExecutor(
       buildActionHandlers({
         actorRef: actorRef as never,
@@ -95,14 +95,13 @@ describe('R1 undo/redo FSM closure', () => {
     expect(callLog).toEqual(['send:CANCEL', 'temporal.redo']);
   });
 
-  it('idle-state undo still invokes temporal.undo (CANCEL is a no-op in idle)', async () => {
+  it('idle-state undo still invokes temporal.undo (CANCEL is a no-op in idle)', () => {
     const sendCalls: { type: string }[] = [];
     const actorRef = {
       send: vi.fn((e) => sendCalls.push(e)),
       getSnapshot: vi.fn(() => ({ value: 'idle', context: {} })),
     };
 
-    const { buildActionHandlers, createActionExecutor } = await import('../useActionDispatcher');
     const execute = createActionExecutor(
       buildActionHandlers({
         actorRef: actorRef as never,

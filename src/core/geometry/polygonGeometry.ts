@@ -1,8 +1,9 @@
-import polygonClipping, {
-  type MultiPolygon as PCMultiPolygon,
-  type Polygon as PCPolygon,
-  type Ring,
-} from 'polygon-clipping';
+import * as martinez from 'martinez-polygon-clipping';
+import type {
+  MultiPolygon as PCMultiPolygon,
+  Polygon as PCPolygon,
+  Ring,
+} from 'martinez-polygon-clipping';
 import type { LngLat } from './interpolate';
 import {
   polygonRingHasSelfIntersection,
@@ -85,7 +86,12 @@ export function unionPolygonGeometry(
   if (polygons.length === 0) return null;
   try {
     const [first, ...rest] = polygons;
-    return first ? clippingToGeoJson(polygonClipping.union(first, ...rest)) : null;
+    if (!first) return null;
+    let result = martinez.union(first, rest[0] ?? first);
+    for (let i = 1; i < rest.length; i++) {
+      result = martinez.union(result, rest[i]!);
+    }
+    return clippingToGeoJson(result);
   } catch {
     return null;
   }

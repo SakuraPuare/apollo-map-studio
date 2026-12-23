@@ -1,5 +1,13 @@
 import type { GeoPoint } from '@/types/entities';
+import {
+  lineIntersectionT,
+  segmentIntersectionParams,
+  type SegmentIntersectionParams,
+} from '../primitives';
 import { projectPoint, unprojectPoint, type ProjectedPoint, type Vec2 } from './projection';
+
+const SEGMENT_DET_EPSILON = 1e-8;
+const SEGMENT_ENDPOINT_EPSILON = 1e-6;
 
 export type DenseOffsetSegment = {
   start: Vec2;
@@ -18,26 +26,43 @@ export function dedupeProjected(points: ProjectedPoint[]): ProjectedPoint[] {
   return out;
 }
 
+function intersectProjectedSegments(
+  a1: ProjectedPoint,
+  a2: ProjectedPoint,
+  b1: ProjectedPoint,
+  b2: ProjectedPoint,
+  params: SegmentIntersectionParams,
+): ProjectedPoint | null {
+  if (
+    !segmentIntersectionParams(a1, a2, b1, b2, {
+      detEpsilon: SEGMENT_DET_EPSILON,
+      out: params,
+    })
+  ) {
+    return null;
+  }
+  if (
+    params.t <= SEGMENT_ENDPOINT_EPSILON ||
+    params.t >= 1 - SEGMENT_ENDPOINT_EPSILON ||
+    params.u <= SEGMENT_ENDPOINT_EPSILON ||
+    params.u >= 1 - SEGMENT_ENDPOINT_EPSILON
+  ) {
+    return null;
+  }
+
+  return {
+    x: a1.x + (a2.x - a1.x) * params.t,
+    y: a1.y + (a2.y - a1.y) * params.t,
+  };
+}
+
 export function segmentIntersection(
   a1: ProjectedPoint,
   a2: ProjectedPoint,
   b1: ProjectedPoint,
   b2: ProjectedPoint,
 ): ProjectedPoint | null {
-  const dax = a2.x - a1.x;
-  const day = a2.y - a1.y;
-  const dbx = b2.x - b1.x;
-  const dby = b2.y - b1.y;
-  const det = dax * dby - day * dbx;
-  if (Math.abs(det) < 1e-8) return null;
-
-  const dx = b1.x - a1.x;
-  const dy = b1.y - a1.y;
-  const t = (dx * dby - dy * dbx) / det;
-  const u = (dx * day - dy * dax) / det;
-  if (t <= 1e-6 || t >= 1 - 1e-6 || u <= 1e-6 || u >= 1 - 1e-6) return null;
-
-  return { x: a1.x + dax * t, y: a1.y + day * t };
+  return intersectProjectedSegments(a1, a2, b1, b2, { t: 0, u: 0 });
 }
 
 function lineIntersection(
@@ -46,12 +71,8 @@ function lineIntersection(
   b: ProjectedPoint,
   dirB: Vec2,
 ): ProjectedPoint | null {
-  const det = dirA[0] * dirB[1] - dirA[1] * dirB[0];
-  if (Math.abs(det) < 1e-8) return null;
-
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const t = (dx * dirB[1] - dy * dirB[0]) / det;
+  const t = lineIntersectionT(a, dirA, b, dirB, SEGMENT_DET_EPSILON);
+  if (t === null) return null;
   return { x: a.x + dirA[0] * t, y: a.y + dirA[1] * t };
 }
 
@@ -161,17 +182,19 @@ export function collapseOffsetLoops(points: GeoPoint[], cosLat: number): GeoPoin
 
   let projected = dedupeProjected(points.map((point) => projectPoint(point, cosLat)));
   let changed = true;
+  const params: SegmentIntersectionParams = { t: 0, u: 0 };
 
   while (changed && projected.length >= 4) {
     changed = false;
 
     outer: for (let i = 0; i < projected.length - 1; i++) {
       for (let j = i + 2; j < projected.length - 1; j++) {
-        const hit = segmentIntersection(
+        const hit = intersectProjectedSegments(
           projected[i]!,
           projected[i + 1]!,
           projected[j]!,
           projected[j + 1]!,
+          params,
         );
         if (!hit) continue;
 

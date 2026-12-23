@@ -42,7 +42,7 @@ src/core/
 │       ├── computeLaneS.ts          lane arc-length cache + projectSegmentParam
 │       ├── geometryAdapters.ts      proto → geometry adapters
 │       ├── laneCorridor.ts          corridor polygon (lane × crosswalk region)
-│       ├── polyClip.ts              polygon-clipping wrapper
+│       ├── polyClip.ts              martinez-polygon-clipping wrapper
 │       └── types.ts                 ReconcileMode / ReconcilePatch / BBox / IndexNode
 ├── fsm/
 │   └── editorMachine.ts ← XState 5 editor state machine

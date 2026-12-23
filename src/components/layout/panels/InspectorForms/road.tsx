@@ -1,31 +1,18 @@
-import { useEffect } from 'react';
-import { FormProvider, useForm } from 'react-hook-form';
+import { FormProvider } from 'react-hook-form';
 import { Section, Select, Value } from '@/components/ui/form-fields';
-import { roadSchema, roadTypeOptions, type RoadFormValues } from '@/lib/schemas';
-import { useMapStore } from '@/store/mapStore';
+import { roadSchema, roadTypeOptions } from '@/lib/schemas';
 import type { RoadEntity } from '@/types/apollo';
-import { useEntityFormSync } from './formSync';
-import { zodResolverZ4 } from './resolver';
+import { useEntityForm } from './formSync';
 import { applyRoadFormValuesToEntity, roadFormValuesFromEntity } from './roadFormModel';
 
 export function RoadForm({ entity }: { entity: RoadEntity }) {
-  const updateEntity = useMapStore((s) => s.updateEntity);
-  const methods = useForm<RoadFormValues>({
-    resolver: zodResolverZ4<RoadFormValues>(roadSchema),
-    mode: 'onChange',
-    defaultValues: roadFormValuesFromEntity(entity),
+  const { methods } = useEntityForm({
+    entity,
+    validation: roadSchema,
+    valuesFromEntity: roadFormValuesFromEntity,
+    applyToEntity: applyRoadFormValuesToEntity,
   });
-  const entityRef = useEntityFormSync(entity, methods, roadFormValuesFromEntity);
   const totalLaneCount = entity.sections.reduce((sum, s) => sum + s.laneIds.length, 0);
-
-  useEffect(() => {
-    const subscription = methods.watch((value) => {
-      const liveEntity = entityRef.current;
-      const next = applyRoadFormValuesToEntity(liveEntity, value);
-      if (next) updateEntity(liveEntity.id, next);
-    });
-    return () => subscription.unsubscribe();
-  }, [entityRef, methods, updateEntity]);
 
   return (
     <FormProvider {...methods}>

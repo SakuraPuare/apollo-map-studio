@@ -17,7 +17,7 @@ don't propose downgrades casually.
 - **State:** `zustand@5`, `zundo@2`, `immer@11`
 - **State machines:** `xstate@5`, `@xstate/react@6`
 - **Rendering:** `maplibre-gl@5`
-- **Geometry:** `polygon-clipping`, `rbush`, `proj4`
+- **Geometry:** `martinez-polygon-clipping`, `rbush`, `proj4`
 - **Protocol:** `protobufjs@8`
 - **Forms:** `react-hook-form`, `@hookform/resolvers`, `zod@4`
 - **Desktop:** `electron@41`, `electron-builder`
@@ -75,12 +75,12 @@ generic signature widens `_out_TEvent` and breaks the structural match against
 
 ### 1.5 Rendering and geometry
 
-| Package            | Version   | Role                 | Why                                                                                     |
-| ------------------ | --------- | -------------------- | --------------------------------------------------------------------------------------- |
-| `maplibre-gl`      | `^5.22.0` | WebGL map            | BSD fork of Mapbox v1; `GeoJSONSource.updateData` only became reliable in 5.x.          |
-| `polygon-clipping` | `^0.15.7` | Polygon boolean ops  | Overlap reconciliation and lane-junction trimming.                                      |
-| `rbush`            | `^4.0.1`  | R-tree spatial index | Used by `core/spatial/SharedSpatialIndex` and `spatial.worker`.                         |
-| `proj4`            | `^2.20.8` | Geodetic projection  | Converts UTM / WGS84 / user-supplied PROJ.4 strings; integrates with `projDialogStore`. |
+| Package                     | Version   | Role                 | Why                                                                                          |
+| --------------------------- | --------- | -------------------- | -------------------------------------------------------------------------------------------- |
+| `maplibre-gl`               | `^5.22.0` | WebGL map            | BSD fork of Mapbox v1; `GeoJSONSource.updateData` only became reliable in 5.x.               |
+| `martinez-polygon-clipping` | `^0.9.1`  | Polygon boolean ops  | Overlap reconciliation and lane-junction trimming; Martinez-Rueda sweep + robust-predicates. |
+| `rbush`                     | `^4.0.1`  | R-tree spatial index | Used by `core/spatial/SharedSpatialIndex` and `spatial.worker`.                              |
+| `proj4`                     | `^2.20.8` | Geodetic projection  | Converts UTM / WGS84 / user-supplied PROJ.4 strings; integrates with `projDialogStore`.      |
 
 ### 1.6 Protocol & serialization
 
@@ -257,9 +257,9 @@ the default `historyLimit` is 100, not 1000: 100 snapshots already occupy
 `state.entities.set(id, e)` inside a producer throws `MapSet support not
 enabled`.
 
-### 9.4 polygon-clipping precision
+### 9.4 martinez-polygon-clipping precision
 
-polygon-clipping uses 64-bit floats with Bentley-Ottmann sweep. At
+martinez-polygon-clipping uses robust-predicates with a sweep-line. At
 coordinate magnitudes above ~1e7 accumulated error introduces sliver
 artefacts. Our lane corridors stay in metre-scale WGS84 deltas (~1e-3), well
 within the safe band.

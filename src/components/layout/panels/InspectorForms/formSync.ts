@@ -1,5 +1,16 @@
 import { useEffect, useRef } from 'react';
-import type { FieldValues, Path, PathValue, UseFormReturn } from 'react-hook-form';
+import {
+  useForm,
+  type DefaultValues,
+  type FieldValues,
+  type Path,
+  type PathValue,
+  type UseFormReturn,
+} from 'react-hook-form';
+import type { ZodType } from 'zod';
+import { useMapStore } from '@/store/mapStore';
+import type { MapEntity } from '@/types/entities';
+import { zodResolverZ4 } from './resolver';
 
 const SILENT_SYNC_OPTIONS = {
   shouldDirty: false,
@@ -7,32 +18,80 @@ const SILENT_SYNC_OPTIONS = {
   shouldValidate: false,
 } as const;
 
+type EntityFormDiff<TFormValues extends FieldValues> = ReadonlyArray<
+  [keyof TFormValues, TFormValues[keyof TFormValues]]
+>;
+
+interface UseEntityFormOptions<TEntity extends MapEntity, TFormValues extends FieldValues> {
+  entity: TEntity;
+  validation: ZodType<TFormValues, TFormValues>;
+  valuesFromEntity: (entity: TEntity) => TFormValues;
+  applyToEntity: (entity: TEntity, values: Partial<TFormValues>) => TEntity | null;
+  diffValuesFromEntity?: (current: TFormValues, entity: TEntity) => EntityFormDiff<TFormValues>;
+}
+
 function useLatestEntity<TEntity>(entity: TEntity) {
   const entityRef = useRef(entity);
   entityRef.current = entity;
   return entityRef;
 }
 
-export function useEntityFormSync<TEntity extends { id: string }, TFormValues extends FieldValues>(
+export function useEntityForm<TEntity extends MapEntity, TFormValues extends FieldValues>({
+  entity,
+  validation,
+  valuesFromEntity,
+  applyToEntity,
+  diffValuesFromEntity,
+}: UseEntityFormOptions<TEntity, TFormValues>) {
+  const updateEntity = useMapStore((s) => s.updateEntity);
+  const methods = useForm<TFormValues>({
+    resolver: zodResolverZ4<TFormValues>(validation),
+    mode: 'onChange',
+    defaultValues: valuesFromEntity(entity) as DefaultValues<TFormValues>,
+  });
+  const entityRef = useEntityFormSync(entity, methods, valuesFromEntity, diffValuesFromEntity);
+
+  useEffect(() => {
+    const subscription = methods.watch((value) => {
+      const liveEntity = entityRef.current;
+      const next = applyToEntity(liveEntity, value as Partial<TFormValues>);
+      if (next) updateEntity(liveEntity.id, next);
+    });
+    return () => subscription.unsubscribe();
+  }, [applyToEntity, entityRef, methods, updateEntity]);
+
+  return { methods, entityRef, updateEntity };
+}
+
+function useEntityFormSync<TEntity extends MapEntity, TFormValues extends FieldValues>(
   entity: TEntity,
   methods: UseFormReturn<TFormValues>,
   valuesFromEntity: (entity: TEntity) => TFormValues,
+  diffValuesFromEntity?: (current: TFormValues, entity: TEntity) => EntityFormDiff<TFormValues>,
 ) {
   const entityRef = useLatestEntity(entity);
-  const valuesFromEntityRef = useRef(valuesFromEntity);
-  valuesFromEntityRef.current = valuesFromEntity;
 
   useEffect(() => {
-    methods.reset(valuesFromEntityRef.current(entityRef.current));
+    // react-hook-form imperative reset — re-seeds local form state, not a
+    // parent callback. The rule's heuristic misreads RHF mutations.
+    // react-doctor-disable-next-line react-doctor/no-pass-data-to-parent
+    methods.reset(valuesFromEntity(entityRef.current));
     // Reset is intentionally keyed only by identity swaps. Same-id store drift
     // is merged field-by-field below so a canvas update does not clobber focus.
-  }, [entity.id, entityRef, methods]);
+  }, [entity.id, entityRef, methods, valuesFromEntity]);
 
   useEffect(() => {
-    syncFormValues(methods, valuesFromEntityRef.current(entity));
-    // The current entity object is the drift signal; methods and mapper are stable
-    // for each mounted form instance.
-  }, [entity, methods]);
+    // Store → form drift sync is intentionally entity-driven; the rule's
+    // event-handler heuristic misreads this external subscription.
+    // react-doctor-disable-next-line react-doctor/no-event-handler
+    if (diffValuesFromEntity) {
+      syncFormDiffs(methods, diffValuesFromEntity(methods.getValues(), entity));
+      return;
+    }
+    syncFormValues(methods, valuesFromEntity(entity));
+    // The current entity object is the drift signal; methods and mappers are
+    // stable for each mounted form instance.
+  }, [diffValuesFromEntity, entity, methods, valuesFromEntity]);
 
   return entityRef;
 }
@@ -47,6 +106,19 @@ export function syncFormValues<TFormValues extends FieldValues>(
     methods.setValue(
       name,
       nextValue as PathValue<TFormValues, Path<TFormValues>>,
+      SILENT_SYNC_OPTIONS,
+    );
+  }
+}
+
+function syncFormDiffs<TFormValues extends FieldValues>(
+  methods: UseFormReturn<TFormValues>,
+  diffs: EntityFormDiff<TFormValues>,
+): void {
+  for (const [key, value] of diffs) {
+    methods.setValue(
+      key as Path<TFormValues>,
+      value as PathValue<TFormValues, Path<TFormValues>>,
       SILENT_SYNC_OPTIONS,
     );
   }

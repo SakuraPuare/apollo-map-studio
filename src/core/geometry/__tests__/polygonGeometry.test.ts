@@ -297,6 +297,23 @@ describe('polylineSelfIntersects', () => {
     expect(polylineSelfIntersects(longLine)).toBe(false);
     expect(polylineSelfIntersects([...longLine, [35, -1], [35, 1]])).toBe(true);
   });
+
+  it('handles vertical segments and shared endpoints on the indexed path', () => {
+    const comb: LngLat[] = [[0, 0]];
+    for (let i = 0; i < 40; i++) {
+      const y = i % 2 === 0 ? 2 : 0;
+      comb.push([i, y], [i + 1, y]);
+    }
+
+    expect(comb.length).toBeGreaterThan(64);
+    expect(polylineSelfIntersects(comb)).toBe(false);
+    expect(polylineSelfIntersects([...comb, [20.5, -1], [20.5, 3]])).toBe(true);
+  });
+
+  it('detects collinear overlaps on the indexed path', () => {
+    const longLine = Array.from({ length: 71 }, (_, index) => [index, 0] as LngLat);
+    expect(polylineSelfIntersects([...longLine, [35, 0]])).toBe(true);
+  });
 });
 
 describe('polylinesIntersect', () => {
@@ -337,6 +354,26 @@ describe('polylinesIntersect', () => {
         ],
       ),
     ).toBe(true);
+  });
+
+  it('handles vertical segments and long polylines', () => {
+    expect(
+      polylinesIntersect(
+        [
+          [1, -1],
+          [1, 1],
+        ],
+        [
+          [0, 0],
+          [2, 0],
+        ],
+      ),
+    ).toBe(true);
+
+    const a = Array.from({ length: 71 }, (_, index) => [index, 0] as LngLat);
+    const b = Array.from({ length: 71 }, (_, index) => [index, 1] as LngLat);
+    expect(polylinesIntersect(a, b)).toBe(false);
+    expect(polylinesIntersect(a, [...b, [35, -1], [35, 2]])).toBe(true);
   });
 
   it('ignores separated open polylines', () => {

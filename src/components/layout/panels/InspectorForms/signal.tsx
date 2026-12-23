@@ -1,5 +1,4 @@
-import { useEffect } from 'react';
-import { FormProvider, useForm } from 'react-hook-form';
+import { FormProvider } from 'react-hook-form';
 import { Section, Select, Value } from '@/components/ui/form-fields';
 import { regenerateSignalGeometry } from '@/core/geometry/apolloCompile/signalTemplate';
 import { getEnumLabel } from '@/lib/enumLabels';
@@ -8,12 +7,9 @@ import {
   signalTypeOptions,
   signInfoTypeOptions,
   subsignalTypeOptions,
-  type SignalFormValues,
 } from '@/lib/schemas';
-import { useMapStore } from '@/store/mapStore';
 import type { SignalEntity, SubsignalType } from '@/types/apollo';
-import { useEntityFormSync } from './formSync';
-import { zodResolverZ4 } from './resolver';
+import { useEntityForm } from './formSync';
 import {
   applySignalFormValuesToEntity,
   applySignalSubsignalTypeToEntity,
@@ -22,23 +18,13 @@ import {
 } from './signalFormModel';
 
 export function SignalForm({ entity }: { entity: SignalEntity }) {
-  const updateEntity = useMapStore((s) => s.updateEntity);
-  const methods = useForm<SignalFormValues>({
-    resolver: zodResolverZ4<SignalFormValues>(signalSchema),
-    mode: 'onChange',
-    defaultValues: signalFormValuesFromEntity(entity),
+  const { methods, entityRef, updateEntity } = useEntityForm({
+    entity,
+    validation: signalSchema,
+    valuesFromEntity: signalFormValuesFromEntity,
+    applyToEntity: applySignalFormValuesToEntity,
   });
-  const entityRef = useEntityFormSync(entity, methods, signalFormValuesFromEntity);
   const selectedSignInfo = methods.watch('signInfo') ?? [];
-
-  useEffect(() => {
-    const subscription = methods.watch((value) => {
-      const liveEntity = entityRef.current;
-      const next = applySignalFormValuesToEntity(liveEntity, value);
-      if (next) updateEntity(liveEntity.id, next);
-    });
-    return () => subscription.unsubscribe();
-  }, [entityRef, methods, updateEntity]);
 
   const toggleSignInfo = (flag: SignInfoFlag, checked: boolean) => {
     methods.setValue('signInfo', toggleFlag(methods.getValues('signInfo') ?? [], flag, checked), {

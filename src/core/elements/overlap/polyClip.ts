@@ -1,26 +1,27 @@
 /**
  * Overlap pipeline — 多边形布尔运算包装层 (Sprint 1, GAP-5).
  *
- * 底层逻辑：用 `polygon-clipping`（Martinez 算法实现）做任意多边形的
- * 求交 / 求并 / 求差。Apollo HD Map 里 crosswalk × lane corridor 的
+ * 底层逻辑：用 `martinez-polygon-clipping`（活跃维护的 Martinez-Rueda
+ * 实现）做任意多边形的求交 / 求并 / 求差。Apollo HD Map 里 crosswalk × lane corridor 的
  * region 多边形需要任意凹凸 + holes 支持，自研 Sutherland-Hodgman 只
  * 能扛凸 clip，留坑成本高。
  *
  * 抓手定位：
  *   - 输入输出统一用 `GeoPoint[]`（不闭合的开环）：和 ApolloPolygon /
  *     centerline 抓手一致，调用端零适配。
- *   - 内部转 polygon-clipping 的 `[lng, lat]` Ring 数组并显式闭合。
+ *   - 内部转 martinez 的 `[lng, lat]` Ring 数组并显式闭合。
  *   - 返回 `GeoPoint[][]`：求交结果可能是多块（disjoint pieces），
  *     每块是一个独立环。caller 决定取哪一块（一般取最大的那一块）。
  *
  * 颗粒度：纯几何，无副作用。库本身在 lng/lat 度数空间无歧义，不需要
  * 米空间投影 —— 求交是位置关系判断，量纲一致即可。
  */
-import polygonClipping, { type Polygon as PCPolygon, type Ring } from 'polygon-clipping';
+import * as martinez from 'martinez-polygon-clipping';
+import type { Polygon as PCPolygon, Ring } from 'martinez-polygon-clipping';
 import type { GeoPoint } from '@/types/entities';
 import { METERS_PER_DEGREE } from '@/config/mapConstants';
 
-/** GeoPoint[] → polygon-clipping Ring（闭合环）. */
+/** GeoPoint[] → martinez Ring（闭合环）. */
 function toRing(points: readonly GeoPoint[]): Ring {
   if (points.length === 0) return [];
   const ring: Ring = points.map((p) => [p.x, p.y]);
@@ -32,7 +33,7 @@ function toRing(points: readonly GeoPoint[]): Ring {
   return ring;
 }
 
-/** polygon-clipping Ring → GeoPoint[]（去掉重复闭合点）. */
+/** martinez Ring → GeoPoint[]（去掉重复闭合点）. */
 function fromRing(ring: Ring): GeoPoint[] {
   if (ring.length === 0) return [];
   const out: GeoPoint[] = [];
@@ -70,9 +71,9 @@ export function intersectPolygons(a: readonly GeoPoint[], b: readonly GeoPoint[]
 
   let result;
   try {
-    result = polygonClipping.intersection(polyA, polyB);
+    result = martinez.intersection(polyA, polyB);
   } catch (err) {
-    // polygon-clipping 在某些自相交退化输入上会抛错；保守返回空，但留 telemetry
+    // martinez 在某些自相交退化输入上会抛错；保守返回空，但留 telemetry
     // —— 静默吞错会把真实库 bug / 上游 sanitize 漏洞变成"没相交"的假阴性.
     console.error('[polyClip] intersection failed; returning empty', {
       inputA: a.length,

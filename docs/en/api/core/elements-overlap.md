@@ -62,7 +62,7 @@ This pipeline turns the computation into a **pure function**:
 | `regionId.ts`         | Region id (`makeRegionId([a,b], idx)`)                                                    |
 | `overridePaths.ts`    | `_userOverrides` path parsing                                                             |
 | `laneCorridor.ts`     | Lane corridor polygon (GAP-5: lane × crosswalk region intersection)                       |
-| `polyClip.ts`         | polygon-clipping wrapper (`intersectPolygons`, `largestRing`)                             |
+| `polyClip.ts`         | martinez-polygon-clipping wrapper (`intersectPolygons`, `largestRing`)                    |
 | `types.ts`            | `BBox`, `IndexNode`, `ReconcileMode`, `ReconcilePatch`, `PairHit`                         |
 
 ## Public API

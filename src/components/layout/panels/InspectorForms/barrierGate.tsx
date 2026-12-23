@@ -1,37 +1,20 @@
-import { useEffect } from 'react';
-import { FormProvider, useForm } from 'react-hook-form';
+import { FormProvider } from 'react-hook-form';
 import { Section, Select, Value } from '@/components/ui/form-fields';
-import {
-  barrierGateSchema,
-  barrierGateTypeOptions,
-  type BarrierGateFormValues,
-} from '@/lib/schemas';
-import { useMapStore } from '@/store/mapStore';
+import { barrierGateSchema, barrierGateTypeOptions } from '@/lib/schemas';
 import type { BarrierGateEntity } from '@/types/apollo';
-import { useEntityFormSync } from './formSync';
-import { zodResolverZ4 } from './resolver';
+import { useEntityForm } from './formSync';
 import {
   applyBarrierGateFormValuesToEntity,
   barrierGateFormValuesFromEntity,
 } from './barrierGateFormModel';
 
 export function BarrierGateForm({ entity }: { entity: BarrierGateEntity }) {
-  const updateEntity = useMapStore((s) => s.updateEntity);
-  const methods = useForm<BarrierGateFormValues>({
-    resolver: zodResolverZ4<BarrierGateFormValues>(barrierGateSchema),
-    mode: 'onChange',
-    defaultValues: barrierGateFormValuesFromEntity(entity),
+  const { methods } = useEntityForm({
+    entity,
+    validation: barrierGateSchema,
+    valuesFromEntity: barrierGateFormValuesFromEntity,
+    applyToEntity: applyBarrierGateFormValuesToEntity,
   });
-  const entityRef = useEntityFormSync(entity, methods, barrierGateFormValuesFromEntity);
-
-  useEffect(() => {
-    const subscription = methods.watch((value) => {
-      const liveEntity = entityRef.current;
-      const next = applyBarrierGateFormValuesToEntity(liveEntity, value);
-      if (next) updateEntity(liveEntity.id, next);
-    });
-    return () => subscription.unsubscribe();
-  }, [entityRef, methods, updateEntity]);
 
   return (
     <FormProvider {...methods}>

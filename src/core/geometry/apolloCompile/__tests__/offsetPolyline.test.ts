@@ -221,6 +221,17 @@ describe('offsetPolylineDeg', () => {
     ).toEqual({ x: 1, y: 1 });
   });
 
+  it('excludes near-endpoint intersections within the 1e-6 parameter tolerance', () => {
+    expect(
+      segmentIntersection(
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+        { x: 1 - 1e-7, y: -1 },
+        { x: 1 - 1e-7, y: 1 },
+      ),
+    ).toBeNull();
+  });
+
   it('falls back to midpoint dense joins when offset lines are parallel', () => {
     const join = denseJoin(
       {

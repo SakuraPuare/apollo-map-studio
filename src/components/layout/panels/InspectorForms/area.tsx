@@ -1,30 +1,17 @@
-import { useEffect } from 'react';
-import { FormProvider, useForm } from 'react-hook-form';
+import { FormProvider } from 'react-hook-form';
 import { Input, Section, Select, Value } from '@/components/ui/form-fields';
-import { areaSchema, areaTypeOptions, type AreaFormValues } from '@/lib/schemas';
-import { useMapStore } from '@/store/mapStore';
+import { areaSchema, areaTypeOptions } from '@/lib/schemas';
 import type { AreaEntity } from '@/types/apollo';
 import { applyAreaFormValuesToEntity, areaFormValuesFromEntity } from './areaFormModel';
-import { useEntityFormSync } from './formSync';
-import { zodResolverZ4 } from './resolver';
+import { useEntityForm } from './formSync';
 
 export function AreaForm({ entity }: { entity: AreaEntity }) {
-  const updateEntity = useMapStore((s) => s.updateEntity);
-  const methods = useForm<AreaFormValues>({
-    resolver: zodResolverZ4<AreaFormValues>(areaSchema),
-    mode: 'onChange',
-    defaultValues: areaFormValuesFromEntity(entity),
+  const { methods } = useEntityForm({
+    entity,
+    validation: areaSchema,
+    valuesFromEntity: areaFormValuesFromEntity,
+    applyToEntity: applyAreaFormValuesToEntity,
   });
-  const entityRef = useEntityFormSync(entity, methods, areaFormValuesFromEntity);
-
-  useEffect(() => {
-    const subscription = methods.watch((value) => {
-      const liveEntity = entityRef.current;
-      const next = applyAreaFormValuesToEntity(liveEntity, value);
-      if (next) updateEntity(liveEntity.id, next);
-    });
-    return () => subscription.unsubscribe();
-  }, [entityRef, methods, updateEntity]);
 
   return (
     <FormProvider {...methods}>

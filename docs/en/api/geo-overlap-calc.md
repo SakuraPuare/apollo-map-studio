@@ -14,7 +14,7 @@ responsible for:
    queries at 50k entities;
 3. **pair rules** — `pairTable.ts` centralises lane × secondary
    detection logic and `ObjectOverlapInfo` emission;
-4. **polygon boolean** — `polygon-clipping` (Martinez) for precise
+4. **polygon boolean** — `martinez-polygon-clipping` (Martinez-Rueda) for precise
    `lane corridor × secondary polygon` regions feeding
    `RegionOverlapInfo`.
 
@@ -206,7 +206,7 @@ export function intersectPolygons(a, b): GeoPoint[][];
 export function largestRing(rings): GeoPoint[] | null;
 ```
 
-Uses `polygon-clipping` for the boolean. Drops holes — region
+Uses `martinez-polygon-clipping` for the boolean. Drops holes — region
 overlaps in the Apollo proto are simple rings. `largestRing` picks
 the largest piece by approximate metre² area (cosLat-corrected).
 

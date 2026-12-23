@@ -1,30 +1,17 @@
-import { useEffect } from 'react';
-import { FormProvider, useForm } from 'react-hook-form';
+import { FormProvider } from 'react-hook-form';
 import { Section, Select, Value } from '@/components/ui/form-fields';
-import { stopSignSchema, stopSignTypeOptions, type StopSignFormValues } from '@/lib/schemas';
-import { useMapStore } from '@/store/mapStore';
+import { stopSignSchema, stopSignTypeOptions } from '@/lib/schemas';
 import type { StopSignEntity } from '@/types/apollo';
-import { useEntityFormSync } from './formSync';
-import { zodResolverZ4 } from './resolver';
+import { useEntityForm } from './formSync';
 import { applyStopSignFormValuesToEntity, stopSignFormValuesFromEntity } from './stopSignFormModel';
 
 export function StopSignForm({ entity }: { entity: StopSignEntity }) {
-  const updateEntity = useMapStore((s) => s.updateEntity);
-  const methods = useForm<StopSignFormValues>({
-    resolver: zodResolverZ4<StopSignFormValues>(stopSignSchema),
-    mode: 'onChange',
-    defaultValues: stopSignFormValuesFromEntity(entity),
+  const { methods } = useEntityForm({
+    entity,
+    validation: stopSignSchema,
+    valuesFromEntity: stopSignFormValuesFromEntity,
+    applyToEntity: applyStopSignFormValuesToEntity,
   });
-  const entityRef = useEntityFormSync(entity, methods, stopSignFormValuesFromEntity);
-
-  useEffect(() => {
-    const subscription = methods.watch((value) => {
-      const liveEntity = entityRef.current;
-      const next = applyStopSignFormValuesToEntity(liveEntity, value);
-      if (next) updateEntity(liveEntity.id, next);
-    });
-    return () => subscription.unsubscribe();
-  }, [entityRef, methods, updateEntity]);
 
   return (
     <FormProvider {...methods}>

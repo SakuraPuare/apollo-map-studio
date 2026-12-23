@@ -1,33 +1,20 @@
-import { useEffect } from 'react';
-import { FormProvider, useForm } from 'react-hook-form';
+import { FormProvider } from 'react-hook-form';
 import { Input, Section, Value } from '@/components/ui/form-fields';
-import { parkingSpaceSchema, type ParkingSpaceFormValues } from '@/lib/schemas';
-import { useMapStore } from '@/store/mapStore';
+import { parkingSpaceSchema } from '@/lib/schemas';
 import type { ParkingSpaceEntity } from '@/types/apollo';
-import { useEntityFormSync } from './formSync';
-import { zodResolverZ4 } from './resolver';
+import { useEntityForm } from './formSync';
 import {
   applyParkingSpaceFormValuesToEntity,
   parkingSpaceFormValuesFromEntity,
 } from './parkingSpaceFormModel';
 
 export function ParkingSpaceForm({ entity }: { entity: ParkingSpaceEntity }) {
-  const updateEntity = useMapStore((s) => s.updateEntity);
-  const methods = useForm<ParkingSpaceFormValues>({
-    resolver: zodResolverZ4<ParkingSpaceFormValues>(parkingSpaceSchema),
-    mode: 'onChange',
-    defaultValues: parkingSpaceFormValuesFromEntity(entity),
+  const { methods } = useEntityForm({
+    entity,
+    validation: parkingSpaceSchema,
+    valuesFromEntity: parkingSpaceFormValuesFromEntity,
+    applyToEntity: applyParkingSpaceFormValuesToEntity,
   });
-  const entityRef = useEntityFormSync(entity, methods, parkingSpaceFormValuesFromEntity);
-
-  useEffect(() => {
-    const subscription = methods.watch((value) => {
-      const liveEntity = entityRef.current;
-      const next = applyParkingSpaceFormValuesToEntity(liveEntity, value);
-      if (next) updateEntity(liveEntity.id, next);
-    });
-    return () => subscription.unsubscribe();
-  }, [entityRef, methods, updateEntity]);
 
   return (
     <FormProvider {...methods}>

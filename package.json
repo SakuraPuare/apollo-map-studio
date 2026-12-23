@@ -48,7 +48,7 @@
     "prepare": "husky"
   },
   "dependencies": {
-    "@hookform/resolvers": "^7.0.24",
+    "@hookform/resolvers": "^7.0.26",
     "@radix-ui/react-scroll-area": "^1.4.5",
     "@xstate/react": "^6.1.0",
     "clsx": "^2.1.1",
@@ -57,8 +57,8 @@
     "dockview-react": "^8.11.1",
     "immer": "^11.2.26",
     "maplibre-gl": "^6.23.1",
+    "martinez-polygon-clipping": "^0.9.1",
     "nanoid": "^6.0.2",
-    "polygon-clipping": "^0.15.7",
     "proj4": "^2.23.0",
     "protobufjs": "^8.8.1",
     "rbush": "^4.0.1",

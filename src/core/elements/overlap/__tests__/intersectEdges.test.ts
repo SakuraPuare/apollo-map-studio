@@ -35,6 +35,26 @@ describe('intersect edge cases', () => {
     expect(segmentsIntersect(pt(0, 0), pt(0, 0), pt(-1, -1), pt(1, 1))).toBeNull();
   });
 
+  it('handles vertical segments and shared endpoints', () => {
+    expect(segmentsIntersect(pt(1, 0), pt(1, 2), pt(0, 1), pt(2, 1))).toEqual(pt(1, 1));
+    expect(segmentsIntersect(pt(1, 0), pt(1, 2), pt(1, 2), pt(3, 2))).toEqual(pt(1, 2));
+
+    const square = [pt(0, 0), pt(2, 0), pt(2, 4), pt(0, 4)];
+    expect(polylinePolygonCrossings([pt(1, -2), pt(1, 6)], square)).toEqual([
+      { segmentIndex: 0, t: 0.25 },
+      { segmentIndex: 0, t: 0.75 },
+    ]);
+
+    expect(polylinePolylineCrossingPairs([pt(1, -1), pt(1, 1)], [pt(0, 0), pt(2, 0)])).toEqual([
+      { a: { segmentIndex: 0, t: 0.5 }, b: { segmentIndex: 0, t: 0.5 } },
+    ]);
+  });
+
+  it('treats collinear polyline segments as non-crossing for crossing queries', () => {
+    expect(polylinePolylineCrossings([pt(0, 0), pt(2, 0)], [pt(1, 0), pt(3, 0)])).toEqual([]);
+    expect(polylinesIntersect([pt(0, 0), pt(2, 0)], [pt(1, 0), pt(3, 0)])).toBe(false);
+  });
+
   it('returns false for degenerate polylines and polygons', () => {
     expect(polylinesIntersect([pt(0, 0)], [pt(0, 0), pt(1, 1)])).toBe(false);
     expect(polylineIntersectsPolygon([pt(0, 0), pt(1, 1)], [pt(0, 0), pt(1, 0)])).toBe(false);
@@ -55,6 +75,11 @@ describe('intersect edge cases', () => {
     expect(crossings[0]?.t).toBeCloseTo(1 / 3);
     expect(crossings[1]?.segmentIndex).toBe(1);
     expect(crossings[1]?.t).toBeCloseTo(2 / 3);
+  });
+
+  it('keeps polylinePolygonCrossings empty for collinear edges', () => {
+    const square = [pt(0, 0), pt(4, 0), pt(4, 4), pt(0, 4)];
+    expect(polylinePolygonCrossings([pt(1, 0), pt(3, 0)], square)).toEqual([]);
   });
 
   it('reports both sides of line-line crossings', () => {
