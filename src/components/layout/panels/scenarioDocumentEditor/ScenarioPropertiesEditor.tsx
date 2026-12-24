@@ -78,7 +78,7 @@ export function ScenarioPropertiesEditor() {
       {mode === 'form' ? (
         <div
           data-testid="scenario-properties-form"
-          className="space-y-2 px-2 pb-2 text-xs text-zinc-300"
+          className="max-w-[28rem] space-y-2 px-2 pb-2 text-xs text-zinc-300"
         >
           <label className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400">
             <span className="w-20 shrink-0 @min-[240px]:w-24">{t('scenario.editor.duration')}</span>

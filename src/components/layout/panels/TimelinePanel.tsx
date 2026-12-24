@@ -357,14 +357,14 @@ const TimelineTracks = memo(function TimelineTracks({
     <div
       ref={trackAreaRef}
       data-testid="timeline-track-area"
-      className="flex-1 min-w-0 relative overflow-x-auto overflow-y-hidden cursor-ew-resize touch-none select-none"
+      className="flex-1 min-w-0 relative overflow-x-auto overflow-y-hidden cursor-ew-resize touch-none select-none ams-scrollbar"
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
     >
       <div
-        className="relative h-full"
+        className="relative h-full pb-2.5"
         style={{ width: `${Math.max(duration * zoom + TRACK_RIGHT_PADDING, 60)}px` }}
       >
         <TimeRuler duration={duration} zoom={zoom} />

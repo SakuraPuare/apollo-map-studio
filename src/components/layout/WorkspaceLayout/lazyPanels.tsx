@@ -152,9 +152,11 @@ function ScenarioInspectorContent() {
   }
   return (
     <ScrollArea className="h-full min-w-0 bg-zinc-900/50">
-      <Suspense fallback={<PanelFallback label={t('workspace.loading.inspector')} />}>
-        {body}
-      </Suspense>
+      <div className="mx-auto w-full max-w-md min-w-0">
+        <Suspense fallback={<PanelFallback label={t('workspace.loading.inspector')} />}>
+          {body}
+        </Suspense>
+      </div>
     </ScrollArea>
   );
 }
@@ -185,7 +187,7 @@ function MapEntityInspectorContent() {
 
   return (
     <ScrollArea className="h-full min-w-0 bg-zinc-900/50">
-      <div className="min-w-0 p-2 sm:p-3" data-testid="inspector-panel">
+      <div className="mx-auto w-full max-w-md min-w-0 p-2 sm:p-3" data-testid="inspector-panel">
         {selectedEntities.length > 1 && primary ? (
           <>
             <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-3 pb-2 border-b border-white/10">

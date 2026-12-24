@@ -27,13 +27,15 @@ export function ScenarioDocumentEditor({
       data-testid="scenario-document-editor"
       className="flex h-full min-w-0 flex-col gap-2 overflow-auto bg-zinc-950/60 p-2 text-xs text-zinc-300"
     >
-      <ScenarioNodeEditor
-        node={APOLLO_SCENARIO_FILE_SCHEMA}
-        value={raw}
-        path={[]}
-        depth={0}
-        handlers={handlers}
-      />
+      <div className="min-w-0 max-w-[28rem]">
+        <ScenarioNodeEditor
+          node={APOLLO_SCENARIO_FILE_SCHEMA}
+          value={raw}
+          path={[]}
+          depth={0}
+          handlers={handlers}
+        />
+      </div>
       <ScenarioValidationSection raw={raw} />
     </div>
   );
