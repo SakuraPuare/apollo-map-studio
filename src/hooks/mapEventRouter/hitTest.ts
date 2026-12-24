@@ -24,13 +24,13 @@ export function pixelToRadius(map: maplibregl.Map, px: number): number {
   return (px * 360) / (512 * Math.pow(2, zoom));
 }
 
-export function workerHitTest(
+export function workerHitTestCandidates(
   map: maplibregl.Map,
   bridge: SpatialWorkerBridge | null,
   e: maplibregl.MapMouseEvent,
   filter?: HitFilter,
-): Promise<string | null> {
-  if (!bridge) return Promise.resolve(null);
+): Promise<string[]> {
+  if (!bridge) return Promise.resolve([]);
   const pt = toLngLat(e);
   return bridge
     .send({
@@ -39,13 +39,24 @@ export function workerHitTest(
       radius: pixelToRadius(map, useSettingsStore.getState().hitTestRadius),
     })
     .then((result) => {
-      if (result.type !== 'HIT_RESULT' || result.hits.length === 0) return null;
+      if (result.type !== 'HIT_RESULT' || result.hits.length === 0) return [];
       const layerStates = useUIStore.getState().layerStates;
-      const hit = result.hits.find((h) => {
-        if (!isEntityTypeInteractive(layerStates, h.entityType)) return false;
-        return filter ? filter(h.entityType) : true;
-      });
-      return hit?.id ?? null;
+      const ids: string[] = [];
+      for (const hit of result.hits) {
+        if (!isEntityTypeInteractive(layerStates, hit.entityType)) continue;
+        if (filter && !filter(hit.entityType)) continue;
+        if (!ids.includes(hit.id)) ids.push(hit.id);
+      }
+      return ids;
     })
-    .catch(() => null);
+    .catch(() => []);
+}
+
+export function workerHitTest(
+  map: maplibregl.Map,
+  bridge: SpatialWorkerBridge | null,
+  e: maplibregl.MapMouseEvent,
+  filter?: HitFilter,
+): Promise<string | null> {
+  return workerHitTestCandidates(map, bridge, e, filter).then((ids) => ids[0] ?? null);
 }

@@ -185,6 +185,49 @@ describe('modifier-click multi-selection', () => {
   });
 });
 
+describe('overlapping click cycling', () => {
+  it('cycles through ordered hits on repeated same-spot clicks and wraps around', async () => {
+    setEntities([lane('lane-1'), lane('lane-2'), road('road-1')]);
+    const actor = createActor(editorMachine).start();
+    const hits = [
+      { id: 'lane-1', entityType: 'lane', distance: 0 },
+      { id: 'lane-2', entityType: 'lane', distance: 1 },
+      { id: 'road-1', entityType: 'road', distance: 2 },
+    ];
+    const bridge = {
+      send: vi.fn(() => Promise.resolve({ type: 'HIT_RESULT', hits: hits.slice() })),
+    };
+    const map = {
+      getZoom: vi.fn(() => 18),
+      queryRenderedFeatures: vi.fn(() => []),
+    };
+    const handlers = createMapEventHandlers(
+      createRouterContext(map as never, actor as never, { current: bridge as never }),
+    );
+
+    handlers.onClick(makeMouseEvent() as never);
+    await flushAsync();
+    expect(actor.getSnapshot().context.selectedEntityIds).toEqual(['lane-1']);
+
+    handlers.onClick(makeMouseEvent() as never);
+    await flushAsync();
+    expect(actor.getSnapshot().context.selectedEntityIds).toEqual(['lane-2']);
+
+    handlers.onClick(makeMouseEvent() as never);
+    await flushAsync();
+    expect(actor.getSnapshot().context.selectedEntityIds).toEqual(['road-1']);
+
+    handlers.onClick(makeMouseEvent() as never);
+    await flushAsync();
+    expect(actor.getSnapshot().context.selectedEntityIds).toEqual(['lane-1']);
+
+    // Moving away resets the cycle to the top-priority hit.
+    handlers.onClick(makeMouseEvent({ point: { x: 80, y: 80 } }) as never);
+    await flushAsync();
+    expect(actor.getSnapshot().context.selectedEntityIds).toEqual(['lane-1']);
+  });
+});
+
 describe('selectAll and multi delete actions', () => {
   function execute(actor: ReturnType<typeof createActor<typeof editorMachine>>) {
     return createActionExecutor(

@@ -13,7 +13,8 @@ import type { LaneEntity } from '@/types/apollo';
 import type { SpatialWorkerBridge } from '@/core/workers/spatialBridge';
 import { setInteractionCursor } from '@/hooks/useCursorManager';
 import { createCursorScheduler } from './cursorScheduler';
-import { hitBbox, toLngLat, workerHitTest } from './hitTest';
+import { hitBbox, toLngLat, workerHitTest, workerHitTestCandidates } from './hitTest';
+import { nextCycledHit, type ClickCycleState } from './clickCycle';
 import { isDuplicateInput, sampleInput, type InputSample } from './inputDedup';
 import { handleConnectModeClick } from './connectMode';
 import { entityTypeForDrawState } from './drawLayer';
@@ -28,6 +29,7 @@ interface RouterMutableState {
   lastDrawInput: InputSample | null;
   boundaryBrushDragging: boolean;
   lastBoundaryBrushHit: string | null;
+  clickCycle: ClickCycleState | null;
 }
 
 export interface RouterContext {
@@ -107,6 +109,10 @@ export function snapEditingDragPoint(
 
 function hitTest(ctx: RouterContext): HitTest {
   return (e, filter) => workerHitTest(ctx.map, ctx.bridgeRef.current, e, filter);
+}
+
+function hitTestCandidates(ctx: RouterContext): (e: maplibregl.MapMouseEvent) => Promise<string[]> {
+  return (e) => workerHitTestCandidates(ctx.map, ctx.bridgeRef.current, e);
 }
 
 function canDrawInCurrentLayer(ctx: RouterContext): boolean {
@@ -219,17 +225,44 @@ function applyHitSelection(
   ctx.actorRef.send({ type: 'SELECT_ENTITY', id: hitId, additive: true });
 }
 
+function selectAtClick(
+  ctx: RouterContext,
+  e: maplibregl.MapMouseEvent,
+  expectedState: 'idle' | 'selected',
+): void {
+  const additive = isAdditiveSelectionClick(e);
+  hitTestCandidates(ctx)(e).then((hitIds) => {
+    const current = ctx.actorRef.getSnapshot();
+    if ((current.value as string) !== expectedState) return;
+
+    if (additive) {
+      ctx.mutable.clickCycle = null;
+      applyHitSelection(ctx, hitIds[0] ?? null, true, expectedState);
+      return;
+    }
+
+    const { hitId, cycle } = nextCycledHit({
+      previous: ctx.mutable.clickCycle,
+      point: { x: e.point.x, y: e.point.y },
+      candidates: hitIds,
+      selectedId: current.context.selectedEntityId,
+    });
+    ctx.mutable.clickCycle = cycle;
+    applyHitSelection(ctx, hitId, false, expectedState);
+  });
+}
+
 function handleSelectClick(ctx: RouterContext, e: maplibregl.MapMouseEvent): void {
   const hotHits = ctx.map.queryRenderedFeatures(hitBbox(e.point), { layers: ['hot-points'] });
-  if (hotHits.length > 0) return;
-  const additive = isAdditiveSelectionClick(e);
-
-  hitTest(ctx)(e).then((hitId) => applyHitSelection(ctx, hitId, additive, 'selected'));
+  if (hotHits.length > 0) {
+    ctx.mutable.clickCycle = null;
+    return;
+  }
+  selectAtClick(ctx, e, 'selected');
 }
 
 function handleIdleClick(ctx: RouterContext, e: maplibregl.MapMouseEvent): void {
-  const additive = isAdditiveSelectionClick(e);
-  hitTest(ctx)(e).then((hitId) => applyHitSelection(ctx, hitId, additive, 'idle'));
+  selectAtClick(ctx, e, 'idle');
 }
 
 function isClickAfterDrag(ctx: RouterContext, e: maplibregl.MapMouseEvent): boolean {
@@ -439,6 +472,7 @@ export function createRouterContext(
       lastDrawInput: null,
       boundaryBrushDragging: false,
       lastBoundaryBrushHit: null,
+      clickCycle: null,
     },
   };
 }
