@@ -25,6 +25,18 @@ export interface TimelineTrack {
   keyframes: TimelineKeyframe[];
 }
 
+/** Convert a pointer X coordinate inside the track area into a clamped timeline time. */
+export function pointerTimeOnTimeline(
+  clientX: number,
+  rectLeft: number,
+  scrollLeft: number,
+  zoom: number,
+  duration: number,
+): number {
+  const time = (clientX - rectLeft + scrollLeft) / Math.max(zoom, 1e-9);
+  return Math.min(Math.max(time, 0), duration);
+}
+
 const EGO_COLOR = '#38bdf8';
 const TL_TRACK_COLOR = '#22c55e';
 

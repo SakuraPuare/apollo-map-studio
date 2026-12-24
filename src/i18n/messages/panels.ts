@@ -95,6 +95,8 @@ export const panelsMessages = defineMessages(
     'panels.timeline.transport.stop': 'Stop playback',
     'panels.timeline.transport.stepForward': 'Step forward',
     'panels.timeline.transport.speed': 'Playback speed',
+    'panels.timeline.scrub.aria':
+      'Timeline playhead — drag or use arrow keys (Shift for fine steps)',
     'panels.timeline.track.ego': 'Ego',
     'panels.timeline.track.signal': 'Signal {id}',
     'panels.timeline.track.obstacle': '{name} · {kind}',
@@ -227,6 +229,7 @@ export const panelsMessages = defineMessages(
     'panels.timeline.transport.stop': '停止播放',
     'panels.timeline.transport.stepForward': '前进一步',
     'panels.timeline.transport.speed': '播放速度',
+    'panels.timeline.scrub.aria': '时间轴播放头 —— 拖动或方向键微调（按住 Shift 精细步进）',
     'panels.timeline.track.ego': '自车',
     'panels.timeline.track.signal': '信号灯 {id}',
     'panels.timeline.track.obstacle': '{name} · {kind}',

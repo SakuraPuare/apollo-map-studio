@@ -4,13 +4,15 @@ import { clsx } from 'clsx';
 import { useTranslation } from '@/i18n';
 import { usePlaybackStore } from '@/store/playbackStore';
 import { useScenarioStore } from '@/store/scenarioStore';
-import { buildTimelineTracks, type TimelineTrack } from './timelineTracks';
+import { buildTimelineTracks, pointerTimeOnTimeline, type TimelineTrack } from './timelineTracks';
 
 // Width (px) reserved on the left for the track-header column.
 const TRACK_HEADER_WIDTH = 160;
 // Right-side padding inside the track area so the last label isn't clipped.
 const TRACK_RIGHT_PADDING = 16;
 const PLAYBACK_SPEEDS = [0.25, 0.5, 1, 2, 4];
+const SCRUB_STEP_SECONDS = 1;
+const SCRUB_PAGE_SECONDS = 5;
 
 // ─── Playhead ──────────────────────────────────────────────
 
@@ -72,9 +74,68 @@ const TimeRuler = memo(function TimeRuler({ duration, zoom }: { duration: number
           </span>
         </div>
       ))}
+      <ScrubKeyboardTarget duration={duration} />
     </div>
   );
 });
+
+/**
+ * Keyboard/a11y surface over the ruler. Pointer drags bubble up to the track
+ * area handlers; only this leaf subscribes to currentTime so playback does not
+ * re-render the tracks.
+ */
+function ScrubKeyboardTarget({ duration }: { duration: number }) {
+  const { t } = useTranslation();
+  const currentTime = usePlaybackStore((s) => s.currentTime);
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const state = usePlaybackStore.getState();
+    const step = event.shiftKey ? 0.1 : SCRUB_STEP_SECONDS;
+    let next: number;
+    switch (event.key) {
+      case 'ArrowLeft':
+      case 'ArrowDown':
+        next = state.currentTime - step;
+        break;
+      case 'ArrowRight':
+      case 'ArrowUp':
+        next = state.currentTime + step;
+        break;
+      case 'PageDown':
+        next = state.currentTime - SCRUB_PAGE_SECONDS;
+        break;
+      case 'PageUp':
+        next = state.currentTime + SCRUB_PAGE_SECONDS;
+        break;
+      case 'Home':
+        next = 0;
+        break;
+      case 'End':
+        next = state.duration;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    state.pause();
+    state.setCurrentTime(next);
+  };
+
+  return (
+    <div
+      role="slider"
+      tabIndex={0}
+      data-testid="timeline-scrubber"
+      aria-label={t('panels.timeline.scrub.aria')}
+      aria-valuemin={0}
+      aria-valuemax={duration}
+      aria-valuenow={Number(currentTime.toFixed(2))}
+      aria-valuetext={formatTime(currentTime)}
+      onKeyDown={handleKeyDown}
+      className="absolute inset-0 z-30 cursor-ew-resize touch-none focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-cyan-400/60"
+    />
+  );
+}
 
 function useTrackAreaWidth() {
   const trackAreaRef = useRef<HTMLDivElement>(null);
@@ -247,16 +308,62 @@ const TimelineTracks = memo(function TimelineTracks({
   trackAreaRef: React.RefObject<HTMLDivElement | null>;
 }) {
   useTranslation();
+  const draggingRef = useRef(false);
+
+  const seekFromClientX = (clientX: number) => {
+    const el = trackAreaRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const duration = usePlaybackStore.getState().duration;
+    const time = pointerTimeOnTimeline(clientX, rect.left, el.scrollLeft, zoom, duration);
+    const store = usePlaybackStore.getState();
+    store.pause();
+    store.setCurrentTime(time);
+  };
+
+  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    draggingRef.current = true;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    seekFromClientX(event.clientX);
+  };
+
+  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!draggingRef.current) return;
+    seekFromClientX(event.clientX);
+  };
+
+  const endDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!draggingRef.current) return;
+    draggingRef.current = false;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+
   return (
-    <div ref={trackAreaRef} className="flex-1 min-w-0 relative overflow-hidden">
-      <TimeRuler duration={duration} zoom={zoom} />
-      <div className="relative">
-        {tracks.map((track) => (
-          <KeyframeTrack key={track.id} track={track} zoom={zoom} />
-        ))}
-      </div>
-      <div className="absolute top-0 bottom-0 left-0 right-0 pointer-events-none">
-        <Playhead zoom={zoom} />
+    <div
+      ref={trackAreaRef}
+      data-testid="timeline-track-area"
+      className="flex-1 min-w-0 relative overflow-x-auto overflow-y-hidden cursor-ew-resize touch-none select-none"
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+    >
+      <div
+        className="relative h-full"
+        style={{ width: `${Math.max(duration * zoom + TRACK_RIGHT_PADDING, 60)}px` }}
+      >
+        <TimeRuler duration={duration} zoom={zoom} />
+        <div className="relative">
+          {tracks.map((track) => (
+            <KeyframeTrack key={track.id} track={track} zoom={zoom} />
+          ))}
+        </div>
+        <div className="absolute top-0 bottom-0 left-0 right-0 pointer-events-none">
+          <Playhead zoom={zoom} />
+        </div>
       </div>
     </div>
   );
