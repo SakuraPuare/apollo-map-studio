@@ -25,7 +25,19 @@ export function ScenarioEgoForm({ ego }: { ego: ScenarioEgo }) {
       live.end,
       live.waypoints,
     );
-    setEgoWaypoints(plan.waypoints);
+    const nodes =
+      plan.kind === 'lanes'
+        ? [
+            { x: live.start.x, y: live.start.y },
+            ...plan.waypoints.filter(
+              (p) =>
+                Math.hypot(p.x - live.start.x, p.y - live.start.y) > 1e-3 &&
+                Math.hypot(p.x - live.end.x, p.y - live.end.y) > 1e-3,
+            ),
+            { x: live.end.x, y: live.end.y },
+          ]
+        : [];
+    setEgoWaypoints(nodes);
     setPlanKind(plan.kind);
   };
   const patchPoint = (role: 'start' | 'end', key: keyof WorldPoint, value: number | undefined) => {

@@ -1,4 +1,4 @@
-import type { ScenarioDoc, ScenarioEvent, ScenarioObstacle } from '@/types/scenario';
+import type { ScenarioDoc, ScenarioEvent, ScenarioObstacle, WorldPoint } from '@/types/scenario';
 import { setAtPath, unsetAtPath } from '@/io/scenario/schema';
 import { makeProjection } from '@/io/proto/projection';
 import { reprojectScenarioDoc } from '@/io/scenario/reprojectScenario';
@@ -6,6 +6,28 @@ import type { ScenarioActions, ScenarioStore } from './scenarioStore';
 import { mutateScenarioDoc, mutateScenarioRaw, replaceScenarioRaw } from './scenarioDraftSync';
 
 type SetFn = (recipe: (state: ScenarioStore) => void) => void;
+
+const POINT_EPS = 1e-3;
+
+/** Apollo routingRequest waypoints are route nodes; start/end are their first/last. */
+function samePoint2D(a: WorldPoint, b: WorldPoint): boolean {
+  return (
+    Number.isFinite(a.x) &&
+    Number.isFinite(a.y) &&
+    Number.isFinite(b.x) &&
+    Number.isFinite(b.y) &&
+    Math.hypot(a.x - b.x, a.y - b.y) <= POINT_EPS
+  );
+}
+
+/** Keep routingRequest waypoint endpoints in sync when start/end moves. */
+function syncWaypointCoords(waypoints: WorldPoint[], from: WorldPoint, to: WorldPoint): void {
+  for (const wp of waypoints) {
+    if (!samePoint2D(wp, from)) continue;
+    wp.x = to.x;
+    wp.y = to.y;
+  }
+}
 
 type SessionActionKey =
   | 'setProjString'
@@ -107,6 +129,8 @@ export function createEditActions(set: SetFn): Pick<ScenarioActions, EditActionK
       set((s) => {
         editDoc(s, (doc) => {
           if (Object.keys(patch).length === 0) return false;
+          if (patch.start) syncWaypointCoords(doc.ego.waypoints, doc.ego.start, patch.start);
+          if (patch.end) syncWaypointCoords(doc.ego.waypoints, doc.ego.end, patch.end);
           Object.assign(doc.ego, patch);
           return true;
         });
@@ -115,6 +139,7 @@ export function createEditActions(set: SetFn): Pick<ScenarioActions, EditActionK
     setEgoPoint(role, p) {
       set((s) => {
         editDoc(s, (doc) => {
+          syncWaypointCoords(doc.ego.waypoints, doc.ego[role], p);
           doc.ego[role] = p;
           return true;
         });
@@ -123,7 +148,11 @@ export function createEditActions(set: SetFn): Pick<ScenarioActions, EditActionK
     addEgoWaypoint(p) {
       set((s) => {
         editDoc(s, (doc) => {
-          doc.ego.waypoints.push(p);
+          const wps = doc.ego.waypoints;
+          const last = wps[wps.length - 1];
+          // Route node list keeps end last: insert new via points before it.
+          if (last && samePoint2D(last, doc.ego.end)) wps.splice(wps.length - 1, 0, p);
+          else wps.push(p);
           return true;
         });
       });
@@ -132,7 +161,27 @@ export function createEditActions(set: SetFn): Pick<ScenarioActions, EditActionK
       set((s) => {
         editDoc(s, (doc) => {
           if (index < 0 || index >= doc.ego.waypoints.length) return false;
+          const old = doc.ego.waypoints[index]!;
+          const matchesStart = samePoint2D(old, doc.ego.start);
+          const matchesEnd = samePoint2D(old, doc.ego.end);
           doc.ego.waypoints[index] = p;
+          // Editing the route's first/last node moves the ego start/end too.
+          if (matchesStart) {
+            doc.ego.start = {
+              ...doc.ego.start,
+              x: p.x,
+              y: p.y,
+              ...(typeof p.h === 'number' ? { h: p.h } : {}),
+            };
+          }
+          if (matchesEnd) {
+            doc.ego.end = {
+              ...doc.ego.end,
+              x: p.x,
+              y: p.y,
+              ...(typeof p.h === 'number' ? { h: p.h } : {}),
+            };
+          }
           return true;
         });
       });
@@ -141,6 +190,9 @@ export function createEditActions(set: SetFn): Pick<ScenarioActions, EditActionK
       set((s) => {
         editDoc(s, (doc) => {
           if (index < 0 || index >= doc.ego.waypoints.length) return false;
+          const target = doc.ego.waypoints[index]!;
+          // start/end are required route endpoints; via points are removable.
+          if (samePoint2D(target, doc.ego.start) || samePoint2D(target, doc.ego.end)) return false;
           doc.ego.waypoints.splice(index, 1);
           return true;
         });

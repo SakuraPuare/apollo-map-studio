@@ -104,6 +104,48 @@ describe('scenarioStore: authoring actions', () => {
     expect(active().ego.waypoints[0]).toMatchObject({ x: 2, y: 2 });
   });
 
+  it('keeps routingRequest waypoint endpoints in sync with ego start/end', () => {
+    const s = useScenarioStore.getState();
+    s.setEgoPoint('start', { x: 0, y: 0, h: 0 });
+    s.setEgoPoint('end', { x: 10, y: 0 });
+    s.setEgoWaypoints([
+      { x: 0, y: 0 },
+      { x: 5, y: 5 },
+      { x: 10, y: 0 },
+    ]);
+
+    s.setEgoPoint('start', { x: 1, y: 1, h: 0.5 });
+    expect(active().ego.waypoints[0]).toMatchObject({ x: 1, y: 1 });
+    expect(active().ego.waypoints[0]!.h).toBeUndefined();
+
+    s.setEgoPoint('end', { x: 11, y: 0 });
+    expect(active().ego.waypoints.at(-1)).toMatchObject({ x: 11, y: 0 });
+
+    // Editing the last/first route node also moves end/start.
+    s.updateEgoWaypoint(2, { x: 12, y: 2 });
+    expect(active().ego.end).toMatchObject({ x: 12, y: 2 });
+    s.updateEgoWaypoint(1, { x: 6, y: 6 });
+    expect(active().ego.waypoints[1]).toMatchObject({ x: 6, y: 6 });
+    expect(active().ego.start).toMatchObject({ x: 1, y: 1, h: 0.5 });
+
+    // New via point goes before the end node; endpoints cannot be removed.
+    s.addEgoWaypoint({ x: 7, y: 7 });
+    expect(active().ego.waypoints.map((p) => [p.x, p.y])).toEqual([
+      [1, 1],
+      [6, 6],
+      [7, 7],
+      [12, 2],
+    ]);
+    s.removeEgoWaypoint(0);
+    expect(active().ego.waypoints).toHaveLength(4);
+    s.removeEgoWaypoint(1);
+    expect(active().ego.waypoints.map((p) => [p.x, p.y])).toEqual([
+      [1, 1],
+      [7, 7],
+      [12, 2],
+    ]);
+  });
+
   it('selectEgo sets kind and clears other selections', () => {
     const s = useScenarioStore.getState();
     const tl = makeTrafficLight({ x: 0, y: 0 });
