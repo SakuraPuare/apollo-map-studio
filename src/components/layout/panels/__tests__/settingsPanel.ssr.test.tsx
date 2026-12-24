@@ -162,7 +162,7 @@ describe('SettingsPanel SSR registry rendering', () => {
     expect(html).toContain('min="-5"');
     expect(html).toContain('max="50"');
     expect(html).toContain('step="0.5"');
-    expect(html).toContain('Outline');
+    expect(html).toContain('Map Properties');
     expect(html).toContain('Loading search...');
     expect(html).toContain('Range: 0-10');
 

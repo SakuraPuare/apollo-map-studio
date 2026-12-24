@@ -4,10 +4,10 @@ export const layoutMessages = defineMessages(
   {
     'layout.mode.drawing': 'Drawing',
     'layout.mode.scene': 'Scene',
-    'layout.mode.drawingTooltip': 'Stage 1 · Map authoring: import, draw, and edit the HD map',
+    'layout.mode.drawingTooltip': 'Drawing workspace: edit the HD map and its properties',
     'layout.mode.sceneTooltip':
-      'Stage 2 · Scenario authoring: place ego, obstacles, and signals on the map',
-    'layout.mode.pipelineAria': 'Workflow stage',
+      'Scene workspace: place ego, obstacles, and signals, then play the timeline',
+    'layout.mode.pipelineAria': 'Workspace presets',
     'layout.mode.hasMap': 'Map loaded',
     'layout.mode.hasScenario': 'Scenarios loaded',
     'layout.mode.emptyStage': 'Empty stage',
@@ -104,9 +104,9 @@ export const layoutMessages = defineMessages(
   {
     'layout.mode.drawing': '绘图',
     'layout.mode.scene': '场景',
-    'layout.mode.drawingTooltip': '阶段 1 · 地图制作：导入、绘制并编辑高精地图',
-    'layout.mode.sceneTooltip': '阶段 2 · 场景制作：在地图上布置主车、障碍物与信号灯',
-    'layout.mode.pipelineAria': '工作流阶段',
+    'layout.mode.drawingTooltip': '绘图工作区：编辑高精地图与地图属性',
+    'layout.mode.sceneTooltip': '场景工作区：布置主车、障碍物与信号灯，编辑并回放时间轴',
+    'layout.mode.pipelineAria': '工作区预设',
     'layout.mode.hasMap': '已加载地图',
     'layout.mode.hasScenario': '已加载场景',
     'layout.mode.emptyStage': '空阶段',

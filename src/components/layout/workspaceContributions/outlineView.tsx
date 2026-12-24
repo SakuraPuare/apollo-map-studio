@@ -1,11 +1,13 @@
 import { Suspense, lazy } from 'react';
-import { FaFolderTree } from 'react-icons/fa6';
+import { FaSliders } from 'react-icons/fa6';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { registerSidebarView } from '@/core/workspaceViewRegistry';
 
 const duplicate = { duplicate: 'ignore' } as const;
 
 export const workspaceContributionOrder = 20;
+
+const whenDrawing = ({ appMode }: { appMode: 'drawing' | 'scene' }) => appMode === 'drawing';
 
 const LazyMapOutline = lazy(async () => {
   const m = await import('../panels/MapOutline');
@@ -17,10 +19,11 @@ export function registerWorkspaceContribution(): void {
     {
       id: 'outline',
       labelKey: 'workspace.view.outline',
-      icon: FaFolderTree,
+      icon: FaSliders,
       placement: 'top',
       order: 10,
       kind: 'panel',
+      when: whenDrawing,
       action: {
         actionId: 'view:outline',
         menuOrder: 21,

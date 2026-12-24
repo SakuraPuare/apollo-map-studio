@@ -77,7 +77,7 @@ describe('workspace view contributions', () => {
     const drawingIds = getSidebarViewsByPlacement('top', 'drawing').map((view) => view.id);
     const sceneIds = getSidebarViewsByPlacement('top', 'scene').map((view) => view.id);
     expect(drawingIds).toEqual(['outline', 'layers', 'search']);
-    expect(sceneIds).toEqual(['scenarios', 'outline', 'layers', 'search']);
+    expect(sceneIds).toEqual(['scenarios', 'layers', 'search']);
   });
 
   it('resolves sidebar defaults, explicit defs, and unavailable ids', () => {
@@ -86,6 +86,7 @@ describe('workspace view contributions', () => {
     expect(getSidebarViewDef('outline')?.labelKey).toBe('workspace.view.outline');
     expect(getSidebarViewDef('missing')).toBeUndefined();
     expect(isSidebarViewAvailable('outline', 'drawing')).toBe(true);
+    expect(isSidebarViewAvailable('outline', 'scene')).toBe(false);
     expect(isSidebarViewAvailable('scenarios', 'drawing')).toBe(false);
     expect(isSidebarViewAvailable('missing', 'scene')).toBe(false);
   });
@@ -179,7 +180,7 @@ describe('workspace view contributions', () => {
 
   it('renders lazy sidebar panel fallbacks for built-in panel views', () => {
     const cases = [
-      ['outline', 'Loading outline...'],
+      ['outline', 'Loading map properties...'],
       ['layers', 'Loading layers...'],
       ['search', 'Loading search...'],
       ['scenarios', 'Loading scenarios...'],

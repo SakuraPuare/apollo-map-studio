@@ -364,7 +364,7 @@ describe('dockviewLayout open/close helpers', () => {
     expect(dockview.addCalls.at(-1)).toMatchObject({
       id: 'sidebar',
       component: 'sidebar',
-      title: 'Outline',
+      title: 'Map Properties',
     });
     expect(dockview.addCalls.at(-1)!.position).toBeUndefined();
   });

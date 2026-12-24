@@ -249,7 +249,7 @@ describe('WorkspaceLayout action to Dockview integration without jsdom', () => {
     const sidebar = dockview.getPanel('sidebar');
     const initialAddCount = dockview.addCalls.length;
 
-    expect(sidebar?.title).toBe('Outline');
+    expect(sidebar?.title).toBe('Map Properties');
 
     execute('view:search');
 

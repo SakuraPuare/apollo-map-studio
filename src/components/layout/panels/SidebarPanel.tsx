@@ -55,7 +55,7 @@ export function SidebarPanelContent({ onOpenSettings }: SidebarPanelContentProps
   useEffect(() => {
     if (activeView?.kind === 'modal') {
       onOpenSettingsRef.current();
-      setActiveTab(getDefaultSidebarViewId());
+      setActiveTab(getDefaultSidebarViewId(useUIStore.getState().appMode));
     }
   }, [activeView, setActiveTab]);
 

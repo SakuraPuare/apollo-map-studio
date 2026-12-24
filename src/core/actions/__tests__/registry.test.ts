@@ -217,7 +217,6 @@ describe('Action Registry', () => {
     expect(getMenuActionsForMode('view', 'scene').map((a) => a.id)).toEqual([
       'resetLayout',
       'view:mapEditor',
-      'view:outline',
       'view:layers',
       'view:search',
       'view:inspector',
@@ -304,7 +303,7 @@ describe('Action Registry', () => {
     const drawingIds = getSidebarViewsByPlacement('top', 'drawing').map((view) => view.id);
     const sceneIds = getSidebarViewsByPlacement('top', 'scene').map((view) => view.id);
     expect(drawingIds).toEqual(['outline', 'layers', 'search']);
-    expect(sceneIds).toEqual(['scenarios', 'outline', 'layers', 'search']);
+    expect(sceneIds).toEqual(['scenarios', 'layers', 'search']);
   });
 
   it('About menu has version information and help documentation', () => {
