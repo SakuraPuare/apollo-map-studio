@@ -415,6 +415,29 @@ describe('mapIO export flow', () => {
     );
     expect(fileIOMock.downloadBlob).toHaveBeenLastCalledWith(expect.any(Blob), 'routing_map.bin');
   });
+
+  it('exports routing_map as text proto with a fixed filename', async () => {
+    const bridge = fakeBridge();
+    const mapIO = await importMapIOModule(bridge);
+    bridge.exportText.mockResolvedValue(new Uint8Array([123, 10]));
+    useApolloMapStore
+      .getState()
+      .setImported({ ...importInfo('base_map.bin'), source: 'imported' }, null, {
+        projection: { proj: UTM_PRESETS.sunnyvale },
+      });
+    useMapStore.setState({ entities: new Map([[crosswalk().id, crosswalk()]]) });
+
+    await mapIO.exportApolloRoutingText();
+
+    expect(bridge.exportText).toHaveBeenLastCalledWith(
+      [crosswalk()],
+      UTM_PRESETS.sunnyvale,
+      expect.any(Function),
+      { baseMapSource: 'cached', variant: 'routing' },
+    );
+    expect(fileIOMock.downloadBlob).toHaveBeenLastCalledWith(expect.any(Blob), 'routing_map.txt');
+    expect(useTaskProgressStore.getState().activeTask).toBeNull();
+  });
   it('does not export when there is no import context and no Apollo entity', async () => {
     const bridge = fakeBridge();
     const mapIO = await importMapIOModule(bridge);

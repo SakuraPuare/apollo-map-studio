@@ -272,6 +272,66 @@ describe('editor_meta round-trip on Map', () => {
     });
   });
 
+  it('omits editor_meta when writing empty metadata onto a map that had none', () => {
+    const rawMap: Record<string, unknown> = {};
+    writeEditorMeta(rawMap, { version: EDITOR_META_VERSION, entity: {} });
+    expect('editor_meta' in rawMap).toBe(false);
+  });
+
+  it('keeps an existing editor_meta field present when metadata is empty', () => {
+    const rawMap: Record<string, unknown> = {
+      editor_meta: { version: EDITOR_META_VERSION, entity: {} },
+    };
+    writeEditorMeta(rawMap, { version: EDITOR_META_VERSION, entity: {} });
+    expect(rawMap.editor_meta).toEqual({ version: EDITOR_META_VERSION, entity: {} });
+  });
+
+  it('does not add editor_meta when entities carry no editor geometry source', () => {
+    const rawMap: Record<string, unknown> = { header: {} };
+    writeEntitySourcesToEditorMeta(rawMap, [laneEntity('imported_lane')]);
+    expect('editor_meta' in rawMap).toBe(false);
+  });
+
+  it('round-trips user_overrides through bin encode/decode', async () => {
+    const original: Record<string, unknown> = { header: {} };
+    writeEditorMeta(original, {
+      version: EDITOR_META_VERSION,
+      entity: {
+        [entityKey('lane', 'lane_ov')]: { userOverrides: ['turn', 'successorIds'] },
+      },
+    });
+    const decoded = await decodeMapBin(await encodeMapBin(original));
+    expect(readEditorMeta(decoded).entity[entityKey('lane', 'lane_ov')]).toEqual({
+      userOverrides: ['turn', 'successorIds'],
+    });
+  });
+
+  it('persists user overrides, filters the import topology sentinel, and hydrates them', () => {
+    const rawMap: Record<string, unknown> = { header: {} };
+    const lane: LaneEntity = {
+      ...laneEntity('lane_ov'),
+      _userOverrides: ['turn', 'predecessorIds', 'topology'],
+    };
+    const pinnedOnly: LaneEntity = {
+      ...laneEntity('lane_pinned'),
+      _userOverrides: ['topology'],
+    };
+    writeEntitySourcesToEditorMeta(rawMap, [lane, pinnedOnly]);
+
+    const meta = readEditorMeta(rawMap);
+    expect(meta.entity[entityKey('lane', 'lane_ov')]).toEqual({
+      userOverrides: ['turn', 'predecessorIds'],
+    });
+    expect(meta.entity[entityKey('lane', 'lane_pinned')]).toBeUndefined();
+
+    const pinnedOnlyMap: Record<string, unknown> = { header: {} };
+    writeEntitySourcesToEditorMeta(pinnedOnlyMap, [pinnedOnly]);
+    expect('editor_meta' in pinnedOnlyMap).toBe(false);
+
+    const hydrated = hydrateEntitySourcesFromEditorMeta(rawMap, [laneEntity('lane_ov')]);
+    expect((hydrated[0] as LaneEntity)._userOverrides).toEqual(['turn', 'predecessorIds']);
+  });
+
   it('writes current entity sources and hydrates supported entities', () => {
     const rawMap: Record<string, unknown> = {};
     writeEditorMeta(rawMap, {

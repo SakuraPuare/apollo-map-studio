@@ -31,9 +31,38 @@ function isMapField(field: protobuf.Field): field is TextMapField {
   return field.map === true && typeof (field as { keyType?: unknown }).keyType === 'string';
 }
 
-export function decodeMessage(type: protobuf.Type, text: string): Record<string, unknown> {
+/** Field names seen while decoding, split into schema-recognized and skipped. */
+export interface DecodeMessageDiagnostics {
+  knownFields: string[];
+  unknownFields: string[];
+  headerKnownFields: string[];
+  headerUnknownFields: string[];
+}
+
+interface FieldCollector {
+  known: string[];
+  unknown: string[];
+}
+
+function createFieldCollector(): FieldCollector {
+  return { known: [], unknown: [] };
+}
+
+export function decodeMessage(
+  type: protobuf.Type,
+  text: string,
+  diagnostics?: DecodeMessageDiagnostics,
+): Record<string, unknown> {
   const stream = new TokenStream(text);
-  const result = parseMessage(stream, type, false);
+  const root = createFieldCollector();
+  const header = createFieldCollector();
+  const result = parseMessage(stream, type, false, root, { header });
+  if (diagnostics) {
+    diagnostics.knownFields = root.known;
+    diagnostics.unknownFields = root.unknown;
+    diagnostics.headerKnownFields = header.known;
+    diagnostics.headerUnknownFields = header.unknown;
+  }
   return result;
 }
 
@@ -41,6 +70,8 @@ function parseMessage(
   stream: TokenStream,
   type: protobuf.Type,
   inBraces: boolean,
+  collector?: FieldCollector,
+  childCollectors?: Record<string, FieldCollector>,
 ): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   const fields = resolvedFieldsForType(type);
@@ -68,21 +99,27 @@ function parseMessage(
     const field = fields[fieldName];
 
     if (!field) {
+      collector?.unknown.push(fieldName);
       skipFieldValue(stream);
       continue;
     }
 
-    const value = parseFieldValue(stream, field);
+    collector?.known.push(fieldName);
+    const value = parseFieldValue(stream, field, childCollectors?.[fieldName]);
     assignFieldValue(result, fieldName, field, value);
   }
 }
 
-function parseFieldValue(stream: TokenStream, field: protobuf.Field): unknown {
+function parseFieldValue(
+  stream: TokenStream,
+  field: protobuf.Field,
+  collector?: FieldCollector,
+): unknown {
   if (isMapField(field)) {
     return parseMapEntry(stream, field);
   }
   if (field.resolvedType instanceof protobuf.Type) {
-    return parseNestedMessage(stream, field.resolvedType);
+    return parseNestedMessage(stream, field.resolvedType, collector);
   }
   const peekColon = stream.peek();
   if (peekColon?.kind === 'symbol' && peekColon.value === ':') stream.consume();
@@ -143,13 +180,14 @@ function parseMapEntryField(
 function parseNestedMessage(
   stream: TokenStream,
   resolvedType: protobuf.Type,
+  collector?: FieldCollector,
 ): Record<string, unknown> {
   const next = stream.peek();
   if (next?.kind === 'symbol' && next.value === ':') stream.consume();
   const open = stream.expect('symbol');
   const close = open.value === '{' ? '}' : open.value === '<' ? '>' : null;
   if (!close) throw new Error(`Expected '{' or '<', got "${open.value}"`);
-  const value = parseMessage(stream, resolvedType, true);
+  const value = parseMessage(stream, resolvedType, true, collector);
   stream.expect('symbol', close);
   return value;
 }

@@ -5,6 +5,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { reconcileLaneTopology, reconcileLaneTopologyIncremental } from '../laneTopology';
+import { LANE_TOPOLOGY_OVERRIDE_PATH } from '../laneTopologyDerive';
 import type { JunctionEntity, LaneEntity } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
 
@@ -437,5 +438,91 @@ describe('reconcileLaneTopology', () => {
 
     expect((changes.get('a') as LaneEntity).successorIds).toEqual([]);
     expect((changes.get('b') as LaneEntity).predecessorIds).toEqual([]);
+  });
+});
+
+describe('reconcileLaneTopology — explicit/overridden topology', () => {
+  it('preserves per-field overridden values while deriving the rest', () => {
+    const a = laneAt('a', [0, 0], [1, 0], {
+      successorIds: ['authored_succ'],
+      junctionId: 'j_authored',
+      leftNeighborForwardIds: ['stale_left'],
+      _userOverrides: ['successorIds', 'junctionId'],
+    });
+    const b = laneAt('b', [1, 0], [2, 0]);
+    const { changes } = reconcileLaneTopology(makeMap(a, b));
+
+    const updatedA = changes.get('a') as LaneEntity;
+    // Geometry would derive successor b and junction null, but both are pinned.
+    expect(updatedA.successorIds).toEqual(['authored_succ']);
+    expect(updatedA.junctionId).toBe('j_authored');
+    // Non-overridden fields still derive normally (stale neighbor cleared).
+    expect(updatedA.predecessorIds).toEqual([]);
+    expect(updatedA.leftNeighborForwardIds).toEqual([]);
+    expect((changes.get('b') as LaneEntity).predecessorIds).toEqual(['a']);
+  });
+
+  it('preserves a single overridden neighbor array without blocking other neighbors', () => {
+    const a = laneAt('a', [0, 0], [0.001, 0], {
+      leftNeighborForwardIds: ['authored_left'],
+      rightNeighborForwardIds: ['stale_right'],
+      _userOverrides: ['leftNeighborForwardIds'],
+    });
+    const b = laneAt('b', [0, 0.00003], [0.001, 0.00003]);
+    const { changes } = reconcileLaneTopology(makeMap(a, b));
+
+    const updatedA = changes.get('a') as LaneEntity;
+    // Geometry would derive ['b'] on the left, but the override wins.
+    expect(updatedA.leftNeighborForwardIds).toEqual(['authored_left']);
+    expect(updatedA.rightNeighborForwardIds).toEqual([]);
+    expect((changes.get('b') as LaneEntity).rightNeighborForwardIds).toEqual(['a']);
+  });
+
+  it('pins every topology field (including null junctionId) with the topology sentinel', () => {
+    const a = laneAt('a', [0.1, 0.1], [0.5, 0.5], {
+      successorIds: ['authored_succ'],
+      selfReverseLaneIds: ['authored_rev'],
+      junctionId: null,
+      _userOverrides: [LANE_TOPOLOGY_OVERRIDE_PATH],
+    });
+    const b = laneAt('b', [0.5, 0.5], [0.9, 0.9]);
+    const j = junctionAt('j1', [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ]);
+    const { changes } = reconcileLaneTopology(makeMapMixed(a, b, j));
+
+    // Lane a is fully pinned: no derived field may be written.
+    expect(changes.has('a')).toBe(false);
+    // Peer b is not pinned and still derives its predecessor.
+    expect((changes.get('b') as LaneEntity).predecessorIds).toEqual(['a']);
+  });
+
+  it('keeps the topology sentinel intact through incremental reconciliation', () => {
+    const a = laneAt('a', [0, 0], [1, 0], {
+      successorIds: ['b'],
+      junctionId: null,
+      _userOverrides: [LANE_TOPOLOGY_OVERRIDE_PATH],
+    });
+    const b = laneAt('b', [1, 0], [2, 0], {
+      predecessorIds: ['a'],
+      _userOverrides: [LANE_TOPOLOGY_OVERRIDE_PATH],
+    });
+    const base = makeMap(a, b);
+    reconcileLaneTopology(base);
+
+    const movedA = laneAt('a', [5, 0], [6, 0], {
+      successorIds: ['b'],
+      junctionId: null,
+      _userOverrides: [LANE_TOPOLOGY_OVERRIDE_PATH],
+    });
+    const { changes } = reconcileLaneTopologyIncremental(makeMap(movedA, b), {
+      dirtyIds: new Set(['a']),
+      previousEntities: makeMap(a, b),
+    });
+
+    expect(changes.size).toBe(0);
   });
 });

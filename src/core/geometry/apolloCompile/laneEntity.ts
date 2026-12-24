@@ -38,11 +38,13 @@ export function createLaneFromCenterPoints({
     leftBoundary: {
       curve: { segments: [] },
       length: 0,
+      virtual: true,
       boundaryType: [{ s: 0, types: [leftBoundaryType] }],
     },
     rightBoundary: {
       curve: { segments: [] },
       length: 0,
+      virtual: true,
       boundaryType: [{ s: 0, types: [rightBoundaryType] }],
     },
     length: polylineLengthMeters(centerPts),
@@ -61,8 +63,8 @@ export function createLaneFromCenterPoints({
     overlapIds: [],
     leftSamples: [{ s: 0, width: halfWidth }],
     rightSamples: [{ s: 0, width: halfWidth }],
-    leftRoadSamples: [],
-    rightRoadSamples: [],
+    leftRoadSamples: [{ s: 0, width: halfWidth }],
+    rightRoadSamples: [{ s: 0, width: halfWidth }],
     ...(source ? { _source: source } : {}),
   };
 }

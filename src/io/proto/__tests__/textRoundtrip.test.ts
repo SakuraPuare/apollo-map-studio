@@ -1,13 +1,24 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'fs';
 import path from 'node:path';
-import { decodeMapText, encodeMapText } from '../textCodec';
+import { decodeMapText, encodeMapText, encodeRoutingGraphText } from '../textCodec';
 import { decodeMapBin, encodeMapBin } from '../binCodec';
+import { readHeaderProjString, sampleMapPointCoordinates } from '../adapter';
+import { makeProjection, resolveImportProjection } from '../projection';
 
 const FIXTURES = path.resolve(import.meta.dirname, '../../__fixtures__/apollo');
 const APOLLO_DEMO_TXT = path.join(FIXTURES, 'demo/base_map.txt');
 const APOLLO_DREAMVIEW_TXT = path.join(FIXTURES, 'dreamview/base_map.txt');
 const APOLLO_BORREGAS_BIN = path.join(FIXTURES, 'borregas_ave/base_map.bin');
+const ASSETS_DEMO = path.resolve(import.meta.dirname, '../../../../assets/map_data/demo');
+
+function demoAsset(name: string): string | null {
+  const file = path.join(ASSETS_DEMO, name);
+  if (!existsSync(file)) return null;
+  const text = readFileSync(file, 'utf8');
+  // Git LFS pointers are plain text; treat them as unavailable.
+  return text.startsWith('version https://git-lfs') ? null : text;
+}
 
 describe('Apollo Map proto text codec', () => {
   it.runIf(existsSync(APOLLO_DEMO_TXT))(
@@ -328,5 +339,90 @@ describe('Apollo Map proto text codec', () => {
       ],
       editor_meta: input.editor_meta,
     });
+  });
+});
+
+describe('demo map projected coordinates', () => {
+  it.runIf(existsSync(APOLLO_DEMO_TXT))(
+    'resolves the demo tmerc header mismatch to UTM 10N near Sunnyvale',
+    async () => {
+      const decoded = await decodeMapText(readFileSync(APOLLO_DEMO_TXT, 'utf8'));
+      const declared = readHeaderProjString(decoded);
+      expect(declared).toContain('+proj=tmerc');
+      const points = await sampleMapPointCoordinates(decoded);
+      expect(points.length).toBeGreaterThan(0);
+
+      const resolved = resolveImportProjection(declared!, points);
+      expect(resolved.replacedDeclaredProjString).toBeTruthy();
+      expect(resolved.projString).toContain('+proj=utm +zone=10');
+
+      const sunnyvale = makeProjection(resolved.projString).toLonLat(points[0]!);
+      expect(sunnyvale.x).toBeCloseTo(-122.0238, 2);
+      expect(sunnyvale.y).toBeCloseTo(37.4088, 2);
+    },
+  );
+});
+
+describe('decodeMapText rejects non-map Apollo text protos', () => {
+  const routingText = demoAsset('routing_map.txt');
+  const landmarkText = demoAsset('default_end_way_point.txt');
+  const routingResponseText = demoAsset('garage_routing.pb.txt');
+  const simText = demoAsset('sim_map.txt');
+
+  it.runIf(routingText !== null)(
+    'rejects Apollo routing Graph text instead of importing an empty map',
+    async () => {
+      await expect(decodeMapText(routingText!)).rejects.toThrow(
+        /Not an Apollo HD Map text proto: unknown top-level fields \(hdmap_version, hdmap_district, node\)\./,
+      );
+    },
+  );
+
+  it.runIf(landmarkText !== null)('rejects routing Landmark text', async () => {
+    await expect(decodeMapText(landmarkText!)).rejects.toThrow(
+      /Not an Apollo HD Map text proto: unknown top-level field \(landmark\)\./,
+    );
+  });
+
+  it.runIf(routingResponseText !== null)(
+    'rejects a routing request/response whose header has no Map header fields',
+    async () => {
+      await expect(decodeMapText(routingResponseText!)).rejects.toThrow(
+        /Not an Apollo HD Map text proto: header has no Apollo Map header fields \(unknown: module_name, timestamp_sec, sequence_num\)\./,
+      );
+    },
+  );
+
+  it.runIf(simText !== null)('still accepts the demo sim_map.txt as a Map', async () => {
+    const decoded = (await decodeMapText(simText!)) as {
+      header?: unknown;
+      lane?: unknown[];
+      stop_sign?: unknown[];
+    };
+    expect(decoded.header).toBeTruthy();
+    expect(decoded.lane?.length).toBe(1);
+    expect(decoded.stop_sign?.length).toBe(1);
+  });
+
+  it('rejects empty or comment-only text', async () => {
+    await expect(decodeMapText('# just a comment\n')).rejects.toThrow(
+      'Not an Apollo HD Map text proto: the file contains no fields.',
+    );
+  });
+});
+
+describe('encodeRoutingGraphText', () => {
+  it('encodes an apollo.routing.Graph object as text proto', async () => {
+    const text = await encodeRoutingGraphText({
+      hdmap_version: 'v1',
+      hdmap_district: 'd1',
+      node: [{ lane_id: 'Lane_1', cost: 9, length: 10 }],
+      edge: [{ from_lane_id: 'Lane_1', to_lane_id: 'Lane_2', cost: 1, direction_type: 0 }],
+    });
+    expect(text).toContain('hdmap_version: "v1"');
+    expect(text).toContain('node {');
+    expect(text).toContain('lane_id: "Lane_1"');
+    expect(text).toContain('edge {');
+    expect(text).toContain('to_lane_id: "Lane_2"');
   });
 });

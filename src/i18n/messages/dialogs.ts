@@ -38,9 +38,16 @@ export const dialogsMessages = defineMessages(
       'only changes to the coordinate transform re-project the map (layers, metadata, scenarios)',
     'dialogs.proj.close': 'Close projection picker',
     'dialogs.proj.closeDialog': 'Close dialog',
+    'dialogs.proj.mode.local': 'Local coordinates (m)',
     'dialogs.proj.mode.utm': 'UTM zone',
     'dialogs.proj.mode.tmerc': 'Transverse Mercator (tmerc)',
     'dialogs.proj.mode.custom': 'Custom PROJ',
+    'dialogs.proj.localHint':
+      'Coordinates are local ENU meters anchored at 0°, 0°. Use this for maps without a georeferenced CRS; export keeps the original projection-less header.',
+    'dialogs.proj.hintLocal':
+      'No Header.projection — coordinates look like local meters, so local coordinates are selected by default.',
+    'dialogs.proj.hintUtm':
+      'No Header.projection — coordinates look like UTM meters, so UTM 50N is selected by default. Adjust the zone or pick Local if the map is local.',
     'dialogs.proj.utmZone': 'UTM zone (1–60)',
     'dialogs.proj.hemisphere': 'Hemisphere',
     'dialogs.proj.northern': 'Northern (N)',
@@ -112,9 +119,16 @@ export const dialogsMessages = defineMessages(
     'dialogs.proj.subtitleSwitch': '仅坐标变换参数变化时才会重新投影整张地图（图层、元数据、场景）',
     'dialogs.proj.close': '关闭投影选择器',
     'dialogs.proj.closeDialog': '关闭对话框',
+    'dialogs.proj.mode.local': '本地坐标 (米)',
     'dialogs.proj.mode.utm': 'UTM 分带',
     'dialogs.proj.mode.tmerc': '横轴墨卡托 (tmerc)',
     'dialogs.proj.mode.custom': '自定义 PROJ',
+    'dialogs.proj.localHint':
+      '坐标为以 0°, 0° 为原点的本地 ENU 米制坐标。适用于没有地理坐标系的投影缺失地图；导出时保持原始无投影 header。',
+    'dialogs.proj.hintLocal':
+      '缺少 Header.projection —— 坐标看起来是本地米制坐标，已默认选中本地坐标。',
+    'dialogs.proj.hintUtm':
+      '缺少 Header.projection —— 坐标看起来是 UTM 米制坐标，已默认选中 UTM 50N。请调整分带；若为本地坐标请选择本地坐标。',
     'dialogs.proj.utmZone': 'UTM 分带 (1–60)',
     'dialogs.proj.hemisphere': '半球',
     'dialogs.proj.northern': '北半球 (N)',

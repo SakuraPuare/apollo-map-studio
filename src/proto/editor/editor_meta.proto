@@ -43,6 +43,11 @@ message EntityMeta {
   // typed source parameters to restore curve/rectangle handles after `.bin`
   // import.
   optional GeometrySource geometry_source = 2;
+
+  // Field paths the user manually pinned in the Inspector (derive rules whose
+  // `owns` overlap this list are skipped). Import-only pins such as the
+  // topology preservation sentinel are never written here.
+  repeated string user_overrides = 3;
 }
 
 message GeometrySource {

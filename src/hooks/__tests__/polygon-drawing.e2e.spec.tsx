@@ -127,23 +127,25 @@ const POLYGON_ELEMENTS: readonly PolygonElementCase[] = [
 
 const DRAW_CASES: readonly {
   tool: Extract<DrawTool, 'drawRotatedRect' | 'drawPolygon'>;
-  expectedVertices: number;
   hasSourceRect: boolean;
   statusMode: string;
 }[] = [
   {
     tool: 'drawRotatedRect',
-    expectedVertices: 5,
     hasSourceRect: true,
     statusMode: 'drawRotatedRect',
   },
   {
     tool: 'drawPolygon',
-    expectedVertices: 4,
     hasSourceRect: false,
     statusMode: 'drawPolygon',
   },
 ];
+
+/** Official ring convention: parking spaces stay 4-point open; other polygon elements close the ring. */
+function expectedVerticesFor(element: PolygonElementType): number {
+  return element === 'parkingSpace' ? 4 : 5;
+}
 
 const POLYGON_PROTO_FIELDS = [
   'junction',
@@ -484,17 +486,18 @@ describe('Polygon Drawing E2E', () => {
       expect(preDrawStatus).toContain('>0</span>');
 
       const entity = drawEntity(element, draw.tool);
+      const expectedVertices = expectedVerticesFor(element.element);
 
       expect(entity.id).toBe(element.expectedId);
-      expect(entity.polygon.points).toHaveLength(draw.expectedVertices);
+      expect(entity.polygon.points).toHaveLength(expectedVertices);
       expect(Boolean(getSourceRect(entity))).toBe(draw.hasSourceRect);
       assertEntityDefaults(entity);
 
       selectWithEditorMachine(entity);
-      await assertInspector(entity, element, draw.expectedVertices);
+      await assertInspector(entity, element, expectedVertices);
       assertLayerTree(entity, element);
       assertOutlineAndStatus(element);
-      assertProtoCount(entity, element, draw.expectedVertices);
+      assertProtoCount(entity, element, expectedVertices);
     },
   );
 });

@@ -1,7 +1,9 @@
 import { FormProvider } from 'react-hook-form';
 import { Section, Select, Value } from '@/components/ui/form-fields';
+import { curvePoints } from '@/core/geometry/apolloCompile/laneBoundaryGeometry';
 import { regenerateSignalGeometry } from '@/core/geometry/apolloCompile/signalTemplate';
 import { getEnumLabel } from '@/lib/enumLabels';
+import { polylineLengthMeters } from '@/lib/geo';
 import {
   signalSchema,
   signalTypeOptions,
@@ -11,11 +13,14 @@ import {
 import type { SignalEntity, SubsignalType } from '@/types/apollo';
 import { useEntityForm } from './formSync';
 import {
+  addSignalStopLine,
   applySignalFormValuesToEntity,
   applySignalSubsignalTypeToEntity,
+  removeSignalStopLine,
   signalFormValuesFromEntity,
   type SignInfoFlag,
 } from './signalFormModel';
+import { EntityIdField } from './entityIdField';
 import { useTranslation } from '@/i18n';
 
 export function SignalForm({ entity }: { entity: SignalEntity }) {
@@ -48,20 +53,31 @@ export function SignalForm({ entity }: { entity: SignalEntity }) {
     if (regenerated !== live) updateEntity(live.id, regenerated);
   };
 
+  const addStopLine = () => {
+    const live = entityRef.current;
+    updateEntity(live.id, addSignalStopLine(live));
+  };
+
+  const removeStopLine = (index: number) => {
+    const live = entityRef.current;
+    const next = removeSignalStopLine(live, index);
+    if (next) updateEntity(live.id, next);
+  };
+
   return (
     <FormProvider {...methods}>
       <form className="min-w-0">
         <Section title={t('common.attributes')}>
-          <Value label={t('common.id')} value={entity.id} />
+          <Value label={t('common.id')} value={<EntityIdField entityId={entity.id} />} />
           <Select
             name="type"
             label={t('common.type')}
             options={signalTypeOptions}
             enumCategory="signalType"
           />
-          <Value label={t('common.stopLines')} value={entity.stopLines.length || '—'} />
           <Value label={t('common.overlaps')} value={entity.overlapIds.length || '—'} />
         </Section>
+        <StopLinesSection entity={entity} onAdd={addStopLine} onRemove={removeStopLine} />
         <SubsignalsSection
           entity={entity}
           onRegenerate={regenerateGeometry}
@@ -76,6 +92,50 @@ export function SignalForm({ entity }: { entity: SignalEntity }) {
 function toggleFlag(flags: SignInfoFlag[], flag: SignInfoFlag, checked: boolean): SignInfoFlag[] {
   if (checked) return flags.includes(flag) ? flags : [...flags, flag];
   return flags.filter((f) => f !== flag);
+}
+
+interface StopLinesSectionProps {
+  entity: SignalEntity;
+  onAdd: () => void;
+  onRemove: (index: number) => void;
+}
+
+function StopLinesSection({ entity, onAdd, onRemove }: StopLinesSectionProps) {
+  const { t } = useTranslation();
+  return (
+    <Section title={`${t('common.stopLines')} (${entity.stopLines.length})`}>
+      {entity.stopLines.length === 0 ? (
+        <div className="text-[11px] text-zinc-500 py-1">{t('common.none')}</div>
+      ) : (
+        entity.stopLines.map((curve, i) => {
+          const points = curvePoints(curve);
+          const length = polylineLengthMeters(points);
+          return (
+            <div key={`${i}-${points.length}`} className="flex items-center gap-2 py-1">
+              <span className="w-6 shrink-0 text-[11px] text-zinc-500">#{i}</span>
+              <span className="min-w-0 flex-1 text-[11px] text-zinc-400 tabular-nums">
+                {points.length} · {length.toFixed(1)} m
+              </span>
+              <button
+                type="button"
+                onClick={() => onRemove(i)}
+                className="shrink-0 text-[10px] text-zinc-400 hover:text-red-400"
+              >
+                {t('common.remove')}
+              </button>
+            </div>
+          );
+        })
+      )}
+      <button
+        type="button"
+        onClick={onAdd}
+        className="mt-2 w-full text-[11px] text-cyan-300 border border-cyan-700/40 rounded py-1 hover:bg-cyan-900/20 hover:border-cyan-500/60 transition-colors"
+      >
+        {t('common.add')}
+      </button>
+    </Section>
+  );
 }
 
 interface SubsignalsSectionProps {

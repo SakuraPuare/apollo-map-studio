@@ -21,6 +21,19 @@ export type ApolloExportFormat = 'bin' | 'txt';
 export type ApolloExportBaseMapSource = 'cached' | 'blank';
 export type ApolloExportVariant = 'base' | 'sim' | 'routing';
 
+export type ApolloProjectionSuggestionReason = 'local-coordinates' | 'utm-default';
+
+/**
+ * Default projection inferred by the worker for a map whose Header has no
+ * `projection.proj`: local-ENU for small coordinates, UTM 50N for UTM-scale
+ * coordinates. The picker preselects it and the bridge uses it if the user
+ * cancels the dialog.
+ */
+export interface ApolloProjectionSuggestion {
+  projString: string;
+  reason: ApolloProjectionSuggestionReason;
+}
+
 export type ApolloIORequest =
   | {
       type: 'IMPORT_BIN';
@@ -61,7 +74,11 @@ export type ApolloIORequest =
 
 export type ApolloIOResponse =
   | { type: 'PROGRESS'; requestId: string; progress: ApolloIOProgress }
-  | { type: 'NEEDS_PROJECTION'; requestId: string }
+  | {
+      type: 'NEEDS_PROJECTION';
+      requestId: string;
+      suggestion?: ApolloProjectionSuggestion;
+    }
   | {
       type: 'IMPORT_ENTITIES_CHUNK';
       requestId: string;

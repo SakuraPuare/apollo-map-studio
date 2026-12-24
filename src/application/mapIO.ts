@@ -41,8 +41,15 @@ export function isSupportedImportFileName(fileName: string): boolean {
 }
 
 // Application layer owns the dialog dependency: the IO bridge stays pure and
-// only knows about the projection-prompt port.
-setDefaultProjectionPrompt(() => useProjDialogStore.getState().request());
+// only knows about the projection-prompt port. The worker passes its heuristic
+// default (local ENU vs UTM scale) so the dialog can pre-select it.
+setDefaultProjectionPrompt((suggestion) =>
+  useProjDialogStore.getState().request({
+    purpose: 'import',
+    initialValue: suggestion?.projString ?? null,
+    suggestionReason: suggestion?.reason ?? null,
+  }),
+);
 
 type ApolloIOBridgeLike = Pick<
   ApolloIOBridge,
@@ -61,6 +68,7 @@ export interface MapIO {
   importFile(file: File): Promise<ApolloMapImportInfo | null>;
   exportApolloBin(): Promise<void>;
   exportApolloText(): Promise<void>;
+  exportApolloRoutingText(): Promise<void>;
   exportApolloSimBin(): Promise<void>;
   exportApolloRoutingBin(): Promise<void>;
 }
@@ -78,6 +86,7 @@ export function createMapIO(deps: MapIODeps = {}): MapIO {
     importFile: (file) => importFileWith(bridge, openDriveImport, file),
     exportApolloBin: () => exportApolloBinWith(bridge),
     exportApolloText: () => exportApolloTextWith(bridge),
+    exportApolloRoutingText: () => exportApolloTextWith(bridge, 'routing'),
     exportApolloSimBin: () => exportApolloVariantBinWith(bridge, 'sim'),
     exportApolloRoutingBin: () => exportApolloVariantBinWith(bridge, 'routing'),
   };
@@ -379,26 +388,37 @@ async function exportApolloVariantBinWith(
 }
 
 /**
- * Export the current map as Apollo text protobuf (`base_map.txt`). Useful for
- * human inspection; heavy serialization still stays off the main thread.
+ * Export the current map as Apollo text protobuf (`base_map.txt`, or the
+ * routing topology graph as `routing_map.txt`). Useful for human inspection;
+ * heavy serialization still stays off the main thread.
  */
-async function exportApolloTextWith(bridge: ApolloIOBridgeLike): Promise<void> {
+async function exportApolloTextWith(
+  bridge: ApolloIOBridgeLike,
+  variant: 'base' | 'routing' = 'base',
+): Promise<void> {
   const ctx = await currentExportContext();
   if (!ctx) return;
 
-  beginTask(TASK_EXPORT, t('editor.mapIO.task.exportApollo'), ctx.info.filename, true);
+  const isRouting = variant === 'routing';
+  beginTask(
+    TASK_EXPORT,
+    t(isRouting ? 'editor.mapIO.task.exportRouting' : 'editor.mapIO.task.exportApollo'),
+    ctx.info.filename,
+    true,
+  );
   try {
+    const baseOptions = isRouting
+      ? { baseMapSource: ctx.baseMapSource, variant }
+      : { baseMapSource: ctx.baseMapSource };
     const bytes = await bridge.exportText(
       ctx.entities,
       ctx.info.projString,
       (progress) => reportProgress(TASK_EXPORT, progress),
-      ctx.header
-        ? { baseMapSource: ctx.baseMapSource, header: ctx.header }
-        : { baseMapSource: ctx.baseMapSource },
+      ctx.header ? { ...baseOptions, header: ctx.header } : baseOptions,
     );
     const blob = bytesToBlob(bytes, 'text/plain');
-    downloadBlob(blob, suggestedFilename(ctx.info.filename, 'txt'));
-    if (ctx.isCreatedMap) rememberCreatedExport(ctx.info);
+    downloadBlob(blob, isRouting ? 'routing_map.txt' : suggestedFilename(ctx.info.filename, 'txt'));
+    if (!isRouting && ctx.isCreatedMap) rememberCreatedExport(ctx.info);
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
     useApolloMapStore.getState().setError(t('editor.mapIO.error.exportFailed', { message: msg }));
@@ -424,6 +444,10 @@ export function exportApolloBin(): Promise<void> {
 
 export function exportApolloText(): Promise<void> {
   return defaultMapIO.exportApolloText();
+}
+
+export function exportApolloRoutingText(): Promise<void> {
+  return defaultMapIO.exportApolloRoutingText();
 }
 
 export function exportApolloSimBin(): Promise<void> {

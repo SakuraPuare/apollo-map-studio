@@ -18,8 +18,11 @@ import {
   catmullRom,
   rectCorners,
   rotatedRectFromPoints,
+  closePolygonRing,
+  openPolygonRing,
 } from '@/core/geometry/interpolate';
 import { coordsToPoints, toGeoPoint } from '@/core/geometry/coords';
+import { isPolygonClosedElement } from '@/core/elementDescriptors';
 import type { MapElementType } from '@/core/elements';
 import type {
   ApolloEntity,
@@ -64,12 +67,24 @@ function extractLinePoints(draw: DrawResult): GeoPoint[] {
   return coordsToPoints(draw.points);
 }
 
-function extractPolygonPoints(draw: DrawResult): GeoPoint[] {
+function extractPolygonCoords(draw: DrawResult): LngLat[] {
   if (draw.drawTool === 'drawRotatedRect' && draw.points.length >= 3) {
     const r = rotatedRectFromPoints(draw.points[0]!, draw.points[1]!, draw.points[2]!);
-    return coordsToPoints(rectCorners(r.p1, r.p2, r.rotation));
+    return rectCorners(r.p1, r.p2, r.rotation);
   }
-  return coordsToPoints(draw.points);
+  return draw.points;
+}
+
+/**
+ * Polygon point list following the official per-type ring convention:
+ * junction/crosswalk/pncJunction/clearArea/area are closed (first === last),
+ * parkingSpace is open (4 distinct corners). See `isPolygonClosedElement`.
+ */
+function extractPolygonPoints(draw: DrawResult, elementType: MapElementType): GeoPoint[] {
+  const coords = extractPolygonCoords(draw);
+  return coordsToPoints(
+    isPolygonClosedElement(elementType) ? closePolygonRing(coords) : openPolygonRing(coords),
+  );
 }
 
 function buildSourceInfo(d: DrawResult): SourceDrawInfo | undefined {
@@ -114,7 +129,7 @@ function createJunction(id: string, d: DrawResult): JunctionEntity {
   return {
     id,
     entityType: 'junction',
-    polygon: pointsToPolygon(extractPolygonPoints(d)),
+    polygon: pointsToPolygon(extractPolygonPoints(d, 'junction')),
     type: 'CROSS_ROAD',
     overlapIds: [],
     ...(rect ? { _sourceRect: rect } : {}),
@@ -126,7 +141,7 @@ function createPNCJunction(id: string, d: DrawResult): PNCJunctionEntity {
   return {
     id,
     entityType: 'pncJunction',
-    polygon: pointsToPolygon(extractPolygonPoints(d)),
+    polygon: pointsToPolygon(extractPolygonPoints(d, 'pncJunction')),
     overlapIds: [],
     passageGroups: [],
     ...(rect ? { _sourceRect: rect } : {}),
@@ -138,7 +153,7 @@ function createParkingSpace(id: string, d: DrawResult): ParkingSpaceEntity {
   return {
     id,
     entityType: 'parkingSpace',
-    polygon: pointsToPolygon(extractPolygonPoints(d)),
+    polygon: pointsToPolygon(extractPolygonPoints(d, 'parkingSpace')),
     heading: 0,
     overlapIds: [],
     ...(rect ? { _sourceRect: rect } : {}),
@@ -150,7 +165,7 @@ function createCrosswalk(id: string, d: DrawResult): CrosswalkEntity {
   return {
     id,
     entityType: 'crosswalk',
-    polygon: pointsToPolygon(extractPolygonPoints(d)),
+    polygon: pointsToPolygon(extractPolygonPoints(d, 'crosswalk')),
     overlapIds: [],
     ...(rect ? { _sourceRect: rect } : {}),
   };
@@ -159,7 +174,9 @@ function createCrosswalk(id: string, d: DrawResult): CrosswalkEntity {
 function createSignal(id: string, d: DrawResult): SignalEntity {
   const source = buildSourceInfo(d);
   const linePts = extractLinePoints(d);
-  const type: SignalEntity['type'] = 'MIX_3_VERTICAL';
+  // Official Junction_V1.0 / contest maps default to MIX_3_HORIZONTAL
+  // (2.2 m × 0.45 m, z 5.00–5.45).
+  const type: SignalEntity['type'] = 'MIX_3_HORIZONTAL';
   let boundary = pointsToPolygon([]);
   let subsignals: SignalEntity['subsignals'] = [];
   if (linePts.length >= 2) {
@@ -169,7 +186,10 @@ function createSignal(id: string, d: DrawResult): SignalEntity {
       x: (first.x + last.x) / 2,
       y: (first.y + last.y) / 2,
     };
-    const heading = Math.atan2(last.y - first.y, last.x - first.x);
+    // Metric-space heading (scale lng by cos(lat)) so the template's box
+    // wide axis is truly parallel to the stop line.
+    const cosLat = Math.cos(((first.y + last.y) / 2) * (Math.PI / 180));
+    const heading = Math.atan2(last.y - first.y, (last.x - first.x) * cosLat);
     const tpl = buildSignalTemplate({ type, anchor, heading });
     boundary = tpl.boundary;
     subsignals = tpl.subsignals;
@@ -226,7 +246,7 @@ function createClearArea(id: string, d: DrawResult): ClearAreaEntity {
   return {
     id,
     entityType: 'clearArea',
-    polygon: pointsToPolygon(extractPolygonPoints(d)),
+    polygon: pointsToPolygon(extractPolygonPoints(d, 'clearArea')),
     overlapIds: [],
     ...(rect ? { _sourceRect: rect } : {}),
   };
@@ -251,7 +271,7 @@ function createArea(id: string, d: DrawResult): AreaEntity {
     id,
     entityType: 'area',
     type: 'Driveable',
-    polygon: pointsToPolygon(extractPolygonPoints(d)),
+    polygon: pointsToPolygon(extractPolygonPoints(d, 'area')),
     overlapIds: [],
     ...(rect ? { _sourceRect: rect } : {}),
   };

@@ -205,6 +205,58 @@ describe('mapEditingApi draw point normalization', () => {
     expect(createDrawnEntity('drawArc', [A, C, B], [], 'signal')).toBeNull();
     expect(createDrawnEntity('drawArc', [A, C, B], [], 'crosswalk')).toBeNull();
   });
+
+  it('creates a signal from a 2-point straight stop line (drawPolyline default)', () => {
+    const signal = createDrawnEntity('drawPolyline', [A, B], [], 'signal');
+    expect(signal?.entityType).toBe('signal');
+    if (!signal || signal.entityType !== 'signal') throw new Error('expected signal');
+    expect(signal.type).toBe('MIX_3_HORIZONTAL');
+    expect(signal.stopLines[0]!.segments[0]!.lineSegment.points).toHaveLength(2);
+    expect(signal.boundary.points).toHaveLength(4);
+    expect(signal.subsignals).toHaveLength(3);
+  });
+
+  it.each(['stopSign', 'yieldSign', 'speedBump', 'barrierGate'] as const)(
+    'creates %s from a 2-point straight polyline',
+    (element) => {
+      const entity = createDrawnEntity('drawPolyline', [A, B], [], element);
+      expect(entity?.entityType).toBe(element);
+      if (
+        !entity ||
+        (entity.entityType !== 'stopSign' &&
+          entity.entityType !== 'yieldSign' &&
+          entity.entityType !== 'speedBump' &&
+          entity.entityType !== 'barrierGate')
+      ) {
+        throw new Error(`expected ${element}`);
+      }
+      const curve = entity.entityType === 'speedBump' ? entity.position[0] : entity.stopLines[0];
+      expect(curve!.segments[0]!.lineSegment.points).toEqual([
+        { x: A[0], y: A[1] },
+        { x: B[0], y: B[1] },
+      ]);
+    },
+  );
+
+  it('applies the official polygon closure convention per element type', () => {
+    const parking = createDrawnEntity('drawRotatedRect', [A, B, C], [], 'parkingSpace');
+    if (!parking || parking.entityType !== 'parkingSpace') throw new Error('expected parking');
+    expect(parking.polygon.points).toHaveLength(4);
+    expect(parking.polygon.points[0]).not.toEqual(parking.polygon.points[3]);
+
+    const crosswalk = createDrawnEntity('drawPolygon', [A, B, C, FAR], [], 'crosswalk');
+    if (!crosswalk || crosswalk.entityType !== 'crosswalk') throw new Error('expected crosswalk');
+    expect(crosswalk.polygon.points).toHaveLength(5);
+    expect(crosswalk.polygon.points[0]).toEqual(crosswalk.polygon.points[4]);
+
+    for (const element of ['junction', 'area'] as const) {
+      const polygon = createDrawnEntity('drawPolygon', [A, B, C, FAR], [], element);
+      expect(polygon?.entityType).toBe(element);
+      if (!polygon || !('polygon' in polygon)) throw new Error(`expected ${element}`);
+      expect(polygon.polygon.points).toHaveLength(5);
+      expect(polygon.polygon.points[0]).toEqual(polygon.polygon.points[4]);
+    }
+  });
 });
 
 describe('createMapEditingSession', () => {

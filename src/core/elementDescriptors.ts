@@ -66,6 +66,12 @@ export interface DrawableElementDescriptor extends Omit<ElementDescriptorBase, '
   defaultTool: DrawTool;
   /** 几何类型：线还是面 */
   geometry: 'line' | 'polygon';
+  /**
+   * 多边形点列闭合约定（仅 geometry === 'polygon'）：
+   * true = 首尾同点闭合环（官方 junction/crosswalk/area/clearArea/pncJunction），
+   * false = 开放环（官方 parkingSpace 4 点、首≠尾）。
+   */
+  polygonClosed?: boolean;
   /** ToolStrip / MAP_ELEMENTS 中的绘制顺序 */
   drawOrder: number;
 }
@@ -94,6 +100,7 @@ const ELEMENT_DESCRIPTOR_CONFIG = [
     tools: ['drawRotatedRect', 'drawPolygon'],
     defaultTool: 'drawPolygon',
     geometry: 'polygon',
+    polygonClosed: true,
     drawOrder: 20,
   },
   {
@@ -115,8 +122,10 @@ const ELEMENT_DESCRIPTOR_CONFIG = [
     icon: FaTrafficLight,
     topLevelOrder: 40,
     drawable: true,
-    tools: ['drawBezier'],
-    defaultTool: 'drawBezier',
+    // Official stop_line is always a 2-point straight segment; polyline is
+    // the default, Bezier stays available for curved stop lines.
+    tools: ['drawPolyline', 'drawBezier'],
+    defaultTool: 'drawPolyline',
     geometry: 'line',
     drawOrder: 60,
   },
@@ -130,6 +139,7 @@ const ELEMENT_DESCRIPTOR_CONFIG = [
     tools: ['drawRotatedRect', 'drawPolygon'],
     defaultTool: 'drawRotatedRect',
     geometry: 'polygon',
+    polygonClosed: true,
     drawOrder: 50,
   },
   {
@@ -139,8 +149,10 @@ const ELEMENT_DESCRIPTOR_CONFIG = [
     icon: BsSignStop,
     topLevelOrder: 60,
     drawable: true,
-    tools: ['drawBezier'],
-    defaultTool: 'drawBezier',
+    // Official stop lines are 2-point straight polylines; Bezier stays
+    // available for curved stop lines.
+    tools: ['drawPolyline', 'drawBezier'],
+    defaultTool: 'drawPolyline',
     geometry: 'line',
     drawOrder: 70,
   },
@@ -151,8 +163,8 @@ const ELEMENT_DESCRIPTOR_CONFIG = [
     icon: BsSignYieldFill,
     topLevelOrder: 70,
     drawable: true,
-    tools: ['drawBezier'],
-    defaultTool: 'drawBezier',
+    tools: ['drawPolyline', 'drawBezier'],
+    defaultTool: 'drawPolyline',
     geometry: 'line',
     drawOrder: 90,
   },
@@ -163,8 +175,8 @@ const ELEMENT_DESCRIPTOR_CONFIG = [
     icon: PiWarningDiamondFill,
     topLevelOrder: 80,
     drawable: true,
-    tools: ['drawBezier'],
-    defaultTool: 'drawBezier',
+    tools: ['drawPolyline', 'drawBezier'],
+    defaultTool: 'drawPolyline',
     geometry: 'line',
     drawOrder: 80,
   },
@@ -178,6 +190,7 @@ const ELEMENT_DESCRIPTOR_CONFIG = [
     tools: ['drawRotatedRect', 'drawPolygon'],
     defaultTool: 'drawRotatedRect',
     geometry: 'polygon',
+    polygonClosed: true,
     drawOrder: 100,
   },
   {
@@ -190,6 +203,7 @@ const ELEMENT_DESCRIPTOR_CONFIG = [
     tools: ['drawRotatedRect', 'drawPolygon'],
     defaultTool: 'drawRotatedRect',
     geometry: 'polygon',
+    polygonClosed: false,
     drawOrder: 40,
   },
   {
@@ -210,6 +224,7 @@ const ELEMENT_DESCRIPTOR_CONFIG = [
     tools: ['drawRotatedRect', 'drawPolygon'],
     defaultTool: 'drawPolygon',
     geometry: 'polygon',
+    polygonClosed: true,
     drawOrder: 30,
   },
   {
@@ -230,6 +245,7 @@ const ELEMENT_DESCRIPTOR_CONFIG = [
     tools: ['drawRotatedRect', 'drawPolygon'],
     defaultTool: 'drawPolygon',
     geometry: 'polygon',
+    polygonClosed: true,
     drawOrder: 120,
   },
   {
@@ -239,8 +255,8 @@ const ELEMENT_DESCRIPTOR_CONFIG = [
     icon: FaRoadBarrier,
     topLevelOrder: 150,
     drawable: true,
-    tools: ['drawBezier'],
-    defaultTool: 'drawBezier',
+    tools: ['drawPolyline', 'drawBezier'],
+    defaultTool: 'drawPolyline',
     geometry: 'line',
     drawOrder: 110,
   },
@@ -328,4 +344,14 @@ export const DRAWABLE_ELEMENT_DESCRIPTORS: DrawableElementDescriptor[] = ELEMENT
 
 export function getElementDescriptor(entityType: string): ElementDescriptor | undefined {
   return ELEMENT_DESCRIPTOR_MAP.get(entityType as EntityType);
+}
+
+/**
+ * Official polygon ring closure convention for a drawable polygon element:
+ * closed rings repeat the first point at the end (junction/crosswalk/area/...),
+ * parking spaces stay open.
+ */
+export function isPolygonClosedElement(entityType: MapElementType): boolean {
+  const descriptor = getElementDescriptor(entityType);
+  return descriptor?.drawable === true && descriptor.polygonClosed === true;
 }

@@ -35,6 +35,7 @@
 
 import type { ZodType } from 'zod';
 import type {
+  LaneBoundaryTypeEntry,
   LaneEntity,
   LaneType,
   LaneTurn,
@@ -49,15 +50,17 @@ import {
   laneTurnOptions,
   laneDirectionOptions,
   boundaryTypeOptions,
+  virtualFlagOptions,
   type LaneFormValues,
 } from '@/lib/schemas';
 import type { EnumCategory } from '@/lib/enumLabels';
-import { t, type TranslationKey } from '@/i18n';
+import type { TranslationKey } from '@/i18n';
 import { DEFAULT_LANE_HALF_WIDTH } from '@/config/mapConstants';
 import { markUserOverride } from '@/core/elements/derive';
 import { deriveLaneBoundaryGeometry } from '@/core/elements/derive/rules/laneGeometry';
 import { createElement } from 'react';
 import { LaneRef, LaneRefList } from '@/components/layout/panels/LaneRefList';
+import { EntityIdField } from '@/components/layout/panels/InspectorForms/entityIdField';
 
 // ─── FieldDef ──────────────────────────────────────────────
 
@@ -81,6 +84,12 @@ interface NumberFieldDef<TEntity extends MapEntity, TFormValues, TKey extends ke
    * `[name]` when unset.
    */
   overridesPaths?: readonly string[];
+  /**
+   * Semantic equality for form↔entity drift detection. Defaults to
+   * `Object.is`; text fields backed by parsed lists override this so a
+   * trailing separator typed by the user does not get rewritten mid-edit.
+   */
+  compare?: (formValue: TFormValues[TKey], entityValue: TFormValues[TKey]) => boolean;
 }
 
 /** Enumerated select rendered as `<Select>`. */
@@ -100,13 +109,32 @@ interface EnumFieldDef<TEntity extends MapEntity, TFormValues, TKey extends keyo
   write: (entity: TEntity, value: TFormValues[TKey]) => TEntity;
   /** See NumberFieldDef.overridesPaths. */
   overridesPaths?: readonly string[];
+  /** See NumberFieldDef.compare. */
+  compare?: (formValue: TFormValues[TKey], entityValue: TFormValues[TKey]) => boolean;
+}
+
+/** Text input rendered as `<Input type="text">`. */
+interface TextFieldDef<TEntity extends MapEntity, TFormValues, TKey extends keyof TFormValues> {
+  kind: 'text';
+  name: TKey;
+  labelKey: TranslationKey;
+  sectionKey: TranslationKey;
+  read: (entity: TEntity) => TFormValues[TKey];
+  write: (entity: TEntity, value: TFormValues[TKey]) => TEntity;
+  /** See NumberFieldDef.overridesPaths. */
+  overridesPaths?: readonly string[];
+  /** See NumberFieldDef.compare. */
+  compare?: (formValue: TFormValues[TKey], entityValue: TFormValues[TKey]) => boolean;
 }
 
 type FieldDef<
   TEntity extends MapEntity,
   TFormValues,
   TKey extends keyof TFormValues = keyof TFormValues,
-> = NumberFieldDef<TEntity, TFormValues, TKey> | EnumFieldDef<TEntity, TFormValues, TKey>;
+> =
+  | NumberFieldDef<TEntity, TFormValues, TKey>
+  | EnumFieldDef<TEntity, TFormValues, TKey>
+  | TextFieldDef<TEntity, TFormValues, TKey>;
 
 /**
  * Distributes FieldDef over each key of TFormValues so the resulting
@@ -197,8 +225,12 @@ function fieldBuilder<TEntity extends MapEntity, TFormValues extends Record<stri
 // LaneInspectorSchema constant. Pure functions so they are trivially
 // testable and safe to call from React effects.
 
-/** Apply a uniform width across all sample points (seeds two anchors when empty). */
-function applySampleWidth(
+/**
+ * Scale the existing per-point width profile uniformly so a width edit
+ * preserves variable-width lanes instead of flattening them to a constant.
+ * Seeds two anchors when the profile is empty.
+ */
+function scaleSampleWidth(
   samples: readonly LaneSampleAssociation[],
   width: number,
   totalLength: number,
@@ -209,20 +241,26 @@ function applySampleWidth(
       { s: Math.max(0, totalLength), width },
     ];
   }
-  return samples.map((sample) => ({ s: sample.s, width }));
+  const baseWidth = samples[0]!.width;
+  if (!(baseWidth > 0)) return samples.map((sample) => ({ s: sample.s, width }));
+  if (samples.every((sample) => sample.width === baseWidth)) {
+    return samples.map((sample) => ({ s: sample.s, width }));
+  }
+  const ratio = width / baseWidth;
+  return samples.map((sample) => ({ s: sample.s, width: sample.width * ratio }));
 }
 
 const readLeftWidth = (e: LaneEntity): number => e.leftSamples[0]?.width ?? DEFAULT_LANE_HALF_WIDTH;
 const readRightWidth = (e: LaneEntity): number =>
   e.rightSamples[0]?.width ?? DEFAULT_LANE_HALF_WIDTH;
+
 const readLeftBoundary = (e: LaneEntity): BoundaryLineType =>
-  e.leftBoundary.boundaryType.length > 1
-    ? 'UNKNOWN'
-    : (e.leftBoundary.boundaryType[0]?.types[0] ?? 'UNKNOWN');
+  e.leftBoundary.boundaryType[0]?.types[0] ?? 'UNKNOWN';
 const readRightBoundary = (e: LaneEntity): BoundaryLineType =>
-  e.rightBoundary.boundaryType.length > 1
-    ? 'UNKNOWN'
-    : (e.rightBoundary.boundaryType[0]?.types[0] ?? 'UNKNOWN');
+  e.rightBoundary.boundaryType[0]?.types[0] ?? 'UNKNOWN';
+
+const readLeftVirtual = (e: LaneEntity): 'NO' | 'YES' => (e.leftBoundary.virtual ? 'YES' : 'NO');
+const readRightVirtual = (e: LaneEntity): 'NO' | 'YES' => (e.rightBoundary.virtual ? 'YES' : 'NO');
 
 const mpsToKmh = (speedLimitMps: number): number => Number((speedLimitMps * 3.6).toFixed(2));
 const kmhToMps = (speedLimitKmh: number): number => speedLimitKmh / 3.6;
@@ -231,24 +269,170 @@ const writeLeftWidth = (e: LaneEntity, width: number | undefined): LaneEntity =>
   const next = width ?? DEFAULT_LANE_HALF_WIDTH;
   return deriveLaneBoundaryGeometry({
     ...e,
-    leftSamples: applySampleWidth(e.leftSamples, next, e.length ?? 0),
+    leftSamples: scaleSampleWidth(e.leftSamples, next, e.length ?? 0),
   });
 };
 const writeRightWidth = (e: LaneEntity, width: number | undefined): LaneEntity => {
   const next = width ?? DEFAULT_LANE_HALF_WIDTH;
   return deriveLaneBoundaryGeometry({
     ...e,
-    rightSamples: applySampleWidth(e.rightSamples, next, e.length ?? 0),
+    rightSamples: scaleSampleWidth(e.rightSamples, next, e.length ?? 0),
   });
 };
+
+/**
+ * Update the primary boundary type while preserving any multi-entry / per-s
+ * `boundaryType` list (only the first entry's types are rewritten).
+ */
+function withPrimaryBoundaryType(
+  entries: readonly LaneBoundaryTypeEntry[],
+  type: BoundaryLineType,
+): LaneBoundaryTypeEntry[] {
+  if (entries.length === 0) return [{ s: 0, types: [type] }];
+  const [first, ...rest] = entries;
+  return [{ ...first, types: [type] }, ...rest];
+}
+
 const writeLeftBoundary = (e: LaneEntity, type: BoundaryLineType): LaneEntity => ({
   ...e,
-  leftBoundary: { ...e.leftBoundary, boundaryType: [{ s: 0, types: [type] }] },
+  leftBoundary: {
+    ...e.leftBoundary,
+    boundaryType: withPrimaryBoundaryType(e.leftBoundary.boundaryType, type),
+  },
 });
 const writeRightBoundary = (e: LaneEntity, type: BoundaryLineType): LaneEntity => ({
   ...e,
-  rightBoundary: { ...e.rightBoundary, boundaryType: [{ s: 0, types: [type] }] },
+  rightBoundary: {
+    ...e.rightBoundary,
+    boundaryType: withPrimaryBoundaryType(e.rightBoundary.boundaryType, type),
+  },
 });
+
+const writeLeftVirtual = (e: LaneEntity, value: 'NO' | 'YES' | undefined): LaneEntity => ({
+  ...e,
+  leftBoundary: { ...e.leftBoundary, virtual: value === 'YES' },
+});
+const writeRightVirtual = (e: LaneEntity, value: 'NO' | 'YES' | undefined): LaneEntity => ({
+  ...e,
+  rightBoundary: { ...e.rightBoundary, virtual: value === 'YES' },
+});
+
+const ALLOWED_BOUNDARY_TYPES = new Set<string>(boundaryTypeOptions);
+
+function formatBoundaryEntries(entries: readonly LaneBoundaryTypeEntry[]): string {
+  return JSON.stringify(entries);
+}
+
+function parseBoundaryEntries(raw: string): LaneBoundaryTypeEntry[] | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed)) return null;
+  const entries: LaneBoundaryTypeEntry[] = [];
+  for (const item of parsed) {
+    if (!item || typeof item !== 'object') return null;
+    const record = item as { s?: unknown; types?: unknown };
+    if (!Array.isArray(record.types) || record.types.length === 0) return null;
+    const types: BoundaryLineType[] = [];
+    for (const candidate of record.types) {
+      if (typeof candidate !== 'string' || !ALLOWED_BOUNDARY_TYPES.has(candidate)) return null;
+      types.push(candidate as BoundaryLineType);
+    }
+    if (record.s !== undefined) {
+      if (typeof record.s !== 'number' || !Number.isFinite(record.s)) return null;
+      entries.push({ s: record.s, types });
+    } else {
+      entries.push({ types });
+    }
+  }
+  return entries;
+}
+
+const writeBoundaryEntries =
+  (side: 'left' | 'right') =>
+  (e: LaneEntity, raw: string | undefined): LaneEntity => {
+    if (raw === undefined) return e;
+    const entries = parseBoundaryEntries(raw);
+    if (!entries) return e;
+    return side === 'left'
+      ? { ...e, leftBoundary: { ...e.leftBoundary, boundaryType: entries } }
+      : { ...e, rightBoundary: { ...e.rightBoundary, boundaryType: entries } };
+  };
+
+// ─── Lane topology refs ────────────────────────────────────
+
+type LaneIdListField =
+  | 'predecessorIds'
+  | 'successorIds'
+  | 'leftNeighborForwardIds'
+  | 'rightNeighborForwardIds'
+  | 'leftNeighborReverseIds'
+  | 'rightNeighborReverseIds'
+  | 'selfReverseLaneIds';
+
+/** Comma-separated text so form values stay primitive-comparable for RHF sync. */
+function formatIdList(ids: readonly string[]): string {
+  return ids.join(', ');
+}
+
+function parseIdList(raw: string): string[] {
+  const seen = new Set<string>();
+  const ids: string[] = [];
+  for (const token of raw.split(/[\s,]+/)) {
+    const id = token.trim();
+    if (id === '' || seen.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+  }
+  return ids;
+}
+
+function writeLaneIdList(
+  e: LaneEntity,
+  field: LaneIdListField,
+  raw: string | undefined,
+): LaneEntity {
+  if (raw === undefined) return e;
+  const ids = parseIdList(raw);
+  switch (field) {
+    case 'predecessorIds':
+      return { ...e, predecessorIds: ids };
+    case 'successorIds':
+      return { ...e, successorIds: ids };
+    case 'leftNeighborForwardIds':
+      return { ...e, leftNeighborForwardIds: ids };
+    case 'rightNeighborForwardIds':
+      return { ...e, rightNeighborForwardIds: ids };
+    case 'leftNeighborReverseIds':
+      return { ...e, leftNeighborReverseIds: ids };
+    case 'rightNeighborReverseIds':
+      return { ...e, rightNeighborReverseIds: ids };
+    case 'selfReverseLaneIds':
+      return { ...e, selfReverseLaneIds: ids };
+  }
+}
+
+const writeIdList =
+  (field: LaneIdListField) =>
+  (e: LaneEntity, raw: string | undefined): LaneEntity =>
+    writeLaneIdList(e, field, raw);
+
+/** Compare two ID-list form strings by parsed membership, not raw text. */
+function sameIdListFormValue(a: unknown, b: unknown): boolean {
+  if (typeof a !== 'string' || typeof b !== 'string') return Object.is(a, b);
+  const idsA = parseIdList(a);
+  const idsB = parseIdList(b);
+  return idsA.length === idsB.length && idsA.every((id, i) => id === idsB[i]);
+}
+
+const writeJunctionId = (e: LaneEntity, raw: string | undefined): LaneEntity => {
+  if (raw === undefined) return e;
+  const trimmed = raw.trim();
+  return { ...e, junctionId: trimmed === '' ? null : trimmed };
+};
 
 // ─── LaneInspectorSchema ───────────────────────────────────
 
@@ -356,6 +540,14 @@ export const LaneInspectorSchema: EntitySchema<LaneEntity, LaneFormValues> = {
       write: (e, v) => writeLeftBoundary(e, v as BoundaryLineType),
     }),
     LaneField.field({
+      kind: 'text',
+      name: 'leftBoundaryEntries',
+      labelKey: 'inspector.lane.leftBoundary',
+      sectionKey: 'inspector.section.boundaries',
+      read: (e) => formatBoundaryEntries(e.leftBoundary.boundaryType),
+      write: writeBoundaryEntries('left'),
+    }),
+    LaneField.field({
       kind: 'enum',
       name: 'rightBoundaryType',
       labelKey: 'inspector.lane.rightBoundary',
@@ -365,6 +557,106 @@ export const LaneInspectorSchema: EntitySchema<LaneEntity, LaneFormValues> = {
       read: readRightBoundary,
       write: (e, v) => writeRightBoundary(e, v as BoundaryLineType),
     }),
+    LaneField.field({
+      kind: 'text',
+      name: 'rightBoundaryEntries',
+      labelKey: 'inspector.lane.rightBoundary',
+      sectionKey: 'inspector.section.boundaries',
+      read: (e) => formatBoundaryEntries(e.rightBoundary.boundaryType),
+      write: writeBoundaryEntries('right'),
+    }),
+    LaneField.field({
+      kind: 'enum',
+      name: 'leftVirtual',
+      labelKey: 'inspector.lane.leftVirtual',
+      sectionKey: 'inspector.section.boundaries',
+      options: virtualFlagOptions,
+      read: readLeftVirtual,
+      write: (e, v) => writeLeftVirtual(e, v),
+    }),
+    LaneField.field({
+      kind: 'enum',
+      name: 'rightVirtual',
+      labelKey: 'inspector.lane.rightVirtual',
+      sectionKey: 'inspector.section.boundaries',
+      options: virtualFlagOptions,
+      read: readRightVirtual,
+      write: (e, v) => writeRightVirtual(e, v),
+    }),
+    // ── Topology ──
+    // Explicitly editable: writes persist to the entity and tag `_userOverrides`
+    // so geometry edits / reconcile no longer overwrite the authored refs.
+    LaneField.field({
+      kind: 'text',
+      name: 'junctionId',
+      labelKey: 'common.junction',
+      sectionKey: 'inspector.section.topology',
+      read: (e) => e.junctionId ?? '',
+      write: writeJunctionId,
+    }),
+    LaneField.field({
+      kind: 'text',
+      name: 'predecessorIds',
+      labelKey: 'inspector.lane.predecessors',
+      sectionKey: 'inspector.section.topology',
+      read: (e) => formatIdList(e.predecessorIds),
+      write: writeIdList('predecessorIds'),
+      compare: sameIdListFormValue,
+    }),
+    LaneField.field({
+      kind: 'text',
+      name: 'successorIds',
+      labelKey: 'inspector.lane.successors',
+      sectionKey: 'inspector.section.topology',
+      read: (e) => formatIdList(e.successorIds),
+      write: writeIdList('successorIds'),
+      compare: sameIdListFormValue,
+    }),
+    LaneField.field({
+      kind: 'text',
+      name: 'leftNeighborForwardIds',
+      labelKey: 'inspector.lane.leftNeighborsForward',
+      sectionKey: 'inspector.section.topology',
+      read: (e) => formatIdList(e.leftNeighborForwardIds),
+      write: writeIdList('leftNeighborForwardIds'),
+      compare: sameIdListFormValue,
+    }),
+    LaneField.field({
+      kind: 'text',
+      name: 'rightNeighborForwardIds',
+      labelKey: 'inspector.lane.rightNeighborsForward',
+      sectionKey: 'inspector.section.topology',
+      read: (e) => formatIdList(e.rightNeighborForwardIds),
+      write: writeIdList('rightNeighborForwardIds'),
+      compare: sameIdListFormValue,
+    }),
+    LaneField.field({
+      kind: 'text',
+      name: 'leftNeighborReverseIds',
+      labelKey: 'inspector.lane.leftNeighborsReverse',
+      sectionKey: 'inspector.section.topology',
+      read: (e) => formatIdList(e.leftNeighborReverseIds),
+      write: writeIdList('leftNeighborReverseIds'),
+      compare: sameIdListFormValue,
+    }),
+    LaneField.field({
+      kind: 'text',
+      name: 'rightNeighborReverseIds',
+      labelKey: 'inspector.lane.rightNeighborsReverse',
+      sectionKey: 'inspector.section.topology',
+      read: (e) => formatIdList(e.rightNeighborReverseIds),
+      write: writeIdList('rightNeighborReverseIds'),
+      compare: sameIdListFormValue,
+    }),
+    LaneField.field({
+      kind: 'text',
+      name: 'selfReverseLaneIds',
+      labelKey: 'inspector.lane.selfReverse',
+      sectionKey: 'inspector.section.topology',
+      read: (e) => formatIdList(e.selfReverseLaneIds),
+      write: writeIdList('selfReverseLaneIds'),
+      compare: sameIdListFormValue,
+    }),
   ],
   readonly: [
     // ── Attributes ──
@@ -372,7 +664,10 @@ export const LaneInspectorSchema: EntitySchema<LaneEntity, LaneFormValues> = {
       kind: 'readonly',
       labelKey: 'common.id',
       sectionKey: 'common.attributes',
-      compute: (e) => e.id,
+      // Interactive identity row: SchemaForm renders readonly `compute` results
+      // as ReactNodes, so the editable ID field slots into the Attributes
+      // section without a bespoke LaneForm.
+      compute: (e) => createElement(EntityIdField, { entityId: e.id }),
     },
     // ── Boundaries ──
     {
@@ -381,19 +676,11 @@ export const LaneInspectorSchema: EntitySchema<LaneEntity, LaneFormValues> = {
       sectionKey: 'inspector.section.boundaries',
       compute: (e) => `${(e.length ?? 0).toFixed(2)} m`,
     },
-    {
-      kind: 'readonly',
-      labelKey: 'inspector.lane.leftVirtual',
-      sectionKey: 'inspector.section.boundaries',
-      compute: (e) => (e.leftBoundary.virtual ? t('common.yes') : t('common.no')),
-    },
-    {
-      kind: 'readonly',
-      labelKey: 'inspector.lane.rightVirtual',
-      sectionKey: 'inspector.section.boundaries',
-      compute: (e) => (e.rightBoundary.virtual ? t('common.yes') : t('common.no')),
-    },
     // ── Topology ──
+    // Editable refs live in `fields` above; these compact rows keep the
+    // click-to-navigate lane chips (LaneRef / LaneRefList) that the Inspector
+    // previously exposed, so users can jump to a referenced lane while the
+    // text input remains the authoring surface.
     {
       kind: 'readonly',
       labelKey: 'common.junction',
@@ -490,7 +777,10 @@ export function diffFormAgainstEntity<
   const diffs: Array<[keyof TFormValues, TFormValues[keyof TFormValues]]> = [];
   for (const field of schema.fields) {
     const key = field.name as keyof TFormValues;
-    if (current[key] !== desired[key]) {
+    const equal = field.compare
+      ? (field.compare as (a: unknown, b: unknown) => boolean)(current[key], desired[key])
+      : current[key] === desired[key];
+    if (!equal) {
       diffs.push([key, desired[key]]);
     }
   }

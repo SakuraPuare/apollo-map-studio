@@ -134,7 +134,7 @@ function makeRoad(entities: ReadonlyMap<string, MapEntity>): RoadEntity {
     entityType: 'road',
     sections: [{ id: nextSubId(SUB_PREFIX.section, []), laneIds: [] }],
     junctionId: null,
-    type: 'CITY_ROAD',
+    type: 'UNKNOWN_ROAD',
   };
 }
 

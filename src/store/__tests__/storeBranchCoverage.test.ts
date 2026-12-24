@@ -175,7 +175,7 @@ describe('settings persistence uncovered branch behavior', () => {
     expect(readHistoryLimit()).toBe(DEFAULT_HISTORY_LIMIT);
     expect(readGridEnabled()).toBe(true);
     expect(readSnapEnabled()).toBe(false);
-    expect(readLaneBoundaryType()).toBe('DOTTED_WHITE');
+    expect(readLaneBoundaryType()).toBe('SOLID_WHITE');
     expect(() => persistSetting(SETTINGS_STORAGE_KEYS.historyLimit, 123)).not.toThrow();
   });
 
@@ -204,7 +204,7 @@ describe('settings persistence uncovered branch behavior', () => {
 
     expect(readHistoryLimit()).toBe(DEFAULT_HISTORY_LIMIT);
     expect(readGridEnabled()).toBe(true);
-    expect(readLaneBoundaryType()).toBe('DOTTED_WHITE');
+    expect(readLaneBoundaryType()).toBe('SOLID_WHITE');
     expect(() => persistSetting(SETTINGS_STORAGE_KEYS.mapZoom, 16)).not.toThrow();
 
     const invalidBoolStorage = {
@@ -224,10 +224,10 @@ describe('settings persistence uncovered branch behavior', () => {
 
     useSettingsStore.getState().setLaneBoundaryType('BROKEN' as never);
 
-    expect(useSettingsStore.getState().laneBoundaryType).toBe('DOTTED_WHITE');
+    expect(useSettingsStore.getState().laneBoundaryType).toBe('SOLID_WHITE');
     expect(storage.setItem).toHaveBeenCalledWith(
       SETTINGS_STORAGE_KEYS.laneBoundaryType,
-      'DOTTED_WHITE',
+      'SOLID_WHITE',
     );
   });
 });

@@ -2,10 +2,16 @@
  * Overlap reconcile — 参与实体 overlapIds 回写.
  *
  * 独立成 sibling module 控制 reconcile.ts 体量：把派生 overlap id 集合同步回
- * 每个参与实体的 `overlapIds`，稳定态走零分配快速路径。
+ * 每个参与实体的 `overlapIds`。
+ *
+ * 2026-12-25: derived map 现在可能包含**保留的官方 id**（如
+ * `Overlap_Lane_3Crosswalk_3`），不能再按 `overlap_*` 前缀判断是否派生。
+ * 规则改为：
+ *   - 保留 cur 中仍指向现存 overlap 且未被删除的 id（顺序不变）
+ *   - 追加 derived 中尚未引用的 id（按字典序，保证稳定）
+ *   - 指向非 overlap / 已删除实体的 stale id 丢弃
  */
 import type { MapEntity } from '@/types/entities';
-import { isDerivedOverlapId } from './overlapId';
 
 type EntityWithOverlap = MapEntity & { overlapIds?: string[] };
 
@@ -37,17 +43,31 @@ export function applyOverlapIdsBack(
     const cur = (e as EntityWithOverlap).overlapIds;
     if (!Array.isArray(cur)) continue;
     const derivedIds = derivedByParticipant.get(e.id);
-    // 稳定态常见：cur 已是排序去重的最终结果 → 跳过 Set/数组/sort 分配。
-    if (overlapIdsAlreadyCurrent(cur, derived, derivedIds, removedOverlapIds)) continue;
+    if (overlapIdsAlreadyCurrent(cur, entities, derivedIds, removedOverlapIds)) continue;
 
-    const nextSet = new Set<string>();
+    const next: string[] = [];
+    const seen = new Set<string>();
     for (const id of cur) {
-      if (!removedOverlapIds.has(id) && !isDerivedOverlapId(id)) nextSet.add(id);
+      if (removedOverlapIds.has(id)) continue;
+      if (seen.has(id)) continue;
+      const target = entities.get(id);
+      if (target?.entityType !== 'overlap') continue;
+      seen.add(id);
+      next.push(id);
     }
     if (derivedIds) {
-      for (const id of derivedIds) nextSet.add(id);
+      const missing: string[] = [];
+      for (const id of derivedIds) {
+        if (!seen.has(id)) {
+          seen.add(id);
+          missing.push(id);
+        }
+      }
+      if (missing.length > 0) {
+        missing.sort();
+        next.push(...missing);
+      }
     }
-    const next = Array.from(nextSet).sort();
     if (arraysEqual(cur, next)) continue;
     const draft = changes.get(e.id) ?? e;
     changes.set(e.id, { ...draft, overlapIds: next } as MapEntity);
@@ -55,26 +75,23 @@ export function applyOverlapIdsBack(
 }
 
 /**
- * cur 是否已经等于「保留的非派生 id ∪ 当前 derived id」的排序去重结果。
- * 快速路径不分配任何容器：要求 cur 严格升序（同时保证无重复）、不含待删除
- * id、每个派生 id 都属于当前 derived 且全部 derived id 都在 cur 中。
+ * 快速路径：cur 中每个 id 都未删除、指向现存 overlap、无重复，且覆盖所有
+ * derived id。不分配任何容器。
  */
 function overlapIdsAlreadyCurrent(
   cur: readonly string[],
-  derived: ReadonlyMap<string, DerivedOverlapIds>,
+  entities: ReadonlyMap<string, MapEntity>,
   derivedIds: ReadonlySet<string> | undefined,
   removedOverlapIds: ReadonlySet<string>,
 ): boolean {
+  const seen = new Set<string>();
   let derivedSeen = 0;
-  let prev: string | undefined;
   for (const id of cur) {
-    if (prev !== undefined && id <= prev) return false;
-    prev = id;
     if (removedOverlapIds.has(id)) return false;
-    if (isDerivedOverlapId(id)) {
-      if (!derived.has(id) || !derivedIds || !derivedIds.has(id)) return false;
-      derivedSeen++;
-    }
+    if (seen.has(id)) return false;
+    seen.add(id);
+    if (entities.get(id)?.entityType !== 'overlap') return false;
+    if (derivedIds?.has(id)) derivedSeen++;
   }
   return derivedSeen === (derivedIds?.size ?? 0);
 }

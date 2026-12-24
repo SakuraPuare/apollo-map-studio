@@ -161,6 +161,18 @@ describe('decodeMessage text-format edge cases', () => {
     expect(decoded.signed).toBe(-123);
   });
 
+  it('reports top-level known and unknown field names through diagnostics', () => {
+    const diagnostics = {
+      knownFields: [] as string[],
+      unknownFields: [] as string[],
+      headerKnownFields: [] as string[],
+      headerUnknownFields: [] as string[],
+    };
+    decodeMessage(Root, 'name: "x" ignored: 1 child { label: "y" }', diagnostics);
+    expect(diagnostics.knownFields).toEqual(['name', 'child']);
+    expect(diagnostics.unknownFields).toEqual(['ignored']);
+  });
+
   it('reports parser errors for malformed field values and skipped unknown blocks', () => {
     expect(() => decode(':')).toThrow('Expected field name');
     expect(() => decode('child { label: "open"')).toThrow('Unexpected EOF inside message');

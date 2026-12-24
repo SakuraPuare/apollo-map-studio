@@ -1,4 +1,5 @@
 import { DEG_TO_M } from '@/core/geometry/apolloCompile/projection';
+import { LANE_TOPOLOGY_OVERRIDE_PATH } from '@/core/geometry/laneTopologyDerive';
 import { nextEntityId } from '@/lib/idGenerator';
 import type { GeoPoint, MapEntity } from '@/types/entities';
 
@@ -74,6 +75,9 @@ function resetCopiedReferences(entity: MapEntity): void {
       entity.rightNeighborReverseIds = [];
       entity.selfReverseLaneIds = [];
       entity.junctionId = null;
+      // 导入图把 `topology` 哨兵钉在原始拓扑上；副本是新几何，必须回到自动推导，
+      // 但保留用户真正手改过的字段 override。
+      stripLaneTopologySentinel(entity);
       break;
     case 'road':
       entity.sections = entity.sections.map((section) => ({ ...section, laneIds: [] }));
@@ -88,6 +92,15 @@ function resetCopiedReferences(entity: MapEntity): void {
     default:
       break;
   }
+}
+
+/** 去掉 lane 副本的 `topology` 哨兵；空数组则删除键避免写回编辑器元数据。 */
+function stripLaneTopologySentinel(lane: { _userOverrides?: string[] }): void {
+  const overrides = lane._userOverrides;
+  if (!overrides || !overrides.includes(LANE_TOPOLOGY_OVERRIDE_PATH)) return;
+  const next = overrides.filter((path) => path !== LANE_TOPOLOGY_OVERRIDE_PATH);
+  if (next.length === 0) delete lane._userOverrides;
+  else lane._userOverrides = next;
 }
 
 export function canDuplicateEntity(entity: MapEntity): boolean {

@@ -273,6 +273,70 @@ export function readHeaderProjString(map: Record<string, unknown>): string | nul
   return null;
 }
 
+function sampleChildField(
+  field: protobuf.Field,
+  fieldValue: unknown,
+  out: PointXY[],
+  limit: number,
+): void {
+  const child = field.resolvedType;
+  if (!(child instanceof protobuf.Type) || !typeContainsPoint(child)) return;
+  if (field.map) {
+    if (typeof fieldValue !== 'object' || fieldValue === null || Array.isArray(fieldValue)) return;
+    for (const item of Object.values(fieldValue as Record<string, unknown>)) {
+      collectSamplePoints(child, item, out, limit);
+      if (out.length >= limit) return;
+    }
+    return;
+  }
+  if (field.repeated && Array.isArray(fieldValue)) {
+    for (const item of fieldValue) {
+      collectSamplePoints(child, item, out, limit);
+      if (out.length >= limit) return;
+    }
+    return;
+  }
+  collectSamplePoints(child, fieldValue, out, limit);
+}
+
+function collectSamplePoints(
+  type: protobuf.Type,
+  value: unknown,
+  out: PointXY[],
+  limit: number,
+): void {
+  if (out.length >= limit || value === null || typeof value !== 'object') return;
+  if (type.fullName === POINT_ENU_NAME) {
+    const point = value as PointXY;
+    if (typeof point.x === 'number' && typeof point.y === 'number') {
+      out.push({ x: point.x, y: point.y });
+    }
+    return;
+  }
+  const record = value as Record<string, unknown>;
+  for (const field of fieldsForType(type)) {
+    const fieldValue = record[field.name];
+    if (fieldValue === undefined || fieldValue === null) continue;
+    sampleChildField(field, fieldValue, out, limit);
+    if (out.length >= limit) return;
+  }
+}
+
+/**
+ * Sample up to `limit` PointENU coordinates from a decoded Map. Used to pick a
+ * default projection (local ENU vs UTM scale) and to sanity-check a declared
+ * tmerc header projection against the actual coordinate magnitudes.
+ */
+export async function sampleMapPointCoordinates(
+  map: Record<string, unknown>,
+  limit = 64,
+): Promise<PointXY[]> {
+  const Map = await getMapType();
+  const out: PointXY[] = [];
+  collectSamplePoints(Map, map, out, limit);
+  return out;
+}
+
 /** Shallow entity counts for diagnostics / UI summary lines. */
 export function entityCounts(map: Record<string, unknown>): Record<string, number> {
   const out: Record<string, number> = {};

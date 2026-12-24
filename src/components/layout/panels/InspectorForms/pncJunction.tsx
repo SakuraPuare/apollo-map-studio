@@ -14,6 +14,8 @@ import {
   updatePassageInGroup,
   type AvailablePassageRefs,
 } from './pncJunctionModel';
+import { EntityIdField } from './entityIdField';
+import { MapGeometryPointsEditor } from './geometryPointsEditor';
 import { useTranslation } from '@/i18n';
 
 const PASSAGE_TYPES: readonly PassageType[] = ['UNKNOWN_PASSAGE', 'ENTRANCE', 'EXIT'];
@@ -282,7 +284,10 @@ function PassageGroupsSection({ groups, available, onGroupsChange }: PassageGrou
         <div className="text-[10px] text-zinc-600 italic py-1">{t('inspector.pnc.noGroups')}</div>
       )}
       {groups.map((group) => (
-        <div key={group.id} className="min-w-0 border border-white/10 rounded p-2 mb-2 bg-zinc-900/40">
+        <div
+          key={group.id}
+          className="min-w-0 border border-white/10 rounded p-2 mb-2 bg-zinc-900/40"
+        >
           <PassageGroupHeader
             group={group}
             onRemove={() => onGroupsChange(removePassageGroup(groups, group.id))}
@@ -348,10 +353,11 @@ export function PNCJunctionForm({ entity }: { entity: PNCJunctionEntity }) {
   return (
     <form className="min-w-0">
       <Section title={t('common.attributes')}>
-        <Value label={t('common.id')} value={entity.id} />
+        <Value label={t('common.id')} value={<EntityIdField entityId={entity.id} />} />
         <Value label={t('common.vertices')} value={entity.polygon.points.length || '—'} />
         <Value label={t('common.overlaps')} value={entity.overlapIds.length || '—'} />
       </Section>
+      <MapGeometryPointsEditor entity={entity} />
       <PassageGroupsSection
         groups={entity.passageGroups}
         available={available}

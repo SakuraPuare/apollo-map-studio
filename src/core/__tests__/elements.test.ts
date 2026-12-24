@@ -11,6 +11,7 @@ import {
   DRAWABLE_ELEMENT_DESCRIPTORS,
   ELEMENT_DESCRIPTORS,
   getElementDescriptor,
+  isPolygonClosedElement,
 } from '../elementDescriptors';
 
 describe('MAP_ELEMENTS', () => {
@@ -63,6 +64,30 @@ describe('MAP_ELEMENTS', () => {
     }
   });
 
+  it('defaults line elements to drawPolyline while keeping drawBezier available', () => {
+    for (const type of ['signal', 'stopSign', 'yieldSign', 'speedBump', 'barrierGate'] as const) {
+      const element = ELEMENT_MAP.get(type)!;
+      expect(element.tools).toContain('drawPolyline');
+      expect(element.tools).toContain('drawBezier');
+      expect(element.defaultTool).toBe('drawPolyline');
+    }
+  });
+
+  it('declares the official polygon ring closure per element type', () => {
+    for (const type of ['junction', 'pncJunction', 'crosswalk', 'clearArea', 'area'] as const) {
+      expect(getElementDescriptor(type)).toMatchObject({ polygonClosed: true });
+      expect(isPolygonClosedElement(type)).toBe(true);
+    }
+    expect(getElementDescriptor('parkingSpace')).toMatchObject({ polygonClosed: false });
+    expect(isPolygonClosedElement('parkingSpace')).toBe(false);
+    for (const element of MAP_ELEMENTS.filter((entry) => entry.geometry === 'polygon')) {
+      expect(
+        getElementDescriptor(element.type),
+        `${element.type} must declare polygonClosed`,
+      ).toHaveProperty('polygonClosed');
+    }
+  });
+
   it('registers every editable Apollo map element with a default tool and registry metadata', () => {
     const expectedOrder: MapElementType[] = [
       'lane',
@@ -95,6 +120,7 @@ describe('MAP_ELEMENTS', () => {
 
   it('defines the drawing tool palette used by the tool strip', () => {
     expect(ALL_DRAW_TOOLS).toEqual([
+      { tool: 'drawPolyline', labelKey: 'elements.drawTool.drawPolyline', color: 'bg-sky-500' },
       { tool: 'drawBezier', labelKey: 'elements.drawTool.drawBezier', color: 'bg-pink-500' },
       { tool: 'drawArc', labelKey: 'elements.drawTool.drawArc', color: 'bg-amber-500' },
       {

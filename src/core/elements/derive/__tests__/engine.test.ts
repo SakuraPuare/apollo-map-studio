@@ -87,14 +87,16 @@ describe('applyDerive — dispatch by entity type', () => {
     expect(result.length).toBeGreaterThan(0);
   });
 
-  it('dispatches to lane rules: recomputes turn', () => {
+  it('dispatches to lane rules: preserves authored turn on editGeometry, infers on create', () => {
     const rad = (90 * Math.PI) / 180;
     const p0 = ORIGIN;
     const p1 = { x: ORIGIN.x + STEP, y: ORIGIN.y };
     const p2 = { x: p1.x + Math.cos(rad) * STEP, y: p1.y + Math.sin(rad) * STEP };
     const lane = makeLane([p0, p1, p2]);
-    const result = applyDerive(lane, { cause: 'editGeometry', prev: lane });
-    expect(result.turn).toBe('LEFT_TURN');
+    const edited = applyDerive(lane, { cause: 'editGeometry', prev: lane });
+    expect(edited.turn).toBe('NO_TURN');
+    const created = applyDerive(lane, { cause: 'create' });
+    expect(created.turn).toBe('LEFT_TURN');
   });
 
   it('dispatches to parkingSpace rules: syncs heading', () => {
@@ -127,13 +129,13 @@ describe('applyDerive — trigger gating', () => {
     expect(edited.leftBoundary.boundaryType).toHaveLength(0);
   });
 
-  it('length and turn rules fire on editGeometry', () => {
+  it('length rule fires on editGeometry while turn stays preserved', () => {
     const lane = makeLane([ORIGIN, { x: ORIGIN.x + 0.0001, y: ORIGIN.y }]);
     const result = applyDerive(lane, { cause: 'editGeometry', prev: lane });
     expect(result.length).not.toBe(999);
   });
 
-  it('length and turn rules fire on create too (no explicit on)', () => {
+  it('length fires on create and turn is inferred on create', () => {
     const lane = makeLane([ORIGIN, { x: ORIGIN.x + 0.0001, y: ORIGIN.y }]);
     const result = applyDerive(lane, { cause: 'create' });
     expect(result.length).not.toBe(999);
@@ -345,16 +347,18 @@ describe('clearUserOverride', () => {
 // ─── applyDerive: fold order and referential integrity ───────────────────────
 
 describe('applyDerive — fold order and referential integrity', () => {
-  it('folds rules in declaration order: length computed before turn', () => {
-    // Both length and turn rules run; we just verify both update in one call.
+  it('folds rules in declaration order: length updates and create infers turn', () => {
     const rad = (90 * Math.PI) / 180;
     const p0 = ORIGIN;
     const p1 = { x: ORIGIN.x + STEP, y: ORIGIN.y };
     const p2 = { x: p1.x + Math.cos(rad) * STEP, y: p1.y + Math.sin(rad) * STEP };
     const lane = makeLane([p0, p1, p2]);
-    const result = applyDerive(lane, { cause: 'editGeometry', prev: lane });
-    expect(result.length).not.toBe(999);
-    expect(result.turn).toBe('LEFT_TURN');
+    const edited = applyDerive(lane, { cause: 'editGeometry', prev: lane });
+    expect(edited.length).not.toBe(999);
+    expect(edited.turn).toBe('NO_TURN');
+    const created = applyDerive(lane, { cause: 'create' });
+    expect(created.length).not.toBe(999);
+    expect(created.turn).toBe('LEFT_TURN');
   });
 
   it('returns same reference when all rules are no-ops', () => {

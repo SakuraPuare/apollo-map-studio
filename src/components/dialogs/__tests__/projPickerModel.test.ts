@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LOCAL_ENU_PROJ } from '@/io/proto/projection';
 import {
   composeProjString,
   draftFromProj,
@@ -36,6 +37,21 @@ describe('draftFromProj / composeProjString', () => {
     const draft = draftFromProj(custom);
     expect(draft.mode).toBe('custom');
     expect(composeProjString(draft)).toEqual({ value: custom, valid: true });
+  });
+
+  it('maps identity local-ENU tmerc onto the local mode', () => {
+    const draft = draftFromProj(LOCAL_ENU_PROJ);
+    expect(draft.mode).toBe('local');
+    expect(composeProjString(draft)).toEqual({ value: LOCAL_ENU_PROJ, valid: true });
+
+    const shorthand = draftFromProj('+proj=tmerc +lat_0=0 +lon_0=0 +ellps=WGS84');
+    expect(shorthand.mode).toBe('local');
+    expect(composeProjString(shorthand).value).toBe(LOCAL_ENU_PROJ);
+  });
+
+  it('switches to local coordinates from another mode', () => {
+    const draft = reduceProjDraft(initialProjDraft, { type: 'setMode', mode: 'local' });
+    expect(composeProjString(draft)).toEqual({ value: LOCAL_ENU_PROJ, valid: true });
   });
 
   it('requires finite tmerc lat_0/lon_0 and optional numeric fields', () => {

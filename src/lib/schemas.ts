@@ -26,6 +26,9 @@ export const boundaryTypeOptions = [
   'CURB',
 ] as const;
 
+/** Inspector toggle options for `LaneBoundary.virtual`. */
+export const virtualFlagOptions = ['NO', 'YES'] as const;
+
 export const laneSchema = z.object({
   type: z.enum(laneTypeOptions),
   turn: z.enum(laneTurnOptions),
@@ -36,6 +39,23 @@ export const laneSchema = z.object({
   rightWidth: z.number().min(0.5).max(10).optional(),
   leftBoundaryType: z.enum(boundaryTypeOptions),
   rightBoundaryType: z.enum(boundaryTypeOptions),
+  // Full per-s boundary-type entry lists (JSON) so multi-entry boundaries
+  // stay editable instead of collapsing to a single `s=0` entry.
+  leftBoundaryEntries: z.string().optional(),
+  rightBoundaryEntries: z.string().optional(),
+  leftVirtual: z.enum(virtualFlagOptions).optional(),
+  rightVirtual: z.enum(virtualFlagOptions).optional(),
+  // Lane topology refs as comma/whitespace-separated ID text so form values
+  // stay primitive-comparable (RHF diffing uses Object.is). Empty string means
+  // an empty list; for junctionId it means `null`.
+  predecessorIds: z.string().optional(),
+  successorIds: z.string().optional(),
+  leftNeighborForwardIds: z.string().optional(),
+  rightNeighborForwardIds: z.string().optional(),
+  leftNeighborReverseIds: z.string().optional(),
+  rightNeighborReverseIds: z.string().optional(),
+  selfReverseLaneIds: z.string().optional(),
+  junctionId: z.string().optional(),
 });
 
 export type LaneFormValues = z.infer<typeof laneSchema>;

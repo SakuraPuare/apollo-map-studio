@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApolloIORequest, ApolloIOResponse } from '../apolloIOProtocol';
+import { LOCAL_ENU_PROJ, UTM_PRESETS, utmProjString } from '../proto/projection';
 import type { MapEntity, PolylineEntity } from '@/types/entities';
 
 const mocks = vi.hoisted(() => ({
@@ -7,10 +8,12 @@ const mocks = vi.hoisted(() => ({
   encodeMapBin: vi.fn(),
   decodeMapText: vi.fn(),
   encodeMapText: vi.fn(),
+  encodeRoutingGraphText: vi.fn(),
   apolloMapFromLonLat: vi.fn(),
   apolloMapToLonLat: vi.fn(),
   entityCounts: vi.fn(),
   readHeaderProjString: vi.fn(),
+  sampleMapPointCoordinates: vi.fn(),
   apolloMapToEntities: vi.fn(),
   entitiesToApolloMap: vi.fn(),
   computeApolloMapBounds: vi.fn(),
@@ -30,6 +33,7 @@ vi.mock('../proto/binCodec', () => ({
 vi.mock('../proto/textCodec', () => ({
   decodeMapText: mocks.decodeMapText,
   encodeMapText: mocks.encodeMapText,
+  encodeRoutingGraphText: mocks.encodeRoutingGraphText,
 }));
 
 vi.mock('../proto/adapter', () => ({
@@ -37,6 +41,7 @@ vi.mock('../proto/adapter', () => ({
   apolloMapToLonLat: mocks.apolloMapToLonLat,
   entityCounts: mocks.entityCounts,
   readHeaderProjString: mocks.readHeaderProjString,
+  sampleMapPointCoordinates: mocks.sampleMapPointCoordinates,
 }));
 
 vi.mock('../proto/entityBridge', () => ({
@@ -173,6 +178,8 @@ beforeEach(() => {
   mocks.decodeMapText.mockResolvedValue(decodedMap);
   mocks.encodeMapBin.mockResolvedValue(new Uint8Array([1, 2, 3]));
   mocks.encodeMapText.mockResolvedValue('map text');
+  mocks.encodeRoutingGraphText.mockResolvedValue('graph text');
+  mocks.sampleMapPointCoordinates.mockResolvedValue([]);
   mocks.apolloMapToLonLat.mockResolvedValue({ map: lonLatMap, projString: 'EPSG:TEST' });
   mocks.apolloMapFromLonLat.mockResolvedValue({ map: { header: lonLatMap.header } });
   mocks.entityCounts.mockReturnValue({ lane: 1 });
@@ -643,5 +650,148 @@ describe('apolloIO.worker protocol state', () => {
       [116, 30],
       [116.001, 30.001],
     ]);
+  });
+
+  it('suggests local ENU for small header-less coordinates and keeps the header projection-less on export', async () => {
+    const headerlessDecoded = { header: { version: 'v1' }, lane: [{ id: 'local' }] };
+    const headerlessLonLat = { header: { version: 'v1' }, lane: [] };
+    mocks.decodeMapBin.mockResolvedValueOnce(headerlessDecoded);
+    mocks.readHeaderProjString.mockReturnValue(null);
+    mocks.sampleMapPointCoordinates.mockResolvedValueOnce([
+      { x: -384.2, y: 677.1 },
+      { x: 120, y: -50 },
+    ]);
+    mocks.apolloMapToLonLat.mockResolvedValueOnce({
+      map: headerlessLonLat,
+      projString: LOCAL_ENU_PROJ,
+    });
+    const worker = await loadWorker();
+
+    worker.send({
+      type: 'IMPORT_BIN',
+      requestId: 'local_import',
+      filename: 'Straight_Road_V1.0.bin',
+      bytes: new Uint8Array([1]),
+    });
+    const needs = await waitForResponse(worker, 'NEEDS_PROJECTION', 'local_import');
+    expect(needs.suggestion).toEqual({
+      projString: LOCAL_ENU_PROJ,
+      reason: 'local-coordinates',
+    });
+
+    worker.send({
+      type: 'RESOLVE_PROJECTION',
+      requestId: 'local_import',
+      projString: LOCAL_ENU_PROJ,
+    });
+    const imported = await waitForResponse(worker, 'IMPORT_RESULT', 'local_import');
+    expect(imported.info.projString).toBe(LOCAL_ENU_PROJ);
+    worker.send({ type: 'ACK_IMPORT', requestId: 'local_import' });
+
+    const enuMap: Record<string, unknown> = { header: { version: 'v1' }, lane: [] };
+    mocks.apolloMapFromLonLat.mockResolvedValueOnce({ map: enuMap });
+    worker.send({
+      type: 'BEGIN_EXPORT',
+      requestId: 'local_export',
+      format: 'bin',
+      projString: LOCAL_ENU_PROJ,
+      total: 0,
+      baseMapSource: 'cached',
+    });
+    worker.send({ type: 'FINISH_EXPORT', requestId: 'local_export' });
+    await waitForResponse(worker, 'EXPORT_BIN_RESULT', 'local_export');
+
+    const exportedHeader = enuMap.header as Record<string, unknown>;
+    expect(exportedHeader.projection).toBeUndefined();
+    expect(exportedHeader.left).toBeUndefined();
+    expect(exportedHeader.top).toBeUndefined();
+    expect(mocks.setApolloMapBounds).not.toHaveBeenCalled();
+  });
+
+  it('writes projection and bounds when a header-less import is explicitly re-projected', async () => {
+    const headerlessLonLat = { header: { version: 'v1' }, lane: [] };
+    mocks.readHeaderProjString.mockReturnValue(null);
+    mocks.sampleMapPointCoordinates.mockResolvedValueOnce([{ x: 500, y: 400 }]);
+    mocks.apolloMapToLonLat.mockResolvedValueOnce({
+      map: headerlessLonLat,
+      projString: LOCAL_ENU_PROJ,
+    });
+    const worker = await loadWorker();
+
+    worker.send({
+      type: 'IMPORT_BIN',
+      requestId: 'local_import_switch',
+      filename: 'local.bin',
+      bytes: new Uint8Array([1]),
+    });
+    await waitForResponse(worker, 'NEEDS_PROJECTION', 'local_import_switch');
+    worker.send({
+      type: 'RESOLVE_PROJECTION',
+      requestId: 'local_import_switch',
+      projString: LOCAL_ENU_PROJ,
+    });
+    await waitForResponse(worker, 'IMPORT_RESULT', 'local_import_switch');
+    worker.send({ type: 'ACK_IMPORT', requestId: 'local_import_switch' });
+
+    const enuMap: Record<string, unknown> = { header: { version: 'v1' }, lane: [] };
+    mocks.apolloMapFromLonLat.mockResolvedValueOnce({ map: enuMap });
+    worker.send({
+      type: 'BEGIN_EXPORT',
+      requestId: 'local_export_reprojected',
+      format: 'bin',
+      projString: UTM_PRESETS.beijing,
+      total: 0,
+      baseMapSource: 'cached',
+    });
+    worker.send({ type: 'FINISH_EXPORT', requestId: 'local_export_reprojected' });
+    await waitForResponse(worker, 'EXPORT_BIN_RESULT', 'local_export_reprojected');
+
+    const exportedHeader = enuMap.header as { projection?: { proj?: string } };
+    expect(exportedHeader.projection?.proj).toBe(UTM_PRESETS.beijing);
+    expect(mocks.setApolloMapBounds).toHaveBeenCalledWith(enuMap, [
+      [116, 30],
+      [116.001, 30.001],
+    ]);
+  });
+
+  it('falls back to the UTM zone implied by the header origin when tmerc headers do not fit the data', async () => {
+    const utm10 = utmProjString(10, 'N');
+    mocks.readHeaderProjString.mockReturnValueOnce(
+      '+proj=tmerc +lat_0={37.413082} +lon_0={-122.013332} +k={0.9999999996} +ellps=WGS84 +no_defs',
+    );
+    mocks.sampleMapPointCoordinates.mockResolvedValueOnce([
+      { x: 586392.84003, y: 4140673.01232 },
+      { x: 586367.70649, y: 4140785.357946 },
+    ]);
+    mocks.apolloMapToLonLat.mockResolvedValueOnce({ map: lonLatMap, projString: utm10 });
+    const worker = await loadWorker();
+
+    worker.send({
+      type: 'IMPORT_TEXT',
+      requestId: 'demo_mismatch',
+      filename: 'base_map.txt',
+      bytes: new Uint8Array([1]),
+    });
+    await waitForResponse(worker, 'IMPORT_RESULT', 'demo_mismatch');
+
+    expect(mocks.apolloMapToLonLat).toHaveBeenCalledWith(decodedMap, utm10, { inPlace: true });
+  });
+
+  it('exports routing_map as text proto when text format is requested', async () => {
+    const worker = await loadWorker();
+    worker.send({
+      type: 'BEGIN_EXPORT',
+      requestId: 'routing_text',
+      format: 'txt',
+      projString: 'EPSG:TEST',
+      total: 0,
+      baseMapSource: 'blank',
+      variant: 'routing',
+    });
+    worker.send({ type: 'FINISH_EXPORT', requestId: 'routing_text' });
+
+    const result = await waitForResponse(worker, 'EXPORT_TEXT_RESULT', 'routing_text');
+    expect(new TextDecoder().decode(result.bytes)).toBe('graph text');
+    expect(mocks.encodeRoutingGraphText).toHaveBeenCalledTimes(1);
   });
 });

@@ -7,6 +7,7 @@ import {
   paintLaneBoundaryTypeAtPoint,
   setLaneBoundaryType,
   setLaneBoundaryTypeAtS,
+  setLaneBoundaryTypeRange,
 } from '../laneBoundaryPaint';
 
 function makeLane(): LaneEntity {
@@ -240,6 +241,125 @@ describe('lane boundary paint', () => {
       { s: 30, types: ['CURB'] },
     ]);
     expect(next.leftBoundary.boundaryType).toEqual([{ s: 0, types: ['SOLID_WHITE'] }]);
+  });
+
+  it('paints a sub-range and preserves entries outside it', () => {
+    const lane: LaneEntity = {
+      ...makeLane(),
+      leftBoundary: {
+        ...makeLane().leftBoundary,
+        boundaryType: [
+          { s: 0, types: ['SOLID_WHITE'] },
+          { s: 24, types: ['DOTTED_WHITE'] },
+          { s: 48, types: ['CURB'] },
+        ],
+      },
+    };
+
+    const next = setLaneBoundaryTypeRange(lane, 'left', 20, 40, 'DOUBLE_YELLOW');
+
+    expect(next.leftBoundary.boundaryType).toEqual([
+      { s: 0, types: ['SOLID_WHITE'] },
+      { s: 20, types: ['DOUBLE_YELLOW'] },
+      { s: 40, types: ['DOTTED_WHITE'] },
+      { s: 48, types: ['CURB'] },
+    ]);
+    expect(next.rightBoundary).toBe(lane.rightBoundary);
+  });
+
+  it('collapses a painted range that matches its neighbors and preserves the tail', () => {
+    const lane: LaneEntity = {
+      ...makeLane(),
+      leftBoundary: {
+        ...makeLane().leftBoundary,
+        boundaryType: [
+          { s: 0, types: ['SOLID_WHITE'] },
+          { s: 24, types: ['DOTTED_WHITE'] },
+          { s: 48, types: ['CURB'] },
+        ],
+      },
+    };
+
+    expect(
+      setLaneBoundaryTypeRange(lane, 'left', 24, 48, 'CURB').leftBoundary.boundaryType,
+    ).toEqual([
+      { s: 0, types: ['SOLID_WHITE'] },
+      { s: 24, types: ['CURB'] },
+    ]);
+    expect(
+      setLaneBoundaryTypeRange(lane, 'left', 80, lane.leftBoundary.length!, 'CURB').leftBoundary
+        .boundaryType,
+    ).toEqual([
+      { s: 0, types: ['SOLID_WHITE'] },
+      { s: 24, types: ['DOTTED_WHITE'] },
+      { s: 48, types: ['CURB'] },
+    ]);
+  });
+
+  it('keeps single-entry boundaries equivalent to whole-side painting', () => {
+    const lane = makeLane();
+
+    const painted = setLaneBoundaryTypeRange(lane, 'left', 20, 40, 'CURB');
+    const whole = setLaneBoundaryType(lane, 'left', 'CURB');
+
+    expect(painted.leftBoundary.boundaryType).toEqual(whole.leftBoundary.boundaryType);
+    expect(painted.leftBoundary.boundaryType).toEqual([{ s: 0, types: ['CURB'] }]);
+    expect(painted.rightBoundary).toBe(lane.rightBoundary);
+  });
+
+  it('paints the segment at hit.s on multi-entry boundaries', () => {
+    const lane: LaneEntity = {
+      ...makeLane(),
+      leftBoundary: {
+        ...makeLane().leftBoundary,
+        boundaryType: [
+          { s: 0, types: ['SOLID_WHITE'] },
+          { s: 24, types: ['DOTTED_WHITE'] },
+          { s: 48, types: ['CURB'] },
+        ],
+      },
+    };
+
+    const result = paintLaneBoundaryTypeAtPoint(lane, [116.00075, 30.000027], 'DOUBLE_YELLOW');
+
+    expect(result).not.toBeNull();
+    expect(result!.hit.side).toBe('left');
+    const types = result!.lane.leftBoundary.boundaryType;
+    expect(types.slice(0, 3)).toEqual([
+      { s: 0, types: ['SOLID_WHITE'] },
+      { s: 24, types: ['DOTTED_WHITE'] },
+      { s: 48, types: ['CURB'] },
+    ]);
+    expect(types).toHaveLength(4);
+    expect(types[3]!.s).toBeCloseTo(result!.hit.s, 6);
+    expect(types[3]!.types).toEqual(['DOUBLE_YELLOW']);
+  });
+
+  it('paints an explicit s-range around the hit point without touching other segments', () => {
+    const lane: LaneEntity = {
+      ...makeLane(),
+      leftBoundary: {
+        ...makeLane().leftBoundary,
+        boundaryType: [
+          { s: 0, types: ['SOLID_WHITE'] },
+          { s: 24, types: ['DOTTED_WHITE'] },
+          { s: 48, types: ['CURB'] },
+        ],
+      },
+    };
+
+    const result = paintLaneBoundaryTypeAtPoint(lane, [116.00075, 30.000027], 'DOUBLE_YELLOW', {
+      range: { startS: 60, endS: 80 },
+    });
+
+    expect(result).not.toBeNull();
+    expect(result!.lane.leftBoundary.boundaryType).toEqual([
+      { s: 0, types: ['SOLID_WHITE'] },
+      { s: 24, types: ['DOTTED_WHITE'] },
+      { s: 48, types: ['CURB'] },
+      { s: 60, types: ['DOUBLE_YELLOW'] },
+      { s: 80, types: ['CURB'] },
+    ]);
   });
 
   it('collapses adjacent boundary entries that resolve to the same type', () => {

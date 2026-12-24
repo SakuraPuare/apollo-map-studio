@@ -14,10 +14,15 @@ import { create } from 'zustand';
  */
 export type ProjDialogPurpose = 'import' | 'switch';
 
+/** Why the picker was opened with a preselected default (worker heuristic). */
+export type ProjDialogSuggestionReason = 'local-coordinates' | 'utm-default';
+
 export interface ProjDialogRequestOptions {
   purpose?: ProjDialogPurpose;
-  /** Current projection to pre-select when editing an existing map. */
+  /** Projection to pre-select (current CRS on switch, heuristic default on import). */
   initialValue?: string | null;
+  /** Heuristic reason to explain the preselected import default. */
+  suggestionReason?: ProjDialogSuggestionReason | null;
 }
 
 interface ProjDialogState {
@@ -25,6 +30,7 @@ interface ProjDialogState {
   resolver: ((value: string | null) => void) | null;
   purpose: ProjDialogPurpose;
   initialValue: string | null;
+  suggestionReason: ProjDialogSuggestionReason | null;
 }
 
 interface ProjDialogActions {
@@ -37,6 +43,7 @@ export const useProjDialogStore = create<ProjDialogState & ProjDialogActions>((s
   resolver: null,
   purpose: 'import',
   initialValue: null,
+  suggestionReason: null,
 
   request(options = {}) {
     // If a request is already in flight, reject it so we don't have stacked dialogs.
@@ -48,6 +55,7 @@ export const useProjDialogStore = create<ProjDialogState & ProjDialogActions>((s
         resolver: resolve,
         purpose: options.purpose ?? 'import',
         initialValue: options.initialValue ?? null,
+        suggestionReason: options.suggestionReason ?? null,
       });
     });
   },

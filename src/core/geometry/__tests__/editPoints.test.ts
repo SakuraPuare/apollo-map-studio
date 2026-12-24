@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type {
   ApolloEntity,
   ApolloPolygon,
+  AreaEntity,
   BarrierGateEntity,
   BoundaryEdge,
   Curve,
   CurveSegment,
   LaneBoundary,
   LaneEntity,
+  ParkingSpaceEntity,
   RoadEntity,
   SignalEntity,
   SpeedBumpEntity,
@@ -25,6 +27,7 @@ import {
   setAllApolloEditPoints,
   setApolloEditPoint,
 } from '../apolloCompile/editPoints';
+import { regenerateSignalGeometry } from '../apolloCompile/signalTemplate';
 
 const pt = (x: number, y: number, z?: number): GeoPoint =>
   z === undefined ? { x, y } : { x, y, z };
@@ -170,6 +173,26 @@ function makeSpeedBump(position: Curve[] = [curve([pt(0, 0), pt(1, 0)])]): Speed
   };
 }
 
+function templateSignal(stopLines: Curve[]): SignalEntity {
+  return regenerateSignalGeometry({
+    id: 'signal_template',
+    entityType: 'signal',
+    boundary: { points: [] },
+    subsignals: [],
+    type: 'MIX_3_HORIZONTAL',
+    overlapIds: [],
+    stopLines,
+    signInfo: [],
+  });
+}
+
+function boundaryCenter(points: GeoPoint[]): { x: number; y: number } {
+  return {
+    x: points.reduce((sum, point) => sum + point.x, 0) / points.length,
+    y: points.reduce((sum, point) => sum + point.y, 0) / points.length,
+  };
+}
+
 describe('edit point readers', () => {
   it('flattens multi-segment lane centerlines and de-duplicates shared vertices', () => {
     const lane = makeLane();
@@ -253,21 +276,24 @@ describe('edit point writers', () => {
       pt(2, 2),
     ]);
 
-    expect(
-      (barrierWithLine as BarrierGateEntity).stopLines[0]?.segments[0]?.lineSegment.points,
-    ).toEqual([pt(9, 9), pt(10, 9)]);
-    expect(
-      (barrierWithLine as BarrierGateEntity).stopLines[0]?.segments[1]?.lineSegment.points,
-    ).toEqual([pt(2, 0), pt(3, 0)]);
+    const barrierCurve = (barrierWithLine as BarrierGateEntity).stopLines[0]!;
+    expect(barrierCurve.segments).toHaveLength(1);
+    expect(barrierCurve.segments[0]?.lineSegment.points).toEqual([pt(9, 9), pt(10, 9)]);
+    expect(barrierCurve.segments[0]?.startPosition).toEqual(pt(9, 9));
+    expect(barrierCurve.segments[0]?.heading).toBeCloseTo(0, 6);
+    expect(barrierCurve.segments[0]?.length).toBeGreaterThan(0);
     expect((barrierWithoutLine as BarrierGateEntity).polygon.points).toEqual([
       pt(4, 4),
       pt(5, 4),
       pt(5, 5),
     ]);
-    expect((signalWithLine as SignalEntity).stopLines[0]?.segments[0]?.lineSegment.points).toEqual([
-      pt(7, 7),
-      pt(8, 7),
-    ]);
+    const signalCurve = (signalWithLine as SignalEntity).stopLines[0]!;
+    expect(signalCurve.segments).toHaveLength(1);
+    expect(signalCurve.segments[0]?.lineSegment.points).toEqual([pt(7, 7), pt(8, 7)]);
+    expect(signalCurve.segments[0]?.startPosition).toEqual(pt(7, 7));
+    expect(signalCurve.segments[0]?.heading).toBeCloseTo(0, 6);
+    expect(signalCurve.segments[0]?.length).toBeGreaterThan(0);
+    expect((barrierWithLine as BarrierGateEntity).stopLines[0]?.segments).toHaveLength(1);
     expect((signalWithoutLine as SignalEntity).boundary.points).toEqual([
       pt(1, 1),
       pt(2, 1),
@@ -275,29 +301,33 @@ describe('edit point writers', () => {
     ]);
   });
 
-  it('replaces multi-segment lane centerlines with one edited segment and clears derived boundaries', () => {
+  it('replaces multi-segment lane centerlines with one edited segment and re-derives boundaries', () => {
     const lane = makeLane();
     lane.centralCurve = sparseCurve(
       { ...segment([pt(0, 0), pt(1, 0)], pt(0, 0)), s: 0, heading: 0.5, length: 10 },
       segment([pt(2, 0), pt(3, 0)]),
     );
-    lane.leftBoundary = laneBoundary([pt(0, 1), pt(1, 1)], 12);
-    lane.rightBoundary = laneBoundary([pt(0, -1), pt(1, -1)], 13);
+    lane.leftBoundary = { ...laneBoundary([pt(0, 1), pt(1, 1)], 12), virtual: true };
+    lane.rightBoundary = { ...laneBoundary([pt(0, -1), pt(1, -1)], 13), virtual: true };
 
     const next = setAllApolloEditPoints(lane, [pt(10, 10), pt(11, 10), pt(12, 10)]) as LaneEntity;
 
     expect(next.centralCurve.segments).toHaveLength(1);
     expect(next.centralCurve.segments[0]).toMatchObject({
       s: 0,
-      heading: 0.5,
-      length: 10,
       startPosition: pt(10, 10),
       lineSegment: { points: [pt(10, 10), pt(11, 10), pt(12, 10)] },
     });
-    expect(next.leftBoundary.curve.segments).toEqual([]);
-    expect(next.rightBoundary.curve.segments).toEqual([]);
-    expect(next.leftBoundary.length).toBe(0);
-    expect(next.rightBoundary.length).toBe(0);
+    // Segment metadata is recomputed from the edited polyline (not stale).
+    expect(next.centralCurve.segments[0]?.heading).toBeCloseTo(0, 6);
+    expect(next.centralCurve.segments[0]?.length).toBeGreaterThan(0);
+    // 2-point straight boundaries stay 2-point after re-derivation.
+    expect(next.leftBoundary.curve.segments[0]?.lineSegment.points).toHaveLength(2);
+    expect(next.rightBoundary.curve.segments[0]?.lineSegment.points).toHaveLength(2);
+    expect(next.leftBoundary.length).toBeGreaterThan(0);
+    expect(next.rightBoundary.length).toBeGreaterThan(0);
+    expect(next.leftBoundary.virtual).toBe(true);
+    expect(next.rightBoundary.virtual).toBe(true);
     expect(next.length).toBeGreaterThan(0);
   });
 
@@ -500,6 +530,286 @@ describe('vertex deletion', () => {
     const next = deleteApolloVertex(makeLane([pt(0, 0), pt(1, 0), pt(2, 0)]), 1) as LaneEntity;
 
     expect(next.centralCurve.segments[0]?.lineSegment.points).toEqual([pt(0, 0), pt(2, 0)]);
+  });
+});
+
+describe('polygon ring closure', () => {
+  const closedArea = (points: GeoPoint[]): AreaEntity => ({
+    id: 'area_ring',
+    entityType: 'area',
+    type: 'Driveable',
+    polygon: polygon(points),
+    overlapIds: [],
+  });
+
+  it('exposes distinct vertices for closed rings and re-closes on write', () => {
+    const area = closedArea([pt(0, 0), pt(1, 0), pt(1, 1), pt(0, 1), pt(0, 0)]);
+
+    expect(getApolloEditPoints(area)).toEqual([pt(0, 0), pt(1, 0), pt(1, 1), pt(0, 1)]);
+
+    const movedFirst = setApolloEditPoint(area, 0, pt(-1, 0)) as AreaEntity;
+    expect(movedFirst.polygon.points).toEqual([pt(-1, 0), pt(1, 0), pt(1, 1), pt(0, 1), pt(-1, 0)]);
+    expect(getApolloEditPoints(movedFirst)).toEqual([pt(-1, 0), pt(1, 0), pt(1, 1), pt(0, 1)]);
+
+    const movedLast = setApolloEditPoint(area, 3, pt(0, 2)) as AreaEntity;
+    expect(movedLast.polygon.points).toEqual([pt(0, 0), pt(1, 0), pt(1, 1), pt(0, 2), pt(0, 0)]);
+  });
+
+  it('does not duplicate an already closed ring when writing points', () => {
+    const area = closedArea([pt(0, 0), pt(1, 0), pt(1, 1), pt(0, 1), pt(0, 0)]);
+    const edited = setAllApolloEditPoints(area, [
+      pt(0, 0),
+      pt(1, 0),
+      pt(1, 1),
+      pt(0, 1),
+      pt(0, 0),
+    ]) as AreaEntity;
+
+    expect(edited.polygon.points).toHaveLength(5);
+    expect(edited.polygon.points[0]).toEqual(edited.polygon.points[4]);
+  });
+
+  it('preserves z values and closure when moving a closed ring', () => {
+    const area = closedArea([pt(0, 0, 5), pt(1, 0, 5), pt(1, 1, 6), pt(0, 1, 6), pt(0, 0, 5)]);
+
+    const moved = moveApolloEntity(area, 10, -1) as AreaEntity;
+
+    expect(moved.polygon.points).toEqual([
+      pt(10, -1, 5),
+      pt(11, -1, 5),
+      pt(11, 0, 6),
+      pt(10, 0, 6),
+      pt(10, -1, 5),
+    ]);
+  });
+
+  it('keeps parking spaces open with four vertices and normalizes imported closed rings', () => {
+    const parking: ParkingSpaceEntity = {
+      id: 'parking_ring',
+      entityType: 'parkingSpace',
+      heading: 0,
+      polygon: polygon([pt(0, 0), pt(2, 0), pt(2, 4), pt(0, 4)]),
+      overlapIds: [],
+    };
+
+    expect(getApolloEditPoints(parking)).toEqual([pt(0, 0), pt(2, 0), pt(2, 4), pt(0, 4)]);
+
+    const edited = setApolloEditPoint(parking, 1, pt(3, 0)) as ParkingSpaceEntity;
+    expect(edited.polygon.points).toEqual([pt(0, 0), pt(3, 0), pt(2, 4), pt(0, 4)]);
+    expect(edited.polygon.points).toHaveLength(4);
+
+    const closedParking: ParkingSpaceEntity = {
+      ...parking,
+      id: 'parking_closed',
+      polygon: polygon([pt(0, 0), pt(2, 0), pt(2, 4), pt(0, 4), pt(0, 0)]),
+    };
+    expect(getApolloEditPoints(closedParking)).toHaveLength(4);
+
+    const moved = moveApolloEntity(closedParking, 1, 1) as ParkingSpaceEntity;
+    expect(moved.polygon.points).toEqual([pt(1, 1), pt(3, 1), pt(3, 5), pt(1, 5)]);
+    expect(moved.polygon.points[0]).not.toEqual(moved.polygon.points[3]);
+  });
+
+  it('respects polygon minimum vertex counts on closed rings', () => {
+    const triangle = closedArea([pt(0, 0), pt(1, 0), pt(1, 1), pt(0, 0)]);
+    const quad = closedArea([pt(0, 0), pt(1, 0), pt(1, 1), pt(0, 1), pt(0, 0)]);
+
+    expect(deleteApolloVertex(triangle, 1)).toBeNull();
+
+    const deleted = deleteApolloVertex(quad, 1) as AreaEntity;
+    expect(deleted.polygon.points).toEqual([pt(0, 0), pt(1, 1), pt(0, 1), pt(0, 0)]);
+  });
+});
+
+describe('multi-curve signal stop lines', () => {
+  it('flattens stop-line points across every curve and segment', () => {
+    const multiSegment = sparseCurve(
+      segment([pt(0, 0), pt(1, 0)], pt(0, 0)),
+      segment([pt(1, 0), pt(2, 0)], pt(1, 0)),
+    );
+    const second = sparseCurve(segment([pt(10, 0), pt(11, 0)], pt(10, 0)));
+    const signal = makeSignal([multiSegment, second]);
+
+    expect(getApolloEditPoints(signal)).toEqual([
+      pt(0, 0),
+      pt(1, 0),
+      pt(2, 0),
+      pt(10, 0),
+      pt(11, 0),
+    ]);
+  });
+
+  it('edits one curve without destroying or rewriting the other curves', () => {
+    const first = sparseCurve(
+      segment([pt(0, 0), pt(1, 0)], pt(0, 0)),
+      segment([pt(1, 0), pt(2, 0)], pt(1, 0)),
+    );
+    const second: Curve = {
+      segments: [
+        {
+          lineSegment: { points: [pt(10, 0), pt(12, 0)] },
+          s: 0,
+          startPosition: pt(10, 0),
+          heading: 0.5,
+          length: 7,
+        },
+      ],
+    };
+    const third: Curve = {
+      segments: [
+        {
+          lineSegment: { points: [pt(20, 0), pt(21, 0)] },
+          s: 0,
+          startPosition: pt(20, 0),
+          heading: -0.5,
+          length: 9,
+        },
+      ],
+    };
+    const signal = makeSignal([first, second, third]);
+
+    const edited = setApolloEditPoint(signal, 4, pt(11, 1)) as SignalEntity;
+
+    expect(edited.stopLines).toHaveLength(3);
+    expect(edited.stopLines[0]).toBe(first);
+    expect(edited.stopLines[2]).toBe(third);
+    const updated = edited.stopLines[1]!;
+    expect(updated.segments).toHaveLength(1);
+    expect(updated.segments[0]?.lineSegment.points).toEqual([pt(10, 0), pt(11, 1)]);
+    expect(updated.segments[0]?.startPosition).toEqual(pt(10, 0));
+    // polylineStartHeading measures cos(lat) at the start point (0° here).
+    expect(updated.segments[0]?.heading).toBeCloseTo(Math.PI / 4, 9);
+    expect(updated.segments[0]?.length).toBeGreaterThan(0);
+    expect(getApolloEditPoints(edited)).toEqual([
+      pt(0, 0),
+      pt(1, 0),
+      pt(2, 0),
+      pt(10, 0),
+      pt(11, 1),
+      pt(20, 0),
+      pt(21, 0),
+    ]);
+  });
+
+  it('writes flat points back across all stop-line curves', () => {
+    const first: Curve = {
+      segments: [
+        {
+          lineSegment: { points: [pt(0, 0), pt(1, 0)] },
+          s: 0,
+          startPosition: pt(0, 0),
+          heading: 0,
+          length: 5,
+        },
+      ],
+    };
+    const second: Curve = {
+      segments: [
+        {
+          lineSegment: { points: [pt(10, 0), pt(11, 0)] },
+          s: 0,
+          startPosition: pt(10, 0),
+          heading: 0,
+          length: 5,
+        },
+      ],
+    };
+    const signal = makeSignal([first, second]);
+
+    const edited = setAllApolloEditPoints(signal, [
+      pt(0, 1),
+      pt(1, 1),
+      pt(10, 1),
+      pt(11, 1),
+    ]) as SignalEntity;
+
+    expect(edited.stopLines.map((c) => c.segments[0]?.lineSegment.points)).toEqual([
+      [pt(0, 1), pt(1, 1)],
+      [pt(10, 1), pt(11, 1)],
+    ]);
+    for (const stopLine of edited.stopLines) {
+      expect(stopLine.segments[0]?.startPosition).toEqual(
+        stopLine.segments[0]?.lineSegment.points[0],
+      );
+      expect(stopLine.segments[0]?.heading).toBeCloseTo(0, 6);
+      expect(stopLine.segments[0]?.length).toBeGreaterThan(0);
+    }
+    expect(edited.boundary).toBe(signal.boundary);
+  });
+
+  it('deletes a vertex from the owning curve only and keeps a 2-point minimum per curve', () => {
+    const first = curve([pt(0, 0), pt(1, 0), pt(2, 0)]);
+    const second = curve([pt(10, 0), pt(11, 0)]);
+    const signal = makeSignal([first, second]);
+
+    expect(deleteApolloVertex(signal, 3)).toBeNull();
+
+    const next = deleteApolloVertex(signal, 1) as SignalEntity;
+
+    expect(getApolloEditPoints(next)).toEqual([pt(0, 0), pt(2, 0), pt(10, 0), pt(11, 0)]);
+    expect(next.stopLines[1]).toBe(second);
+  });
+
+  it('regenerates a template-derived boundary when a stop line point is dragged', () => {
+    const signal = templateSignal([
+      curve([pt(116.407, 39.904), pt(116.408, 39.904)]),
+      curve([pt(116.409, 39.904), pt(116.41, 39.904)]),
+    ]);
+    const oldCenter = boundaryCenter(signal.boundary.points);
+    const secondCurve = signal.stopLines[1]!;
+
+    const edited = setApolloEditPoint(signal, 1, pt(116.408, 39.905)) as SignalEntity;
+
+    const stopPoints = edited.stopLines[0]!.segments[0]!.lineSegment.points;
+    const expectedAnchor = {
+      x: (stopPoints[0]!.x + stopPoints[1]!.x) / 2,
+      y: (stopPoints[0]!.y + stopPoints[1]!.y) / 2,
+    };
+    const newCenter = boundaryCenter(edited.boundary.points);
+    expect(newCenter.x).toBeCloseTo(expectedAnchor.x, 9);
+    expect(newCenter.y).toBeCloseTo(expectedAnchor.y, 9);
+    expect(newCenter.y).not.toBeCloseTo(oldCenter.y, 4);
+    expect(edited.stopLines[1]).toBe(secondCurve);
+    expect(edited.subsignals).toHaveLength(3);
+  });
+
+  it('preserves an imported custom boundary and subsignals when a stop line is dragged', () => {
+    const signal = makeSignal([curve([pt(116.407, 39.904), pt(116.408, 39.904)])]);
+    signal.boundary = polygon([
+      pt(116.41, 39.905, 5),
+      pt(116.41, 39.905, 5.45),
+      pt(116.4101, 39.905, 5.45),
+      pt(116.4101, 39.905, 5),
+    ]);
+    signal.subsignals = [{ id: 'Subsignal_sub_1', type: 'ARROW_LEFT' }];
+
+    const edited = setApolloEditPoint(signal, 0, pt(116.4075, 39.9045)) as SignalEntity;
+
+    expect(edited.boundary).toBe(signal.boundary);
+    expect(edited.subsignals).toBe(signal.subsignals);
+    expect(getApolloEditPoints(edited)[0]).toEqual(pt(116.4075, 39.9045));
+  });
+
+  it('moves derived boundaries with the stop line and translates custom boundaries rigidly', () => {
+    const derived = templateSignal([curve([pt(0, 0), pt(2, 0)])]);
+    const movedDerived = moveApolloEntity(derived, 10, -1) as SignalEntity;
+
+    expect(getApolloEditPoints(movedDerived)).toEqual([pt(10, -1), pt(12, -1)]);
+    const center = boundaryCenter(movedDerived.boundary.points);
+    expect(center.x).toBeCloseTo(11, 9);
+    expect(center.y).toBeCloseTo(-1, 9);
+
+    const custom = makeSignal([curve([pt(0, 0), pt(2, 0)])]);
+    custom.boundary = polygon([pt(5, 5, 5), pt(5, 5, 5.45), pt(5.1, 5, 5.45), pt(5.1, 5, 5)]);
+    custom.subsignals = [
+      { id: 'Subsignal_sub_1', type: 'ARROW_LEFT', location: { x: 5, y: 5, z: 5 } },
+    ];
+
+    const moved = moveApolloEntity(custom, 10, -1) as SignalEntity;
+
+    expect(moved.boundary.points[0]).toEqual(pt(15, 4, 5));
+    expect(moved.subsignals[0]?.location).toEqual({ x: 15, y: 4, z: 5 });
+    expect(getApolloEditPoints(moved)).toEqual([pt(10, -1), pt(12, -1)]);
   });
 });
 

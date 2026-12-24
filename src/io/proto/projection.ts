@@ -312,3 +312,145 @@ export function describeProjection(projString: string): string {
   const match = /(?:^|\s)\+proj=([^\s]+)/i.exec(clean);
   return match ? match[1]!.toUpperCase() : 'PROJ';
 }
+
+/**
+ * Identity transverse-Mercator CRS for maps whose coordinates are plain local
+ * ENU meters with no georeference (Apollo maps whose Header has no projection,
+ * such as the hand-authored `*_V1.0` maps). Forward/inverse round-trips are
+ * exact for the local extent; the map renders at the null island (0°, 0°)
+ * because there is no geographic anchor to place it elsewhere.
+ */
+export const LOCAL_ENU_PROJ =
+  '+proj=tmerc +lat_0=0 +lon_0=0 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs';
+
+/** True when `projString` describes the identity local-ENU CRS (modulo spelling). */
+export function isLocalProjection(projString: string): boolean {
+  return areProjectionsEquivalent(projString, LOCAL_ENU_PROJ);
+}
+
+/**
+ * Coordinates whose |x| and |y| are both below this are treated as local
+ * metric ENU rather than a global projected CRS (UTM eastings are ≥ 100 km).
+ */
+export const LOCAL_COORDINATE_LIMIT_M = 10_000;
+
+/** True when every sample looks like local metric ENU (not UTM-scale). */
+export function isLocalCoordinateSet(points: readonly PointXY[]): boolean {
+  if (points.length === 0) return false;
+  for (const p of points) {
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return false;
+    if (Math.abs(p.x) > LOCAL_COORDINATE_LIMIT_M) return false;
+    if (Math.abs(p.y) > LOCAL_COORDINATE_LIMIT_M) return false;
+  }
+  return true;
+}
+
+export type HeaderlessProjectionReason = 'local-coordinates' | 'utm-default';
+
+export interface HeaderlessProjectionSuggestion {
+  projString: string;
+  reason: HeaderlessProjectionReason;
+}
+
+/**
+ * Default CRS heuristic for a map whose Header has no projection: small local
+ * coordinates keep their meter values (identity local ENU); UTM-scale
+ * coordinates fall back to the historical UTM 50N default. The user can still
+ * override the pick in the projection dialog.
+ */
+export function suggestProjectionForHeaderlessMap(
+  points: readonly PointXY[],
+): HeaderlessProjectionSuggestion {
+  if (isLocalCoordinateSet(points)) {
+    return { projString: LOCAL_ENU_PROJ, reason: 'local-coordinates' };
+  }
+  return { projString: UTM_PRESETS.beijing, reason: 'utm-default' };
+}
+
+export interface ImportProjectionResolution {
+  /** Projection to use when converting the map's ENU coordinates to lon/lat. */
+  projString: string;
+  /** Declared header projection that was replaced because it did not fit the data. */
+  replacedDeclaredProjString?: string;
+}
+
+/** A tmerc map should sit near its own `+lat_0/+lon_0` origin. */
+const TMERC_PLAUSIBLE_ORIGIN_DEG = 2;
+/** A map re-interpreted in the UTM zone derived from its origin may span a zone. */
+const UTM_PLAUSIBLE_ORIGIN_DEG = 3.5;
+
+function longitudeDeltaDeg(a: number, b: number): number {
+  let delta = a - b;
+  while (delta > 180) delta -= 360;
+  while (delta < -180) delta += 360;
+  return delta;
+}
+
+function lonLatNearOrigin(
+  points: readonly PointXY[],
+  originLon: number,
+  originLat: number,
+  maxDeltaDeg: number,
+): boolean {
+  for (const p of points) {
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return false;
+    if (Math.abs(p.y) > 90 || Math.abs(p.x) > 180) return false;
+    if (Math.abs(p.y - originLat) > maxDeltaDeg) return false;
+    if (Math.abs(longitudeDeltaDeg(p.x, originLon)) > maxDeltaDeg) return false;
+  }
+  return true;
+}
+
+/**
+ * Sanity-check a declared transverse-Mercator header projection against the
+ * map's coordinates.
+ *
+ * Some Apollo maps declare a tmerc string whose origin matches the map's real
+ * location but whose coordinates are actually UTM meters (the bundled `demo`
+ * map: tmerc at lat 37.413/lon -122.013, coordinates (586392, 4140673)). Using
+ * the declared tmerc places such a map thousands of kilometres away (demo lands
+ * at -102.94°, 73.76° in Arctic Canada). When the declared tmerc yields a
+ * lon/lat implausibly far from its own origin, but the coordinates decode
+ * plausibly in the UTM zone implied by that origin, prefer the UTM zone
+ * (demo → UTM 10N → Sunnyvale -122.0238°, 37.4088°).
+ *
+ * Non-tmerc projections, local-ENU projections, and maps with no sample points
+ * are returned unchanged.
+ */
+export function resolveImportProjection(
+  declaredProj: string,
+  points: readonly PointXY[],
+): ImportProjectionResolution {
+  const clean = sanitizeProjString(declaredProj);
+  if (points.length === 0) return { projString: clean };
+  const params = parseProjParams(clean);
+  const proj = (getProjParam(params, 'proj') ?? '').toLowerCase();
+  if (proj !== 'tmerc' || isLocalProjection(clean)) return { projString: clean };
+
+  const lat0 = Number(getProjParam(params, 'lat_0') ?? '0');
+  const lon0 = Number(getProjParam(params, 'lon_0') ?? '0');
+  if (!Number.isFinite(lat0) || !Number.isFinite(lon0)) return { projString: clean };
+
+  let declaredLonLat: PointXY[];
+  try {
+    const declared = makeProjection(clean);
+    declaredLonLat = points.map((p) => declared.toLonLat({ x: p.x, y: p.y }));
+  } catch {
+    return { projString: clean };
+  }
+  if (lonLatNearOrigin(declaredLonLat, lon0, lat0, TMERC_PLAUSIBLE_ORIGIN_DEG)) {
+    return { projString: clean };
+  }
+
+  const candidate = utmProjString(utmZoneFromLon(lon0), lat0 >= 0 ? 'N' : 'S');
+  try {
+    const utm = makeProjection(candidate);
+    const utmLonLat = points.map((p) => utm.toLonLat({ x: p.x, y: p.y }));
+    if (lonLatNearOrigin(utmLonLat, lon0, lat0, UTM_PLAUSIBLE_ORIGIN_DEG)) {
+      return { projString: candidate, replacedDeclaredProjString: clean };
+    }
+  } catch {
+    // Fall through and trust the declared projection.
+  }
+  return { projString: clean };
+}

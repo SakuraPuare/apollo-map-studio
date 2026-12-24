@@ -11,13 +11,15 @@
 import type { GeoPoint } from '@/types/entities';
 import type { LaneEntity, ObjectOverlapInfo } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
-import { OVERLAP_LANE_ENDPOINT_TOL_M } from '@/config/mapConstants';
+import { METERS_PER_DEGREE, OVERLAP_LANE_ENDPOINT_TOL_M } from '@/config/mapConstants';
 import { getPolygon, getPolylines, getStopLines } from './geometryAdapters';
 import {
   pointInPolygon,
+  polylineIntersectsPolygon,
   polylinePolygonCrossings,
   polylinePolylineCrossingPairs,
   polylinePolylineCrossings,
+  polylinesIntersect,
   endpointsCoincide,
   type SegmentParam,
 } from './intersect';
@@ -29,6 +31,21 @@ import {
 } from './computeLaneS';
 import { intersectPolygons, largestRing } from './polyClip';
 import { laneCorridorPolygon } from './laneCorridor';
+
+/**
+ * Corridor-vs-polygon contact tolerance (metres). Official parking spaces are
+ * frequently tangent to (or a few centimetres off) the lane corridor; official
+ * map data has gaps up to ~0.41 m while remaining a derived overlap.
+ */
+export const OVERLAP_POLYGON_TOUCH_TOL_M = 0.5;
+/**
+ * Existing parking overlaps may have been authored with a looser tolerance
+ * (apollo_virtual_map lane↔parking spans 3.3–3.5 m of shoulder). Only used to
+ * keep an already-existing pair alive, never to derive new pairs.
+ */
+export const OVERLAP_EXISTING_PARKING_TOL_M = 4;
+/** Existing lane↔lane pairs can survive slight corridor-only proximity. */
+export const OVERLAP_EXISTING_LANE_CORRIDOR_TOL_M = 5;
 
 /** 几何相交检测的结果（带可选的 lane 上的弧长区间） */
 export interface PairGeoHit {
@@ -149,20 +166,150 @@ function mergeInterval(acc: Interval | undefined, next: Interval): Interval {
   };
 }
 
-function detectPolygonHit(track: LaneArcTrack, other: MapEntity): PairGeoHit {
+export interface DetectPairOptions {
+  /** Override corridor polygon contact tolerance (metres). Default 0.5 m. */
+  polygonTouchToleranceM?: number;
+  /**
+   * Allow the lane-corridor vs polygon fallback when the centerline misses
+   * the polygon. Enabled for parkingSpace (spaces sit beside the lane
+   * corridor); other polygon secondary types keep centerline semantics so
+   * official crosswalk/junction/area relations are not inflated.
+   */
+  useCorridorFallback?: boolean;
+}
+
+function ringEdgesIntersect(a: readonly GeoPoint[], b: readonly GeoPoint[]): boolean {
+  if (a.length < 3 || b.length < 3) return false;
+  const closedA = [...a, a[0]!];
+  const closedB = [...b, b[0]!];
+  return polylinesIntersect(closedA, closedB);
+}
+
+function pointSegmentDistanceM(p: GeoPoint, a: GeoPoint, b: GeoPoint, cosLat: number): number {
+  const px = p.x * cosLat * METERS_PER_DEGREE;
+  const py = p.y * METERS_PER_DEGREE;
+  const ax = a.x * cosLat * METERS_PER_DEGREE;
+  const ay = a.y * METERS_PER_DEGREE;
+  const bx = b.x * cosLat * METERS_PER_DEGREE;
+  const by = b.y * METERS_PER_DEGREE;
+  const vx = bx - ax;
+  const vy = by - ay;
+  const len2 = vx * vx + vy * vy;
+  const t = len2 <= 1e-12 ? 0 : Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / len2));
+  return Math.hypot(px - (ax + t * vx), py - (ay + t * vy));
+}
+
+/** Minimum edge-to-edge distance between two rings in metres (0 when touching/crossing). */
+export function polygonGapMeters(a: readonly GeoPoint[], b: readonly GeoPoint[]): number {
+  if (a.length < 3 || b.length < 3) return Infinity;
+  const cosLat = Math.cos(((a[0]!.y + b[0]!.y) / 2) * (Math.PI / 180)) || 1;
+  let best = Infinity;
+  const scan = (from: readonly GeoPoint[], to: readonly GeoPoint[]) => {
+    for (const p of from) {
+      for (let i = 0; i < to.length; i++) {
+        const d = pointSegmentDistanceM(p, to[i]!, to[(i + 1) % to.length]!, cosLat);
+        if (d < best) best = d;
+      }
+    }
+  };
+  scan(a, b);
+  scan(b, a);
+  return best;
+}
+
+/** Do two polygons overlap, contain one another, or sit within tolM of each other? */
+export function polygonsTouchOrOverlap(
+  a: readonly GeoPoint[],
+  b: readonly GeoPoint[],
+  toleranceM: number,
+): boolean {
+  if (a.length < 3 || b.length < 3) return false;
+  if (a.some((p) => pointInPolygon(p, b))) return true;
+  if (b.some((p) => pointInPolygon(p, a))) return true;
+  if (ringEdgesIntersect(a, b)) return true;
+  if (toleranceM <= 0) return false;
+  return polygonGapMeters(a, b) <= toleranceM;
+}
+
+/** Project a point onto the lane centerline returning its arc-length s (metres). */
+function projectPointToTrackS(track: LaneArcTrack, point: GeoPoint): number {
+  const centerline = track.centerline;
+  const cosLat = Math.cos((point.y * Math.PI) / 180) || 1;
+  let bestDist = Infinity;
+  let bestS = 0;
+  for (let i = 0; i < centerline.length - 1; i++) {
+    const a = centerline[i]!;
+    const b = centerline[i + 1]!;
+    const px = point.x * cosLat * METERS_PER_DEGREE;
+    const py = point.y * METERS_PER_DEGREE;
+    const ax = a.x * cosLat * METERS_PER_DEGREE;
+    const ay = a.y * METERS_PER_DEGREE;
+    const bx = b.x * cosLat * METERS_PER_DEGREE;
+    const by = b.y * METERS_PER_DEGREE;
+    const vx = bx - ax;
+    const vy = by - ay;
+    const len2 = vx * vx + vy * vy;
+    const t =
+      len2 <= 1e-12 ? 0 : Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / len2));
+    const d2 = (px - (ax + t * vx)) ** 2 + (py - (ay + t * vy)) ** 2;
+    if (d2 < bestDist) {
+      bestDist = d2;
+      bestS = projectTrackParam(track, i, t);
+    }
+  }
+  return Math.max(0, Math.min(track.totalLength, bestS));
+}
+
+function corridorIntervalFromPolygons(
+  track: LaneArcTrack,
+  corridor: readonly GeoPoint[],
+  poly: readonly GeoPoint[],
+): { startS: number; endS: number } {
+  const probes: GeoPoint[] = [...poly];
+  for (const point of corridor) {
+    if (pointInPolygon(point, poly)) probes.push(point);
+  }
+  if (probes.length === 0) return { startS: 0, endS: track.totalLength };
+  let startS = Infinity;
+  let endS = -Infinity;
+  for (const point of probes) {
+    const s = projectPointToTrackS(track, point);
+    if (s < startS) startS = s;
+    if (s > endS) endS = s;
+  }
+  if (!Number.isFinite(startS) || !Number.isFinite(endS)) {
+    return { startS: 0, endS: track.totalLength };
+  }
+  return { startS, endS };
+}
+
+function detectPolygonHit(
+  lane: LaneEntity,
+  track: LaneArcTrack,
+  other: MapEntity,
+  opts?: DetectPairOptions,
+): PairGeoHit {
   const poly = getPolygon(other);
   if (!poly || poly.length < 3) return { intersects: false };
   const centerline = track.centerline;
   // 只做一次边-边求交：crossings 非空即相交；否则检查起/终点是否落在多边形内。
   const crossings = polylinePolygonCrossings(centerline, poly);
   if (
-    crossings.length === 0 &&
-    !pointInPolygon(centerline[0]!, poly) &&
-    !pointInPolygon(centerline[centerline.length - 1]!, poly)
+    crossings.length > 0 ||
+    pointInPolygon(centerline[0]!, poly) ||
+    pointInPolygon(centerline[centerline.length - 1]!, poly)
   ) {
-    return { intersects: false };
+    return { intersects: true, laneInterval: laneIntervalFromCrossings(track, crossings) };
   }
-  return { intersects: true, laneInterval: laneIntervalFromCrossings(track, crossings) };
+
+  if (!opts?.useCorridorFallback) return { intersects: false };
+  // Centerline misses the polygon, but an adjacent parking space can still sit
+  // inside (or tangent to) the lane corridor.
+  const corridor = laneCorridorPolygon(lane);
+  if (corridor.length < 3) return { intersects: false };
+  const tol = opts?.polygonTouchToleranceM ?? OVERLAP_POLYGON_TOUCH_TOL_M;
+  if (!polygonsTouchOrOverlap(corridor, poly, tol)) return { intersects: false };
+  return { intersects: true, laneInterval: corridorIntervalFromPolygons(track, corridor, poly) };
 }
 
 /**
@@ -199,11 +346,20 @@ function detectLineGroupHit(track: LaneArcTrack, groups: GeoPoint[][]): PairGeoH
 }
 
 /** 几何检测分发器（pairTable 的"算"函数；emit 在 reconcile 主流程里走） */
-export function detectPair(lane: LaneEntity, other: MapEntity, rule: PairRule): PairGeoHit {
+export function detectPair(
+  lane: LaneEntity,
+  other: MapEntity,
+  rule: PairRule,
+  opts?: DetectPairOptions,
+): PairGeoHit {
   const track = getLaneArcTrack(lane);
   if (!track) return { intersects: false };
   if (rule.geometry === 'polygon') {
-    const hit = detectPolygonHit(track, other);
+    const polygonOpts: DetectPairOptions = {
+      ...opts,
+      useCorridorFallback: opts?.useCorridorFallback ?? rule.secondaryType === 'parkingSpace',
+    };
+    const hit = detectPolygonHit(lane, track, other, polygonOpts);
     if (hit.intersects && rule.computeRegion) {
       const region = computeRegionPolygon(lane, other);
       if (region) return { ...hit, regionPolygon: region };
@@ -229,22 +385,43 @@ function laneIntervalFromCrossings(
 /**
  * lane × lane — 单独走，不走通用 PAIR_RULES.
  *
- * 触发分支（GAP-2 修订）：
- *   1. 同一 junction 内：穿越 / 端点合流 / 端点分流 都计为 overlap（路口
- *      内部的轨迹冲突）。
- *   2. junction 外：仅当中心线**真实穿越**（segments 相交）才计 overlap，
- *      端点重合是 succ/pred 拓扑链接，**不**算 overlap。这一条挡掉了高速
- *      ramp 等 junction 外几何穿越场景被漏算的 bug。
+ * 触发分支（GAP-2 修订，2026-12-25 对齐官方 apollo_virtual_map）：
+ *   1. 同一 junction 内：**内部穿越** / 端点合流（end-end）/ 端点分流
+ *      （start-start）才计 overlap。
+ *   2. junction 外：仅当中心线**严格内部穿越**才计 overlap；端点共享（4 种
+ *      组合）都是 pred/succ 或 selfReverse 拓扑，不进 overlap 表。
+ *   3. 端点-only 穿越（end-start / start-end）无论是否同 junction 都不计：
+ *      官方 avm 524 个 lane×lane overlay 里这类组合为 0，旧规则把它们
+ *      算进 `crosses` 导致同 junction 内多出 194 个假 overlap。
+ *
+ * `sameJunction` 除显式 lane.junctionId 相等外，还接受 context 基于 junction
+ * 多边形判定（官方 avm lane.junction_id 全空，但合流/分流点仍在路口内）。
  *
  * cosLat：使用 laneA 起点纬度的局部 cosLat，避免大范围跨纬度地图用全图
  * 均值导致的米空间偏差。
  */
+export interface LaneLaneContext {
+  /**
+   * True when the point lies inside any junction polygon. Used to suppress
+   * centerline crossings that occur inside a junction when the lanes are not
+   * explicitly bound to the same junction — official xh/borregas maps carry
+   * zero lane×lane overlaps despite geometrically crossing internal lanes.
+   */
+  pointInJunction?: (point: GeoPoint) => boolean;
+}
+
 export interface LaneLaneHits {
   hitA: PairGeoHit;
   hitB: PairGeoHit;
 }
 
-function detectLaneLanePairHitsInternal(laneA: LaneEntity, laneB: LaneEntity): LaneLaneHits {
+const LANE_CROSSING_ENDPOINT_EPS = 1e-6;
+
+function detectLaneLanePairHitsInternal(
+  laneA: LaneEntity,
+  laneB: LaneEntity,
+  context?: LaneLaneContext,
+): LaneLaneHits {
   const trackA = getLaneArcTrack(laneA);
   const trackB = getLaneArcTrack(laneB);
   if (!trackA || !trackB) {
@@ -270,17 +447,33 @@ function detectLaneLanePairHitsInternal(laneA: LaneEntity, laneB: LaneEntity): L
 
   const sameJunction = laneA.junctionId !== null && laneA.junctionId === laneB.junctionId;
   const pairs = polylinePolylineCrossingPairs(centerA, centerB);
-  const crosses = pairs.length > 0;
+  let interiorCross = false;
+  let crossingInJunction = false;
+  const insideJunction = context?.pointInJunction;
+  for (const p of pairs) {
+    const aInterior = p.a.t > LANE_CROSSING_ENDPOINT_EPS && p.a.t < 1 - LANE_CROSSING_ENDPOINT_EPS;
+    const bInterior = p.b.t > LANE_CROSSING_ENDPOINT_EPS && p.b.t < 1 - LANE_CROSSING_ENDPOINT_EPS;
+    if (!aInterior || !bInterior) continue;
+    interiorCross = true;
+    if (!sameJunction && insideJunction) {
+      const segA = centerA[p.a.segmentIndex]!;
+      const segA2 = centerA[p.a.segmentIndex + 1]!;
+      const point = {
+        x: segA.x + p.a.t * (segA2.x - segA.x),
+        y: segA.y + p.a.t * (segA2.y - segA.y),
+      };
+      if (insideJunction(point)) crossingInJunction = true;
+    }
+    if (crossingInJunction) break;
+  }
 
   const hits = sameJunction
-    ? // junction 内：穿越 / 端点合流（merge）/ 端点分流（split）都算 ——
-      // 路口内同源同汇的车道之间存在轨迹冲突，无论几何是否真的相交。
-      crosses || mergeAtEnd || mergeAtStart
-    : // junction 外：要求真实穿越且**不**是单纯端点共享。端点共享（4 种组合：
-      // start-start fork / end-end merge / end-start succ / start-end 反 succ）
-      // 都属于 pred/succ 或 selfReverse 拓扑关系，由 laneTopology 维护，不进
-      // overlap 表。「内部穿越且端点也碰巧重合」是退化场景，统一归到拓扑层处理。
-      crosses && !anyEndpointTouch;
+    ? // junction 内：内部穿越 / 端点合流（merge）/ 端点分流（split）都算。
+      // 端点-only 的 succ/pred 几何接触不计（官方 avm 中为零）。
+      interiorCross || mergeAtEnd || mergeAtStart
+    : // junction 外：要求严格内部穿越、不是单纯端点共享，且不落在任何
+      // junction 多边形内部（无显式 junction_id 的路口内穿越不派生）。
+      interiorCross && !anyEndpointTouch && !crossingInJunction;
   if (!hits) {
     return { hitA: { intersects: false }, hitB: { intersects: false } };
   }
@@ -310,12 +503,38 @@ function detectLaneLanePairHitsInternal(laneA: LaneEntity, laneB: LaneEntity): L
   };
 }
 
-export function detectLaneLanePairHits(laneA: LaneEntity, laneB: LaneEntity): LaneLaneHits {
-  return detectLaneLanePairHitsInternal(laneA, laneB);
+export function detectLaneLanePairHits(
+  laneA: LaneEntity,
+  laneB: LaneEntity,
+  context?: LaneLaneContext,
+): LaneLaneHits {
+  return detectLaneLanePairHitsInternal(laneA, laneB, context);
 }
 
-export function detectLaneLanePair(laneA: LaneEntity, laneB: LaneEntity): PairGeoHit {
-  return detectLaneLanePairHitsInternal(laneA, laneB).hitA;
+export function detectLaneLanePair(
+  laneA: LaneEntity,
+  laneB: LaneEntity,
+  context?: LaneLaneContext,
+): PairGeoHit {
+  return detectLaneLanePairHitsInternal(laneA, laneB, context).hitA;
+}
+
+/**
+ * Existing-pair rescue: official lane×lane overlaps occasionally have only
+ * corridor contact (near-tangent curved lanes whose centerlines miss each
+ * other by millimetres). Used exclusively to re-validate an already-existing
+ * pair; never used to derive new lane×lane overlaps.
+ */
+export function lanesCorridorsTouch(
+  laneA: LaneEntity,
+  laneB: LaneEntity,
+  toleranceM: number,
+): boolean {
+  const corridorA = laneCorridorPolygon(laneA);
+  if (corridorA.length < 3) return false;
+  const corridorB = laneCorridorPolygon(laneB);
+  if (corridorB.length < 3) return false;
+  return polygonsTouchOrOverlap(corridorA, corridorB, toleranceM);
 }
 
 export function emitLaneLaneObjects(
@@ -325,4 +544,105 @@ export function emitLaneLaneObjects(
   hitForB: PairGeoHit,
 ): ObjectOverlapInfo[] {
   return [laneOverlapInfo(laneA, hitForA), laneOverlapInfo(laneB, hitForB)];
+}
+
+// ─── non-lane pair rules (junction×signal / crosswalk×junction / junction×stopSign) ───
+
+/**
+ * Official Apollo maps also carry overlaps whose participants are both
+ * non-lane entities (apollo_virtual_map: junction×signal 6, crosswalk×junction
+ * 14; borregas_ave: junction×signal 15, junction×stopSign 2). Those have no
+ * LaneOverlapInfo — just two simple ObjectOverlapInfo entries.
+ */
+export interface NonLanePairRule {
+  /** Emit order for newly-created objects (also used for matching either order). */
+  types: readonly [MapEntity['entityType'], MapEntity['entityType']];
+}
+
+const NON_LANE_PAIR_RULES: readonly NonLanePairRule[] = [
+  { types: ['junction', 'signal'] },
+  { types: ['junction', 'crosswalk'] },
+  { types: ['junction', 'stopSign'] },
+  { types: ['junction', 'yieldSign'] },
+  { types: ['junction', 'barrierGate'] },
+];
+
+function nonLaneRuleKey(a: string, b: string): string {
+  return a <= b ? `${a}|${b}` : `${b}|${a}`;
+}
+
+const NON_LANE_RULE_BY_KEY = new Map<string, NonLanePairRule>(
+  NON_LANE_PAIR_RULES.map((r) => [nonLaneRuleKey(r.types[0], r.types[1]), r] as const),
+);
+
+export function findNonLanePairRule(
+  typeA: MapEntity['entityType'],
+  typeB: MapEntity['entityType'],
+): NonLanePairRule | null {
+  return NON_LANE_RULE_BY_KEY.get(nonLaneRuleKey(typeA, typeB)) ?? null;
+}
+
+function junctionContainsEntityGeometry(junction: MapEntity, other: MapEntity): boolean {
+  const junctionPoly = getPolygon(junction);
+  if (!junctionPoly || junctionPoly.length < 3) return false;
+  const otherPoly = getPolygon(other);
+  if (otherPoly && otherPoly.length >= 3) {
+    if (polygonsTouchOrOverlap(junctionPoly, otherPoly, 0)) return true;
+  }
+  for (const line of getStopLines(other)) {
+    if (polylineIntersectsPolygon(line, junctionPoly)) return true;
+  }
+  return false;
+}
+
+export function detectNonLanePair(entityA: MapEntity, entityB: MapEntity): boolean {
+  const rule = findNonLanePairRule(entityA.entityType, entityB.entityType);
+  if (!rule) return false;
+  const junction =
+    entityA.entityType === 'junction'
+      ? entityA
+      : entityB.entityType === 'junction'
+        ? entityB
+        : null;
+  if (!junction) return false;
+  const other = junction === entityA ? entityB : entityA;
+  if (other.entityType === 'crosswalk') {
+    const a = getPolygon(junction);
+    const b = getPolygon(other);
+    if (!a || !b || a.length < 3 || b.length < 3) return false;
+    return polygonsTouchOrOverlap(a, b, 0);
+  }
+  return junctionContainsEntityGeometry(junction, other);
+}
+
+function simpleOverlapObject(entity: MapEntity): ObjectOverlapInfo {
+  switch (entity.entityType) {
+    case 'junction':
+      return { objectType: 'junction', objectId: entity.id };
+    case 'signal':
+      return { objectType: 'signal', objectId: entity.id };
+    case 'crosswalk':
+      return { objectType: 'crosswalk', objectId: entity.id };
+    case 'stopSign':
+      return { objectType: 'stopSign', objectId: entity.id };
+    case 'yieldSign':
+      return { objectType: 'yieldSign', objectId: entity.id };
+    case 'barrierGate':
+      return { objectType: 'barrierGate', objectId: entity.id };
+    default:
+      return { objectType: 'unknown', objectId: entity.id };
+  }
+}
+
+export function emitNonLaneObjects(entityA: MapEntity, entityB: MapEntity): ObjectOverlapInfo[] {
+  const rule = findNonLanePairRule(entityA.entityType, entityB.entityType);
+  if (!rule) return [simpleOverlapObject(entityA), simpleOverlapObject(entityB)];
+  const first =
+    entityA.entityType === rule.types[0]
+      ? entityA
+      : entityB.entityType === rule.types[0]
+        ? entityB
+        : entityA;
+  const second = first === entityA ? entityB : entityA;
+  return [simpleOverlapObject(first), simpleOverlapObject(second)];
 }

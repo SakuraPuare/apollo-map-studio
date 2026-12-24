@@ -1,11 +1,15 @@
 import { DEFAULT_LANE_HALF_WIDTH } from '@/config/mapConstants';
-import type { LngLat } from '@/core/geometry/interpolate';
+import { isPolygonClosedElement, type MapElementType } from '@/core/elementDescriptors';
+import { deriveLaneBoundaryGeometry } from '@/core/elements/derive/rules/laneGeometry';
+import { closePolygonRing, openPolygonRing, type LngLat } from '@/core/geometry/interpolate';
 import { pointsToCoords } from '@/core/geometry/coords';
 import { polylineLengthMeters } from '@/lib/geo';
-import type { ApolloEntity, Curve, CurveSegment, LaneBoundary } from '@/types/apollo';
+import type { ApolloEntity, Curve, CurveSegment } from '@/types/apollo';
 import type { GeoPoint } from '@/types/entities';
 import { curvePoints, explicitLaneBoundaryEdges } from './laneBoundaryGeometry';
+import { pointsToCurve, polylineStartHeading } from './conversions';
 import { offsetPolylineDeg } from './offsetPolyline';
+import { syncTemplateDerivedSignalGeometry } from './signalTemplate';
 
 const POLYGON_EDIT_TYPES = new Set([
   'junction',
@@ -18,6 +22,21 @@ const POLYGON_EDIT_TYPES = new Set([
 ]);
 
 const AREA_HIT_TYPES = new Set([...POLYGON_EDIT_TYPES, 'lane']);
+
+/**
+ * Polygon edit points expose distinct ring vertices: reads drop the repeated
+ * closing point and writes apply the official closure convention per
+ * `isPolygonClosedElement` (closed rings re-append the first point,
+ * parkingSpace stays open). Preserves vertex z.
+ */
+function polygonRingPoints(points: readonly GeoPoint[], closed: boolean): GeoPoint[] {
+  const coords = points.map((point) => [point.x, point.y] as LngLat);
+  const ring = closed ? closePolygonRing(coords) : openPolygonRing(coords);
+  return ring.map(([x, y], index) => {
+    const source = points[index] ?? points[0];
+    return source?.z !== undefined ? { x, y, z: source.z } : { x, y };
+  });
+}
 
 function translatePoint(point: GeoPoint, dx: number, dy: number): GeoPoint {
   return {
@@ -42,28 +61,108 @@ function translateCurve(curve: Curve, dx: number, dy: number): Curve {
   };
 }
 
-function emptyBoundaryCurve(boundary: LaneBoundary): LaneBoundary {
-  return {
-    ...boundary,
-    curve: { segments: [] },
-    length: 0,
-  };
-}
-
 function firstCurvePoints(curves: readonly Curve[] | undefined): GeoPoint[] | null {
-  return curves?.[0]?.segments[0]?.lineSegment.points ?? null;
+  const first = curves?.[0];
+  if (!first || first.segments.length === 0) return null;
+  // Flatten every segment so multi-segment imported stop lines round-trip
+  // through edit handles instead of silently exposing only segment 0.
+  return curvePoints(first);
 }
 
 function withFirstCurvePoints(curves: Curve[], points: GeoPoint[]): Curve[] | null {
-  const next = [...curves];
-  const first = next[0];
-  if (!first) return null;
-  const segments = [...first.segments];
-  const firstSegment = segments[0];
-  if (!firstSegment) return null;
-  segments[0] = { ...firstSegment, lineSegment: { points } };
-  next[0] = { ...first, segments };
-  return next;
+  const first = curves[0];
+  if (!first || first.segments.length === 0) return null;
+  // Rebuild the edited curve with real Apollo segment metadata (`s`,
+  // `start_position`, `heading`, `length`) and drop stale trailing segments —
+  // they would resurface as duplicate geometry on the next read.
+  return [pointsToCurve(points), ...curves.slice(1)];
+}
+
+function samePointList(a: readonly GeoPoint[], b: readonly GeoPoint[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const left = a[i]!;
+    const right = b[i]!;
+    if (left.x !== right.x || left.y !== right.y || (left.z ?? 0) !== (right.z ?? 0)) return false;
+  }
+  return true;
+}
+
+function signalStopLineCurvePoints(curves: readonly Curve[]): GeoPoint[][] {
+  return curves.map((curve) => curvePoints(curve));
+}
+
+function signalHasStopLinePoints(curves: readonly Curve[]): boolean {
+  return curves.some((curve) =>
+    curve.segments.some((segment) => segment.lineSegment.points.length > 0),
+  );
+}
+
+/** Signal edit points: every stop-line curve flattened across its segments,
+ *  falling back to the boundary polygon when no stop-line geometry exists.
+ *  Exposing all curves lets the single map handle set edit any stop line. */
+function getSignalEditPoints(entity: Extract<ApolloEntity, { entityType: 'signal' }>): GeoPoint[] {
+  if (!signalHasStopLinePoints(entity.stopLines)) return entity.boundary.points;
+  return signalStopLineCurvePoints(entity.stopLines).flat();
+}
+
+/**
+ * Write edited flat points back to a signal's stop-line curves. Points are
+ * distributed by the current per-curve point counts so an edit to one curve
+ * leaves the others untouched. Curves whose points did not change keep their
+ * original object (and multi-segment metadata); edited curves are rebuilt via
+ * `pointsToCurve`. When the point count does not match any curve layout
+ * (e.g. a hand-drawn bezier re-sample or a new point count), the edit targets
+ * the first curve and later curves are preserved.
+ */
+function withSignalStopLinePoints(stopLines: Curve[], points: GeoPoint[]): Curve[] | null {
+  if (stopLines.length === 0) return null;
+  const lists = signalStopLineCurvePoints(stopLines);
+  const firstCount = lists[0]?.length ?? 0;
+  const total = lists.reduce((sum, list) => sum + list.length, 0);
+  if (stopLines.length > 1 && total > firstCount && points.length === total) {
+    let offset = 0;
+    return stopLines.map((curve, i) => {
+      const oldPoints = lists[i]!;
+      const slice = points.slice(offset, offset + oldPoints.length);
+      offset += oldPoints.length;
+      return samePointList(oldPoints, slice) ? curve : pointsToCurve(slice);
+    });
+  }
+  return [pointsToCurve(points), ...stopLines.slice(1)];
+}
+
+function moveSignalEntity(
+  entity: Extract<ApolloEntity, { entityType: 'signal' }>,
+  dx: number,
+  dy: number,
+): ApolloEntity {
+  if (!signalHasStopLinePoints(entity.stopLines)) {
+    if (entity.boundary.points.length === 0) return entity;
+    return {
+      ...entity,
+      boundary: {
+        points: entity.boundary.points.map((point) => translatePoint(point, dx, dy)),
+      },
+    };
+  }
+  const next = {
+    ...entity,
+    stopLines: entity.stopLines.map((curve) => translateCurve(curve, dx, dy)),
+  };
+  const synced = syncTemplateDerivedSignalGeometry(entity, next);
+  // A template-derived boundary is regenerated at the translated stop line.
+  if (synced.boundary !== next.boundary) return synced;
+  // Custom/imported boundary moves rigidly with its stop lines.
+  return {
+    ...synced,
+    boundary: {
+      points: entity.boundary.points.map((point) => translatePoint(point, dx, dy)),
+    },
+    subsignals: entity.subsignals.map((sub) =>
+      sub.location ? { ...sub, location: translatePoint(sub.location, dx, dy) } : sub,
+    ),
+  };
 }
 
 function hasPolygonPoints(
@@ -77,11 +176,21 @@ function hasPolygonPoints(
 }
 
 function getPolygonEditPoints(entity: ApolloEntity): GeoPoint[] | null {
-  return hasPolygonPoints(entity) ? entity.polygon.points : null;
+  return hasPolygonPoints(entity) ? polygonRingPoints(entity.polygon.points, false) : null;
 }
 
 function setPolygonEditPoints(entity: ApolloEntity, points: GeoPoint[]): ApolloEntity | null {
-  return hasPolygonPoints(entity) ? ({ ...entity, polygon: { points } } as ApolloEntity) : null;
+  return hasPolygonPoints(entity)
+    ? ({
+        ...entity,
+        polygon: {
+          points: polygonRingPoints(
+            points,
+            isPolygonClosedElement(entity.entityType as MapElementType),
+          ),
+        },
+      } as ApolloEntity)
+    : null;
 }
 
 function getRoadEditPoints(entity: Extract<ApolloEntity, { entityType: 'road' }>): GeoPoint[] {
@@ -98,7 +207,7 @@ function getFallbackLinePoints(entity: ApolloEntity): GeoPoint[] | null {
     case 'barrierGate':
       return firstCurvePoints(entity.stopLines) ?? entity.polygon.points;
     case 'signal':
-      return firstCurvePoints(entity.stopLines) ?? entity.boundary.points;
+      return getSignalEditPoints(entity);
     case 'stopSign':
     case 'yieldSign':
       return firstCurvePoints(entity.stopLines) ?? [];
@@ -123,22 +232,23 @@ function setLaneEditPoints(
   // later segments would leave stale points that the next read would surface
   // again (and duplicate the edited ones).
   const firstSegment = entity.centralCurve.segments[0];
-  const segment: CurveSegment = firstSegment
-    ? {
-        ...firstSegment,
-        ...(firstSegment.startPosition !== undefined && points[0] !== undefined
-          ? { startPosition: points[0] }
-          : {}),
-        lineSegment: { points },
-      }
-    : { lineSegment: { points } };
-  return {
+  const length = polylineLengthMeters(points);
+  const segment: CurveSegment = {
+    ...firstSegment,
+    s: firstSegment?.s ?? 0,
+    ...(points[0] !== undefined ? { startPosition: points[0] } : {}),
+    heading: polylineStartHeading(points),
+    length,
+    lineSegment: { points },
+  };
+  // Re-derive boundaries from the existing ones as hints (mirrored side,
+  // 2-point straight edges, virtual flag, per-s boundary types) before the
+  // editGeometry derive pass runs again idempotently.
+  const derived = deriveLaneBoundaryGeometry({
     ...entity,
     centralCurve: { segments: [segment] },
-    leftBoundary: emptyBoundaryCurve(entity.leftBoundary),
-    rightBoundary: emptyBoundaryCurve(entity.rightBoundary),
-    length: polylineLengthMeters(points),
-  };
+  });
+  return { ...derived, length };
 }
 
 function setRoadEditPoints(
@@ -173,9 +283,13 @@ export function setAllApolloEditPoints(entity: ApolloEntity, points: GeoPoint[])
       return { ...entity, polygon: { points } } as typeof entity;
     }
     case 'signal': {
-      const stopLines = withFirstCurvePoints(entity.stopLines, points);
-      if (stopLines) return { ...entity, stopLines };
-      return { ...entity, boundary: { points } } as typeof entity;
+      if (!signalHasStopLinePoints(entity.stopLines)) {
+        return { ...entity, boundary: { points } } as typeof entity;
+      }
+      const stopLines = withSignalStopLinePoints(entity.stopLines, points);
+      if (!stopLines) return { ...entity, boundary: { points } } as typeof entity;
+      const next = { ...entity, stopLines };
+      return syncTemplateDerivedSignalGeometry(entity, next) as typeof entity;
     }
     case 'lane':
       return setLaneEditPoints(entity, points);
@@ -207,6 +321,7 @@ export function setApolloEditPoint(
 }
 
 export function moveApolloEntity(entity: ApolloEntity, dx: number, dy: number): ApolloEntity {
+  if (entity.entityType === 'signal') return moveSignalEntity(entity, dx, dy);
   const pts = getApolloEditPoints(entity);
   if (pts.length === 0) return entity;
   if (entity.entityType === 'lane') {
@@ -229,7 +344,34 @@ export function moveApolloEntity(entity: ApolloEntity, dx: number, dy: number): 
   );
 }
 
+function deleteSignalStopLineVertex(
+  entity: Extract<ApolloEntity, { entityType: 'signal' }>,
+  index: number,
+): ApolloEntity | null {
+  const lists = signalStopLineCurvePoints(entity.stopLines);
+  let start = 0;
+  for (let curveIndex = 0; curveIndex < lists.length; curveIndex++) {
+    const curvePts = lists[curveIndex]!;
+    const end = start + curvePts.length;
+    if (index >= start && index < end) {
+      // Each stop-line curve needs at least 2 points.
+      if (curvePts.length <= 2) return null;
+      const localIndex = index - start;
+      const remaining = curvePts.filter((_, i) => i !== localIndex);
+      const stopLines = entity.stopLines.map((curve, i) =>
+        i === curveIndex ? pointsToCurve(remaining) : curve,
+      );
+      return syncTemplateDerivedSignalGeometry(entity, { ...entity, stopLines });
+    }
+    start = end;
+  }
+  return entity;
+}
+
 export function deleteApolloVertex(entity: ApolloEntity, index: number): ApolloEntity | null {
+  if (entity.entityType === 'signal' && signalHasStopLinePoints(entity.stopLines)) {
+    return deleteSignalStopLineVertex(entity, index);
+  }
   const pts = getApolloEditPoints(entity);
   // lane 的 editPoints 是中心线（折线），最小 2 点；其他面元素的 editPoints 是
   // 多边形环，最小 3 点。用 isApolloPolygonEditPoints 而非 isApolloAreaEntity——
@@ -268,8 +410,10 @@ export function isApolloAreaEntity(entity: { entityType: string }): boolean {
 }
 
 /**
- * Whether this entity's `getApolloEditPoints` output is a closed polygon ring
- * (true) or an open polyline (false).
+ * Whether this entity's `getApolloEditPoints` output is a polygon ring
+ * (true) or an open polyline (false). Polygon edit points are the distinct
+ * ring vertices; writes re-close the ring per `isPolygonClosedElement`
+ * (parkingSpace stays open).
  *
  * Distinct from `isApolloAreaEntity`:
  *   - lane is "area" (hitTest treats fill interior as a hit) but its editPoints

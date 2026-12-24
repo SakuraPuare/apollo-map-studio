@@ -4,12 +4,16 @@ import type { ActorRefFrom } from 'xstate';
 import { applyDrag } from '@/components/map/entityMutations';
 import { isDrawingState, type editorMachine } from '@/core/fsm/editorMachine';
 import { selectedEntityIdsOf } from '@/core/fsm/selection';
-import { findLaneBoundaryPaintHit, setLaneBoundaryType } from '@/core/geometry/laneBoundaryPaint';
+import {
+  findLaneBoundaryPaintHit,
+  setLaneBoundaryTypeRange,
+  type LaneBoundarySide,
+} from '@/core/geometry/laneBoundaryPaint';
 import { useMapStore } from '@/store/mapStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { isEntityTypeInteractive, useUIStore } from '@/store/uiStore';
 import { isTaskEditingBlocked } from '@/lib/editable-guard';
-import type { LaneEntity } from '@/types/apollo';
+import type { BoundaryLineType, LaneEntity } from '@/types/apollo';
 import type { SpatialWorkerBridge } from '@/core/workers/spatialBridge';
 import { setInteractionCursor } from '@/hooks/useCursorManager';
 import { createCursorScheduler } from './cursorScheduler';
@@ -22,6 +26,13 @@ import { handleMapKeyDown } from './keyboard';
 import { handleSelectedMouseDown } from './selectionDrag';
 import { applyMoveSnap, applySnap as applySnapToPoint } from './snap';
 
+interface BoundaryBrushStroke {
+  laneId: string;
+  side: LaneBoundarySide;
+  startS: number;
+  type: BoundaryLineType;
+}
+
 interface RouterMutableState {
   mouseDownScreenPos: { x: number; y: number } | null;
   centerGrabOffset: [number, number] | null;
@@ -29,6 +40,7 @@ interface RouterMutableState {
   lastDrawInput: InputSample | null;
   boundaryBrushDragging: boolean;
   lastBoundaryBrushHit: string | null;
+  boundaryBrushStroke: BoundaryBrushStroke | null;
   clickCycle: ClickCycleState | null;
 }
 
@@ -155,13 +167,26 @@ function handleBoundaryBrushInput(ctx: RouterContext, e: maplibregl.MapMouseEven
   );
   const hit = findLaneBoundaryPaintHit(lanes, toLngLat(e));
   if (!hit) return true;
-  const hitKey = `${hit.laneId}:${hit.side}:${brush.type}`;
+
+  const existing = ctx.mutable.boundaryBrushStroke;
+  const stroke: BoundaryBrushStroke =
+    existing &&
+    existing.laneId === hit.laneId &&
+    existing.side === hit.side &&
+    existing.type === brush.type
+      ? existing
+      : { laneId: hit.laneId, side: hit.side, startS: hit.s, type: brush.type };
+  ctx.mutable.boundaryBrushStroke = stroke;
+
+  const startS = Math.min(stroke.startS, hit.s);
+  const endS = Math.max(stroke.startS, hit.s);
+  const hitKey = `${hit.laneId}:${hit.side}:${brush.type}:${startS.toFixed(4)}:${endS.toFixed(4)}`;
   if (ctx.mutable.lastBoundaryBrushHit === hitKey) return true;
   ctx.mutable.lastBoundaryBrushHit = hitKey;
 
   const lane = useMapStore.getState().entities.get(hit.laneId);
   if (!lane || !isLaneEntity(lane)) return true;
-  const next = setLaneBoundaryType(lane, hit.side, brush.type);
+  const next = setLaneBoundaryTypeRange(lane, hit.side, startS, endS, brush.type);
   useMapStore.getState().updateEntity(lane.id, next);
   ctx.actorRef.send({ type: 'SELECT_ENTITY', id: lane.id });
   return true;
@@ -289,6 +314,7 @@ function onMouseDown(ctx: RouterContext, e: maplibregl.MapMouseEvent): void {
     if (!isPrimaryMouseButton(e)) return;
     ctx.mutable.boundaryBrushDragging = true;
     ctx.mutable.lastBoundaryBrushHit = null;
+    ctx.mutable.boundaryBrushStroke = null;
     handleBoundaryBrushInput(ctx, e);
     return;
   }
@@ -388,6 +414,7 @@ function onMouseUp(ctx: RouterContext, e: maplibregl.MapMouseEvent): void {
     handleBoundaryBrushInput(ctx, e);
     ctx.mutable.boundaryBrushDragging = false;
     ctx.mutable.lastBoundaryBrushHit = null;
+    ctx.mutable.boundaryBrushStroke = null;
     return;
   }
 
@@ -472,6 +499,7 @@ export function createRouterContext(
       lastDrawInput: null,
       boundaryBrushDragging: false,
       lastBoundaryBrushHit: null,
+      boundaryBrushStroke: null,
       clickCycle: null,
     },
   };

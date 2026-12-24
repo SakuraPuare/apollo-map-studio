@@ -8,6 +8,7 @@ import type {
   ApolloIORequest,
   ApolloIOResponse,
   ApolloImportStats,
+  ApolloProjectionSuggestion,
 } from './apolloIOProtocol';
 import type { ApolloMapBounds, ApolloMapHeader, ApolloMapImportInfo } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
@@ -75,8 +76,11 @@ export interface ApolloIOWorkerPort {
 
 type WorkerFactory = () => ApolloIOWorkerPort;
 
-/** Port for asking the host to pick a PROJ string when a map has none. */
-export type ProjectionPrompt = () => Promise<string | null>;
+/**
+ * Port for asking the host to pick a PROJ string when a map has none. The
+ * worker's heuristic suggestion (local ENU vs UTM default) is passed through.
+ */
+export type ProjectionPrompt = (suggestion?: ApolloProjectionSuggestion) => Promise<string | null>;
 
 let defaultProjectionPrompt: ProjectionPrompt = () => Promise.resolve(null);
 
@@ -101,7 +105,8 @@ export class ApolloIOBridge {
 
   constructor(
     private readonly createWorker: WorkerFactory = defaultWorkerFactory,
-    private readonly projectionPrompt: ProjectionPrompt = () => defaultProjectionPrompt(),
+    private readonly projectionPrompt: ProjectionPrompt = (suggestion) =>
+      defaultProjectionPrompt(suggestion),
   ) {}
 
   importBin(
@@ -401,7 +406,9 @@ export class ApolloIOBridge {
       this.rejectUnexpectedResponse(msg, entry);
       return;
     }
-    const run = this.projectionPromptQueue.then(() => this.resolveProjectionRequest(msg.requestId));
+    const run = this.projectionPromptQueue.then(() =>
+      this.resolveProjectionRequest(msg.requestId, msg.suggestion),
+    );
     this.projectionPromptQueue = run.then(
       () => undefined,
       () => undefined,
@@ -409,12 +416,15 @@ export class ApolloIOBridge {
     return run;
   }
 
-  private async resolveProjectionRequest(requestId: string): Promise<void> {
+  private async resolveProjectionRequest(
+    requestId: string,
+    suggestion?: ApolloProjectionSuggestion,
+  ): Promise<void> {
     if (!this.pending.has(requestId)) return;
     const cancelled = new Promise<typeof CANCELLED_PROJECTION_PROMPT>((resolve) => {
       this.projectionPromptCancelers.set(requestId, () => resolve(CANCELLED_PROJECTION_PROMPT));
     });
-    const prompt = this.projectionPrompt();
+    const prompt = this.projectionPrompt(suggestion);
     void prompt.catch(() => undefined);
     let picked: string | null | typeof CANCELLED_PROJECTION_PROMPT;
     try {
@@ -427,7 +437,7 @@ export class ApolloIOBridge {
     this.projectionPromptCancelers.delete(requestId);
     if (picked === CANCELLED_PROJECTION_PROMPT) return;
     if (!this.pending.has(requestId)) return;
-    const projString = picked ?? FALLBACK_PROJ;
+    const projString = picked ?? suggestion?.projString ?? FALLBACK_PROJ;
     try {
       this.post({ type: 'RESOLVE_PROJECTION', requestId, projString });
     } catch (error) {

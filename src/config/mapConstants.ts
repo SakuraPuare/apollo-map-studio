@@ -169,8 +169,8 @@ export const DEFAULT_LANE_HALF_WIDTH = 1.75;
 /** 新建车道默认限速（米/秒）— 60 km/h 对齐城市道路常规限值 */
 export const DEFAULT_LANE_SPEED_LIMIT_MPS = 60 / 3.6;
 
-/** 新建车道默认边界线型 — 虚白线（可跨越） */
-export const DEFAULT_LANE_BOUNDARY_TYPE = 'DOTTED_WHITE' as const;
+/** 新建车道默认边界线型 — 实白线（对齐官方地图绝大多数车道边界） */
+export const DEFAULT_LANE_BOUNDARY_TYPE = 'SOLID_WHITE' as const;
 
 /** Turn 自动识别阈值（弧度） */
 /** 起终点方向夹角 < 此值 → NO_TURN（约 25°） */

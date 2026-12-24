@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef } from 'react';
 import { FaXmark } from 'react-icons/fa6';
 import { useTranslation, type TranslationKey } from '@/i18n';
-import { useProjDialogStore } from '@/store/projDialogStore';
+import { useProjDialogStore, type ProjDialogSuggestionReason } from '@/store/projDialogStore';
 import {
   composeProjString,
   draftFromProj,
@@ -32,6 +32,7 @@ export function ProjPickerDialog() {
   const resolve = useProjDialogStore((s) => s.resolve);
   const purpose = useProjDialogStore((s) => s.purpose);
   const initialValue = useProjDialogStore((s) => s.initialValue);
+  const suggestionReason = useProjDialogStore((s) => s.suggestionReason);
 
   const [state, dispatch] = useReducer(reduceProjDraft, initialProjDraft);
   const prevPendingRef = useRef(false);
@@ -59,6 +60,7 @@ export function ProjPickerDialog() {
         state={state}
         computed={computed}
         impact={impact}
+        suggestionReason={purpose === 'import' ? suggestionReason : null}
         dispatch={dispatch}
         onSubmit={submit}
       />
@@ -118,10 +120,7 @@ function ProjectionHeader({
   const { t } = useTranslation();
   return (
     <div className="flex shrink-0 items-center justify-between gap-2 px-4 py-3 border-b border-white/10 sm:px-5">
-      <h2
-        id="projection-dialog-title"
-        className="min-w-0 text-sm font-medium text-zinc-200"
-      >
+      <h2 id="projection-dialog-title" className="min-w-0 text-sm font-medium text-zinc-200">
         {t(purpose === 'switch' ? 'dialogs.proj.titleSwitch' : 'dialogs.proj.title')}
         <span className="ml-2 text-zinc-500 text-[11px] font-normal">
           {t(purpose === 'switch' ? 'dialogs.proj.subtitleSwitch' : 'dialogs.proj.subtitle')}
@@ -143,11 +142,25 @@ interface ProjectionBodyProps {
   state: ProjDraft;
   computed: { value: string; valid: boolean };
   impact: ProjectionImpact | null;
+  suggestionReason: ProjDialogSuggestionReason | null;
   dispatch: React.Dispatch<ProjDraftAction>;
   onSubmit: () => void;
 }
 
-function ProjectionBody({ state, computed, impact, dispatch, onSubmit }: ProjectionBodyProps) {
+const SUGGESTION_HINT_KEYS: Record<ProjDialogSuggestionReason, TranslationKey> = {
+  'local-coordinates': 'dialogs.proj.hintLocal',
+  'utm-default': 'dialogs.proj.hintUtm',
+};
+
+function ProjectionBody({
+  state,
+  computed,
+  impact,
+  suggestionReason,
+  dispatch,
+  onSubmit,
+}: ProjectionBodyProps) {
+  const { t } = useTranslation();
   return (
     <form
       className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5"
@@ -156,7 +169,16 @@ function ProjectionBody({ state, computed, impact, dispatch, onSubmit }: Project
         onSubmit();
       }}
     >
+      {suggestionReason && (
+        <p
+          data-testid="projection-suggestion-hint"
+          className="rounded border border-cyan-500/20 bg-cyan-500/5 px-3 py-2 text-[11px] text-cyan-200/80"
+        >
+          {t(SUGGESTION_HINT_KEYS[suggestionReason])}
+        </p>
+      )}
       <MethodTabs mode={state.mode} onModeChange={(mode) => dispatch({ type: 'setMode', mode })} />
+      {state.mode === 'local' && <LocalPicker />}
       {state.mode === 'utm' && (
         <UtmPicker
           zone={state.zone}
@@ -179,7 +201,7 @@ function ProjectionBody({ state, computed, impact, dispatch, onSubmit }: Project
           onChange={(value) => dispatch({ type: 'setField', field: 'custom', value })}
         />
       )}
-      {state.mode !== 'custom' && (
+      {(state.mode === 'utm' || state.mode === 'tmerc') && (
         <AdvancedParams
           mode={state.mode}
           x0={state.x0}
@@ -204,6 +226,7 @@ function MethodTabs({
 }) {
   const { t } = useTranslation();
   const methods: readonly { mode: ProjMode; labelKey: TranslationKey }[] = [
+    { mode: 'local', labelKey: 'dialogs.proj.mode.local' },
     { mode: 'utm', labelKey: 'dialogs.proj.mode.utm' },
     { mode: 'tmerc', labelKey: 'dialogs.proj.mode.tmerc' },
     { mode: 'custom', labelKey: 'dialogs.proj.mode.custom' },
@@ -225,6 +248,15 @@ function MethodTabs({
           {t(method.labelKey)}
         </button>
       ))}
+    </div>
+  );
+}
+
+function LocalPicker() {
+  const { t } = useTranslation();
+  return (
+    <div className="rounded border border-white/10 bg-zinc-900/40 px-3 py-2">
+      <p className="text-zinc-400 text-xs leading-relaxed">{t('dialogs.proj.localHint')}</p>
     </div>
   );
 }
@@ -328,7 +360,7 @@ function AdvancedParams({
   units,
   onFieldChange,
 }: {
-  mode: Exclude<ProjMode, 'custom'>;
+  mode: 'utm' | 'tmerc';
   x0: string;
   y0: string;
   ellps: string;

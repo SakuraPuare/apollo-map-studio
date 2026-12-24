@@ -10,7 +10,14 @@ import type {
 import { getSource, getSourceRect } from '@/types/apollo';
 import type { GeoPoint, MapEntity } from '@/types/entities';
 import type { LngLat } from '@/core/geometry/interpolate';
-import { catmullRom, cubicBezier, threePointArc } from '@/core/geometry/interpolate';
+import {
+  catmullRom,
+  closePolygonRing,
+  cubicBezier,
+  openPolygonRing,
+  threePointArc,
+} from '@/core/geometry/interpolate';
+import { isPolygonClosedElement, type MapElementType } from '@/core/elementDescriptors';
 import { anchorToRuntime } from '@/core/geometry/anchorConvert';
 import { coordsToPoints, toGeoPoint, toLngLat } from '@/core/geometry/coords';
 import {
@@ -40,9 +47,16 @@ function withSourceRect<TEntity extends ApolloRectSourceEntity>(
   entity: TEntity,
   sourceRect: SourceRectInfo,
 ): TEntity {
+  // rectCorners always returns a closed 5-point ring; re-apply the element's
+  // official closure convention so parkingSpace stays a 4-point open ring
+  // while closed polygons keep their repeated first point.
+  const coords = rectPolygonPoints(sourceRect).map((point) => [point.x, point.y] as LngLat);
+  const ring = isPolygonClosedElement(entity.entityType as MapElementType)
+    ? closePolygonRing(coords)
+    : openPolygonRing(coords);
   return {
     ...entity,
-    polygon: { points: rectPolygonPoints(sourceRect) },
+    polygon: { points: ring.map(([x, y]) => ({ x, y })) },
     _sourceRect: sourceRect,
   };
 }

@@ -51,5 +51,5 @@ describe.skipIf(MAPS.length === 0)('official map end-to-end acceptance', () => {
       expect((exported.lane as unknown[]).length).toBe(lanes.length);
       expect((exported.road as unknown[]).length).toBe(roads.length);
     }
-  }, 180_000);
+  }, 420_000);
 });

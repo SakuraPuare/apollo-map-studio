@@ -18,6 +18,7 @@ import type {
 } from '@/types/apollo';
 import { getSource, getSourceRect } from '@/types/apollo';
 import type { BezierAnchorData, GeoPoint, MapEntity } from '@/types/entities';
+import { LANE_TOPOLOGY_OVERRIDE_PATH } from '@/core/geometry/laneTopologyDerive';
 
 type EditorGeometryKind = 'LINESTRING' | 'POLYGON';
 
@@ -33,6 +34,8 @@ interface EditorEntityMeta {
   geometryKind?: EditorGeometryKind;
   /** Restores editor-only geometry source semantics for Apollo entities. */
   geometrySource?: EditorGeometrySource;
+  /** Field paths the user manually pinned in the Inspector. */
+  userOverrides?: string[];
 }
 
 export interface EditorMeta {
@@ -54,6 +57,7 @@ interface EditorMetaWire {
 interface EditorEntityMetaWire {
   geometry_kind?: number;
   geometry_source?: GeometrySourceWire;
+  user_overrides?: string[];
 }
 
 interface GeometrySourceWire {
@@ -150,18 +154,22 @@ export function readEditorMeta(rawMap: Record<string, unknown>): EditorMeta {
 }
 
 export function writeEditorMeta(rawMap: Record<string, unknown>, meta: EditorMeta): void {
-  const wire: EditorMetaWire = {
-    version: meta.version,
-    entity: Object.fromEntries(
-      Object.entries(meta.entity).reduce<[string, ReturnType<typeof encodeEntity>][]>(
-        (acc, [k, v]) => {
-          if (!isEmptyEntityMeta(v)) acc.push([k, encodeEntity(v)]);
-          return acc;
-        },
-        [],
-      ),
-    ),
-  };
+  const entity: Record<string, EditorEntityMetaWire> = Object.fromEntries(
+    Object.entries(meta.entity).reduce<[string, EditorEntityMetaWire][]>((acc, [k, v]) => {
+      if (!isEmptyEntityMeta(v)) acc.push([k, encodeEntity(v)]);
+      return acc;
+    }, []),
+  );
+  // An untouched export of an imported map must stay byte-identical: never
+  // introduce an empty `editor_meta` block when the source had none. Once the
+  // field exists in the source, keep it (even if empty) so its presence and
+  // version round-trip.
+  const hadEditorMeta = rawMap.editor_meta !== undefined && rawMap.editor_meta !== null;
+  if (Object.keys(entity).length === 0 && !hadEditorMeta) {
+    delete rawMap.editor_meta;
+    return;
+  }
+  const wire: EditorMetaWire = { version: meta.version, entity };
   rawMap.editor_meta = wire;
 }
 
@@ -176,15 +184,18 @@ export function writeEntitySourcesToEditorMeta(
   const meta = readEditorMeta(rawMap);
   for (const entityMeta of Object.values(meta.entity)) {
     delete entityMeta.geometrySource;
+    delete entityMeta.userOverrides;
   }
 
   for (const entity of entities) {
     const geometrySource = collectGeometrySource(entity);
-    if (!geometrySource) continue;
+    const userOverrides = collectUserOverrides(entity);
+    if (!geometrySource && !userOverrides) continue;
     const key = entityKey(entity.entityType, entity.id);
     meta.entity[key] = {
       ...meta.entity[key],
-      geometrySource,
+      ...(geometrySource ? { geometrySource } : {}),
+      ...(userOverrides ? { userOverrides } : {}),
     };
   }
 
@@ -197,15 +208,49 @@ export function hydrateEntitySourcesFromEditorMeta(
 ): MapEntity[] {
   const meta = readEditorMeta(rawMap);
   return entities.map((entity) => {
-    const geometrySource = meta.entity[entityKey(entity.entityType, entity.id)]?.geometrySource;
-    if (!geometrySource) return entity;
-    if (geometrySource.drawTool === 'drawRotatedRect') {
-      if (!canHydrateSourceRect(entity)) return entity;
-      return { ...entity, _sourceRect: cloneSourceRect(geometrySource.rect) } as MapEntity;
+    const entityMeta = meta.entity[entityKey(entity.entityType, entity.id)];
+    if (!entityMeta) return entity;
+    let next = entity;
+    const geometrySource = entityMeta.geometrySource;
+    if (geometrySource) {
+      if (geometrySource.drawTool === 'drawRotatedRect') {
+        if (canHydrateSourceRect(next)) {
+          next = { ...next, _sourceRect: cloneSourceRect(geometrySource.rect) } as MapEntity;
+        }
+      } else if (canHydrateSourceDraw(next)) {
+        next = { ...next, _source: cloneSourceDraw(geometrySource) } as MapEntity;
+      }
     }
-    if (!canHydrateSourceDraw(entity)) return entity;
-    return { ...entity, _source: cloneSourceDraw(geometrySource) } as MapEntity;
+    const userOverrides = entityMeta.userOverrides;
+    if (
+      userOverrides &&
+      userOverrides.length > 0 &&
+      (next.entityType === 'lane' || next.entityType === 'parkingSpace')
+    ) {
+      next = { ...next, _userOverrides: [...userOverrides] } as MapEntity;
+    }
+    return next;
   });
+}
+
+/**
+ * User-pinned field paths for persistence. The import-time topology sentinel
+ * is session-only and must not leak into `editor_meta` (untouched imported
+ * maps stay editor_meta-free).
+ */
+function collectUserOverrides(entity: MapEntity): string[] | undefined {
+  if (!('_userOverrides' in entity)) return undefined;
+  const raw = entity._userOverrides;
+  if (!raw || raw.length === 0) return undefined;
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const path of raw) {
+    if (typeof path !== 'string' || path === '' || path === LANE_TOPOLOGY_OVERRIDE_PATH) continue;
+    if (seen.has(path)) continue;
+    seen.add(path);
+    out.push(path);
+  }
+  return out.length > 0 ? out : undefined;
 }
 
 function collectGeometrySource(entity: MapEntity): EditorGeometrySource | undefined {
@@ -224,6 +269,8 @@ function decodeEntity(raw: EditorEntityMetaWire): EditorEntityMeta {
   }
   const geometrySource = decodeGeometrySource(raw.geometry_source);
   if (geometrySource) out.geometrySource = geometrySource;
+  const userOverrides = decodeUserOverrides(raw.user_overrides);
+  if (userOverrides) out.userOverrides = userOverrides;
   return out;
 }
 
@@ -231,7 +278,22 @@ function encodeEntity(meta: EditorEntityMeta): EditorEntityMetaWire {
   const out: EditorEntityMetaWire = {};
   if (meta.geometryKind) out.geometry_kind = KIND_TO_NUM[meta.geometryKind];
   if (meta.geometrySource) out.geometry_source = encodeGeometrySource(meta.geometrySource);
+  if (meta.userOverrides && meta.userOverrides.length > 0) {
+    out.user_overrides = [...meta.userOverrides];
+  }
   return out;
+}
+
+function decodeUserOverrides(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string' || item === '' || seen.has(item)) continue;
+    seen.add(item);
+    out.push(item);
+  }
+  return out.length > 0 ? out : undefined;
 }
 
 function canHydrateSourceRect(entity: MapEntity): boolean {
@@ -243,7 +305,11 @@ function canHydrateSourceDraw(entity: MapEntity): boolean {
 }
 
 function isEmptyEntityMeta(meta: EditorEntityMeta): boolean {
-  return meta.geometryKind === undefined && meta.geometrySource === undefined;
+  return (
+    meta.geometryKind === undefined &&
+    meta.geometrySource === undefined &&
+    (meta.userOverrides === undefined || meta.userOverrides.length === 0)
+  );
 }
 
 function decodeGeometrySource(

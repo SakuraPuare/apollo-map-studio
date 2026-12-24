@@ -44,6 +44,7 @@ export const MAP_ELEMENTS: MapElementDef[] = DRAWABLE_ELEMENT_DESCRIPTORS.map(to
 
 /** 全部绘制工具定义（drawRect 已统一为 drawRotatedRect，旧项目原本就只有一种矩形） */
 export const ALL_DRAW_TOOLS: { tool: DrawTool; labelKey: TranslationKey; color: string }[] = [
+  { tool: 'drawPolyline', labelKey: 'elements.drawTool.drawPolyline', color: 'bg-sky-500' },
   { tool: 'drawBezier', labelKey: 'elements.drawTool.drawBezier', color: 'bg-pink-500' },
   { tool: 'drawArc', labelKey: 'elements.drawTool.drawArc', color: 'bg-amber-500' },
   { tool: 'drawRotatedRect', labelKey: 'elements.drawTool.drawRotatedRect', color: 'bg-red-500' },

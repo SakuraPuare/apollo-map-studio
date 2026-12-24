@@ -2,12 +2,14 @@ import {
   areProjectionsEquivalent,
   formatProjParams,
   getProjParam,
+  isLocalProjection,
+  LOCAL_ENU_PROJ,
   parseProjParams,
   sanitizeProjString,
   type ProjParam,
 } from '@/io/proto/projection';
 
-export type ProjMode = 'utm' | 'tmerc' | 'custom';
+export type ProjMode = 'local' | 'utm' | 'tmerc' | 'custom';
 
 export type ProjTextField =
   'lat0' | 'lon0' | 'k' | 'x0' | 'y0' | 'ellps' | 'datum' | 'units' | 'custom';
@@ -89,7 +91,10 @@ export function draftFromProj(projString: string | null): ProjDraft {
     custom: clean,
   };
   if (proj === 'utm') return utmDraftFromParams(base, params);
-  if (proj === 'tmerc') return tmercDraftFromParams(base, params);
+  if (proj === 'tmerc') {
+    if (isLocalProjection(clean)) return { ...base, mode: 'local' };
+    return tmercDraftFromParams(base, params);
+  }
   return { ...base, mode: 'custom' };
 }
 
@@ -117,22 +122,19 @@ function pushCommonParams(params: ProjParam[], draft: ProjDraft): void {
   if (units) params.push({ key: 'units', value: units });
 }
 
-/** Build the resolved PROJ string from only the fields visible for the active method. */
-export function composeProjString(draft: ProjDraft): { value: string; valid: boolean } {
-  if (draft.mode === 'custom') {
-    const value = sanitizeProjString(draft.custom);
-    return { value, valid: value.length > 0 };
-  }
-  const params: ProjParam[] = [];
-  if (draft.mode === 'utm') {
-    const zoneValid = Number.isInteger(draft.zone) && draft.zone >= 1 && draft.zone <= 60;
-    params.push({ key: 'proj', value: 'utm' });
-    params.push({ key: 'zone', value: String(draft.zone) });
-    if (draft.hemisphere === 'S') params.push({ key: 'south', value: null });
-    pushCommonParams(params, draft);
-    params.push({ key: 'no_defs', value: null });
-    return { value: formatProjParams(params), valid: zoneValid };
-  }
+function composeUtmString(draft: ProjDraft): { value: string; valid: boolean } {
+  const zoneValid = Number.isInteger(draft.zone) && draft.zone >= 1 && draft.zone <= 60;
+  const params: ProjParam[] = [
+    { key: 'proj', value: 'utm' },
+    { key: 'zone', value: String(draft.zone) },
+  ];
+  if (draft.hemisphere === 'S') params.push({ key: 'south', value: null });
+  pushCommonParams(params, draft);
+  params.push({ key: 'no_defs', value: null });
+  return { value: formatProjParams(params), valid: zoneValid };
+}
+
+function composeTmercString(draft: ProjDraft): { value: string; valid: boolean } {
   const lat0 = sanitizeProjString(draft.lat0).trim();
   const lon0 = sanitizeProjString(draft.lon0).trim();
   const k = sanitizeProjString(draft.k).trim();
@@ -141,7 +143,7 @@ export function composeProjString(draft: ProjDraft): { value: string; valid: boo
   const latValid = lat0.length > 0 && Number.isFinite(Number(lat0));
   const lonValid = lon0.length > 0 && Number.isFinite(Number(lon0));
   const optionalValid = [k, x0, y0].every((v) => v.length === 0 || Number.isFinite(Number(v)));
-  params.push({ key: 'proj', value: 'tmerc' });
+  const params: ProjParam[] = [{ key: 'proj', value: 'tmerc' }];
   if (lat0) params.push({ key: 'lat_0', value: lat0 });
   if (lon0) params.push({ key: 'lon_0', value: lon0 });
   if (k) params.push({ key: 'k', value: k });
@@ -150,6 +152,16 @@ export function composeProjString(draft: ProjDraft): { value: string; valid: boo
   pushCommonParams(params, draft);
   params.push({ key: 'no_defs', value: null });
   return { value: formatProjParams(params), valid: latValid && lonValid && optionalValid };
+}
+
+/** Build the resolved PROJ string from only the fields visible for the active method. */
+export function composeProjString(draft: ProjDraft): { value: string; valid: boolean } {
+  if (draft.mode === 'local') return { value: LOCAL_ENU_PROJ, valid: true };
+  if (draft.mode === 'custom') {
+    const value = sanitizeProjString(draft.custom);
+    return { value, valid: value.length > 0 };
+  }
+  return draft.mode === 'utm' ? composeUtmString(draft) : composeTmercString(draft);
 }
 
 export function projImpact(

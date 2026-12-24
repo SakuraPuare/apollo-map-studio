@@ -18,6 +18,7 @@ import type { MapEntity } from '@/types/entities';
 import { OVERLAP_STOPLINE_PROBE_DEG } from '@/config/mapConstants';
 import { getPolygon, getStopLines, getPolylines } from './geometryAdapters';
 import { getLaneArcTrack } from './computeLaneS';
+import { laneCorridorPolygon } from './laneCorridor';
 import { bboxOfPoints, bboxUnion } from './intersect';
 import type { BBox, IndexNode } from './types';
 
@@ -34,36 +35,45 @@ class OverlapRBush extends RBush<IndexNode> {
   }
 }
 
-/** 算单个实体的 bbox。返回 null 表示该实体不进索引 */
+/**
+ * 算单个实体的 bbox。返回 null 表示该实体不进索引.
+ *
+ * lane 用 corridor（中心线 + 左右 boundary/逐点半宽）而不是零宽中心线：
+ * 官方 lane×parkingSpace overlap 的停车位就贴在车道走廊侧边，用中心线
+ * bbox 查询永远碰不到相邻车位。
+ *
+ * signal / barrierGate 等拥有多个几何原语的实体（boundary polygon +
+ * stop_line）要把所有原语并起来：官方 signal 的 boundary 可以离 stop_line
+ * 几十米远，只取 polygon 会让 stop_line 侧的 lane 候选完全不可见。
+ */
 export function bboxForEntity(entity: MapEntity): BBox | null {
   if (entity.entityType === 'lane') {
     const track = getLaneArcTrack(entity);
     if (!track) return null;
-    return bboxOfPoints(track.centerline);
+    const corridor = laneCorridorPolygon(entity);
+    const corridorBox = corridor.length >= 3 ? bboxOfPoints(corridor) : null;
+    return corridorBox ?? bboxOfPoints(track.centerline);
   }
+
+  const boxes: BBox[] = [];
   const poly = getPolygon(entity);
-  if (poly && poly.length >= 3) return bboxOfPoints(poly);
+  if (poly && poly.length >= 3) {
+    const b = bboxOfPoints(poly);
+    if (b !== null) boxes.push(b);
+  }
 
   const stopLines = getStopLines(entity);
-  if (stopLines.length > 0) {
-    const boxes: BBox[] = [];
-    for (const p of stopLines) {
-      const b = bboxOfPoints(p, OVERLAP_STOPLINE_PROBE_DEG);
-      if (b !== null) boxes.push(b);
-    }
-    return bboxUnion(boxes);
+  for (const p of stopLines) {
+    const b = bboxOfPoints(p, OVERLAP_STOPLINE_PROBE_DEG);
+    if (b !== null) boxes.push(b);
   }
 
   const polylines = getPolylines(entity);
-  if (polylines.length > 0) {
-    const boxes: BBox[] = [];
-    for (const p of polylines) {
-      const b = bboxOfPoints(p);
-      if (b !== null) boxes.push(b);
-    }
-    return bboxUnion(boxes);
+  for (const p of polylines) {
+    const b = bboxOfPoints(p);
+    if (b !== null) boxes.push(b);
   }
-  return null;
+  return bboxUnion(boxes);
 }
 
 function bboxSignature(b: BBox): string {

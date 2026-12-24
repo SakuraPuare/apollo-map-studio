@@ -208,8 +208,8 @@ describe('lane.turn rule', () => {
     expect(result).toBe(lane);
   });
 
-  it('default triggers include create and editGeometry (no explicit on)', () => {
-    expect(rule.on).toBeUndefined();
+  it('infers turn on create only so imported/edited turns are preserved', () => {
+    expect(rule.on).toEqual(['create']);
   });
 
   it('all four LaneTurn values are reachable', () => {
@@ -236,7 +236,7 @@ describe('lane.boundarySeed rule', () => {
     expect(rule.on).toEqual(['create']);
   });
 
-  it('seeds both boundaries with DOTTED_WHITE on create when both are empty', () => {
+  it('seeds both boundaries with the default boundary type on create when both are empty', () => {
     const lane = makeLane([ORIGIN, { x: ORIGIN.x + 0.0001, y: ORIGIN.y }]);
     const result = rule.apply(lane, createCtx);
     expect(result.leftBoundary.boundaryType).toHaveLength(1);
@@ -335,7 +335,7 @@ describe('lane.boundarySeed rule', () => {
     expect(leftEntry).toBeDefined();
     expect(leftEntry!.s).toBe(0);
     expect(leftEntry!.types).toHaveLength(1);
-    expect(leftEntry!.types[0]).toBe('DOTTED_WHITE');
+    expect(leftEntry!.types[0]).toBe(DEFAULT_LANE_BOUNDARY_TYPE);
   });
 });
 

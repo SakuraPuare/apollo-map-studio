@@ -12,6 +12,7 @@ export {
   isSupportedImportFileName,
   exportApolloBin,
   exportApolloText,
+  exportApolloRoutingText,
   exportApolloSimBin,
   exportApolloRoutingBin,
 } from '@/application/mapIO';

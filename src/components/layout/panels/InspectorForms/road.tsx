@@ -4,6 +4,7 @@ import { roadSchema, roadTypeOptions } from '@/lib/schemas';
 import { nextSubId, SUB_PREFIX } from '@/lib/idGenerator';
 import type { RoadEntity } from '@/types/apollo';
 import { useEntityForm } from './formSync';
+import { EntityIdField } from './entityIdField';
 import { applyRoadFormValuesToEntity, roadFormValuesFromEntity } from './roadFormModel';
 import { useTranslation } from '@/i18n';
 
@@ -37,7 +38,7 @@ export function RoadForm({ entity }: { entity: RoadEntity }) {
     <FormProvider {...methods}>
       <form>
         <Section title={t('common.attributes')}>
-          <Value label={t('common.id')} value={entity.id} />
+          <Value label={t('common.id')} value={<EntityIdField entityId={entity.id} />} />
           <Select
             name="type"
             label={t('common.type')}

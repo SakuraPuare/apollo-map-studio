@@ -1,111 +1,225 @@
 import type {
-  BoundaryPolygon,
+  BoundaryEdge,
+  Curve,
   LaneEntity,
   RoadBoundary,
   RoadEntity,
   RoadSection,
 } from '@/types/apollo';
 import type { GeoPoint, MapEntity } from '@/types/entities';
+import { DEFAULT_LANE_HALF_WIDTH } from '@/config/mapConstants';
 import { pointsToCurve } from '@/core/geometry/apolloCompile/conversions';
-import { unionPolygonGeometry } from '@/core/geometry/polygonGeometry';
-import { laneCorridorPolygon } from './overlap/laneCorridor';
+import { curvePoints } from '@/core/geometry/apolloCompile/laneBoundaryGeometry';
+import { offsetPolylineVariableDeg } from '@/core/geometry/apolloCompile/offsetPolyline';
 
-function toGeoPoints(ring: GeoJSON.Position[]): GeoPoint[] {
-  if (ring.length < 4) return [];
-  const open = ring.slice(0, -1).map((position) => ({
-    x: Number(position[0]),
-    y: Number(position[1]),
-  }));
-  return open.filter((point) => Number.isFinite(point.x) && Number.isFinite(point.y));
+interface LaneDirection {
+  x: number;
+  y: number;
 }
 
-function ringArea(ring: GeoJSON.Position[]): number {
-  let area = 0;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const a = ring[i]!;
-    const b = ring[j]!;
-    area += Number(a[0]) * Number(b[1]) - Number(b[0]) * Number(a[1]);
-  }
-  return Math.abs(area / 2);
+interface DirectionGroup {
+  dirX: number;
+  dirY: number;
+  lanes: LaneEntity[];
 }
 
-function boundaryPolygonFromRing(ring: GeoJSON.Position[]): BoundaryPolygon | null {
-  const points = toGeoPoints(ring);
-  if (points.length < 3) return null;
-  return {
-    edges: [{ curve: pointsToCurve(points), type: 'NORMAL' }],
-  };
+function laneCenterline(lane: LaneEntity): GeoPoint[] {
+  return curvePoints(lane.centralCurve);
 }
 
-function largestPolygon(
-  geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon,
-): GeoJSON.Position[][] | null {
-  if (geometry.type === 'Polygon') return geometry.coordinates;
-  let best: GeoJSON.Position[][] | null = null;
-  let bestArea = -1;
-  for (const polygon of geometry.coordinates) {
-    const outer = polygon[0];
-    if (!outer) continue;
-    const area = ringArea(outer);
-    if (area > bestArea) {
-      bestArea = area;
-      best = polygon;
-    }
-  }
-  return best;
+function laneDirection(lane: LaneEntity): LaneDirection | null {
+  const points = laneCenterline(lane);
+  if (points.length < 2) return null;
+  const first = points[0]!;
+  const last = points[points.length - 1]!;
+  const cosLat = Math.cos((((first.y + last.y) / 2) * Math.PI) / 180);
+  const dx = (last.x - first.x) * cosLat;
+  const dy = last.y - first.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 1e-12) return null;
+  return { x: dx / len, y: dy / len };
 }
 
-function buildRoadBoundaryFromLanes(lanes: readonly LaneEntity[]): RoadBoundary | undefined {
-  const corridors: GeoPoint[][] = [];
+/**
+ * Boundary curve for one lane side. Imported lanes carry authored boundary
+ * curves (often 2-point straight lines, preserved verbatim); newly created
+ * lanes fall back to offsetting the centerline by the lane width samples.
+ */
+function laneBoundaryCurve(lane: LaneEntity, side: 'left' | 'right'): Curve | null {
+  const boundary = side === 'left' ? lane.leftBoundary : lane.rightBoundary;
+  if (curvePoints(boundary.curve).length >= 2) return boundary.curve;
+
+  const center = laneCenterline(lane);
+  if (center.length < 2) return null;
+  const samples = side === 'left' ? lane.leftSamples : lane.rightSamples;
+  let widths: number[];
+  if (samples.length === center.length) widths = samples.map((sample) => sample.width);
+  else if (samples.length > 0) widths = center.map(() => samples[0]!.width);
+  else widths = center.map(() => DEFAULT_LANE_HALF_WIDTH);
+  return pointsToCurve(offsetPolylineVariableDeg(center, widths, side));
+}
+
+function groupByDirection(lanes: readonly LaneEntity[]): DirectionGroup[] {
+  const groups: DirectionGroup[] = [];
   for (const lane of lanes) {
-    const corridor = laneCorridorPolygon(lane);
-    if (corridor.length >= 3) corridors.push(corridor);
-  }
-  if (corridors.length === 0) return undefined;
-  const rings = corridors.map((corridor) => corridor.map((p) => [p.x, p.y] as [number, number]));
-  const union = unionPolygonGeometry(rings);
-  if (!union) return undefined;
-  const polygon = largestPolygon(union);
-  const outerRing = polygon?.[0];
-  if (!outerRing) return undefined;
-  const outerPolygon = boundaryPolygonFromRing(outerRing);
-  if (!outerPolygon) return undefined;
-  const holes: BoundaryPolygon[] = [];
-  for (const holeRing of polygon.slice(1)) {
-    const hole = boundaryPolygonFromRing(holeRing);
-    if (hole) holes.push(hole);
-  }
-  return { outerPolygon, holes };
-}
-
-function boundaryPoints(boundary: BoundaryPolygon | undefined): number[] {
-  if (!boundary) return [];
-  const out: number[] = [];
-  for (const edge of boundary.edges) {
-    out.push(edge.type.charCodeAt(0));
-    for (const segment of edge.curve.segments) {
-      for (const point of segment.lineSegment.points) {
-        out.push(point.x, point.y);
-      }
+    const dir = laneDirection(lane);
+    if (!dir) {
+      if (groups.length > 0) groups[0]!.lanes.push(lane);
+      else groups.push({ dirX: 0, dirY: 0, lanes: [lane] });
+      continue;
+    }
+    const hit = groups.find(
+      (group) =>
+        (group.dirX !== 0 || group.dirY !== 0) && group.dirX * dir.x + group.dirY * dir.y > 0,
+    );
+    if (hit) {
+      hit.lanes.push(lane);
+      hit.dirX += dir.x;
+      hit.dirY += dir.y;
+    } else {
+      groups.push({ dirX: dir.x, dirY: dir.y, lanes: [lane] });
     }
   }
-  return out;
+  return groups;
 }
 
-function boundaryEqual(a: RoadBoundary | undefined, b: RoadBoundary | undefined): boolean {
-  if (!a || !b) return a === b;
-  const aOuter = boundaryPoints(a.outerPolygon);
-  const bOuter = boundaryPoints(b.outerPolygon);
-  if (aOuter.length !== bOuter.length) return false;
-  for (let i = 0; i < aOuter.length; i++) if (aOuter[i] !== bOuter[i]) return false;
-  if (a.holes.length !== b.holes.length) return false;
-  for (let i = 0; i < a.holes.length; i++) {
-    const ah = boundaryPoints(a.holes[i]);
-    const bh = boundaryPoints(b.holes[i]);
-    if (ah.length !== bh.length) return false;
-    for (let j = 0; j < ah.length; j++) if (ah[j] !== bh[j]) return false;
+function outerLanes(group: DirectionGroup): { left: LaneEntity; right: LaneEntity } | null {
+  const withGeometry = group.lanes.filter((lane) => laneCenterline(lane).length >= 2);
+  if (withGeometry.length === 0) {
+    const fallback = group.lanes.find(
+      (lane) =>
+        laneBoundaryCurve(lane, 'left') !== null || laneBoundaryCurve(lane, 'right') !== null,
+    );
+    if (!fallback) return null;
+    return { left: fallback, right: fallback };
+  }
+  if (withGeometry.length === 1) {
+    const lane = withGeometry[0]!;
+    return { left: lane, right: lane };
+  }
+
+  let dirX = group.dirX;
+  let dirY = group.dirY;
+  if (Math.hypot(dirX, dirY) < 1e-9) {
+    const dir = laneDirection(withGeometry[0]!);
+    dirX = dir?.x ?? 1;
+    dirY = dir?.y ?? 0;
+  }
+  const dirLen = Math.hypot(dirX, dirY);
+  dirX /= dirLen;
+  dirY /= dirLen;
+  // Left normal of the travel direction (+90° CCW).
+  const leftX = -dirY;
+  const leftY = dirX;
+
+  let sumY = 0;
+  let count = 0;
+  for (const lane of withGeometry) {
+    for (const point of laneCenterline(lane)) {
+      sumY += point.y;
+      count++;
+    }
+  }
+  const cosLat = Math.cos(((count > 0 ? sumY / count : 0) * Math.PI) / 180);
+
+  const centroids = withGeometry.map((lane) => {
+    const points = laneCenterline(lane);
+    let sx = 0;
+    let sy = 0;
+    for (const point of points) {
+      sx += point.x * cosLat;
+      sy += point.y;
+    }
+    return { lane, x: sx / points.length, y: sy / points.length };
+  });
+  let gx = 0;
+  let gy = 0;
+  for (const centroid of centroids) {
+    gx += centroid.x;
+    gy += centroid.y;
+  }
+  gx /= centroids.length;
+  gy /= centroids.length;
+
+  let left = centroids[0]!;
+  let right = centroids[0]!;
+  let maxLateral = -Infinity;
+  let minLateral = Infinity;
+  for (const centroid of centroids) {
+    const lateral = (centroid.x - gx) * leftX + (centroid.y - gy) * leftY;
+    if (lateral > maxLateral) {
+      maxLateral = lateral;
+      left = centroid;
+    }
+    if (lateral < minLateral) {
+      minLateral = lateral;
+      right = centroid;
+    }
+  }
+  return { left: left.lane, right: right.lane };
+}
+
+/**
+ * Official roads carry typed outer edges derived from member lanes: each
+ * travel-direction group contributes a LEFT_BOUNDARY edge from its outermost
+ * left lane's left boundary and a RIGHT_BOUNDARY edge from its outermost right
+ * lane's right boundary. Mixed-direction sections therefore produce two edges
+ * per direction (e.g. borregas_ave 4-edge roads).
+ */
+function buildRoadBoundaryEdges(lanes: readonly LaneEntity[]): BoundaryEdge[] | undefined {
+  const edges: BoundaryEdge[] = [];
+  for (const group of groupByDirection(lanes)) {
+    const outer = outerLanes(group);
+    if (!outer) continue;
+    const leftCurve = laneBoundaryCurve(outer.left, 'left');
+    const rightCurve = laneBoundaryCurve(outer.right, 'right');
+    if (leftCurve) edges.push({ curve: leftCurve, type: 'LEFT_BOUNDARY' });
+    if (rightCurve) edges.push({ curve: rightCurve, type: 'RIGHT_BOUNDARY' });
+  }
+  return edges.length > 0 ? edges : undefined;
+}
+
+function sameCurvePoints(a: Curve, b: Curve): boolean {
+  if (a.segments.length !== b.segments.length) return false;
+  for (let i = 0; i < a.segments.length; i++) {
+    const left = a.segments[i]!.lineSegment.points;
+    const right = b.segments[i]!.lineSegment.points;
+    if (left.length !== right.length) return false;
+    for (let j = 0; j < left.length; j++) {
+      if (left[j]!.x !== right[j]!.x || left[j]!.y !== right[j]!.y) return false;
+    }
   }
   return true;
+}
+
+function sameEdgeSet(existing: readonly BoundaryEdge[], derived: readonly BoundaryEdge[]): boolean {
+  if (existing.length !== derived.length) return false;
+  const used = new Array<boolean>(derived.length).fill(false);
+  for (const edge of existing) {
+    let matched = false;
+    for (let i = 0; i < derived.length; i++) {
+      if (used[i]) continue;
+      const candidate = derived[i]!;
+      if (candidate.type !== edge.type) continue;
+      if (!sameCurvePoints(candidate.curve, edge.curve)) continue;
+      used[i] = true;
+      matched = true;
+      break;
+    }
+    if (!matched) return false;
+  }
+  return true;
+}
+
+/** Equality is order-insensitive so an unchanged imported boundary is kept verbatim. */
+function boundaryEquivalent(
+  existing: RoadBoundary | undefined,
+  derivedEdges: readonly BoundaryEdge[] | undefined,
+): boolean {
+  if (!existing && !derivedEdges) return true;
+  if (!existing || !derivedEdges) return false;
+  if (existing.holes.length > 0) return false;
+  return sameEdgeSet(existing.outerPolygon.edges, derivedEdges);
 }
 
 function reconcileRoadBoundaryForRoad(
@@ -119,10 +233,15 @@ function reconcileRoadBoundaryForRoad(
       const entity = entities.get(laneId);
       if (entity?.entityType === 'lane') lanes.push(entity);
     }
-    const boundary = lanes.length > 0 ? buildRoadBoundaryFromLanes(lanes) : undefined;
-    if (boundaryEqual(section.boundary, boundary)) return section;
+    const derivedEdges = lanes.length > 0 ? buildRoadBoundaryEdges(lanes) : undefined;
+    if (boundaryEquivalent(section.boundary, derivedEdges)) return section;
     changed = true;
-    if (boundary) return { ...section, boundary };
+    if (derivedEdges) {
+      return {
+        ...section,
+        boundary: { outerPolygon: { edges: derivedEdges }, holes: [] },
+      };
+    }
     const { boundary: _old, ...rest } = section;
     void _old;
     return rest;

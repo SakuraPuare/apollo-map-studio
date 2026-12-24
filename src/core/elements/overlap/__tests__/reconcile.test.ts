@@ -13,6 +13,7 @@ import { reconcileOverlaps } from '../reconcile';
 import { clearLaneArcLengthCache } from '../computeLaneS';
 import { isDerivedOverlapId, makeOverlapId } from '../overlapId';
 import { SpatialIndex, resetSharedSpatialIndex } from '../spatialIndex';
+import { makeSignal } from './testHelpers';
 
 function curve(points: { x: number; y: number }[]): Curve {
   return {
@@ -295,11 +296,10 @@ describe('reconcileOverlaps', () => {
     expect(patch.removedOverlapIds.has(expectedId)).toBe(true);
   });
 
-  it('B.3: Apollo-imported overlap with non-canonical id is normalized to canonical sorted form on reconcile', () => {
-    // Apollo data ships overlap ids like `overlap_signal_0_lane_35` (Apollo's
-    // own ordering). Our canonical form is sorted: `overlap_lane_35_signal_0`.
-    // Under B.3 there is no "imported preserve" branch — the old id is dropped
-    // and the canonical-id overlap is recreated from geometry.
+  it('reuses an Apollo-imported overlap id and objects when the same pair still exists', () => {
+    // Apollo ids are not canonical (`Overlap_Lane_3Crosswalk_3`), but the pair
+    // still exists geometrically. Reconcile must keep the authored id and
+    // start_s/end_s rather than renaming/overwriting it.
     const lane = makeLane('lane_1', [
       { x: 116.0, y: 39.9 },
       { x: 116.0005, y: 39.9 },
@@ -328,11 +328,22 @@ describe('reconcileOverlaps', () => {
     const entities = buildMap(lane, junction, apolloOverlap);
     const patch = reconcileOverlaps(entities, { mode: 'full' });
 
-    // Old non-canonical id is dropped …
-    expect(patch.removedOverlapIds.has(apolloStyleId)).toBe(true);
-    // … and the canonical-id overlap is recreated from geometric truth.
-    const canonicalId = makeOverlapId(['lane_1', 'J_1']);
-    expect(patch.changes.has(canonicalId)).toBe(true);
+    expect(patch.removedOverlapIds.has(apolloStyleId)).toBe(false);
+    expect(patch.changes.has(makeOverlapId(['lane_1', 'J_1']))).toBe(false);
+    expect(patch.changes.has(apolloStyleId)).toBe(false);
+    // References are synced onto participants while keeping the authored id.
+    const updatedLane = patch.changes.get('lane_1') as LaneEntity | undefined;
+    expect(updatedLane?.overlapIds).toContain(apolloStyleId);
+    const updatedJunction = patch.changes.get('J_1') as JunctionEntity | undefined;
+    expect(updatedJunction?.overlapIds).toContain(apolloStyleId);
+
+    // Apply the patch and confirm the new pair keeps a canonical id while the
+    // preserved one is untouched and a second pass is a no-op.
+    const stable = new Map(entities);
+    for (const [id, e] of patch.changes) stable.set(id, e);
+    const again = reconcileOverlaps(stable, { mode: 'full' });
+    expect(again.changes.size).toBe(0);
+    expect(again.removedOverlapIds.size).toBe(0);
   });
 
   it('B.3: Apollo-imported overlap with no geometric hit is dropped (derive-only semantics)', () => {
@@ -497,6 +508,32 @@ describe('reconcileOverlaps', () => {
     const patch = reconcileOverlaps(entities, { mode: 'full' });
     const overlapId = makeOverlapId(['Lane_A', 'Lane_B']);
     expect(patch.changes.has(overlapId)).toBe(false);
+  });
+
+  it('drops an existing derived lane×lane overlap when junction context leaves sameJunction', () => {
+    const a = makeLane('Lane_A', [
+      { x: 116.0, y: 39.9 },
+      { x: 116.001, y: 39.9 },
+    ]);
+    const b = makeLane('Lane_B', [
+      { x: 116.0, y: 39.9 },
+      { x: 116.001, y: 39.9001 },
+    ]);
+    a.junctionId = 'J';
+    b.junctionId = 'J';
+    const initial = buildMap(a, b);
+    const patch1 = reconcileOverlaps(initial, { mode: 'full' });
+    const overlapId = makeOverlapId(['Lane_A', 'Lane_B']);
+    expect(patch1.changes.has(overlapId)).toBe(true);
+
+    const stable = new Map(initial);
+    for (const [id, e] of patch1.changes) stable.set(id, e);
+    const patchedB = stable.get('Lane_B') as LaneEntity;
+    stable.set('Lane_B', { ...patchedB, junctionId: null });
+
+    const patch2 = reconcileOverlaps(stable, { mode: 'full' });
+    expect(patch2.removedOverlapIds.has(overlapId)).toBe(true);
+    expect(patch2.changes.has(overlapId)).toBe(false);
   });
 
   it('mergeAtStart inside junction still emits overlap, but isMerge stays false (GAP-7)', () => {
@@ -847,6 +884,144 @@ describe('reconcileOverlaps', () => {
 
     const changedIds = new Set([...patch2.changes.keys(), ...patch2.removedOverlapIds]);
     expect(changedIds.has('Lane_far_1999')).toBe(false);
+  });
+
+  it('preserves official id and region values across reconcile, recomputing only after geometry changes', () => {
+    const lane = makeLane('Lane_1', [
+      { x: 116.0, y: 39.9 },
+      { x: 116.0005, y: 39.9 },
+    ]);
+    const cw = makeCrosswalk('Crosswalk_1', [
+      { x: 116.00015, y: 39.8999 },
+      { x: 116.00035, y: 39.8999 },
+      { x: 116.00035, y: 39.9001 },
+      { x: 116.00015, y: 39.9001 },
+    ]);
+    const officialId = 'Overlap_Lane_1Crosswalk_1';
+    const officialRegionId = 'RegionOverlapInfo_Lane_1Crosswalk_1';
+    const officialPolygon = [
+      { x: 116.00016, y: 39.89995 },
+      { x: 116.0003, y: 39.89995 },
+      { x: 116.0003, y: 39.90005 },
+      { x: 116.00016, y: 39.90005 },
+    ];
+    const official: OverlapEntity = {
+      id: officialId,
+      entityType: 'overlap',
+      objects: [
+        {
+          objectType: 'lane',
+          objectId: lane.id,
+          laneOverlapInfo: {
+            startS: 3.25,
+            endS: 6.5,
+            isMerge: false,
+            regionOverlapId: officialRegionId,
+          },
+        },
+        { objectType: 'crosswalk', objectId: cw.id, regionOverlapId: officialRegionId },
+      ],
+      regionOverlaps: [{ id: officialRegionId, polygons: [{ points: officialPolygon }] }],
+    };
+    lane.overlapIds = [officialId];
+    cw.overlapIds = [officialId];
+
+    const entities = buildMap(lane, cw, official);
+    const patch1 = reconcileOverlaps(entities, { mode: 'full' });
+    expect(patch1.removedOverlapIds.size).toBe(0);
+    expect(patch1.changes.has(officialId)).toBe(false);
+    expect(patch1.changes.has(makeOverlapId([lane.id, cw.id]))).toBe(false);
+
+    const stable = new Map(entities);
+    for (const [id, e] of patch1.changes) stable.set(id, e);
+    const patch2 = reconcileOverlaps(stable, { mode: 'full' });
+    expect(patch2.changes.size).toBe(0);
+    expect(patch2.removedOverlapIds.size).toBe(0);
+
+    // Move the lane slightly (still crossing the crosswalk): the authored id
+    // and region id stay, but start/end and region polygon are recomputed.
+    const movedLane = makeLane('Lane_1', [
+      { x: 116.0, y: 39.90002 },
+      { x: 116.0005, y: 39.90002 },
+    ]);
+    movedLane.overlapIds = [officialId];
+    stable.set('Lane_1', movedLane);
+    const patch3 = reconcileOverlaps(stable, { mode: 'full' });
+    const updated = patch3.changes.get(officialId) as OverlapEntity | undefined;
+    expect(updated).toBeDefined();
+    expect(updated!.id).toBe(officialId);
+    expect(updated!.regionOverlaps[0]!.id).toBe(officialRegionId);
+    expect(updated!.regionOverlaps[0]!.polygons[0]!.points).not.toEqual(officialPolygon);
+    const laneObj = updated!.objects.find((o) => o.objectType === 'lane');
+    if (laneObj?.objectType === 'lane') {
+      expect(laneObj.laneOverlapInfo.regionOverlapId).toBe(officialRegionId);
+      expect(laneObj.laneOverlapInfo.startS).not.toBe(3.25);
+    }
+    // Idempotent after the geometry-change update.
+    const after = new Map(stable);
+    for (const [id, e] of patch3.changes) after.set(id, e);
+    const patch4 = reconcileOverlaps(after, { mode: 'full' });
+    expect(patch4.changes.size).toBe(0);
+    expect(patch4.removedOverlapIds.size).toBe(0);
+  });
+
+  it('creates non-lane overlaps (junction×signal, crosswalk×junction, junction×stop_sign) and preserves canonical ids', () => {
+    const junction = makeJunction('J_1', [
+      { x: 116.0001, y: 39.8999 },
+      { x: 116.0003, y: 39.8999 },
+      { x: 116.0003, y: 39.9001 },
+      { x: 116.0001, y: 39.9001 },
+    ]);
+    const signal = makeSignal('Signal_1', {
+      boundary: [
+        { x: 116.00015, y: 39.9 },
+        { x: 116.00025, y: 39.9 },
+        { x: 116.00025, y: 39.90001 },
+        { x: 116.00015, y: 39.90001 },
+      ],
+      stopLines: [
+        curve([
+          { x: 116.00015, y: 39.89995 },
+          { x: 116.00025, y: 39.89995 },
+        ]),
+      ],
+    });
+    const cw = makeCrosswalk('Crosswalk_1', [
+      { x: 116.00015, y: 39.89992 },
+      { x: 116.00025, y: 39.89992 },
+      { x: 116.00025, y: 39.89998 },
+      { x: 116.00015, y: 39.89998 },
+    ]);
+    const stopSign = {
+      id: 'StopSign_1',
+      entityType: 'stopSign' as const,
+      stopLines: [
+        curve([
+          { x: 116.00018, y: 39.89993 },
+          { x: 116.00022, y: 39.89993 },
+        ]),
+      ],
+      overlapIds: [],
+    };
+
+    const entities = buildMap(junction, signal, cw, stopSign);
+    const patch = reconcileOverlaps(entities, { mode: 'full' });
+    const overlaps = [...patch.changes.values()].filter(
+      (e): e is OverlapEntity => e.entityType === 'overlap',
+    );
+    const ids = overlaps.map((o) => o.id);
+    expect(ids).toContain(makeOverlapId(['J_1', 'Signal_1']));
+    expect(ids).toContain(makeOverlapId(['J_1', 'Crosswalk_1']));
+    expect(ids).toContain(makeOverlapId(['J_1', 'StopSign_1']));
+    for (const ov of overlaps) {
+      expect(ov.objects.every((o) => o.objectType !== 'lane')).toBe(true);
+      expect(ov.regionOverlaps).toEqual([]);
+    }
+    const stable = new Map(entities);
+    for (const [id, e] of patch.changes) stable.set(id, e);
+    const again = reconcileOverlaps(stable, { mode: 'full' });
+    expect(again.changes.size).toBe(0);
+    expect(again.removedOverlapIds.size).toBe(0);
   });
 
   it('full mode is idempotent on a stable map', () => {

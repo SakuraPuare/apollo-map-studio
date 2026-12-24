@@ -308,10 +308,13 @@ test.describe('Settings, About, and projection picker dialogs', () => {
     dialog = await openProjectionPicker(page, customFilename);
     await dialog.getByRole('button', { name: 'Custom PROJ' }).click();
     const submit = dialog.getByRole('button', { name: 'Use this projection' });
+    const customInput = dialog.getByRole('textbox', { name: 'PROJ.4 string' });
+    // Headerless maps open with a heuristic suggestion prefilled; clear it to test empty validation.
+    await customInput.fill('');
     await expect(submit).toBeDisabled();
-    await dialog
-      .getByRole('textbox', { name: 'PROJ.4 string' })
-      .fill('+proj=tmerc +lat_0={37.413082} +lon_0={-122.13} +ellps=WGS84 +units=m +no_defs');
+    await customInput.fill(
+      '+proj=tmerc +lat_0={37.413082} +lon_0={-122.13} +ellps=WGS84 +units=m +no_defs',
+    );
     await expect(resolvedProjection(dialog)).toContainText(/\+lat_0=37\.413082/);
     await expect(resolvedProjection(dialog)).toContainText(/\+lon_0=-122\.13/);
     await submit.click();

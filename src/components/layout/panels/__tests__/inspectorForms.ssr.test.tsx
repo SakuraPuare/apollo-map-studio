@@ -660,6 +660,43 @@ describe('Apollo inspector SSR rendering', () => {
     expect(html).toContain('Predecessors');
     expect(html).toContain('Successors');
     expect(html).toContain('lane_0000000001');
+    expect(html).toContain('aria-label="ID"');
+    // Editable topology inputs and click-to-navigate chip rows coexist:
+    // label span + following sibling span holds the LaneRefList buttons.
+    expect(html).toContain('name="successorIds"');
+    expect(html).toContain('name="predecessorIds"');
+    expect(html).toMatch(/<span[^>]*>Successors<\/span><span[^>]*>.*title="lane_succ"/);
+    expect(html).toMatch(/<span[^>]*>Predecessors<\/span><span[^>]*>.*title="lane_pred"/);
+  });
+
+  it('renders an editable ID input for every map entity type', () => {
+    vi.spyOn(React, 'useSyncExternalStore').mockImplementation(((
+      _subscribe: unknown,
+      getSnapshot: () => unknown,
+    ) => getSnapshot()) as typeof React.useSyncExternalStore);
+    const cases: Array<[MapEntity, string]> = [
+      [lane(), 'lane_0000000001'],
+      [signal(), 'signal_0000000001'],
+      [junction(), 'junction_0000000001'],
+      [road(), 'road_0000000001'],
+      [area(), 'area_0000000001'],
+      [barrierGate(), 'barrier_gate_0000000001'],
+      [parkingSpace(), 'parking_space_0000000001'],
+      [stopSign(), 'stop_sign_0000000001'],
+      [crosswalk(), 'crosswalk_0000000001'],
+      [clearArea(), 'clear_area_0000000001'],
+      [speedBump(), 'speed_bump_0000000001'],
+      [yieldSign(), 'yield_sign_0000000001'],
+      [rsu(), 'rsu_0000000001'],
+      [pncJunction(), 'pnc_junction_0000000001'],
+    ];
+    for (const [entity, id] of cases) {
+      const html = render(<EntityForm entity={entity} />);
+      expect(html, `${entity.entityType} should expose an editable ID`).toContain(
+        'aria-label="ID"',
+      );
+      expect(html, `${entity.entityType} should show its current ID`).toContain(`value="${id}"`);
+    }
   });
 
   it('marks the inspector fieldset disabled when the entity layer is locked', () => {
@@ -702,8 +739,10 @@ describe('Apollo inspector SSR rendering', () => {
     expect(html).toContain('3-Light Vertical');
     expect(html).toContain('2-Light Horizontal');
     expect(html).toContain('Arrow Forward');
-    expect(html).toContain('Stop Lines');
+    expect(html).toContain('Stop Lines (1)');
     expect(html).toContain('Overlaps');
+    expect(html).toContain('Remove');
+    expect(html).toContain('Add');
     expect(html).toContain('Subsignals (2)');
     expect(html).toContain('Regenerate from stop line');
     expect(html).toContain('Circle');
@@ -730,7 +769,7 @@ describe('Apollo inspector SSR rendering', () => {
     expect(html).toContain('Regenerate from stop line');
     expect(html).toContain('No Right Turn on Red');
     expect(html).not.toContain('checked=""');
-    expect(html).toContain('Stop Lines');
+    expect(html).toContain('Stop Lines (0)');
     expect(html).toContain('Overlaps');
     expect(html).toContain('—');
   });

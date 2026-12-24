@@ -12,6 +12,7 @@ import {
   makeCrosswalk,
   makeJunction,
   makeLane,
+  makeSignal,
   makeSpeedBump,
   makeStopSign,
   pt,
@@ -30,19 +31,22 @@ describe('bboxForEntity', () => {
     expect(bboxForEntity(makeJunction('J', [pt(0, 0), pt(1, 0)]))).toBeNull();
   });
 
-  it('computes bboxes for lanes, polygons, stop lines, and speed bump polylines', () => {
-    expect(bboxForEntity(makeLane('L', [pt(2, 3), pt(1, 5)]))).toEqual({
-      minX: 1,
-      minY: 3,
-      maxX: 2,
-      maxY: 5,
-    });
-    expect(bboxForEntity(makeJunction('J', square(-1, -2, 3, 4)))).toEqual({
-      minX: -1,
-      minY: -2,
-      maxX: 3,
-      maxY: 4,
-    });
+  it('computes corridor bboxes for lanes and union bboxes for multi-primitive entities', () => {
+    // Lane bbox uses the corridor (centerline + half width), not the zero-width
+    // centerline: it must extend beyond the centerline bbox on all sides.
+    const laneBox = bboxForEntity(makeLane('L', [pt(2, 3), pt(1, 5)]));
+    expect(laneBox).not.toBeNull();
+    expect(laneBox!.minX).toBeLessThan(1);
+    expect(laneBox!.maxX).toBeGreaterThan(2);
+    expect(laneBox!.minY).toBeLessThan(3);
+    expect(laneBox!.maxY).toBeGreaterThan(5);
+    // ... but only by the lane half width (1.5 m default), not by a degree.
+    expect(laneBox!.minX).toBeGreaterThan(0.9999);
+    expect(laneBox!.minY).toBeGreaterThan(2.9999);
+    expect(laneBox!.maxX).toBeLessThan(2.0001);
+
+    const junctionBox = bboxForEntity(makeJunction('J', square(-1, -2, 3, 4)));
+    expect(junctionBox).toEqual({ minX: -1, minY: -2, maxX: 3, maxY: 4 });
 
     const stopBox = bboxForEntity(
       makeStopSign('STOP', [curve([pt(1, 1), pt(2, 1)]), curve([pt(9, 9)])]),
@@ -61,6 +65,21 @@ describe('bboxForEntity', () => {
         ]),
       ),
     ).toEqual({ minX: -2, minY: 0, maxX: 6, maxY: 7 });
+  });
+
+  it('unions a signal boundary with its stop lines so lanes near the stop line stay candidates', () => {
+    // Official signals can place the head 28–45 m away from the stop line; the
+    // bbox must include both primitives.
+    const signal = makeSignal('S', {
+      boundary: square(10, 10, 10.0001, 10.0001),
+      stopLines: [curve([pt(0, 0), pt(0, 1)])],
+    });
+    const box = bboxForEntity(signal);
+    expect(box).not.toBeNull();
+    expect(box!.minX).toBeCloseTo(-OVERLAP_STOPLINE_PROBE_DEG);
+    expect(box!.maxX).toBeCloseTo(10.0001);
+    expect(box!.minY).toBeCloseTo(-OVERLAP_STOPLINE_PROBE_DEG);
+    expect(box!.maxY).toBeCloseTo(10.0001);
   });
 });
 

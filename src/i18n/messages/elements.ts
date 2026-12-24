@@ -49,6 +49,7 @@ export const elementsMessages = defineMessages(
     'elements.catmullRom.label': 'CatmullRom Curve',
     'elements.catmullRom.plural': 'CatmullRom Curves',
 
+    'elements.drawTool.drawPolyline': 'Polyline',
     'elements.drawTool.drawBezier': 'Bezier',
     'elements.drawTool.drawArc': 'Arc',
     'elements.drawTool.drawRotatedRect': 'Rectangle',
@@ -105,6 +106,7 @@ export const elementsMessages = defineMessages(
     'elements.catmullRom.label': 'CatmullRom 曲线',
     'elements.catmullRom.plural': 'CatmullRom 曲线',
 
+    'elements.drawTool.drawPolyline': '折线',
     'elements.drawTool.drawBezier': '贝塞尔',
     'elements.drawTool.drawArc': '圆弧',
     'elements.drawTool.drawRotatedRect': '矩形',

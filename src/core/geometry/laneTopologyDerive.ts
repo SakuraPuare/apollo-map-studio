@@ -18,6 +18,38 @@ const NEIGHBOR_MAX_LATERAL_M = 8.0;
 const NEIGHBOR_MIN_OVERLAP_RATIO = 0.5;
 const PARALLEL_DOT_THRESHOLD = 0.95;
 
+/**
+ * `_userOverrides` sentinel that pins every derived topology field of a lane.
+ * Imported maps set this on their lanes so official topology (including an
+ * authored `junction_id: null` and intentionally one-sided neighbor arrays)
+ * survives geometry edits and full reconciliation. It is editor-session only
+ * and is never persisted to `editor_meta`.
+ */
+export const LANE_TOPOLOGY_OVERRIDE_PATH = 'topology';
+
+/** Per-field override paths understood by topology reconciliation. */
+export const LANE_TOPOLOGY_FIELDS = [
+  'predecessorIds',
+  'successorIds',
+  'leftNeighborForwardIds',
+  'rightNeighborForwardIds',
+  'leftNeighborReverseIds',
+  'rightNeighborReverseIds',
+  'selfReverseLaneIds',
+  'junctionId',
+] as const;
+
+export type LaneTopologyField = (typeof LANE_TOPOLOGY_FIELDS)[number];
+
+const EMPTY_OVERRIDES: ReadonlySet<string> = new Set();
+
+function topologyFieldOverridden(
+  overrides: ReadonlySet<string>,
+  field: LaneTopologyField,
+): boolean {
+  return overrides.has(LANE_TOPOLOGY_OVERRIDE_PATH) || overrides.has(field);
+}
+
 interface NeighborBuckets {
   lF: string[];
   rF: string[];
@@ -234,32 +266,59 @@ function deriveLaneTopology(
   };
 }
 
-function laneNeedsUpdate(lane: LaneEntity, next: DerivedLaneTopology): boolean {
+function laneNeedsUpdate(
+  lane: LaneEntity,
+  next: DerivedLaneTopology,
+  overrides: ReadonlySet<string>,
+): boolean {
   const { lF, rF, lR, rR } = next.neighbors;
-  return (
-    !setEqual(lane.predecessorIds, next.pred) ||
-    !setEqual(lane.successorIds, next.succ) ||
-    !setEqual(lane.selfReverseLaneIds, next.selfReverse) ||
-    lane.junctionId !== next.junctionId ||
-    !setEqual(lane.leftNeighborForwardIds, lF) ||
-    !setEqual(lane.rightNeighborForwardIds, rF) ||
-    !setEqual(lane.leftNeighborReverseIds, lR) ||
-    !setEqual(lane.rightNeighborReverseIds, rR)
+  const changed: Array<[LaneTopologyField, boolean]> = [
+    ['predecessorIds', !setEqual(lane.predecessorIds, next.pred)],
+    ['successorIds', !setEqual(lane.successorIds, next.succ)],
+    ['selfReverseLaneIds', !setEqual(lane.selfReverseLaneIds, next.selfReverse)],
+    ['junctionId', lane.junctionId !== next.junctionId],
+    ['leftNeighborForwardIds', !setEqual(lane.leftNeighborForwardIds, lF)],
+    ['rightNeighborForwardIds', !setEqual(lane.rightNeighborForwardIds, rF)],
+    ['leftNeighborReverseIds', !setEqual(lane.leftNeighborReverseIds, lR)],
+    ['rightNeighborReverseIds', !setEqual(lane.rightNeighborReverseIds, rR)],
+  ];
+  return changed.some(
+    ([field, isChanged]) => isChanged && !topologyFieldOverridden(overrides, field),
   );
 }
 
-function updatedLane(lane: LaneEntity, next: DerivedLaneTopology): LaneEntity {
+function updatedLane(
+  lane: LaneEntity,
+  next: DerivedLaneTopology,
+  overrides: ReadonlySet<string>,
+): LaneEntity {
   const { lF, rF, lR, rR } = next.neighbors;
   return {
     ...lane,
-    predecessorIds: next.pred,
-    successorIds: next.succ,
-    selfReverseLaneIds: next.selfReverse,
-    junctionId: next.junctionId,
-    leftNeighborForwardIds: lF,
-    rightNeighborForwardIds: rF,
-    leftNeighborReverseIds: lR,
-    rightNeighborReverseIds: rR,
+    predecessorIds: topologyFieldOverridden(overrides, 'predecessorIds')
+      ? lane.predecessorIds
+      : next.pred,
+    successorIds: topologyFieldOverridden(overrides, 'successorIds')
+      ? lane.successorIds
+      : next.succ,
+    selfReverseLaneIds: topologyFieldOverridden(overrides, 'selfReverseLaneIds')
+      ? lane.selfReverseLaneIds
+      : next.selfReverse,
+    junctionId: topologyFieldOverridden(overrides, 'junctionId')
+      ? lane.junctionId
+      : next.junctionId,
+    leftNeighborForwardIds: topologyFieldOverridden(overrides, 'leftNeighborForwardIds')
+      ? lane.leftNeighborForwardIds
+      : lF,
+    rightNeighborForwardIds: topologyFieldOverridden(overrides, 'rightNeighborForwardIds')
+      ? lane.rightNeighborForwardIds
+      : rF,
+    leftNeighborReverseIds: topologyFieldOverridden(overrides, 'leftNeighborReverseIds')
+      ? lane.leftNeighborReverseIds
+      : lR,
+    rightNeighborReverseIds: topologyFieldOverridden(overrides, 'rightNeighborReverseIds')
+      ? lane.rightNeighborReverseIds
+      : rR,
   };
 }
 
@@ -273,8 +332,13 @@ export function deriveChangesForLanes(
     if (!lane) continue;
     const geom = indices.laneGeometry.get(lane.id);
     if (!geom) continue;
+    const overrideArr = lane._userOverrides;
+    const overrides =
+      overrideArr && overrideArr.length > 0 ? new Set(overrideArr) : EMPTY_OVERRIDES;
     const next = deriveLaneTopology(indices, lane, geom);
-    if (laneNeedsUpdate(lane, next)) changes.set(lane.id, updatedLane(lane, next));
+    if (laneNeedsUpdate(lane, next, overrides)) {
+      changes.set(lane.id, updatedLane(lane, next, overrides));
+    }
   }
   return changes;
 }

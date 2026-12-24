@@ -237,7 +237,19 @@ describe('R1: InspectorForms reactive lane sync', () => {
       leftWidth: 1.75,
       rightWidth: 1.75,
       leftBoundaryType: 'DOTTED_WHITE',
+      leftBoundaryEntries: JSON.stringify([{ s: 0, types: ['DOTTED_WHITE'] }]),
       rightBoundaryType: 'SOLID_WHITE',
+      rightBoundaryEntries: JSON.stringify([{ s: 0, types: ['SOLID_WHITE'] }]),
+      leftVirtual: 'NO',
+      rightVirtual: 'NO',
+      junctionId: '',
+      predecessorIds: '',
+      successorIds: '',
+      leftNeighborForwardIds: '',
+      rightNeighborForwardIds: '',
+      leftNeighborReverseIds: '',
+      rightNeighborReverseIds: '',
+      selfReverseLaneIds: '',
     });
   });
 
@@ -276,7 +288,10 @@ describe('R1: InspectorForms reactive lane sync', () => {
     });
     const formValues = laneFormValuesFromEntity(oldLane);
     const diffs = diffLaneFormAgainstEntity(formValues, newLane);
-    expect(diffs).toEqual([['leftBoundaryType', 'DOUBLE_YELLOW']]);
+    expect(new Map(diffs).get('leftBoundaryType')).toBe('DOUBLE_YELLOW');
+    expect(new Map(diffs).get('leftBoundaryEntries')).toBe(
+      JSON.stringify([{ s: 0, types: ['DOUBLE_YELLOW'] }]),
+    );
   });
 
   it('detects drift across multiple fields simultaneously', () => {
@@ -406,7 +421,19 @@ describe('LaneInspectorSchema: schema-driven path', () => {
       'leftWidth',
       'rightWidth',
       'leftBoundaryType',
+      'leftBoundaryEntries',
       'rightBoundaryType',
+      'rightBoundaryEntries',
+      'leftVirtual',
+      'rightVirtual',
+      'junctionId',
+      'predecessorIds',
+      'successorIds',
+      'leftNeighborForwardIds',
+      'rightNeighborForwardIds',
+      'leftNeighborReverseIds',
+      'rightNeighborReverseIds',
+      'selfReverseLaneIds',
     ]);
   });
 
@@ -663,13 +690,16 @@ describe('Simple Apollo inspector form helpers', () => {
       applySignalFormValuesToEntity(unsupported, signalFormValuesFromEntity(unsupported))?.signInfo,
     ).toEqual([]);
 
+    // Changing the layout type must NOT wipe the imported boundary or
+    // per-bulb subsignals; it only updates `type`.
     const relaidOut = applySignalFormValuesToEntity(signal, {
       ...signalFormValuesFromEntity(signal),
       type: 'MIX_2_HORIZONTAL',
     });
     expect(relaidOut?.type).toBe('MIX_2_HORIZONTAL');
-    expect(relaidOut?.boundary.points).toHaveLength(4);
-    expect(relaidOut?.subsignals).toHaveLength(2);
+    expect(relaidOut?.boundary).toEqual(signal.boundary);
+    expect(relaidOut?.subsignals).toEqual(signal.subsignals);
+    expect(relaidOut?.stopLines).toEqual(signal.stopLines);
 
     const editedSubsignal = applySignalSubsignalTypeToEntity(signal, 1, 'ARROW_RIGHT');
     expect(editedSubsignal?.subsignals.map((s) => s.type)).toEqual(['CIRCLE', 'ARROW_RIGHT']);

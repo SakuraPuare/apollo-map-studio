@@ -117,6 +117,16 @@ function renderField<TEntity extends MapEntity, TFormValues extends Record<strin
       />
     );
   }
+  if (field.kind === 'text') {
+    return (
+      <Input
+        key={field.name as string}
+        name={field.name as string}
+        label={t(field.labelKey)}
+        type="text"
+      />
+    );
+  }
   // kind === 'enum'
   return (
     <Select

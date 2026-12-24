@@ -31,9 +31,15 @@ const lengthRule: DeriveRule<LaneEntity> = {
   },
 };
 
+/**
+ * Infer `turn` from geometry on create only. Imported lanes carry authored
+ * turn values (and inspector edits pin their own), so re-inferring on every
+ * vertex drag silently rewrites them.
+ */
 const turnRule: DeriveRule<LaneEntity> = {
   id: 'lane.turn',
   owns: ['turn'],
+  on: ['create'],
   apply: (e) => {
     const next = inferLaneTurn(centerPoints(e));
     return next === e.turn ? e : { ...e, turn: next };

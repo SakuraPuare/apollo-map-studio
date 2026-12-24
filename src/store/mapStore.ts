@@ -9,15 +9,11 @@ import {
   type ReparentResult,
 } from '@/lib/entityOps';
 import { reconcileLaneTopology, resetLaneTopologyCache } from '@/core/geometry/laneTopology';
-import {
-  reconcileOverlaps,
-  resetSharedSpatialIndex,
-  bboxForEntity,
-  getSharedSpatialIndex,
-} from '@/core/elements/overlap';
+import { LANE_TOPOLOGY_OVERRIDE_PATH } from '@/core/geometry/laneTopologyDerive';
+import { reconcileOverlaps, resetSharedSpatialIndex } from '@/core/elements/overlap';
 import { OverlapWorkerBridge, type OverlapProgress } from '@/core/workers/overlapBridge';
 import { clearLaneArcLengthCache } from '@/core/elements/overlap/computeLaneS';
-import { findRoadIdsContainingLane } from '@/core/elements/roadBoundary';
+import { renameEntityId, type RenameEntityResult } from '@/core/elements/renameEntityId';
 import { readHistoryLimit } from './settingsStore';
 import {
   applyMapMutation,
@@ -49,6 +45,14 @@ interface MapActions {
     options?: { onProgress?: (fraction: number) => void },
   ): Promise<number | 'stale' | 'blocked'>;
   removeEntity(id: string): void;
+  /**
+   * Atomically rename an entity id: move its map key and rewrite every id
+   * reference across the map (lane topology/road sections/overlap
+   * participants/PNC passages/junction bindings). Pure identity change — no
+   * topology/overlap/road-boundary derive runs. Invalid or colliding ids are
+   * rejected and leave the map untouched.
+   */
+  renameEntity(id: string, newId: string): RenameEntityResult;
   /**
    * Move a child entity under a new parent by updating the appropriate
    * foreign-key field(s). Returns the reparent result (rejected message
@@ -83,24 +87,6 @@ interface MapActions {
 type MapStore = MapState & MapActions;
 type MapSet = StoreApi<MapStore>['setState'];
 type MapGet = StoreApi<MapStore>['getState'];
-
-function collectSpatialNeighborLanes(
-  removed: MapEntity | undefined,
-  all: Map<string, MapEntity>,
-  removedId: string,
-): Set<string> {
-  const lanes = new Set<string>();
-  if (!removed) return lanes;
-  const bbox = bboxForEntity(removed);
-  if (!bbox) return lanes;
-
-  const idx = getSharedSpatialIndex();
-  if (idx.size() === 0) idx.syncFromEntities(all);
-  for (const n of idx.queryBBox(bbox)) {
-    if (n.id !== removedId && n.entityType === 'lane') lanes.add(n.id);
-  }
-  return lanes;
-}
 
 function applyFullImport(
   base: ReadonlyMap<string, MapEntity>,
@@ -167,6 +153,7 @@ function createEntityActions(
   | 'addEntity'
   | 'addEntities'
   | 'removeEntity'
+  | 'renameEntity'
   | 'updateEntities'
   | 'applyEntitiesAsync'
   | 'updateEntity'
@@ -185,7 +172,6 @@ function createEntityActions(
       if (!assertEditable('addEntity')) return;
       const { entities } = applyMapMutation(get().entities, {
         upserts: [[entity.id, entity]],
-        reconcileTopology: topologyAffectingType(entity.entityType),
       });
       set({ entities });
     },
@@ -199,7 +185,6 @@ function createEntityActions(
       const { entities } = applyMapMutation(current, {
         upserts: [[id, entity]],
         previousEntities,
-        reconcileTopology: topologyAffectingType(entity.entityType),
       });
       set({ entities });
     },
@@ -236,26 +221,72 @@ function createEntityActions(
       const all = get().entities;
       if (!all.has(id)) return;
       const removed = all.get(id);
-      const spatialNeighborLanes = collectSpatialNeighborLanes(removed, all, id);
-      const affectedRoadIds = new Set<string>(findRoadIdsContainingLane(all, id));
       const { changes: cleanups, cascadeRemoved } = cascadeDeleteRefsFull(new Set([id]), all);
-      for (const [cid, entity] of cleanups) {
-        if (entity.entityType === 'road') affectedRoadIds.add(cid);
-      }
 
       const removals = new Set<string>([id, ...cascadeRemoved]);
       const removedIsTopologyAffecting = !!removed && topologyAffectingType(removed.entityType);
       const { entities } = applyMapMutation(all, {
         upserts: cleanups,
         removals,
-        extraDirtyIds: spatialNeighborLanes,
         previousEntities: removedIsTopologyAffecting ? new Map([[id, removed]]) : undefined,
-        affectedRoadIds,
-        reconcileTopology: removedIsTopologyAffecting,
       });
       set({ entities });
     },
+
+    renameEntity(id, newId) {
+      if (!assertEditable('renameEntity')) {
+        return {
+          ok: false,
+          oldId: id,
+          newId: newId.trim(),
+          changed: false,
+          rejected: 'editing is disabled in read-only mode',
+        };
+      }
+      const outcome = renameEntityId(get().entities, id, newId);
+      if (!outcome.ok) {
+        return {
+          ok: false,
+          oldId: outcome.oldId,
+          newId: outcome.newId,
+          changed: false,
+          rejected: outcome.rejected,
+        };
+      }
+      if (!outcome.changed) {
+        return {
+          ok: true,
+          oldId: outcome.oldId,
+          newId: outcome.newId,
+          changed: false,
+        };
+      }
+      // Identity-only mutation: write the renamed map directly (no derive),
+      // then drop id-keyed caches so they cannot poison later derives.
+      set({ entities: outcome.entities });
+      resetSharedSpatialIndex();
+      resetLaneTopologyCache();
+      clearLaneArcLengthCache();
+      return {
+        ok: true,
+        oldId: outcome.oldId,
+        newId: outcome.newId,
+        changed: true,
+      };
+    },
   };
+}
+
+/**
+ * Imported lanes carry authored topology (official contest maps have
+ * `junction_id: null` everywhere and intentionally one-sided neighbor arrays).
+ * Pin it for the session so geometry edits / full reconcile cannot rewrite it.
+ */
+function pinImportedLaneTopology(entity: MapEntity): MapEntity {
+  if (entity.entityType !== 'lane') return entity;
+  const overrides = entity._userOverrides ?? [];
+  if (overrides.includes(LANE_TOPOLOGY_OVERRIDE_PATH)) return entity;
+  return { ...entity, _userOverrides: [...overrides, LANE_TOPOLOGY_OVERRIDE_PATH] };
 }
 
 function createImportActions(
@@ -270,7 +301,7 @@ function createImportActions(
 
     replaceImportedEntities(entities) {
       const next = new Map<string, MapEntity>();
-      for (const e of entities) next.set(e.id, e);
+      for (const e of entities) next.set(e.id, pinImportedLaneTopology(e));
       get().replaceImportedEntityMap(next);
     },
 
@@ -298,13 +329,11 @@ function createReparentAction(set: MapSet, get: MapGet): Pick<MapActions, 'repar
       if (!child) return { changes: new Map(), rejected: `entity ${childId} not found` };
       const result = reparent(child, target, get().entities);
       if (result.rejected || result.changes.size === 0) return result;
-      const roadIds: string[] = [];
-      for (const [id, entity] of result.changes) {
-        if (entity.entityType === 'road') roadIds.push(id);
-      }
+      // Parentage-only mutation: lane topology (official neighbor arrays) must
+      // stay untouched; the pipeline still derives overlaps (junctionId /
+      // sameJunction) and road boundaries for roads whose lane membership moved.
       const { entities } = applyMapMutation(get().entities, {
         upserts: result.changes,
-        affectedRoadIds: roadIds,
         reconcileTopology: false,
       });
       set({ entities });

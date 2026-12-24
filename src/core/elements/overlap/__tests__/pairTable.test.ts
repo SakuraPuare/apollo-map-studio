@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   detectLaneLanePair,
   detectLaneLanePairHits,
+  detectNonLanePair,
   detectPair,
   emitLaneLaneObjects,
+  emitNonLaneObjects,
+  findNonLanePairRule,
   findPairRule,
 } from '../pairTable';
 import {
@@ -186,6 +189,110 @@ describe('detectPair', () => {
     const farSignal = makeSignal('S_far', { stopLines: [curve([pt(2, 2), pt(3, 2)])] });
     expect(detectPair(lane, farSignal, signalRule!).intersects).toBe(false);
   });
+
+  it('detects a stop line placed at the lane end (lane×signal)', () => {
+    const lane = makeLane('L', [pt(116, 39.9), pt(116.0005, 39.9)]);
+    const atEnd = makeSignal('S_end', {
+      stopLines: [curve([pt(116.0005, 39.89998), pt(116.0005, 39.90002)])],
+    });
+    const rule = findPairRule('signal');
+    expect(rule).not.toBeNull();
+    const hit = detectPair(lane, atEnd, rule!);
+    expect(hit.intersects).toBe(true);
+    expect(hit.laneInterval!.endS).toBeGreaterThan(0);
+    expect(hit.laneInterval!.endS).toBeGreaterThanOrEqual(hit.laneInterval!.startS);
+  });
+
+  it('detects parking inside a variable-width lane corridor even when the centerline misses it', () => {
+    const DEG_PER_M = 1 / 111_319.5;
+    const lane = makeLane('L', [pt(116, 39.9), pt(116.0005, 39.9)], {
+      leftSamples: [
+        { s: 0, width: 1 },
+        { s: 43, width: 6 },
+      ],
+      rightSamples: [
+        { s: 0, width: 1 },
+        { s: 43, width: 6 },
+      ],
+    });
+    // ~2.5–3.5 m north of the centerline near the far end; only the widened
+    // corridor (not the first-sample 1 m width, and not the centerline) reaches it.
+    const parking = makePolygonEntity('parkingSpace', 'P', [
+      pt(116.00035, 39.9 + 2.5 * DEG_PER_M),
+      pt(116.00045, 39.9 + 2.5 * DEG_PER_M),
+      pt(116.00045, 39.9 + 3.5 * DEG_PER_M),
+      pt(116.00035, 39.9 + 3.5 * DEG_PER_M),
+    ]);
+    const rule = findPairRule('parkingSpace');
+    expect(rule).not.toBeNull();
+    const hit = detectPair(lane, parking, rule!);
+    expect(hit.intersects).toBe(true);
+    expect(hit.laneInterval!.startS).toBeGreaterThan(0);
+    expect(hit.laneInterval!.endS).toBeGreaterThan(hit.laneInterval!.startS);
+
+    // A constant 1 m corridor would miss the same parking polygon.
+    const narrowLane = makeLane('L_narrow', [pt(116, 39.9), pt(116.0005, 39.9)], {
+      leftSamples: [{ s: 0, width: 1 }],
+      rightSamples: [{ s: 0, width: 1 }],
+    });
+    expect(detectPair(narrowLane, parking, rule!).intersects).toBe(false);
+  });
+});
+
+describe('non-lane pair rules', () => {
+  const junction = makeJunction('J', [pt(0, 0), pt(10, 0), pt(10, 10), pt(0, 10)]);
+
+  it('registers junction×signal, junction×crosswalk, and junction×stopSign rules', () => {
+    expect(findNonLanePairRule('junction', 'signal')).not.toBeNull();
+    expect(findNonLanePairRule('signal', 'junction')).not.toBeNull();
+    expect(findNonLanePairRule('crosswalk', 'junction')).not.toBeNull();
+    expect(findNonLanePairRule('junction', 'stopSign')).not.toBeNull();
+    expect(findNonLanePairRule('signal', 'crosswalk')).toBeNull();
+  });
+
+  it('detects a signal whose boundary or stop line lies inside the junction', () => {
+    const signalIn = makeSignal('S_in', {
+      boundary: square(4, 4, 4.2, 4.2),
+      stopLines: [curve([pt(5, 5), pt(6, 5)])],
+    });
+    expect(detectNonLanePair(junction, signalIn)).toBe(true);
+    expect(detectNonLanePair(signalIn, junction)).toBe(true);
+
+    const signalByStopLine = makeSignal('S_stop', {
+      boundary: square(50, 50, 50.2, 50.2),
+      stopLines: [curve([pt(4, 4), pt(6, 6)])],
+    });
+    expect(detectNonLanePair(junction, signalByStopLine)).toBe(true);
+
+    const signalOut = makeSignal('S_out', {
+      boundary: square(20, 20, 20.2, 20.2),
+      stopLines: [curve([pt(20, 20), pt(21, 21)])],
+    });
+    expect(detectNonLanePair(junction, signalOut)).toBe(false);
+  });
+
+  it('detects crosswalk×junction by polygon overlap/containment', () => {
+    const cwIn = makeCrosswalk('CW_in', square(4, 4, 6, 6));
+    expect(detectNonLanePair(cwIn, junction)).toBe(true);
+    const cwOut = makeCrosswalk('CW_out', square(20, 20, 22, 22));
+    expect(detectNonLanePair(junction, cwOut)).toBe(false);
+  });
+
+  it('detects junction×stop_sign via a stop line inside the junction', () => {
+    const stopIn = makeStopSign('SS_in', [curve([pt(2, 2), pt(8, 2)])]);
+    expect(detectNonLanePair(junction, stopIn)).toBe(true);
+    const stopOut = makeStopSign('SS_out', [curve([pt(20, 20), pt(22, 20)])]);
+    expect(detectNonLanePair(junction, stopOut)).toBe(false);
+  });
+
+  it('emits junction-first simple objects without lane overlap info', () => {
+    const signal = makeSignal('S_emit');
+    const objects = emitNonLaneObjects(signal, junction);
+    expect(objects).toEqual([
+      { objectType: 'junction', objectId: 'J' },
+      { objectType: 'signal', objectId: 'S_emit' },
+    ]);
+  });
 });
 
 describe('detectLaneLanePair', () => {
@@ -225,6 +332,27 @@ describe('detectLaneLanePair', () => {
     );
     expect(split.intersects).toBe(true);
     expect(split.isMerge).toBe(false);
+  });
+
+  it('does not treat endpoint-only succ/pred contacts inside a junction as lane overlaps', () => {
+    // end-start share corner: old `crosses` (inclusive endpoints) counted this
+    // as an overlap for every same-junction pair sharing a connection point.
+    const a = makeLane('A', [pt(0, 0), pt(1, 0)], { junctionId: 'J' });
+    const b = makeLane('B', [pt(1, 0), pt(1.5, 1)], { junctionId: 'J' });
+    expect(detectLaneLanePair(a, b)).toEqual({ intersects: false });
+  });
+
+  it('suppresses junction-interior crossings unless both lanes belong to the same junction', () => {
+    const horizontal = makeLane('H', [pt(0, 0), pt(2, 0)]);
+    const vertical = makeLane('V', [pt(1, -1), pt(1, 1)]);
+    const inJunction = { pointInJunction: () => true };
+    const outsideJunction = { pointInJunction: () => false };
+    expect(detectLaneLanePair(horizontal, vertical, inJunction)).toEqual({ intersects: false });
+    expect(detectLaneLanePair(horizontal, vertical, outsideJunction).intersects).toBe(true);
+
+    horizontal.junctionId = 'J';
+    vertical.junctionId = 'J';
+    expect(detectLaneLanePair(horizontal, vertical, inJunction).intersects).toBe(true);
   });
 
   it('derives both lane intervals from one crossing pass', () => {

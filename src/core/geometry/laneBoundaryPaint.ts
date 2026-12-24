@@ -16,6 +16,8 @@ export interface LaneBoundaryPaintHit {
 
 export interface LaneBoundaryPaintOptions {
   maxDistanceMeters?: number;
+  /** Paint only this s-range on the hit side; omitted paints the segment at hit.s. */
+  range?: { startS: number; endS: number };
 }
 
 const DEFAULT_MAX_DISTANCE_METERS = 8;
@@ -177,6 +179,87 @@ export function setLaneBoundaryType(
     : { ...lane, rightBoundary: nextBoundary };
 }
 
+function paintBoundaryPoint(
+  entries: LaneBoundaryTypeEntry[],
+  s: number,
+  types: BoundaryLineType[],
+): LaneBoundaryTypeEntry[] {
+  if (s <= EPSILON_S) return [{ s: 0, types }, ...entries.slice(1)];
+  const exactIndex = entries.findIndex((entry) => Math.abs((entry.s ?? 0) - s) <= EPSILON_S);
+  if (exactIndex >= 0) {
+    return entries.map((entry, index) => (index === exactIndex ? { ...entry, types } : entry));
+  }
+  const next = [...entries, { s, types }];
+  next.sort((a, b) => (a.s ?? 0) - (b.s ?? 0));
+  return next;
+}
+
+function paintBoundaryRange(
+  entries: LaneBoundaryTypeEntry[],
+  lo: number,
+  hi: number,
+  lengthMeters: number,
+  types: BoundaryLineType[],
+): LaneBoundaryTypeEntry[] {
+  const before = entries.filter((entry) => (entry.s ?? 0) < lo - EPSILON_S);
+  const suffix = entries.filter((entry) => (entry.s ?? 0) >= hi - EPSILON_S);
+  let activeAtEnd: LaneBoundaryTypeEntry | undefined;
+  for (const entry of entries) {
+    if ((entry.s ?? 0) <= hi + EPSILON_S) activeAtEnd = entry;
+    else break;
+  }
+  const next = [...before, { s: lo, types }];
+  if (suffix.length > 0) {
+    if ((suffix[0]!.s ?? 0) > hi + EPSILON_S && activeAtEnd) {
+      next.push({ s: hi, types: [...activeAtEnd.types] });
+    }
+    next.push(...suffix);
+  } else if (hi < lengthMeters - EPSILON_S && activeAtEnd) {
+    next.push({ s: hi, types: [...activeAtEnd.types] });
+  }
+  return next;
+}
+
+/**
+ * Paint `type` over the s-range [startS, endS] on one boundary side.
+ *
+ * Multi-entry boundaries keep their entries outside the range and restore the
+ * original type at endS when the range ends inside a segment (a zero-length
+ * range paints from startS to the next entry). Single-entry boundaries stay
+ * single-entry (equivalent to `setLaneBoundaryType`) because the type is
+ * uniform over the side and the Inspector/export model one entry.
+ */
+export function setLaneBoundaryTypeRange(
+  lane: LaneEntity,
+  side: LaneBoundarySide,
+  startS: number,
+  endS: number,
+  type: BoundaryLineType,
+): LaneEntity {
+  const boundary = side === 'left' ? lane.leftBoundary : lane.rightBoundary;
+  const lengthMeters = Math.max(0, boundary.length ?? lane.length ?? Math.max(startS, endS));
+  const entries = normalizeBoundaryTypes(
+    boundary.boundaryType,
+    Math.max(lengthMeters, startS, endS),
+  );
+  const lo = Math.max(0, Math.min(lengthMeters, Math.min(startS, endS)));
+  const hi = Math.max(0, Math.min(lengthMeters, Math.max(startS, endS)));
+  const nextType: BoundaryLineType[] = [type];
+
+  const nextEntries =
+    entries.length <= 1 || (lo <= EPSILON_S && hi >= lengthMeters - EPSILON_S)
+      ? [{ s: 0, types: nextType }]
+      : hi - lo <= EPSILON_S
+        ? paintBoundaryPoint(entries, lo, nextType)
+        : paintBoundaryRange(entries, lo, hi, lengthMeters, nextType);
+
+  const collapsed = collapseBoundaryTypes(normalizeBoundaryTypes(nextEntries, lengthMeters));
+  const nextBoundary = { ...boundary, boundaryType: collapsed };
+  return side === 'left'
+    ? { ...lane, leftBoundary: nextBoundary }
+    : { ...lane, rightBoundary: nextBoundary };
+}
+
 export function findLaneBoundaryPaintHit(
   lanes: Iterable<LaneEntity>,
   point: LngLat,
@@ -212,5 +295,15 @@ export function paintLaneBoundaryTypeAtPoint(
 ): { lane: LaneEntity; hit: LaneBoundaryPaintHit } | null {
   const hit = findLaneBoundaryPaintHit([lane], point, options);
   if (!hit) return null;
-  return { lane: setLaneBoundaryType(lane, hit.side, type), hit };
+  const { range } = options;
+  return {
+    lane: setLaneBoundaryTypeRange(
+      lane,
+      hit.side,
+      range ? range.startS : hit.s,
+      range ? range.endS : hit.s,
+      type,
+    ),
+    hit,
+  };
 }

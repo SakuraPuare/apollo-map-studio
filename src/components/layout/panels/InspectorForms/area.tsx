@@ -4,6 +4,8 @@ import { areaSchema, areaTypeOptions } from '@/lib/schemas';
 import type { AreaEntity } from '@/types/apollo';
 import { applyAreaFormValuesToEntity, areaFormValuesFromEntity } from './areaFormModel';
 import { useEntityForm } from './formSync';
+import { EntityIdField } from './entityIdField';
+import { MapGeometryPointsEditor } from './geometryPointsEditor';
 import { useTranslation } from '@/i18n';
 
 export function AreaForm({ entity }: { entity: AreaEntity }) {
@@ -19,7 +21,7 @@ export function AreaForm({ entity }: { entity: AreaEntity }) {
     <FormProvider {...methods}>
       <form>
         <Section title={t('common.attributes')}>
-          <Value label={t('common.id')} value={entity.id} />
+          <Value label={t('common.id')} value={<EntityIdField entityId={entity.id} />} />
           <Select
             name="type"
             label={t('common.type')}
@@ -29,6 +31,7 @@ export function AreaForm({ entity }: { entity: AreaEntity }) {
           <Input name="name" label={t('common.name')} />
           <Value label={t('common.overlaps')} value={entity.overlapIds.length || '—'} />
         </Section>
+        <MapGeometryPointsEditor entity={entity} />
       </form>
     </FormProvider>
   );

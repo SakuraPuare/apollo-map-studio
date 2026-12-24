@@ -12,7 +12,7 @@
 import { describe, it, expect } from 'vitest';
 import type { LaneEntity, ParkingSpaceEntity, JunctionEntity } from '@/types/apollo';
 import { applyDerive, markUserOverride, clearUserOverride } from '../index';
-import { DEFAULT_LANE_SPEED_LIMIT_MPS } from '@/config/mapConstants';
+import { DEFAULT_LANE_BOUNDARY_TYPE, DEFAULT_LANE_SPEED_LIMIT_MPS } from '@/config/mapConstants';
 
 function makeLane(centerPts: { x: number; y: number }[]): LaneEntity {
   return {
@@ -53,7 +53,7 @@ describe('applyDerive — lane', () => {
     expect(next.length).not.toBe(999);
   });
 
-  it('recomputes turn on editGeometry (left arc)', () => {
+  it('preserves authored turn on editGeometry and infers turn on create (left arc)', () => {
     // Build a 90° CCW arc fixture (matches inferLaneTurn test pattern).
     const step = 0.00005;
     const p0 = ORIGIN;
@@ -64,8 +64,10 @@ describe('applyDerive — lane', () => {
       y: p1.y + Math.sin(rad) * step,
     };
     const lane = makeLane([p0, p1, p2]);
-    const next = applyDerive(lane, { cause: 'editGeometry', prev: lane });
-    expect(next.turn).toBe('LEFT_TURN');
+    const edited = applyDerive(lane, { cause: 'editGeometry', prev: lane });
+    expect(edited.turn).toBe('NO_TURN');
+    const created = applyDerive(lane, { cause: 'create' });
+    expect(created.turn).toBe('LEFT_TURN');
   });
 
   it('seeds boundaryType on create only', () => {
@@ -74,7 +76,7 @@ describe('applyDerive — lane', () => {
 
     const created = applyDerive(lane, { cause: 'create' });
     expect(created.leftBoundary.boundaryType.length).toBeGreaterThan(0);
-    expect(created.leftBoundary.boundaryType[0]?.types[0]).toBe('DOTTED_WHITE');
+    expect(created.leftBoundary.boundaryType[0]?.types[0]).toBe(DEFAULT_LANE_BOUNDARY_TYPE);
 
     // editGeometry must NOT seed empty boundaries — would clobber a
     // legitimately user-cleared boundaryType array.

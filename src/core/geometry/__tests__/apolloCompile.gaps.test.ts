@@ -527,7 +527,7 @@ describe('GAP #4 — imported lane boundaries render from Apollo polylines', () 
     expect(leftEdge?.geometry.coordinates.length).toBe(4);
   });
 
-  it('invalidates imported boundary curves when lane centerline shape is edited', () => {
+  it('re-derives imported boundary curves when lane centerline shape is edited', () => {
     const lane = createApolloEntity(
       'lane',
       'drawPolyline',
@@ -549,8 +549,10 @@ describe('GAP #4 — imported lane boundaries render from Apollo polylines', () 
     ]) as LaneEntity;
     const features = compileApolloFeatures(edited);
 
-    expect(edited.leftBoundary.curve.segments).toEqual([]);
-    expect(edited.rightBoundary.curve.segments).toEqual([]);
+    // The stale 2-point imported edges are replaced with boundaries that
+    // follow the edited (bent) centerline (offset joins may add bevel points).
+    expect(edited.leftBoundary.curve.segments[0]?.lineSegment.points.length).toBeGreaterThan(2);
+    expect(edited.rightBoundary.curve.segments[0]?.lineSegment.points.length).toBeGreaterThan(2);
     expect(laneLine(features, lane.id, 'laneEdgeLeft')?.geometry.coordinates).not.toEqual(
       leftBoundary.map((point) => [point.x, point.y]),
     );

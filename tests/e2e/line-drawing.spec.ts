@@ -51,7 +51,7 @@ const LINE_CASES: LineCase[] = [
     expectedId: 'signal_1',
     groupLabel: 'Signals',
     inspectorTitle: 'Signal',
-    rawSelects: { type: 'MIX_3_VERTICAL' },
+    rawSelects: { type: 'MIX_3_HORIZONTAL' },
     inspectorTexts: ['Stop Lines', 'Subsignals (3)'],
   },
   {

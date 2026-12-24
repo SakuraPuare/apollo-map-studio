@@ -1,17 +1,24 @@
 /// <reference lib="webworker" />
 /* eslint-disable max-lines, max-lines-per-function */
 import { decodeMapBin, encodeMapBin } from './proto/binCodec';
-import { decodeMapText, encodeMapText } from './proto/textCodec';
+import { decodeMapText, encodeMapText, encodeRoutingGraphText } from './proto/textCodec';
 import {
   apolloMapFromLonLat,
   apolloMapToLonLat,
   entityCounts,
   readHeaderProjString,
+  sampleMapPointCoordinates,
 } from './proto/adapter';
 import { apolloMapToEntities, entitiesToApolloMap } from './proto/entityBridge';
 import { computeApolloMapBounds } from './proto/apolloGeoJson';
 import { createBlankApolloMap, setApolloMapBounds } from './proto/blankApolloMap';
-import { sanitizeProjString } from './proto/projection';
+import {
+  areProjectionsEquivalent,
+  isLocalProjection,
+  resolveImportProjection,
+  sanitizeProjString,
+  suggestProjectionForHeaderlessMap,
+} from './proto/projection';
 import { buildSimMap } from './proto/simMap';
 import { buildRoutingGraph, encodeRoutingGraphBin } from './proto/routingMap';
 import { applyHeaderPatch } from './proto/headerPatch';
@@ -29,6 +36,7 @@ import type {
   ApolloIORequest,
   ApolloIOResponse,
   ApolloImportStats,
+  ApolloProjectionSuggestion,
 } from './apolloIOProtocol';
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -36,9 +44,19 @@ declare const self: DedicatedWorkerGlobalScope;
 let cachedRawLonLatMap: Record<string, unknown> | null = null;
 let cachedRawLonLatMapSource: ApolloExportBaseMapSource | null = null;
 let cachedRawLonLatMapProjString: string | null = null;
+let cachedImportProjection: ImportedProjectionState | null = null;
 const IMPORT_ENTITY_CHUNK_SIZE = 2_000;
 const TEXT_DECODER = new TextDecoder();
 const TEXT_ENCODER = new TextEncoder();
+
+interface ImportedProjectionState {
+  /** Projection used to convert the imported map's coordinates to lon/lat. */
+  projString: string;
+  /** Heuristic default offered for a header-less map (local ENU or UTM 50N). */
+  defaultProjString: string;
+  /** Whether the source header declared Header.projection. */
+  hadHeaderProjection: boolean;
+}
 
 interface PendingExport {
   format: ApolloExportFormat;
@@ -52,6 +70,7 @@ interface PendingExport {
 
 const pendingExports = new Map<string, PendingExport>();
 const pendingImportCaches = new Map<string, Record<string, unknown>>();
+const pendingImportProjections = new Map<string, ImportedProjectionState>();
 const activeImportRequests = new Set<string>();
 const activeProjectionRequests = new Set<string>();
 const activeExportRequests = new Set<string>();
@@ -105,6 +124,7 @@ function throwIfProjectionCancelled(requestId: string): void {
 
 function cancelImport(requestId: string): void {
   pendingImportCaches.delete(requestId);
+  pendingImportProjections.delete(requestId);
   if (!activeImportRequests.has(requestId)) return;
   cancelledImportRequests.add(requestId);
   cancelProjection(requestId);
@@ -117,6 +137,8 @@ function ackImport(requestId: string): void {
   cachedRawLonLatMap = lonLatMap;
   cachedRawLonLatMapSource = 'cached';
   cachedRawLonLatMapProjString = null;
+  cachedImportProjection = pendingImportProjections.get(requestId) ?? null;
+  pendingImportProjections.delete(requestId);
 }
 
 function cancelProjection(requestId: string): void {
@@ -140,7 +162,9 @@ function clearStateAndCancelActiveWork(): void {
   cachedRawLonLatMap = null;
   cachedRawLonLatMapSource = null;
   cachedRawLonLatMapProjString = null;
+  cachedImportProjection = null;
   pendingImportCaches.clear();
+  pendingImportProjections.clear();
   pendingExports.clear();
   cancelledImportRequests.clear();
   cancelledProjectionRequests.clear();
@@ -174,7 +198,10 @@ function extractHeader(map: Record<string, unknown>): ApolloMapHeader | null {
   return header as ApolloMapHeader;
 }
 
-async function requestProjection(requestId: string): Promise<string> {
+async function requestProjection(
+  requestId: string,
+  suggestion?: ApolloProjectionSuggestion,
+): Promise<string> {
   throwIfProjectionCancelled(requestId);
   return new Promise((resolve, reject) => {
     activeProjectionRequests.add(requestId);
@@ -211,7 +238,7 @@ async function requestProjection(requestId: string): Promise<string> {
       reject(projectionCancelledError(requestId));
       return;
     }
-    post({ type: 'NEEDS_PROJECTION', requestId });
+    post({ type: 'NEEDS_PROJECTION', requestId, ...(suggestion ? { suggestion } : {}) });
   });
 }
 
@@ -247,8 +274,22 @@ async function runImport(
     const decodeMs = elapsed(decodeStart);
     let totalEntities = countDecodedEntities(decodedEnu);
 
-    let projString = readHeaderProjString(decodedEnu);
-    if (!projString) {
+    const samplePoints = await sampleMapPointCoordinates(decodedEnu);
+    const headerProj = readHeaderProjString(decodedEnu);
+    let projString: string;
+    let importProjection: ImportedProjectionState;
+    if (headerProj) {
+      // Sanity-check tmerc headers against the coordinates: a header whose
+      // origin does not fit the data (e.g. the demo map declaring Sunnyvale
+      // tmerc over UTM 10N coordinates) falls back to the matching UTM zone.
+      projString = resolveImportProjection(headerProj, samplePoints).projString;
+      importProjection = {
+        projString,
+        defaultProjString: projString,
+        hadHeaderProjection: true,
+      };
+    } else {
+      const hint = suggestProjectionForHeaderlessMap(samplePoints);
       progress(requestId, {
         label: 'Importing Apollo map',
         detail: 'Waiting for projection',
@@ -258,7 +299,12 @@ async function runImport(
         total: totalEntities,
         unit: 'entities',
       });
-      projString = await requestProjection(requestId);
+      projString = await requestProjection(requestId, hint);
+      importProjection = {
+        projString,
+        defaultProjString: hint.projString,
+        hadHeaderProjection: false,
+      };
     }
     throwIfImportCancelled(requestId);
 
@@ -340,6 +386,7 @@ async function runImport(
     postImportEntities(requestId, baseEntities);
     throwIfImportCancelled(requestId);
     pendingImportCaches.set(requestId, lonLatMap);
+    pendingImportProjections.set(requestId, importProjection);
     progress(requestId, {
       label: 'Importing Apollo map',
       detail: 'Applying result',
@@ -360,6 +407,7 @@ async function runImport(
       });
     } catch (error) {
       pendingImportCaches.delete(requestId);
+      pendingImportProjections.delete(requestId);
       throw error;
     }
   } finally {
@@ -422,18 +470,22 @@ async function exportDerivedVariant(
     }
     return;
   }
-  if (format !== 'bin') {
-    throw new Error('routing_map text export is not supported; use binary export.');
-  }
   progress(requestId, {
     label: 'Exporting routing_map',
     detail: 'Building topology graph',
     progress: 0.75,
   });
   const graph = buildRoutingGraph(enuMap);
-  const bytes = await encodeRoutingGraphBin(graph);
+  if (format === 'bin') {
+    const bytes = await encodeRoutingGraphBin(graph);
+    throwIfExportCancelled(requestId);
+    postWithTransfer({ type: 'EXPORT_BIN_RESULT', requestId, bytes }, [bytes.buffer]);
+    return;
+  }
+  const text = await encodeRoutingGraphText(graph);
   throwIfExportCancelled(requestId);
-  postWithTransfer({ type: 'EXPORT_BIN_RESULT', requestId, bytes }, [bytes.buffer]);
+  const bytes = TEXT_ENCODER.encode(text);
+  postWithTransfer({ type: 'EXPORT_TEXT_RESULT', requestId, bytes }, [bytes.buffer]);
 }
 
 interface BaseMapExportJob {
@@ -507,9 +559,23 @@ async function runExport(job: ExportJob): Promise<void> {
     applyHeaderPatch(merged, header);
     writeEntitySourcesToEditorMeta(merged, entities);
 
+    // An imported map whose source header had no projection, exported with the
+    // local-ENU default it was imported with, must stay projection-less: never
+    // inject Header.projection/bounds into it (known fields and unknown header
+    // extensions stay exactly as decoded). An explicit switch to another CRS
+    // (or a non-local choice) falls through to `projectionChanged` and writes
+    // the projection + bounds so the reprojected coordinates stay
+    // interpretable.
+    const preserveHeaderlessProjection =
+      !shouldCacheBlankMap &&
+      cachedImportProjection !== null &&
+      !cachedImportProjection.hadHeaderProjection &&
+      isLocalProjection(projString) &&
+      areProjectionsEquivalent(projString, cachedImportProjection.defaultProjString);
     const previousProj = readHeaderProjString(merged);
     const projectionChanged =
-      previousProj === null || sanitizeProjString(previousProj) !== projString;
+      !preserveHeaderlessProjection &&
+      (previousProj === null || sanitizeProjString(previousProj) !== projString);
 
     throwIfExportCancelled(requestId);
     progress(requestId, {

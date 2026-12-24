@@ -7,6 +7,7 @@ import {
   shouldPersistForm,
 } from '../inspectorSchema';
 import { SchemaForm } from '../SchemaForm';
+import { MapGeometryPointsEditor } from './geometryPointsEditor';
 
 export function laneFormValuesFromEntity(entity: LaneEntity): LaneFormValues {
   return formValuesFromEntity(LaneInspectorSchema, entity);
@@ -27,5 +28,10 @@ export function shouldPersistLaneForm(
 }
 
 export function LaneForm({ entity }: { entity: LaneEntity }) {
-  return <SchemaForm schema={LaneInspectorSchema} entity={entity} />;
+  return (
+    <>
+      <SchemaForm schema={LaneInspectorSchema} entity={entity} />
+      <MapGeometryPointsEditor entity={entity} />
+    </>
+  );
 }

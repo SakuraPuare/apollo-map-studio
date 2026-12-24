@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createApolloEntity } from '@/core/geometry/apolloCompile';
 import { useApolloMapStore } from '@/store/apolloMapStore';
@@ -11,7 +11,7 @@ import { createMapIO } from '../mapIO';
 import { decodeMapBin } from '../proto/binCodec';
 import { decodeMapText } from '../proto/textCodec';
 import { entityCounts, readHeaderProjString } from '../proto/adapter';
-import { UTM_PRESETS } from '../proto/projection';
+import { LOCAL_ENU_PROJ, UTM_PRESETS } from '../proto/projection';
 import type { ApolloIORequest, ApolloIOResponse } from '../apolloIOProtocol';
 import type { MapEntity } from '@/types/entities';
 
@@ -32,6 +32,18 @@ const INVALID_FIXTURE = path.resolve(
   import.meta.dirname,
   '../__fixtures__/apollo/invalid/not_apollo_map.json',
 );
+const ASSETS_DEMO = path.resolve(import.meta.dirname, '../../../assets/map_data/demo');
+const STRAIGHT_ROAD_BIN = path.resolve(
+  import.meta.dirname,
+  '../../../assets/map_data/Straight_Road_V1.0/base_map.bin',
+);
+const DEMO_ROUTING_TXT = path.join(ASSETS_DEMO, 'routing_map.txt');
+
+function hasAsset(file: string): boolean {
+  if (!existsSync(file)) return false;
+  const head = readFileSync(file).subarray(0, 32);
+  return !new TextDecoder().decode(head).startsWith('version https://git-lfs');
+}
 
 const BIN_ENTITY_COUNTS = {
   crosswalk: 6,
@@ -45,6 +57,7 @@ const BIN_ENTITY_COUNTS = {
 type WorkerMessageHandler = (event: MessageEvent<ApolloIORequest>) => void;
 
 let workerOnMessage: WorkerMessageHandler | null = null;
+let workerMessageListeners = new Set<WorkerMessageHandler>();
 let activePort: LoopbackWorker | null = null;
 let workerReady: Promise<void> | null = null;
 
@@ -58,7 +71,11 @@ class LoopbackWorker implements ApolloIOWorkerPort {
         this.onerror?.({ message: 'Apollo IO worker handler is not installed.' } as ErrorEvent);
         return;
       }
-      workerOnMessage({ data: request } as MessageEvent<ApolloIORequest>);
+      const event = { data: request } as MessageEvent<ApolloIORequest>;
+      // Real workers deliver a message to `self.onmessage` and to every
+      // registered `message` listener (the projection prompt awaits one).
+      workerOnMessage(event);
+      for (const handler of [...workerMessageListeners]) handler(event);
     });
   }
 
@@ -68,14 +85,19 @@ class LoopbackWorker implements ApolloIOWorkerPort {
 }
 
 function installWorkerSelf(): void {
+  workerMessageListeners = new Set<WorkerMessageHandler>();
   const fakeSelf = {
     postMessage(response: ApolloIOResponse) {
       activePort?.onmessage?.({
         data: structuredClone(response),
       } as MessageEvent<ApolloIOResponse>);
     },
-    addEventListener() {},
-    removeEventListener() {},
+    addEventListener(type: string, handler: WorkerMessageHandler) {
+      if (type === 'message') workerMessageListeners.add(handler);
+    },
+    removeEventListener(type: string, handler: WorkerMessageHandler) {
+      if (type === 'message') workerMessageListeners.delete(handler);
+    },
     set onmessage(handler: WorkerMessageHandler) {
       workerOnMessage = handler;
     },
@@ -208,7 +230,7 @@ describe('mapIO live worker integration', () => {
     expect(useApolloMapStore.getState().lastError).toBeNull();
   });
 
-  it('imports the demo text fixture through the real worker', async () => {
+  it('imports the demo text fixture at Sunnyvale after correcting the mismatched tmerc header', async () => {
     const { mapIO } = await createLiveMapIO();
     const bytes = readFixture(TXT_FIXTURE);
     fileIOMock.pickFile.mockResolvedValue(fixtureFile('base_map.txt', bytes));
@@ -220,11 +242,131 @@ describe('mapIO live worker integration', () => {
       source: 'imported',
       filename: 'base_map.txt',
     });
+    // The demo header declares a Sunnyvale tmerc but stores UTM 10N meters.
+    expect(info?.projString).toBe(UTM_PRESETS.sunnyvale);
+    const bounds = useApolloMapStore.getState().bounds;
+    expect(bounds).toBeTruthy();
+    const [[west, south], [east, north]] = bounds!;
+    expect(west).toBeGreaterThan(-122.1);
+    expect(east).toBeLessThan(-121.9);
+    expect(south).toBeGreaterThan(37.3);
+    expect(north).toBeLessThan(37.5);
     expect(entityTypeCounts(useMapStore.getState().entities.values())).toMatchObject({
       lane: 1,
       stopSign: 1,
     });
   });
+
+  it('corrects the demo header on export and omits editor_meta for an untouched import', async () => {
+    const { mapIO } = await createLiveMapIO();
+    const bytes = readFixture(TXT_FIXTURE);
+    fileIOMock.pickFile.mockResolvedValue(fixtureFile('base_map.txt', bytes));
+    fileIOMock.readFileAsBytes.mockResolvedValue(bytes);
+    await mapIO.pickAndImportApollo();
+
+    const downloaded: Blob[] = [];
+    fileIOMock.downloadBlob.mockImplementation((blob: Blob) => {
+      downloaded.push(blob);
+    });
+    await mapIO.exportApolloBin();
+
+    const exported = await decodeMapBin(new Uint8Array(await downloaded[0]!.arrayBuffer()));
+    expect(readHeaderProjString(exported)).toBe(UTM_PRESETS.sunnyvale);
+    const exportedRecord = exported as Record<string, unknown>;
+    expect(exportedRecord.editor_meta).toBeUndefined();
+    expect(entityCounts(exported).lane).toBe(1);
+  });
+
+  it.runIf(hasAsset(DEMO_ROUTING_TXT))(
+    'rejects demo routing_map.txt with a clear error and keeps the current map',
+    async () => {
+      const { mapIO } = await createLiveMapIO();
+      const baseBytes = readFixture(TXT_FIXTURE);
+      fileIOMock.pickFile.mockResolvedValue(fixtureFile('base_map.txt', baseBytes));
+      fileIOMock.readFileAsBytes.mockResolvedValue(baseBytes);
+      await mapIO.pickAndImportApollo();
+
+      const routingBytes = readFixture(DEMO_ROUTING_TXT);
+      fileIOMock.pickFile.mockResolvedValue(fixtureFile('routing_map.txt', routingBytes));
+      fileIOMock.readFileAsBytes.mockResolvedValue(routingBytes);
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      try {
+        await expect(mapIO.pickAndImportApollo()).resolves.toBeNull();
+        expect(useApolloMapStore.getState().lastError).toMatch(/Not an Apollo HD Map text proto/);
+        expect(entityTypeCounts(useMapStore.getState().entities.values())).toMatchObject({
+          lane: 1,
+          stopSign: 1,
+        });
+      } finally {
+        errorSpy.mockRestore();
+      }
+    },
+  );
+
+  it.runIf(hasAsset(TXT_FIXTURE))(
+    'exports routing_map as text proto through the bridge',
+    async () => {
+      const { bridge, mapIO } = await createLiveMapIO();
+      const baseBytes = readFixture(TXT_FIXTURE);
+      fileIOMock.pickFile.mockResolvedValue(fixtureFile('base_map.txt', baseBytes));
+      fileIOMock.readFileAsBytes.mockResolvedValue(baseBytes);
+      const imported = await mapIO.pickAndImportApollo();
+      const entities = Array.from(useMapStore.getState().entities.values());
+      const bytes = await bridge.exportText(entities, imported!.projString, undefined, {
+        baseMapSource: 'cached',
+        variant: 'routing',
+      });
+      const text = new TextDecoder().decode(bytes);
+      expect(text).toContain(`hdmap_version: "03/10/17_22.46.20"`);
+      expect(text).toContain('node {');
+    },
+  );
+
+  it.runIf(hasAsset(STRAIGHT_ROAD_BIN))(
+    'imports a projection-less local-ENU map with the local suggestion and exports it without injecting header projection or bounds',
+    async () => {
+      const { mapIO } = await createLiveMapIO();
+      const importRequest = vi.fn(
+        (options?: { initialValue?: string | null; suggestionReason?: string | null }) =>
+          Promise.resolve(options?.initialValue ?? null),
+      );
+      useProjDialogStore.setState({ request: importRequest });
+      const bytes = readFixture(STRAIGHT_ROAD_BIN);
+      fileIOMock.pickFile.mockResolvedValue(fixtureFile('base_map.bin', bytes));
+      fileIOMock.readFileAsBytes.mockResolvedValue(bytes);
+
+      const info = await mapIO.pickAndImportApollo();
+
+      expect(info?.projString).toBe(LOCAL_ENU_PROJ);
+      expect(importRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          initialValue: LOCAL_ENU_PROJ,
+          suggestionReason: 'local-coordinates',
+        }),
+      );
+      const importedDecoded = await decodeMapBin(bytes);
+      const importedHeader = importedDecoded.header as Record<string, unknown>;
+      expect(importedHeader.projection).toBeUndefined();
+
+      const downloaded: Blob[] = [];
+      fileIOMock.downloadBlob.mockImplementation((blob: Blob) => {
+        downloaded.push(blob);
+      });
+      await mapIO.exportApolloBin();
+
+      const exported = await decodeMapBin(new Uint8Array(await downloaded[0]!.arrayBuffer()));
+      const exportedRecord = exported as Record<string, unknown>;
+      const header = exported.header as Record<string, unknown>;
+      expect(header.projection).toBeUndefined();
+      expect(header.left).toBeUndefined();
+      expect(header.bottom).toBeUndefined();
+      expect(header.right).toBeUndefined();
+      expect(header.top).toBeUndefined();
+      expect(exportedRecord.editor_meta).toBeUndefined();
+      expect(Object.keys(header).sort()).toEqual(Object.keys(importedHeader).sort());
+      expect(entityCounts(exported).lane).toBe(entityCounts(importedDecoded).lane);
+    },
+  );
 
   it('records an import error when the selected file is not an Apollo map', async () => {
     const { mapIO } = await createLiveMapIO();

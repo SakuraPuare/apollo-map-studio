@@ -3,9 +3,14 @@ import {
   areProjectionsEquivalent,
   formatProjParams,
   getProjParam,
+  isLocalCoordinateSet,
+  isLocalProjection,
+  LOCAL_ENU_PROJ,
   makeProjection,
   parseProjParams,
+  resolveImportProjection,
   sanitizeProjString,
+  suggestProjectionForHeaderlessMap,
   tmercProjString,
   utmProjString,
   utmZoneFromLon,
@@ -221,5 +226,105 @@ describe('areProjectionsEquivalent', () => {
       ),
     ).toBe(false);
     expect(areProjectionsEquivalent(utm10, '+proj=tmerc +lat_0=37 +lon_0=-122')).toBe(false);
+  });
+});
+
+describe('local ENU projection', () => {
+  it('round-trips local meter coordinates within 1e-6', () => {
+    const proj = makeProjection(LOCAL_ENU_PROJ);
+    for (const enu of [
+      { x: -384.2, y: 677.1 },
+      { x: 0, y: 0 },
+      { x: 512.75, y: -199.3 },
+    ]) {
+      const lonLat = proj.toLonLat(enu);
+      const back = proj.fromLonLat(lonLat);
+      expect(Math.abs(back.x - enu.x)).toBeLessThan(1e-6);
+      expect(Math.abs(back.y - enu.y)).toBeLessThan(1e-6);
+    }
+  });
+
+  it('recognizes identity local projections and rejects other CRSs', () => {
+    expect(isLocalProjection(LOCAL_ENU_PROJ)).toBe(true);
+    expect(
+      isLocalProjection(
+        '+proj=tmerc +lat_0=0 +lon_0=0 +k=1 +x_0=0 +y_0=0 +ellps=WGS84 +units=m +no_defs',
+      ),
+    ).toBe(true);
+    expect(isLocalProjection('+proj=utm +zone=10 +ellps=WGS84 +units=m +no_defs')).toBe(false);
+    expect(
+      isLocalProjection(
+        '+proj=tmerc +lat_0=37.413082 +lon_0=-122.013332 +k=0.9999999996 +ellps=WGS84 +no_defs',
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('header-less projection heuristic', () => {
+  it('treats small local coordinates as local ENU', () => {
+    const points = [
+      { x: -384.2, y: 677.1 },
+      { x: 120, y: -50 },
+    ];
+    expect(isLocalCoordinateSet(points)).toBe(true);
+    expect(suggestProjectionForHeaderlessMap(points)).toEqual({
+      projString: LOCAL_ENU_PROJ,
+      reason: 'local-coordinates',
+    });
+  });
+
+  it('keeps the UTM 50N default for UTM-scale or empty coordinates', () => {
+    expect(isLocalCoordinateSet([{ x: 586392.84003, y: 4140673.01232 }])).toBe(false);
+    expect(suggestProjectionForHeaderlessMap([{ x: 500, y: 4_140_000 }])).toEqual({
+      projString: UTM_PRESETS.beijing,
+      reason: 'utm-default',
+    });
+    expect(suggestProjectionForHeaderlessMap([])).toEqual({
+      projString: UTM_PRESETS.beijing,
+      reason: 'utm-default',
+    });
+  });
+});
+
+describe('resolveImportProjection', () => {
+  const DEMO_TMERC =
+    '+proj=tmerc +lat_0={37.413082} +lon_0={-122.013332} +k={0.9999999996} +ellps=WGS84 +no_defs';
+  const DEMO_POINTS = [
+    { x: 586392.84003, y: 4140673.01232 },
+    { x: 586367.70649, y: 4140785.357946 },
+  ];
+
+  it('falls back to UTM 10N when a Sunnyvale tmerc header does not fit UTM coordinates', () => {
+    // Declared tmerc maps demo's coordinates to Arctic Canada (-102.94, 73.76).
+    const declared = makeProjection(DEMO_TMERC);
+    const arctic = declared.toLonLat(DEMO_POINTS[0]!);
+    expect(arctic.x).toBeLessThan(-102);
+    expect(arctic.y).toBeGreaterThan(73);
+
+    const resolved = resolveImportProjection(DEMO_TMERC, DEMO_POINTS);
+    expect(resolved.projString).toBe(utmProjString(10, 'N'));
+    expect(resolved.replacedDeclaredProjString).toBe(sanitizeProjString(DEMO_TMERC));
+
+    const sunnyvale = makeProjection(resolved.projString).toLonLat(DEMO_POINTS[0]!);
+    expect(sunnyvale.x).toBeCloseTo(-122.023794, 4);
+    expect(sunnyvale.y).toBeCloseTo(37.408822, 4);
+  });
+
+  it('trusts a tmerc header whose small coordinates sit near its origin', () => {
+    const tmerc = tmercProjString({ lat0: 37.413082, lon0: -122.013332 });
+    const resolved = resolveImportProjection(tmerc, [
+      { x: 120, y: -50 },
+      { x: -300, y: 400 },
+    ]);
+    expect(resolved.projString).toBe(sanitizeProjString(tmerc));
+    expect(resolved.replacedDeclaredProjString).toBeUndefined();
+  });
+
+  it('leaves UTM and local-ENU projections unchanged', () => {
+    const utm = utmProjString(10, 'N');
+    expect(resolveImportProjection(utm, DEMO_POINTS)).toEqual({ projString: utm });
+    expect(resolveImportProjection(LOCAL_ENU_PROJ, DEMO_POINTS)).toEqual({
+      projString: LOCAL_ENU_PROJ,
+    });
   });
 });

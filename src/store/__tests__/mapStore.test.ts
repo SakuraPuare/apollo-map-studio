@@ -736,7 +736,9 @@ describe('mapStore — reparentEntity', () => {
     expect(updatedRoad.sections[0]!.laneIds).toContain('lane1');
     const outer = updatedRoad.sections[0]!.boundary?.outerPolygon;
     expect(outer?.edges.length).toBeGreaterThan(0);
-    expect(outer?.edges[0]?.curve.segments[0]?.lineSegment.points.length).toBeGreaterThanOrEqual(3);
+    // Official-style LEFT/RIGHT boundary edges for a straight lane are 2-point
+    // polylines; the old union ring produced >= 3 points.
+    expect(outer?.edges[0]?.curve.segments[0]?.lineSegment.points.length).toBeGreaterThanOrEqual(2);
   });
 
   it('regenerates road boundary when a lane geometry is updated', () => {

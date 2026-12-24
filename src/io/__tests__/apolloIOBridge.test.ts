@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApolloIOBridge, type ApolloIOWorkerPort } from '../apolloIOBridge';
-import { UTM_PRESETS } from '../proto/projection';
+import { LOCAL_ENU_PROJ, UTM_PRESETS } from '../proto/projection';
 import { useProjDialogStore } from '@/store/projDialogStore';
 import type { ApolloIORequest, ApolloIOResponse } from '../apolloIOProtocol';
 import type { MapEntity, PolylineEntity } from '@/types/entities';
@@ -238,6 +238,43 @@ describe('ApolloIOBridge', () => {
     });
     await second;
     expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('forwards the worker projection suggestion to the prompt and uses it as the cancel fallback', async () => {
+    const request = vi.fn().mockResolvedValueOnce(null);
+    const workers: FakeWorker[] = [];
+    const bridge = new ApolloIOBridge(
+      () => {
+        const worker = new FakeWorker();
+        workers.push(worker);
+        return worker;
+      },
+      (suggestion) => request(suggestion),
+    );
+    const pending = bridge.importText('local.bin', new Uint8Array([1]));
+    const suggestion = {
+      projString: LOCAL_ENU_PROJ,
+      reason: 'local-coordinates' as const,
+    };
+    workers[0]!.emit({ type: 'NEEDS_PROJECTION', requestId: 'import_1', suggestion });
+    await flushPromises();
+
+    expect(request).toHaveBeenCalledWith(suggestion);
+    expect(workers[0]!.messages.at(-1)!.request).toEqual({
+      type: 'RESOLVE_PROJECTION',
+      requestId: 'import_1',
+      projString: LOCAL_ENU_PROJ,
+    });
+
+    workers[0]!.emit({
+      type: 'IMPORT_RESULT',
+      requestId: 'import_1',
+      info: importInfo('local.bin'),
+      header: null,
+      bounds: null,
+      stats: importStats,
+    });
+    await pending;
   });
 
   it('serializes concurrent projection prompts so requests are not superseded', async () => {

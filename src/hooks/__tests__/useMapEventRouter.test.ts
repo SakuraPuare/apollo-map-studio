@@ -896,6 +896,56 @@ describe('drawing mouse button routing', () => {
     expect(actorRef.send).toHaveBeenCalledTimes(1);
   });
 
+  it('paints only the dragged s-range on multi-entry lane boundaries', () => {
+    const base = laneAt('lane-1', [0, 0], [0.001, 0]);
+    const lane: LaneEntity = {
+      ...base,
+      leftBoundary: {
+        ...base.leftBoundary,
+        boundaryType: [
+          { s: 0, types: ['SOLID_WHITE'] },
+          { s: 40, types: ['DOTTED_WHITE'] },
+          { s: 80, types: ['CURB'] },
+        ],
+      },
+    };
+    useMapStore.setState({ entities: new Map([[lane.id, lane]]) });
+    useUIStore.getState().setBoundaryBrushType('DOUBLE_YELLOW');
+    const { handlers } = setupWithContext('idle');
+
+    handlers.onMouseDown(mouseEvent({ button: 0, x: 0.0003, y: 0 }) as never);
+    handlers.onMouseMove(mouseEvent({ button: 0, x: 0.0005, y: 0 }) as never);
+    handlers.onMouseUp(mouseEvent({ button: 0, x: 0.0005, y: 0 }) as never);
+
+    const updated = useMapStore.getState().entities.get(lane.id) as LaneEntity;
+    const types = updated.leftBoundary.boundaryType;
+    expect(types).toHaveLength(4);
+    expect(types[0]).toEqual({ s: 0, types: ['SOLID_WHITE'] });
+    expect(types[1]!.types).toEqual(['DOUBLE_YELLOW']);
+    expect(types[1]!.s).toBeGreaterThan(25);
+    expect(types[1]!.s).toBeLessThan(40);
+    expect(types[2]!.types).toEqual(['DOTTED_WHITE']);
+    expect(types[2]!.s).toBeGreaterThan(45);
+    expect(types[2]!.s).toBeLessThan(65);
+    expect(types[3]).toEqual({ s: 80, types: ['CURB'] });
+    expect(updated.rightBoundary.boundaryType).toEqual([]);
+  });
+
+  it('keeps single-entry boundary painting equivalent to whole-side on drag', () => {
+    const lane = laneAt('lane-1', [0, 0], [0.001, 0]);
+    useMapStore.setState({ entities: new Map([[lane.id, lane]]) });
+    useUIStore.getState().setBoundaryBrushType('CURB');
+    const { handlers } = setupWithContext('idle');
+
+    handlers.onMouseDown(mouseEvent({ button: 0, x: 0.0003, y: 0 }) as never);
+    handlers.onMouseMove(mouseEvent({ button: 0, x: 0.0005, y: 0 }) as never);
+    handlers.onMouseUp(mouseEvent({ button: 0, x: 0.0005, y: 0 }) as never);
+
+    const updated = useMapStore.getState().entities.get(lane.id) as LaneEntity;
+    expect(updated.leftBoundary.boundaryType).toEqual([{ s: 0, types: ['CURB'] }]);
+    expect(updated.rightBoundary.boundaryType).toEqual([]);
+  });
+
   it('routes keydown through keyboard handlers and clears center grab state', () => {
     const { actorRef, handlers } = setupWithContext('selected', {
       selectedEntityId: 'line-1',

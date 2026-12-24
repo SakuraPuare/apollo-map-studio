@@ -126,7 +126,7 @@ describe('settingsStore — default state', () => {
   it('editing and render defaults come from map constants', () => {
     const s = useSettingsStore.getState();
     expect(s.laneSpeedLimit).toBeCloseTo(60 / 3.6);
-    expect(s.laneBoundaryType).toBe('DOTTED_WHITE');
+    expect(s.laneBoundaryType).toBe('SOLID_WHITE');
     expect(s.snapRadius).toBe(12);
     expect(s.clickThreshold).toBe(5);
     expect(s.hitBboxPadding).toBe(8);
@@ -574,7 +574,7 @@ describe('additional read helpers', () => {
 
   it('falls back on invalid lane boundary type', () => {
     localStorageMock.getItem.mockReturnValueOnce('not-a-boundary');
-    expect(readLaneBoundaryType()).toBe('DOTTED_WHITE');
+    expect(readLaneBoundaryType()).toBe('SOLID_WHITE');
   });
 
   it('reads interaction and render numbers', () => {

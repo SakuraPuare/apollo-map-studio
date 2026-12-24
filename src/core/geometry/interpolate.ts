@@ -222,6 +222,32 @@ function normalizeAngle(a: number): number {
   return a;
 }
 
+// ─── 多边形环闭合 ──────────────────────────────────────────
+
+/**
+ * 按官方闭合多边形约定闭合环：末点与首点不同则补上首点（first === last）。
+ */
+export function closePolygonRing(points: readonly LngLat[]): LngLat[] {
+  const ring = points.map((p) => [p[0], p[1]] as LngLat);
+  if (ring.length < 2) return ring;
+  const first = ring[0]!;
+  const last = ring[ring.length - 1]!;
+  if (first[0] !== last[0] || first[1] !== last[1]) ring.push([first[0], first[1]]);
+  return ring;
+}
+
+/**
+ * 按官方开放多边形约定去掉重复闭合点（first !== last，如 parkingSpace 4 点）。
+ */
+export function openPolygonRing(points: readonly LngLat[]): LngLat[] {
+  const ring = points.map((p) => [p[0], p[1]] as LngLat);
+  if (ring.length < 2) return ring;
+  const first = ring[0]!;
+  const last = ring[ring.length - 1]!;
+  if (first[0] === last[0] && first[1] === last[1]) ring.pop();
+  return ring;
+}
+
 // ─── 可旋转矩形 ────────────────────────────────────────────
 
 /**

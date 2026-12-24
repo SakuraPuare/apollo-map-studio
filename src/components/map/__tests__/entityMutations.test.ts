@@ -23,6 +23,7 @@ import {
   type ApolloEntity,
   type AreaEntity,
   type LaneEntity,
+  type ParkingSpaceEntity,
 } from '@/types/apollo';
 import type {
   PolylineEntity,
@@ -826,6 +827,32 @@ describe('applyDrag (Apollo rotated rect source)', () => {
     const e = makeAreaRect();
 
     expect(applyDrag(e, 0, 'handleIn', [1, 1])).toBe(e);
+  });
+
+  it('parkingSpace sourceRect 拖拽保持 4 点开放环', () => {
+    const e = createApolloEntity(
+      'parkingSpace',
+      'drawRotatedRect',
+      [
+        [0, 0],
+        [4, 0],
+        [4, 2],
+      ],
+      [],
+    ) as ParkingSpaceEntity;
+    expect(e.polygon.points).toHaveLength(4);
+
+    const moved = applyDrag(e, -2, 'center', [5, 5]) as ParkingSpaceEntity;
+    expect(moved.polygon.points).toHaveLength(4);
+    expect(moved.polygon.points[0]).not.toEqual(moved.polygon.points[3]);
+
+    const rotated = applyDrag(e, -1, 'rotate', [5, 0]) as ParkingSpaceEntity;
+    expect(rotated.polygon.points).toHaveLength(4);
+    expect(rotated.polygon.points[0]).not.toEqual(rotated.polygon.points[3]);
+
+    const resized = applyDrag(e, 1, 'vertex', [6, 3]) as ParkingSpaceEntity;
+    expect(resized.polygon.points).toHaveLength(4);
+    expect(resized.polygon.points[0]).not.toEqual(resized.polygon.points[3]);
   });
 });
 

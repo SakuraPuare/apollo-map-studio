@@ -7,8 +7,7 @@ const EMPTY_OUTLINE_TEXT =
   'The map has no entities yet. Import an Apollo map or start drawing to see the road network, traffic facilities, and structural checks here.';
 const NO_METADATA_TEXT =
   'Import an Apollo map to see the source file and map header metadata here.';
-const SANITIZED_PROJECTION =
-  '+proj=tmerc +lat_0=37.413082 +lon_0=-122.013332 +k=0.9999999996 +ellps=WGS84 +no_defs';
+const HEURISTIC_UTM10_PROJECTION = '+proj=utm +zone=10 +ellps=WGS84 +datum=WGS84 +units=m +no_defs';
 const RAW_HEADER_PROJECTION =
   '+proj=tmerc +lat_0={37.413082} +lon_0={-122.013332} +k={0.9999999996} +ellps=WGS84 +no_defs';
 const MIN_CANVAS_SIZE = 100;
@@ -153,7 +152,9 @@ test.describe('MapOutline and MapMetadata', () => {
     await expect(sectionTitle(panel, 'Source Info')).toHaveCount(1);
     await expectMetadataValue(panel, 'File', 'outline-small-map.txt');
     await expectImportTimeWithin(panel, ams.page, beforeImport, afterImport);
-    await expectMetadataValue(panel, 'Coordinate Projection', SANITIZED_PROJECTION);
+    await expect(metadataValue(panel, 'Coordinate Projection')).toContainText(
+      HEURISTIC_UTM10_PROJECTION,
+    );
     await expectMetadataValue(panel, 'Version', 'outline-e2e-v1');
     await expectMetadataValue(panel, 'Date', '20260609');
     await expectMetadataValue(panel, 'Projection', RAW_HEADER_PROJECTION);
@@ -189,26 +190,30 @@ test.describe('MapOutline and MapMetadata', () => {
     await panel.getByTestId('metadata-edit-projection').click();
     const dialog = ams.page.getByRole('dialog', { name: /Switch Map Projection/ });
     await expect(dialog).toBeVisible();
-    await expect(
-      dialog.getByRole('button', { name: 'Transverse Mercator (tmerc)' }),
-    ).toHaveAttribute('aria-pressed', 'true');
-    await expect(dialog.getByRole('textbox', { name: /Origin latitude/ })).toHaveValue('37.413082');
+    // The tmerc header's coordinates are UTM10N-scale, so import heuristics adopt UTM 10N.
+    await expect(dialog.getByRole('button', { name: 'UTM zone' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await expect(dialog.getByTestId('projection-impact')).toContainText('Projection unchanged');
 
+    await dialog.getByRole('button', { name: 'Transverse Mercator (tmerc)' }).click();
+    await dialog.getByRole('textbox', { name: /Origin latitude/ }).fill('37.413082');
+    await dialog.getByRole('textbox', { name: /Central meridian/ }).fill('-122.013332');
+    await dialog.getByRole('textbox', { name: /Scale factor/ }).fill('0.9999999996');
     await dialog.getByText('Advanced parameters').click();
     await dialog.getByRole('textbox', { name: 'Datum (+datum)' }).fill('WGS84');
-    await expect(dialog.getByTestId('projection-impact')).toContainText('Same transform');
-    await expect(dialog.getByTestId('projection-resolved-value')).toContainText('+datum=WGS84');
-
-    await dialog.getByRole('textbox', { name: /Origin latitude/ }).fill('38');
     await expect(dialog.getByTestId('projection-impact')).toContainText(
       'Coordinate transform changes',
     );
+    await expect(dialog.getByTestId('projection-resolved-value')).toContainText('+datum=WGS84');
+
+    await dialog.getByRole('textbox', { name: /Origin latitude/ }).fill('38');
     await dialog.getByRole('button', { name: 'Switch projection' }).click();
     await expect(dialog).toBeHidden();
 
     const expected =
-      '+proj=tmerc +lat_0=38 +lon_0=-122.013332 +k=0.9999999996 +ellps=WGS84 +datum=WGS84 +no_defs';
+      '+proj=tmerc +lat_0=38 +lon_0=-122.013332 +k=0.9999999996 +ellps=WGS84 +datum=WGS84 +units=m +no_defs';
     await expect(metadataValue(panel, 'Coordinate Projection')).toContainText(expected);
     await expect(ams.page.getByTestId('status-apollo-map')).toHaveAttribute(
       'title',

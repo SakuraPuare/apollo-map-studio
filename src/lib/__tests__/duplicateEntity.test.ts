@@ -94,6 +94,41 @@ describe('duplicateEntity', () => {
     expect(selected.overlapIds).toEqual(['overlap_lane_1_J_1']);
   });
 
+  it('strips the imported topology sentinel from duplicated lanes but keeps real overrides', () => {
+    const base = createEntity(
+      'lane',
+      'drawPolyline',
+      [
+        [0, 0],
+        [1, 0],
+      ],
+      [],
+      { entities: new Map() },
+    ) as LaneEntity;
+    const imported: LaneEntity = {
+      ...base,
+      predecessorIds: ['lane_prev'],
+      successorIds: ['lane_next'],
+      junctionId: 'J_1',
+      _userOverrides: ['topology', 'turn'],
+    };
+
+    const copy = duplicateEntity(imported, asMap(imported), { offsetMeters: 0 }) as LaneEntity;
+
+    expect(copy._userOverrides).toEqual(['turn']);
+    expect(copy._userOverrides).not.toBe(imported._userOverrides);
+    expect(imported._userOverrides).toEqual(['topology', 'turn']);
+    expect(copy.predecessorIds).toEqual([]);
+    expect(copy.junctionId).toBeNull();
+
+    const onlySentinel: LaneEntity = { ...base, _userOverrides: ['topology'] };
+    const stripped = duplicateEntity(onlySentinel, asMap(onlySentinel), {
+      offsetMeters: 0,
+    }) as LaneEntity;
+    expect(stripped._userOverrides).toBeUndefined();
+    expect(onlySentinel._userOverrides).toEqual(['topology']);
+  });
+
   it('resets copied road lane membership and junction references', () => {
     const road: RoadEntity = {
       id: 'road_1',
