@@ -311,6 +311,18 @@ export const zhSidebarSuperpowers = [
         text: '视口裁剪设计',
         link: '/superpowers/specs/2026-04-02-viewport-culling-design',
       },
+      {
+        text: '功能需求说明书',
+        link: '/superpowers/specs/2026-12-24-feature-requirements',
+      },
+      {
+        text: '功能测试用例手册',
+        link: '/superpowers/specs/2026-12-24-feature-test-cases',
+      },
+      {
+        text: '新资产能力审计',
+        link: '/audits/2026-12-25-new-assets-capability-audit',
+      },
     ],
   },
 ];

@@ -62,34 +62,40 @@
 
 ## C. 文档、坐标与 Header（FR-02）
 
-| 用例                               | 对应                | 步骤                                                            | 预期结果                                                                |
-| ---------------------------------- | ------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| TC-DOC-01 导入文档信息             | FR-02-01            | 导入 `san_mateo/base_map.bin`                                   | StatusBar/Outline 显示 filename、counts、projString；source 为 imported |
-| TC-DOC-02 新建地图/导出选投影      | FR-02-08 / FR-12-09 | 空地图绘制一个 lane → 导出 bin                                  | 弹出 ProjPickerDialog；填写有效 PROJ.4 后成功导出；取消则无下载         |
-| TC-DOC-03 ProjPicker 预设/UTM 推断 | FR-02-03            | 打开 ProjPicker，选择 UTM 预设/输入无效串                       | 预设可选中；无效 PROJ 报错误；有效后确认返回投影                        |
-| TC-DOC-04 无 projection 地图导入   | FR-02-03            | 导入 `xh_2024_contest/base_map.bin`（header 无 projection）     | 弹出 ProjPickerDialog；选 UTM 后地图位置合理；取消则无地图被写入        |
-| TC-DOC-05 OpenDRIVE 投影 fallback  | FR-02-04            | 导入无 geoReference 或错误 geoReference 的 `.xodr`              | 弹窗选择；若仍无效显示 identity fallback 诊断；地图可加载               |
-| TC-DOC-06 Header 显示              | FR-02-05            | 导入有 header 的地图，打开 Outline 底部                         | version/date/district/rev/vendor/bounds/projection 正确显示，缺失为 `—` |
-| TC-DOC-07 Header 编辑与导出        | FR-02-06/07         | 在 MapMetadataForm 编辑 version/date/vendor；导出 bin；重新导入 | 新值保留；清空字段导出后不存在；projection/bounds 未被文本字段破坏      |
-| TC-DOC-08 Creation 文档记忆        | FR-12-10            | 新建地图 → 选投影 → 导出 bin；再次导出                          | 第二次不重复弹投影（已记住 created 文档）；StatusBar 文档信息更新       |
+| 用例                               | 对应                | 步骤                                                               | 预期结果                                                                |
+| ---------------------------------- | ------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| TC-DOC-01 导入文档信息             | FR-02-01            | 导入 `san_mateo/base_map.bin`                                      | StatusBar/Outline 显示 filename、counts、projString；source 为 imported |
+| TC-DOC-02 新建地图/导出选投影      | FR-02-08 / FR-12-09 | 空地图绘制一个 lane → 导出 bin                                     | 弹出 ProjPickerDialog；填写有效 PROJ.4 后成功导出；取消则无下载         |
+| TC-DOC-03 ProjPicker 预设/UTM 推断 | FR-02-03            | 打开 ProjPicker，选择 UTM 预设/Local ENU/输入无效串                | 预设与 Local ENU 可选中；无效 PROJ 报错误；有效后确认返回投影           |
+| TC-DOC-04 无 projection 地图导入   | FR-02-03            | 导入 `xh_2024_contest/base_map.bin`（header 无 projection）        | 弹出 ProjPickerDialog；选 UTM 后地图位置合理；取消则无地图被写入        |
+| TC-DOC-05 OpenDRIVE 投影 fallback  | FR-02-04            | 导入无 geoReference 或错误 geoReference 的 `.xodr`                 | 弹窗选择；若仍无效显示 identity fallback 诊断；地图可加载               |
+| TC-DOC-06 Header 显示              | FR-02-05            | 导入有 header 的地图，打开 Outline 底部                            | version/date/district/rev/vendor/bounds/projection 正确显示，缺失为 `—` |
+| TC-DOC-07 Header 编辑与导出        | FR-02-06/07         | 在 MapMetadataForm 编辑 version/date/vendor；导出 bin；重新导入    | 新值保留；清空字段导出后不存在；projection/bounds 未被文本字段破坏      |
+| TC-DOC-08 Creation 文档记忆        | FR-12-10            | 新建地图 → 选投影 → 导出 bin；再次导出                             | 第二次不重复弹投影（已记住 created 文档）；StatusBar 文档信息更新       |
+| TC-DOC-09 无投影地图建议           | FR-02-09            | 导入 `Curve_Road_V1.0`（本地米制）与 `Xh_2026_contest`（UTM 量级） | 前者预选 Local ENU，后者预选 UTM 50N；对话框显示建议提示；可改选        |
+| TC-DOC-10 tmerc 头修正             | FR-02-10            | 导入 `demo`（tmerc 头 + UTM 10N 坐标）                             | 投影自动回退为 UTM 10N，地图落在 Sunnyvale；不落到北极圈                |
+| TC-DOC-11 local-ENU 导出保真       | FR-02-11 / FR-12-05 | 导入 `Curve_Road_V1.0`，不改投影直接导出 bin，再导入               | 导出 header 无 projection/bounds；本地米制坐标值保持；再导入不弹投影框  |
 
 ---
 
 ## D. 导入（FR-03）
 
-| 用例                          | 对应                | 步骤                                                           | 预期结果                                                                        |
-| ----------------------------- | ------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| TC-IMP-01 bin 导入            | FR-03-01            | 选择 `san_mateo/base_map.bin`                                  | 成功替换文档；地图渲染；任务进度完整                                            |
-| TC-IMP-02 txt/pb.txt 导入     | FR-03-01            | 选择官方 `.txt` 或 `.pb.txt`                                   | 按文本解码；实体/统计与 bin 等价（如可用）                                      |
-| TC-IMP-03 OpenDRIVE 导入      | FR-03-02            | 选择 `src/io/opendrive/__fixtures__/esmini-straight_500m.xodr` | 转换实体显示；OpenDRIVE sidecar/diagnostics 记录；source=opendrive；无异常      |
-| TC-IMP-04 取消文件选择        | FR-03-03            | 打开导入后点取消                                               | 不改变当前地图/文档；无错误消息                                                 |
-| TC-IMP-05 损坏文件            | FR-03-04            | 选择非 proto/随机字节 `.bin` 或损坏 txt                        | 显示 Import failed；应用不死机；原文档不被破坏（或明确清空）                    |
-| TC-IMP-06 任务进度阶段        | FR-03-03            | 导入大图观察任务浮层/日志                                      | 出现 Decoding → Projecting → Building editable → Sending → Applying；最终结束   |
-| TC-IMP-07 官方数据保真        | FR-03-05 / FR-15-02 | 导入 `sunnyvale_loop` 后立即导出                               | 不强制全量重算 topology/overlap；官方 overlap/topology 核心字段保留；再导入正常 |
-| TC-IMP-08 跨类型同 ID         | FR-03-06            | 导入 `sunnyvale_loop`                                          | road id `1` 与 clear_area id `1` 不互相覆盖；导出后两者都存在                   |
-| TC-IMP-09 计数与 sidecar 清理 | FR-03-07/08         | 先导入 xodr，再导入 Apollo map                                 | 文档 counts 更新；旧 OpenDRIVE resolver 被清除                                  |
-| TC-IMP-10 大图主线程响应      | FR-03-10            | 导入 `sunnyvale_big_loop`，观察 UI                             | 主线程仍可交互/显示进度；不长时间冻结                                           |
-| TC-IMP-11 重复导入            | FR-03-01            | 连续导入两张不同地图                                           | 第二张替换第一张；旧实体/旧状态不残留；可选中新实体                             |
+| 用例                          | 对应                | 步骤                                                             | 预期结果                                                                        |
+| ----------------------------- | ------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| TC-IMP-01 bin 导入            | FR-03-01            | 选择 `san_mateo/base_map.bin`                                    | 成功替换文档；地图渲染；任务进度完整                                            |
+| TC-IMP-02 txt/pb.txt 导入     | FR-03-01            | 选择官方 `.txt` 或 `.pb.txt`                                     | 按文本解码；实体/统计与 bin 等价（如可用）                                      |
+| TC-IMP-03 OpenDRIVE 导入      | FR-03-02            | 选择 `src/io/opendrive/__fixtures__/esmini-straight_500m.xodr`   | 转换实体显示；OpenDRIVE sidecar/diagnostics 记录；source=opendrive；无异常      |
+| TC-IMP-04 取消文件选择        | FR-03-03            | 打开导入后点取消                                                 | 不改变当前地图/文档；无错误消息                                                 |
+| TC-IMP-05 损坏文件            | FR-03-04            | 选择非 proto/随机字节 `.bin` 或损坏 txt                          | 显示 Import failed；应用不死机；原文档不被破坏（或明确清空）                    |
+| TC-IMP-06 任务进度阶段        | FR-03-03            | 导入大图观察任务浮层/日志                                        | 出现 Decoding → Projecting → Building editable → Sending → Applying；最终结束   |
+| TC-IMP-07 官方数据保真        | FR-03-05 / FR-15-02 | 导入 `sunnyvale_loop` 后立即导出                                 | 不强制全量重算 topology/overlap；官方 overlap/topology 核心字段保留；再导入正常 |
+| TC-IMP-08 跨类型同 ID         | FR-03-06            | 导入 `sunnyvale_loop`                                            | road id `1` 与 clear_area id `1` 不互相覆盖；导出后两者都存在                   |
+| TC-IMP-09 计数与 sidecar 清理 | FR-03-07/08         | 先导入 xodr，再导入 Apollo map                                   | 文档 counts 更新；旧 OpenDRIVE resolver 被清除                                  |
+| TC-IMP-10 大图主线程响应      | FR-03-10            | 导入 `sunnyvale_big_loop`，观察 UI                               | 主线程仍可交互/显示进度；不长时间冻结                                           |
+| TC-IMP-11 重复导入            | FR-03-01            | 连续导入两张不同地图                                             | 第二张替换第一张；旧实体/旧状态不残留；可选中新实体                             |
+| TC-IMP-12 严格文本导入        | FR-03-11            | 分别选择 `demo/routing_map.txt`、`garage_routing.pb.txt`、空 txt | 报错“Not an Apollo HD Map text proto…”；不导入空图；当前地图保持不变            |
+| TC-IMP-13 导入错误提示        | FR-03-04            | 触发一次导入失败（损坏文件/非 Map 文本）                         | StatusBar 出现可关闭错误条；console 有 `Import failed`；应用可继续操作          |
+| TC-IMP-14 header/覆盖往返     | FR-03-12 / FR-06-08 | 导入官方图不编辑直接导出；手绘 lane 改拓扑后导出再导入           | 未编辑导出不新增空 `editor_meta`；`user_overrides` 往返保留；未知字段不丢       |
 
 ---
 
@@ -97,84 +103,99 @@
 
 ### E.1 绘制工具通用
 
-| 用例                             | 对应                | 步骤                                                   | 预期结果                                                          |
-| -------------------------------- | ------------------- | ------------------------------------------------------ | ----------------------------------------------------------------- |
-| TC-DRAW-01 drawPolyline          | FR-04-01            | 选任意支持元素/草图，选 Polyline；点 3+ 点；双击/Enter | 预览线跟随鼠标；完成后实体/草图点上；Discrete 取消不留残留        |
-| TC-DRAW-02 drawPolyline 取消     | FR-04-01            | 画到一半按 Esc                                         | 取消绘制；无临时实体；FSM 回 idle                                 |
-| TC-DRAW-03 drawBezier 锚点       | FR-04-02            | 选 Bezier，点击多点并从第 2 点拖拽手柄，双击结束       | 生成贝塞尔曲线；手柄影响曲率；末锚点保留                          |
-| TC-DRAW-04 drawArc               | FR-04-03            | 选 Arc，点起点/中点/终点                               | 生成正确圆弧；切换工具后旧预览消失                                |
-| TC-DRAW-05 drawRotatedRect       | FR-04-04            | 选 Rectangle，拖出矩形                                 | 生成旋转矩形；第三点方向决定长短边；可继续旋转/缩放               |
-| TC-DRAW-06 drawPolygon           | FR-04-05            | 选 Polygon，点 4 点后双击/Enter                        | 闭合多边形；无重复最后点；Esc 可取消                              |
-| TC-DRAW-07 drawCatmullRom        | FR-04-06            | 选 CatmullRom，点 3+ 控制点并完成                      | 生成平滑曲线；不穿越控制点外异常区域                              |
-| TC-DRAW-08 工具约束              | FR-04-07            | 切 lane/junction/signal/road 等元素，观察 ToolStrip    | 只显示允许工具；road 无绘制工具；切换后默认工具正确               |
-| TC-DRAW-09 绘制中 Inspector/草图 | FR-04-08 / FR-04-26 | 画到一半选中/查看 Inspector，再完成                    | 绘制中可显示 DrawingForm/预览；草图不进入 Apollo 导出（导出验证） |
+| 用例                             | 对应                | 步骤                                                   | 预期结果                                                                                      |
+| -------------------------------- | ------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| TC-DRAW-01 drawPolyline          | FR-04-01            | 选任意支持元素/草图，选 Polyline；点 3+ 点；双击/Enter | 预览线跟随鼠标；完成后实体/草图点上；Discrete 取消不留残留                                    |
+| TC-DRAW-02 drawPolyline 取消     | FR-04-01            | 画到一半按 Esc                                         | 取消绘制；无临时实体；FSM 回 idle                                                             |
+| TC-DRAW-03 drawBezier 锚点       | FR-04-02            | 选 Bezier，点击多点并从第 2 点拖拽手柄，双击结束       | 生成贝塞尔曲线；手柄影响曲率；末锚点保留                                                      |
+| TC-DRAW-04 drawArc               | FR-04-03            | 选 Arc，点起点/中点/终点                               | 生成正确圆弧；切换工具后旧预览消失                                                            |
+| TC-DRAW-05 drawRotatedRect       | FR-04-04            | 选 Rectangle，拖出矩形                                 | 生成旋转矩形；第三点方向决定长短边；可继续旋转/缩放                                           |
+| TC-DRAW-06 drawPolygon           | FR-04-05            | 选 Polygon，点 4 点后双击/Enter                        | 闭合多边形；无重复最后点；Esc 可取消                                                          |
+| TC-DRAW-07 drawCatmullRom        | FR-04-06            | 选 CatmullRom，点 3+ 控制点并完成                      | 生成平滑曲线；不穿越控制点外异常区域                                                          |
+| TC-DRAW-08 工具约束              | FR-04-07            | 切 lane/junction/signal/road 等元素，观察 ToolStrip    | 只显示允许工具；线状元素默认 drawPolyline（Bezier 可选）；road 无绘制工具；切换后默认工具正确 |
+| TC-DRAW-09 绘制中 Inspector/草图 | FR-04-08 / FR-04-26 | 画到一半选中/查看 Inspector，再完成                    | 绘制中可显示 DrawingForm/预览；草图不进入 Apollo 导出（导出验证）                             |
 
 ### E.2 各类元素
 
-| 用例                               | 对应                | 步骤                                                                                              | 预期结果                                                                                          |
-| ---------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| TC-ELEM-01 画 Lane                 | FR-04-09/11         | 选 lane（drawBezier/drawArc），画 2+ 锚点完成                                                     | lane 进入地图/树；有 centerline、左右 boundary、samples、长度；边界类型按设置/工具；导出包含 lane |
-| TC-ELEM-02 画 Junction             | FR-04-12            | 画 polygon/rotatedRect junction                                                                   | junction polygon 出现；可选中/拖拽；lane 进入 junction 后 junctionId 派生                         |
-| TC-ELEM-03 画 PNCJunction          | FR-04-13            | 画 pncJunction polygon；在 Inspector 添加 passage group/passage，添加 lane/signal/stop/yield 引用 | 多边形出现；引用列表可选可删；导出 proto 包含 passage 结构                                        |
-| TC-ELEM-04 画 ParkingSpace         | FR-04-14            | 画 parkingSpace；Inspector 修改 heading                                                           | 车位多边形出现；heading 保存并在重新选中后保留                                                    |
-| TC-ELEM-05 画 Crosswalk            | FR-04-15            | 画 crosswalk                                                                                      | 多边形出现；overlap 可派生；Inspector 只读字段显示                                                |
-| TC-ELEM-06 画 Signal               | FR-04-16            | 画 signal（line）；检查 Inspector subsignals/sign info                                            | signal 出现；boundary/stop line 结构生成；可编辑 type/子信号；导出合法                            |
-| TC-ELEM-07 画 StopSign             | FR-04-17            | 画 stopSign                                                                                       | 出现可选中；type 可编辑；stop lines/overlaps 显示                                                 |
-| TC-ELEM-08 画 YieldSign            | FR-04-18            | 画 yieldSign                                                                                      | 出现并可编辑/删除；overlap 派生                                                                   |
-| TC-ELEM-09 画 SpeedBump            | FR-04-19            | 画 speedBump                                                                                      | 出现并可编辑/删除；overlap 派生                                                                   |
-| TC-ELEM-10 画 ClearArea            | FR-04-20            | 画 clearArea                                                                                      | 多边形出现并可编辑/删除；overlap 派生                                                             |
-| TC-ELEM-11 画 BarrierGate          | FR-04-21            | 画 barrierGate                                                                                    | 出现；type/stop lines 显示；可删除                                                                |
-| TC-ELEM-12 画 Area                 | FR-04-22            | 画 area；编辑 type/name                                                                           | area 出现；type/name 写回并导出保留                                                               |
-| TC-ELEM-13 Road 创建               | FR-04-23            | Layers 点 New Road；检查 RoadForm                                                                 | 空 road/section 出现并选中；RoadForm 显示 section 数/total lanes/junction                         |
-| TC-ELEM-14 Road section + lane     | FR-04-23 / FR-06-07 | 建 road；建 lane；把 lane 拖入 road section；检查 RoadForm/导出                                   | lane 归属 section；road boundary 生成；导出 road boundary 结构非空                                |
-| TC-ELEM-15 Road Add/Remove section | FR-04-23            | RoadForm 添加 section；对空 section 点 Remove                                                     | 空 section 增加/删除；非空 section 不可直接 Remove（按当前设计）                                  |
-| TC-ELEM-16 RSU 创建与归属          | FR-04-24            | Layers New RSU；拖入 junction                                                                     | RSU 出现并可归属 junction；只读表单正确                                                           |
-| TC-ELEM-17 Overlap 自动派生        | FR-04-25            | 画/移动 lane 与另一实体产生相交                                                                   | overlap 出现在 Outline/树/Inspector（按派生规则）；不显示手动创建入口                             |
-| TC-ELEM-18 草图隔离                | FR-04-26            | 画临时 polyline/rect 后导出                                                                       | 导出文件不包含草图/非 Apollo 实体；撤销后仍正常                                                   |
-| TC-ELEM-19 锁定层绘制              | FR-05-13 / FR-04    | 锁定 lane 层后尝试画 lane/改属性                                                                  | 绘制/字段被禁止或锁定提示；解锁后恢复                                                             |
+| 用例                                | 对应                | 步骤                                                                                              | 预期结果                                                                                                |
+| ----------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| TC-ELEM-01 画 Lane                  | FR-04-09/11         | 选 lane（drawBezier/drawArc），画 2+ 锚点完成                                                     | lane 进入地图/树；有 centerline、左右 boundary、samples、长度；边界类型按设置/工具；导出包含 lane       |
+| TC-ELEM-02 画 Junction              | FR-04-12            | 画 polygon/rotatedRect junction                                                                   | junction polygon 出现；可选中/拖拽；lane 进入 junction 后 junctionId 派生                               |
+| TC-ELEM-03 画 PNCJunction           | FR-04-13            | 画 pncJunction polygon；在 Inspector 添加 passage group/passage，添加 lane/signal/stop/yield 引用 | 多边形出现；引用列表可选可删；导出 proto 包含 passage 结构                                              |
+| TC-ELEM-04 画 ParkingSpace          | FR-04-14            | 画 parkingSpace；Inspector 修改 heading                                                           | 车位多边形出现；heading 保存并在重新选中后保留                                                          |
+| TC-ELEM-05 画 Crosswalk             | FR-04-15            | 画 crosswalk                                                                                      | 多边形出现；overlap 可派生；Inspector 只读字段显示                                                      |
+| TC-ELEM-06 画 Signal                | FR-04-16            | 画 signal（line）；检查 Inspector subsignals/sign info                                            | signal 出现；boundary/stop line 结构生成；可编辑 type/子信号；导出合法                                  |
+| TC-ELEM-07 画 StopSign              | FR-04-17            | 画 stopSign                                                                                       | 出现可选中；type 可编辑；stop lines/overlaps 显示                                                       |
+| TC-ELEM-08 画 YieldSign             | FR-04-18            | 画 yieldSign                                                                                      | 出现并可编辑/删除；overlap 派生                                                                         |
+| TC-ELEM-09 画 SpeedBump             | FR-04-19            | 画 speedBump                                                                                      | 出现并可编辑/删除；overlap 派生                                                                         |
+| TC-ELEM-10 画 ClearArea             | FR-04-20            | 画 clearArea                                                                                      | 多边形出现并可编辑/删除；overlap 派生                                                                   |
+| TC-ELEM-11 画 BarrierGate           | FR-04-21            | 画 barrierGate                                                                                    | 出现；type/stop lines 显示；可删除                                                                      |
+| TC-ELEM-12 画 Area                  | FR-04-22            | 画 area；编辑 type/name                                                                           | area 出现；type/name 写回并导出保留                                                                     |
+| TC-ELEM-13 Road 创建                | FR-04-23            | Layers 点 New Road；检查 RoadForm                                                                 | 空 road/section 出现并选中；RoadForm 显示 section 数/total lanes/junction                               |
+| TC-ELEM-14 Road section + lane      | FR-04-23 / FR-06-07 | 建 road；建 lane；把 lane 拖入 road section；检查 RoadForm/导出                                   | lane 归属 section；road boundary 生成；导出 road boundary 结构非空                                      |
+| TC-ELEM-15 Road Add/Remove section  | FR-04-23            | RoadForm 添加 section；对空 section 点 Remove                                                     | 空 section 增加/删除；非空 section 不可直接 Remove（按当前设计）                                        |
+| TC-ELEM-16 RSU 创建与归属           | FR-04-24            | Layers New RSU；拖入 junction                                                                     | RSU 出现并可归属 junction；只读表单正确                                                                 |
+| TC-ELEM-17 Overlap 自动派生         | FR-04-25            | 画/移动 lane 与另一实体产生相交                                                                   | overlap 出现在 Outline/树/Inspector（按派生规则）；不显示手动创建入口                                   |
+| TC-ELEM-18 草图隔离                 | FR-04-26            | 画临时 polyline/rect 后导出                                                                       | 导出文件不包含草图/非 Apollo 实体；撤销后仍正常                                                         |
+| TC-ELEM-19 锁定层绘制               | FR-05-13 / FR-04    | 锁定 lane 层后尝试画 lane/改属性                                                                  | 绘制/字段被禁止或锁定提示；解锁后恢复                                                                   |
+| TC-ELEM-20 Signal 模板与官方对齐    | FR-04-16 / FR-07-07 | 画 signal（2 点 stop line）；改 type；检查 boundary/subsignals                                    | boundary 4 点竖矩形、宽边平行 stop line、尺寸/高度按 type；子灯 `Subsignal_sub_N`、UNKNOWN、无 location |
+| TC-ELEM-21 Stop line 增删           | FR-04-16 / FR-07-07 | 在 signal Inspector 连续添加 stop line，删除中间一条                                              | 新 stop line 为 2 点直线并沿方向错开；删除后列表/渲染更新；模板派生几何同步                             |
+| TC-ELEM-22 多边形闭合约定           | FR-04-27            | 分别画 junction、parkingSpace、crosswalk 并检查导出                                               | junction/crosswalk 闭合（首=尾）；parkingSpace 开放 4 点；无退化几何                                    |
+| TC-ELEM-23 数值几何点表             | FR-04-28 / FR-07-17 | 在 lane / junction / stopSign Inspector 改点坐标、增删点                                          | 地图几何同步更新；闭合环不重复闭合点；min points 限制；一次编辑可 Undo                                  |
+| TC-ELEM-24 新建 lane 默认与段元数据 | FR-04-09            | 画一条 lane 并检查边界类型与导出 curve segment                                                    | 默认 `SOLID_WHITE`；segment 的 `s/start_position/heading/length` 与几何一致                             |
 
 ---
 
 ## F. 编辑、吸附与交互（FR-05）
 
-| 用例                            | 对应                | 步骤                                                                              | 预期结果                                                                       |
-| ------------------------------- | ------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| TC-EDIT-01 选中/取消            | FR-05-01            | 点击实体；点击空白；点击 Layers 节点                                              | 选中高亮/Inspector 同步；空白取消；树点击聚焦地图                              |
-| TC-EDIT-02 顶点拖拽             | FR-05-02            | 选中 line/polygon，拖控制点                                                       | 几何更新；length/boundary/samples 更新；一次拖拽可 Undo                        |
-| TC-EDIT-03 无操作拖拽           | FR-05-02            | 拖非法/越界索引或原点小移动低于阈值                                               | 不产生无意义变更；不破坏原引用/历史                                            |
-| TC-EDIT-04 整体移动             | FR-05-03            | 拖实体内部/整体手柄                                                               | 坐标整体平移；其他实体不变；可 Undo                                            |
-| TC-EDIT-05 Bezier 手柄/尖角平滑 | FR-05-04            | 改 Bezier 控制点/切换尖角平滑                                                     | 曲线形状相应变化；无异常 NaN/断线                                              |
-| TC-EDIT-06 RotatedRect 旋转缩放 | FR-05-05            | 拖旋转手柄/角点                                                                   | polygon/heading 同步；Inspector parking heading 正确                           |
-| TC-EDIT-07 Snap 开/关           | FR-05-06            | 打开 Snap 拖点到附近顶点/边；关闭再试                                             | 吸附时点落目标；半径可设置；关闭后自由落点                                     |
-| TC-EDIT-08 Grid 开/关           | FR-05-07            | 点击 StatusBar/⌘G 切换                                                            | 网格显示/隐藏；状态同步；不影响实体数据                                        |
-| TC-EDIT-09 Connect Lanes        | FR-05-08            | 进入 Connect Lanes 模式，连接两条 lane 端点                                       | 连接结果/产物清晰；topology successor/predecessor 更新；可退出/Undo            |
-| TC-EDIT-10 Boundary Brush       | FR-05-09            | 进入 Brush 模式，在 lane 边缘刷写边界                                             | boundaryType 更新；Inspector/渲染/导出反映；可 Undo                            |
-| TC-EDIT-11 删除与级联           | FR-05-10            | 删除有引用的 lane/junction/road                                                   | 实体删除；相关 topology/overlap/road section 引用清理；相关 road boundary 更新 |
-| TC-EDIT-12 Copy/Paste           | FR-05-11            | 选中实体 ⌘C，⌘V                                                                   | 粘贴副本出现并选中；ID/内部引用合理；原实体不变                                |
-| TC-EDIT-13 Undo/Redo            | FR-05-12            | 连续做 3 次编辑，⌘Z 三次，⇧⌘Z 三次                                                | 状态逐步回退/前进；派生字段与实体一致                                          |
-| TC-EDIT-14 历史深度             | FR-05-12 / FR-11-02 | 设置较小 historyLimit，执行多次编辑后 Undo                                        | 仅保留限制内历史；不会崩溃                                                     |
-| TC-EDIT-15 层可见性/锁定        | FR-05-13            | 切换 group eye/lock；尝试点击/编辑/删除                                           | 隐藏层不可见；锁定层不可编辑/拖拽/删除；状态图标正确                           |
-| TC-EDIT-16 Reparent 拖拽        | FR-05-14            | 将 lane 拖到 junction、road section、未归属组；将 road/junction/rsu 拖到 junction | 合法目标归属更新；非法目标/锁定目标拒绝；树/派生字段刷新                       |
-| TC-EDIT-17 快捷键上下文         | FR-05-15 / FR-13-06 | 聚焦输入框按 H/C/P 等；在画布按快捷键                                             | 输入框不误触全局快捷键；画布快捷键正确；Esc/Enter 符合当前状态                 |
-| TC-EDIT-18 模式/状态同步        | FR-05-16            | 切换选择/拖拽/绘制/取消，观察 StatusBar 与光标                                    | 编辑器状态标签/光标/选择高亮一致；无残留 FSM 状态                              |
+| 用例                            | 对应                | 步骤                                                                              | 预期结果                                                                                                    |
+| ------------------------------- | ------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| TC-EDIT-01 选中/取消            | FR-05-01            | 点击实体；点击空白；点击 Layers 节点                                              | 选中高亮/Inspector 同步；空白取消；树点击聚焦地图                                                           |
+| TC-EDIT-02 顶点拖拽             | FR-05-02            | 选中 line/polygon，拖控制点                                                       | 几何更新；length/boundary/samples 更新；一次拖拽可 Undo                                                     |
+| TC-EDIT-03 无操作拖拽           | FR-05-02            | 拖非法/越界索引或原点小移动低于阈值                                               | 不产生无意义变更；不破坏原引用/历史                                                                         |
+| TC-EDIT-04 整体移动             | FR-05-03            | 拖实体内部/整体手柄                                                               | 坐标整体平移；其他实体不变；可 Undo                                                                         |
+| TC-EDIT-05 Bezier 手柄/尖角平滑 | FR-05-04            | 改 Bezier 控制点/切换尖角平滑                                                     | 曲线形状相应变化；无异常 NaN/断线                                                                           |
+| TC-EDIT-06 RotatedRect 旋转缩放 | FR-05-05            | 拖旋转手柄/角点                                                                   | polygon/heading 同步；Inspector parking heading 正确                                                        |
+| TC-EDIT-07 Snap 开/关           | FR-05-06            | 打开 Snap 拖点到附近顶点/边；关闭再试                                             | 吸附时点落目标；半径可设置；关闭后自由落点                                                                  |
+| TC-EDIT-08 Grid 开/关           | FR-05-07            | 点击 StatusBar/⌘G 切换                                                            | 网格显示/隐藏；状态同步；不影响实体数据                                                                     |
+| TC-EDIT-09 Connect Lanes        | FR-05-08            | 进入 Connect Lanes 模式，连接两条 lane 端点                                       | 连接结果/产物清晰；topology successor/predecessor 更新；可退出/Undo                                         |
+| TC-EDIT-10 Boundary Brush       | FR-05-09            | 进入 Brush 模式，在 lane 边缘刷写边界                                             | boundaryType 更新；Inspector/渲染/导出反映；可 Undo                                                         |
+| TC-EDIT-11 删除与级联           | FR-05-10            | 删除有引用的 lane/junction/road                                                   | 实体删除；相关 topology/overlap/road section 引用清理；相关 road boundary 更新                              |
+| TC-EDIT-12 Copy/Paste           | FR-05-11            | 选中实体 ⌘C，⌘V                                                                   | 粘贴副本出现并选中；ID/内部引用合理；原实体不变                                                             |
+| TC-EDIT-13 Undo/Redo            | FR-05-12            | 连续做 3 次编辑，⌘Z 三次，⇧⌘Z 三次                                                | 状态逐步回退/前进；派生字段与实体一致                                                                       |
+| TC-EDIT-14 历史深度             | FR-05-12 / FR-11-02 | 设置较小 historyLimit，执行多次编辑后 Undo                                        | 仅保留限制内历史；不会崩溃                                                                                  |
+| TC-EDIT-15 层可见性/锁定        | FR-05-13            | 切换 group eye/lock；尝试点击/编辑/删除                                           | 隐藏层不可见；锁定层不可编辑/拖拽/删除；状态图标正确                                                        |
+| TC-EDIT-16 Reparent 拖拽        | FR-05-14            | 将 lane 拖到 junction、road section、未归属组；将 road/junction/rsu 拖到 junction | 合法目标归属更新；非法目标/锁定目标拒绝；树/派生字段刷新                                                    |
+| TC-EDIT-17 快捷键上下文         | FR-05-15 / FR-13-06 | 聚焦输入框按 H/C/P 等；在画布按快捷键                                             | 输入框不误触全局快捷键；画布快捷键正确；Esc/Enter 符合当前状态                                              |
+| TC-EDIT-18 模式/状态同步        | FR-05-16            | 切换选择/拖拽/绘制/取消，观察 StatusBar 与光标                                    | 编辑器状态标签/光标/选择高亮一致；无残留 FSM 状态                                                           |
+| TC-EDIT-19 实体 ID 改名         | FR-05-18 / FR-07-16 | 选 lane/signal 在 Inspector 改 ID；输入空/冲突 ID；撤销                           | 成功时 key 与拓扑/road/overlap/PNC 引用迁移，选中跟随；派生 overlap 仅规范 id 改名；失败报错不改；一次 undo |
+| TC-EDIT-20 数值点编辑管线       | FR-05-18 / FR-04-28 | 用数值表把 lane 顶点改成与画布拖拽相同目标                                        | 结果与画布一致；boundary/samples/topology/overlap/road boundary 同步；无残留                                |
+| TC-EDIT-21 几何保真             | FR-05-02 / FR-06-02 | 编辑官方 lane（如 Junction_V1.0）宽度与顶点                                       | 逐点宽度剖面按比例缩放；镜像侧/2 点直边/`virtual`/多段 boundaryType 保留；`turn` 不被重推断                 |
+| TC-EDIT-22 Signal 整体移动      | FR-04-16 / FR-05-03 | 拖拽官方 signal（自定义 boundary）整体移动；再拖模板新建 signal                   | 自定义 boundary 与子灯 location 刚性平移；模板派生 boundary 在 stop line 新位置重建                         |
 
 ---
 
 ## G. 拓扑、派生与 Overlap（FR-06）
 
-| 用例                            | 对应                   | 步骤                                                               | 预期结果                                                                    |
-| ------------------------------- | ---------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| TC-DERIVE-01 Lane 派生          | FR-06-01/02            | 新建/编辑 lane 顶点/改左右宽度                                     | length、turn、boundaryType、boundary curve/samples 更新；变宽 lane 宽度正确 |
-| TC-DERIVE-02 变宽边界           | FR-06-02               | 手工设置 lane sample 宽度差异后编辑几何                            | 左右边界按各点宽度偏移；无 NaN/自交异常（合理范围）                         |
-| TC-DERIVE-03 Topology 派生      | FR-06-03               | 画两条端点相接/并行 lane，移动端点/连接                            | predecessor/successor、neighbors、selfReverse、junctionId 按规则更新        |
-| TC-DERIVE-04 Junction 归属      | FR-06-03               | 将 lane 移入/移出 junction 或修改 junction polygon                 | lane.junctionId 更新；拖走 junction 后旧 lane 关系清理                      |
-| TC-DERIVE-05 Junction stitching | FR-06-04               | 构造路口连接 lane 并运行连接/拓扑刷新                              | 端点/连接符合缝合规则；不破坏分叉/不产生错误连接                            |
-| TC-DERIVE-06 Overlap 增删       | FR-06-05               | 移动/删除与其他实体相交的实体                                      | overlap 自动新增/移除；Inspector Object/Regions 更新                        |
-| TC-DERIVE-07 Overlap Pin        | FR-06-06               | 选中 lane×lane overlap，Pin isMerge/Region；再改几何               | 被 pin 的字段不覆盖；Release 后可重新派生                                   |
-| TC-DERIVE-08 Road boundary      | FR-06-07               | 新建 road + section，拖 2 条相邻 lane；改 lane/删除 lane           | road boundary 由 lane corridor 并集生成并随变化更新；空 section 无边界      |
-| TC-DERIVE-09 用户覆盖锁         | FR-06-08               | 在 Inspector 修改 lane boundaryType/width/字段后再编辑几何         | 被用户覆盖字段保持；其他派生字段仍更新                                      |
-| TC-DERIVE-10 工具箱重算         | FR-06-09 / FR-10-03/04 | 点击“重算派生字段”“重算 Overlap”                                   | 显示 busy；完成后结果提示；数据被重算；可 Undo 或不破坏历史（按实现）       |
-| TC-DERIVE-11 官方导入保留       | FR-06-10 / FR-03-05    | 导入 `sunnyvale_loop` 后立即导出对比；再编辑一条 lane 观察局部变化 | 导入导出不整体重写官方 topology/overlap；局部编辑后仅相关变化；不崩溃       |
+| 用例                             | 对应                   | 步骤                                                                                  | 预期结果                                                                                          |
+| -------------------------------- | ---------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| TC-DERIVE-01 Lane 派生           | FR-06-01/02            | 新建/编辑 lane 顶点/改左右宽度                                                        | length、turn、boundaryType、boundary curve/samples 更新；变宽 lane 宽度正确                       |
+| TC-DERIVE-02 变宽边界            | FR-06-02               | 手工设置 lane sample 宽度差异后编辑几何                                               | 左右边界按各点宽度偏移；无 NaN/自交异常（合理范围）                                               |
+| TC-DERIVE-03 Topology 派生       | FR-06-03               | 画两条端点相接/并行 lane，移动端点/连接                                               | predecessor/successor、neighbors、selfReverse、junctionId 按规则更新                              |
+| TC-DERIVE-04 Junction 归属       | FR-06-03               | 将 lane 移入/移出 junction 或修改 junction polygon                                    | lane.junctionId 更新；拖走 junction 后旧 lane 关系清理                                            |
+| TC-DERIVE-05 Junction stitching  | FR-06-04               | 构造路口连接 lane 并运行连接/拓扑刷新                                                 | 端点/连接符合缝合规则；不破坏分叉/不产生错误连接                                                  |
+| TC-DERIVE-06 Overlap 增删        | FR-06-05               | 移动/删除与其他实体相交的实体                                                         | overlap 自动新增/移除；Inspector Object/Regions 更新                                              |
+| TC-DERIVE-07 Overlap Pin         | FR-06-06               | 选中 lane×lane overlap，Pin isMerge/Region；再改几何                                  | 被 pin 的字段不覆盖；Release 后可重新派生                                                         |
+| TC-DERIVE-08 Road boundary       | FR-06-07               | 新建 road + section，拖 2 条相邻 lane；改 lane/删除 lane                              | road boundary 由 lane corridor 并集生成并随变化更新；空 section 无边界                            |
+| TC-DERIVE-09 用户覆盖锁          | FR-06-08               | 在 Inspector 修改 lane boundaryType/width/字段后再编辑几何                            | 被用户覆盖字段保持；其他派生字段仍更新                                                            |
+| TC-DERIVE-10 工具箱重算          | FR-06-09 / FR-10-03/04 | 点击“重算派生字段”“重算 Overlap”                                                      | 显示 busy；完成后结果提示；数据被重算；可 Undo 或不破坏历史（按实现）                             |
+| TC-DERIVE-11 官方导入保留        | FR-06-10 / FR-03-05    | 导入 `sunnyvale_loop` 后立即导出对比；再编辑一条 lane 观察局部变化                    | 导入导出不整体重写官方 topology/overlap；局部编辑后仅相关变化；不崩溃                             |
+| TC-DERIVE-12 官方 reconcile 幂等 | FR-06-11 / FR-06-10    | 导入 `apollo_virtual_map`/`borregas_ave`/`Xh_2026_contest` 后连续两次全量重算 Overlap | 第一次保留全部存活官方 overlap 的 ID/objects/region；第二次零变更；非 lane pair 保留              |
+| TC-DERIVE-13 parking/signal 对   | FR-06-11               | 导入 `ParkingLot_V1.0` / `Junction_V1.0` 后重算 Overlap；再改一条 lane 属性           | ParkingLot 60 对、Junction signal 对保留；改属性不丢 overlap                                      |
+| TC-DERIVE-14 非 lane pair        | FR-06-11               | 导入 `apollo_virtual_map`/`borregas_ave` 后重算 Overlap                               | junction×signal、crosswalk×junction、junction×stopSign 保留且可重派                               |
+| TC-DERIVE-15 拓扑钉住/覆盖持久化 | FR-05-19 / FR-06-08    | 导入 `Xh_2026_contest`，编辑 lane 顶点/属性；再手改 lane 拓扑字段并导出→导入          | 导入拓扑（`junction_id: null`、单侧 neighbor）不被改写；手改字段打覆盖标记并随 `editor_meta` 往返 |
+| TC-DERIVE-16 属性编辑零副作用    | FR-05-17               | 只改一条官方 lane 的 speed_limit/turn/type                                            | 其它 lane 邻居、overlap 集合、road boundary 全部不变；实体数不变                                  |
+| TC-DERIVE-17 道路边界结构        | FR-06-07               | 把两条相邻 lane 拖入 road section 并编辑 lane                                         | road boundary 生成 LEFT_BOUNDARY + RIGHT_BOUNDARY 两条 edge，curve 取最外侧 lane 边界             |
 
 ---
 
@@ -194,6 +215,9 @@
 | TC-INS-10 Overlap 表单                  | FR-07-13          | 选中 overlap，检查 participants、lane×lane semantics、region overlaps；pin/release                                          | 参与者/区域显示正确；pin 后数值冻结并在后续几何变化中保持          |
 | TC-INS-11 校验失败                      | FR-07-14          | 在 number 输入非法/超范围/空，再失焦/提交                                                                                   | 表单显示校验错误；store 实体不写入非法值                           |
 | TC-INS-12 锁定禁用                      | FR-07-15          | 锁定实体所在 layer 后选中实体                                                                                               | 表单整体禁用/透明度变化；title/提示显示锁定                        |
+| TC-INS-13 Lane 边界/拓扑字段            | FR-07-03          | 修改 L/R Virtual、L/R Boundary Entries JSON、Junction、pred/succ/neighbor/selfReverse                                       | 值写回并持久化；非法 JSON 不写入；几何编辑后手改拓扑不被覆盖       |
+| TC-INS-14 实体 ID 行                    | FR-07-16          | 在 lane/signal/road 等表单编辑 ID                                                                                           | 可编辑行显示当前 ID；提交后选中跟随；overlap 仍只读                |
+| TC-INS-15 数值点表                      | FR-07-17          | 检查 lane/polygon/line 实体表单的几何点表                                                                                   | 显示当前点；可增删/修改；闭合环按类型显示 distinct 顶点            |
 
 ---
 
@@ -216,19 +240,25 @@
 
 ## J. Scenario 与 Timeline（FR-09）
 
-| 用例                          | 对应     | 步骤                                                                                                   | 预期结果                                                                                                                                                                                                                           |
-| ----------------------------- | -------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TC-SCEN-01 隐式文档与新建场景 | FR-09-01 | 进入场景模式观察隐式文档；File → New Scenario → 选 openscenario/classic → Create（缺投影时选投影）     | 进入场景模式自动出现 `untitled-openscenario.json`（未修改，计数 0 0），场景工具可用（无空场景禁用提示）；新建对话框可选格式；新建后替换为空白文档并标记未保存、切到场景阶段并提示成功；有未保存改动时弹确认；取消对话框/投影不创建 |
-| TC-SCEN-02 加载场景           | FR-09-02 | File → Open Scenario，单选选择 JSON 或 `.xosc`/`.xml` 文件（首次缺投影先选投影）；另测窗口拖放场景文件 | 选择器为单选；成功替换当前场景、切到场景阶段并提示诊断数量；失败保留原场景并给出原因；取消选择器/投影不切阶段不提示；拖放 `.json`/`.xosc`/`.xml` 按场景加载                                                                        |
-| TC-SCEN-03 概览与关闭         | FR-09-03 | 加载场景查看概览；点 Close scenario                                                                    | 侧栏无 Open/New/Export/格式选择/Import map 按钮；显示参考地图、标题/文件名/障碍物/红绿灯/来源/未保存标记；关闭有改动场景先确认；关闭后切回绘图阶段并隐藏 Scenarios 侧栏，再进场景模式得到新的干净未命名场景                        |
-| TC-SCEN-04 文档对话框         | FR-09-04 | 点击"编辑文档"打开对话框；切换 表单/JSON 模式                                                          | 宽幅对话框显示 raw 文档；表单与 JSON 模式可切换；Esc/关闭返回场景面板                                                                                                                                                              |
-| TC-SCEN-05 文档编辑器         | FR-09-05 | 在文档树中修改嵌套 object/array/oneOf/enum/boolean/number/string；搜索/展开折叠；原始 JSON 修改并应用  | 路径写回 raw；稳定 key 不跳行；负数/小数输入正常；oneOf 切换保留公共字段；搜索过滤正确；原始 JSON 错误提示/应用生效；校验更新                                                                                                      |
-| TC-SCEN-06 保存/导出场景      | FR-09-06 | File → Export Scenario、命令面板、场景模式 `⌘S`；无当前场景时验证                                      | 下载/保存成功并提示 `Exported current scenario and map`；无当前场景显示不可保存提示；未保存圆点/状态栏 unsaved 在导出后清除                                                                                                        |
-| TC-SCEN-07 场景表单           | FR-09-07 | 编辑 Ego/Obstacle/TrafficLight 表单与 events/points                                                    | 表单与 raw 文档双向一致；触发/动作字段保存                                                                                                                                                                                         |
-| TC-SCEN-08 时间轴轨道         | FR-09-08 | 场景模式打开 Timeline                                                                                  | Ego/Obstacle/TrafficLight 轨道生成；关键帧时刻/标签与文档一致                                                                                                                                                                      |
-| TC-SCEN-09 播放控制           | FR-09-09 | 点步进、播放、暂停、停止、切换速度                                                                     | 时间/playhead 同步推进；速度变化生效；停止归零；无每帧整树明显卡顿                                                                                                                                                                 |
-| TC-SCEN-10 xosc + OpenDRIVE   | FR-09-10 | 先加载 `.xodr` 地图，再加载引用它的 `.xosc`                                                            | resolver 接入；道路/车道位置解析成功或给出明确诊断；不崩溃                                                                                                                                                                         |
-| TC-SCEN-11 场景地图图层       | FR-09-11 | 加载含 ego/obstacle/traffic light 的场景，在地图与时间轴播放                                           | 地图按当前时间显示/移动对应实体；停止后状态合理                                                                                                                                                                                    |
+| 用例                          | 对应     | 步骤                                                                                                                                                                                               | 预期结果                                                                                                                                                                                                                           |
+| ----------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TC-SCEN-01 隐式文档与新建场景 | FR-09-01 | 进入场景模式观察隐式文档；File → New Scenario → 选 openscenario/classic → Create（缺投影时选投影）                                                                                                 | 进入场景模式自动出现 `untitled-openscenario.json`（未修改，计数 0 0），场景工具可用（无空场景禁用提示）；新建对话框可选格式；新建后替换为空白文档并标记未保存、切到场景阶段并提示成功；有未保存改动时弹确认；取消对话框/投影不创建 |
+| TC-SCEN-02 加载场景           | FR-09-02 | File → Open Scenario，单选选择 JSON 或 `.xosc`/`.xml` 文件（首次缺投影先选投影）；另测窗口拖放场景文件                                                                                             | 选择器为单选；成功替换当前场景、切到场景阶段并提示诊断数量；失败保留原场景并给出原因；取消选择器/投影不切阶段不提示；拖放 `.json`/`.xosc`/`.xml` 按场景加载                                                                        |
+| TC-SCEN-03 概览与关闭         | FR-09-03 | 加载场景查看概览；点 Close scenario                                                                                                                                                                | 侧栏无 Open/New/Export/格式选择/Import map 按钮；显示参考地图、标题/文件名/障碍物/红绿灯/来源/未保存标记；关闭有改动场景先确认；关闭后切回绘图阶段并隐藏 Scenarios 侧栏，再进场景模式得到新的干净未命名场景                        |
+| TC-SCEN-04 文档对话框         | FR-09-04 | 点击"编辑文档"打开对话框；切换 表单/JSON 模式                                                                                                                                                      | 宽幅对话框显示 raw 文档；表单与 JSON 模式可切换；Esc/关闭返回场景面板                                                                                                                                                              |
+| TC-SCEN-05 文档编辑器         | FR-09-05 | 在文档树中修改嵌套 object/array/oneOf/enum/boolean/number/string；搜索/展开折叠；原始 JSON 修改并应用                                                                                              | 路径写回 raw；稳定 key 不跳行；负数/小数输入正常；oneOf 切换保留公共字段；搜索过滤正确；原始 JSON 错误提示/应用生效；校验更新                                                                                                      |
+| TC-SCEN-05b 扩展块/评分区块   | FR-09-05 | 在空白场景一键添加 `intelligentObstacleConfig`、`realisticPerceptionConfig`、`dynamicTrafficFlowConfig`；添加 spawnPoint；选择评分配置并添加/删除 deselectDefaultMetric                            | 三个扩展块按语料默认值补齐；spawnPoint 可增删改 15 字段；评分基础配置有候选列表，指标可增删并含 Checkpoint 快捷项                                                                                                                  |
+| TC-SCEN-06 保存/导出场景      | FR-09-06 | File → Export Scenario、命令面板、场景模式 `⌘S`；无当前场景时验证                                                                                                                                  | 下载/保存成功并提示 `Exported current scenario and map`；无当前场景显示不可保存提示；未保存圆点/状态栏 unsaved 在导出后清除                                                                                                        |
+| TC-SCEN-07 场景表单           | FR-09-07 | 编辑 Ego/Obstacle/TrafficLight 表单与 events/points                                                                                                                                                | 表单与 raw 文档双向一致；触发/动作字段保存                                                                                                                                                                                         |
+| TC-SCEN-07b 事件高级字段      | FR-09-07 | 新建 relativeDistance 事件（观察默认参照）；添加 relativeTargetSpeed 动作（factor/delta + entityRef）；改 triggeringEntities rule/refs、条件 name/edge/delay、action name；加载 68807 场景检查事件 | 默认参照 Ego；所有引用下拉含 Ego + 全部实体；relativeTargetSpeed 可编辑并生效；条件元数据/触发实体写回 raw 且 round-trip 无损                                                                                                      |
+| TC-SCEN-07c 障碍物身份/类别   | FR-09-07 | 改障碍物 name 为 `9259`（或 69d 的 name≠id）、改 apolloId、改 kind/category（含 miscObject）、移动/旋转障碍物、删除有 storyboard 引用的障碍物                                                      | 改名同步 private/actor/event 引用；重名/空名/重复 id 拒绝；miscObject 保留类别与尺寸；轨迹随位姿同步；删除清理 maneuverGroup 与引用事件                                                                                            |
+| TC-SCEN-07d 场景参考地图绑定  | FR-09-12 | 加载 `Xh_2026_contest` 后新建场景；导入 `67d939…` 场景；切换已加载地图                                                                                                                             | 新场景自动带 `modules/map/data/<name>`（有 mapId 时一并写入）；侧栏显示声明地图与 match/mismatch/notLoaded；渲染投影优先已加载地图 CRS                                                                                             |
+| TC-SCEN-07e 引用完整性校验    | FR-09-13 | 加载 8930 场景；手工制造悬空 entityRef、重名实体、空 polyline.vertices                                                                                                                             | 8930 出现 end≠末航点 warning；悬空引用/空顶点 warning；重名 error；正常语料 0 diagnostics；不阻断编辑/导出                                                                                                                         |
+| TC-SCEN-07f 回放路由/避障     | FR-09-14 | 加载 69d 7c、8930、68807、6a31 12d/e、892e 与对应地图播放                                                                                                                                          | 69d 经 U-turn 车道路由；8930 到 `end`；68807 起点朝向保持且事件触发；6a31 绕锥桶且屏障车不吸附车道；892e 左转沿车道                                                                                                                |
+| TC-SCEN-08 时间轴轨道         | FR-09-08 | 场景模式打开 Timeline                                                                                                                                                                              | Ego/Obstacle/TrafficLight 轨道生成；关键帧时刻/标签与文档一致                                                                                                                                                                      |
+| TC-SCEN-09 播放控制           | FR-09-09 | 点步进、播放、暂停、停止、切换速度                                                                                                                                                                 | 时间/playhead 同步推进；速度变化生效；停止归零；无每帧整树明显卡顿                                                                                                                                                                 |
+| TC-SCEN-10 xosc + OpenDRIVE   | FR-09-10 | 先加载 `.xodr` 地图，再加载引用它的 `.xosc`                                                                                                                                                        | resolver 接入；道路/车道位置解析成功或给出明确诊断；不崩溃                                                                                                                                                                         |
+| TC-SCEN-11 场景地图图层       | FR-09-11 | 加载含 ego/obstacle/traffic light 的场景，在地图与时间轴播放                                                                                                                                       | 地图按当前时间显示/移动对应实体；停止后状态合理                                                                                                                                                                                    |
 
 ---
 
@@ -261,18 +291,19 @@
 
 ## M. 导出（FR-12）
 
-| 用例                         | 对应                 | 步骤                                          | 预期结果                                                                               |
-| ---------------------------- | -------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------- |
-| TC-EXP-01 base bin           | FR-12-01/06          | 导入官方地图→Export (bin)                     | 下载成功；重新导入/解码成功；保真字段不丢失                                            |
-| TC-EXP-02 base txt           | FR-12-02             | Export (txt)                                  | 下载成功；文本可读；解码后结构等价                                                     |
-| TC-EXP-03 sim_map bin        | FR-12-03/11          | 导出 sim_map                                  | 文件名 `sim_map.bin`；可解码为 Map；lane samples 清空/曲线降采样；header 保留          |
-| TC-EXP-04 routing_map bin    | FR-12-04/12/13       | 导出 routing_map                              | 文件名 `routing_map.bin`；可解码为 Graph；node/edge 非空；header version/district 写入 |
-| TC-EXP-05 header patch       | FR-12-05 / TC-DOC-07 | 编辑 header 后导出各类产物                    | header 文本字段被写入/清空；projection/bounds 保持                                     |
-| TC-EXP-06 无内容导出         | FR-12-09             | 空地图（无实体、无 info）执行导出             | 提示 Nothing to export；无文件下载/无崩溃                                              |
-| TC-EXP-07 新建地图投影       | FR-12-09 / TC-DOC-02 | 画一个元素后导出，取消/选择投影               | 取消不导出；选择后成功并记住 created 文档                                              |
-| TC-EXP-08 导出任务/错误      | FR-12-07             | 导出大图观察进度；模拟失败（无效投影/损坏图） | 任务浮层阶段/进度可见；失败显示 Export failed 并结束任务                               |
-| TC-EXP-09 文件名策略         | FR-12-08             | 导出 base/sim/routing                         | base 带时间戳；sim/routing 固定名                                                      |
-| TC-EXP-10 不支持的 text 模式 | FR-12-14             | 尝试调用 routing text（如内部/手工）          | 明确报错/不支持；不生成错误格式文件                                                    |
+| 用例                            | 对应                 | 步骤                                                                            | 预期结果                                                                                   |
+| ------------------------------- | -------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| TC-EXP-01 base bin              | FR-12-01/06          | 导入官方地图→Export (bin)                                                       | 下载成功；重新导入/解码成功；保真字段不丢失                                                |
+| TC-EXP-02 base txt              | FR-12-02             | Export (txt)                                                                    | 下载成功；文本可读；解码后结构等价                                                         |
+| TC-EXP-03 sim_map bin           | FR-12-03/11          | 导出 sim_map                                                                    | 文件名 `sim_map.bin`；可解码为 Map；lane samples 清空/曲线降采样；header 保留              |
+| TC-EXP-04 routing_map bin       | FR-12-04/12/13       | 导出 routing_map                                                                | 文件名 `routing_map.bin`；可解码为 Graph；node/edge 非空；header version/district 写入     |
+| TC-EXP-05 header patch          | FR-12-05 / TC-DOC-07 | 编辑 header 后导出各类产物                                                      | header 文本字段被写入/清空；projection/bounds 保持                                         |
+| TC-EXP-06 无内容导出            | FR-12-09             | 空地图（无实体、无 info）执行导出                                               | 提示 Nothing to export；无文件下载/无崩溃                                                  |
+| TC-EXP-07 新建地图投影          | FR-12-09 / TC-DOC-02 | 画一个元素后导出，取消/选择投影                                                 | 取消不导出；选择后成功并记住 created 文档                                                  |
+| TC-EXP-08 导出任务/错误         | FR-12-07             | 导出大图观察进度；模拟失败（无效投影/损坏图）                                   | 任务浮层阶段/进度可见；失败显示 Export failed 并结束任务                                   |
+| TC-EXP-09 文件名策略            | FR-12-08             | 导出 base/sim/routing                                                           | base 带时间戳；sim/routing 固定名                                                          |
+| TC-EXP-10 文本导出边界          | FR-12-14             | 通过应用层 API 调用 `exportApolloRoutingText`；检查菜单入口；尝试 sim text 入口 | routing text 输出可解码 Graph；菜单/命令面板暂未暴露 routing/sim text 入口；无静默错误文件 |
+| TC-EXP-11 local-ENU header 保真 | FR-12-05 / FR-02-11  | 导入无 projection 本地米制图，直接导出 bin 与 txt；切换投影后再导出             | 直接导出保持无 projection/bounds；切换投影后写入 projection 与重算 bounds                  |
 
 ---
 
@@ -342,24 +373,26 @@
 
 ### R.2 UI / 功能缺口（判断“是否足够”）
 
-| 优先级 | 缺口                                                                                                    | 用户影响                                    | 建议                                                                |
-| ------ | ------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------- |
-| P1     | **Road 无画布绘制**，只能 LayerTree 新建空 road + 拖 lane；不能 rename/reorder/non-empty delete section | 新画路网时操作绕、section 管理弱            | 增加 road 工具或 section 管理面板；支持非空 section 确认删除/重命名 |
-| P1     | **Lane boundaryType 多段编辑受限**：Inspector 遇多段显示 UNKNOWN，写入重置为单段                        | 无法精确编辑官方复杂边界                    | 增加分段 boundary 编辑器/线段列表                                   |
-| P1     | **Lane road samples 未自动派生**                                                                        | 官方完整字段缺失可选元数据                  | 由 road boundary 推导或明确“可选”并可生成                           |
-| P1     | **Sim/Routing 配置不可见、routing txt 不支持**；sim txt 仅 worker 支持                                  | 无法按 Apollo 版本调节参数或导出 text       | 增加导出选项/配置面板；实现 routing text 或明确文档化               |
-| P1     | **Scenario 时间轴只读展示**                                                                             | 用户不能拖拽关键帧/时间点直接编辑           | 若要场景创作型产品，增加关键帧拖拽/事件编辑联动                     |
-| P1     | **Header projection/bounds 不可编辑**                                                                   | 无法在 UI 改投影/重新投影                   | 增加显式 reproject 操作（高风险，需确认/备份）                      |
-| P2     | **Overlap 无手动创建/删除**                                                                             | 特殊手工 overlap 不可造                     | 保留自动派生；可提供高级手动模式                                    |
-| P2     | **OpenDRIVE 只导入不导出**                                                                              | 不能导出 .xodr                              | 按产品需要决定是否实现                                              |
-| P2     | **无地图文件拖放导入**                                                                                  | 操作仅文件选择                              | 可增加 drag/drop                                                    |
-| P2     | **部分只读字段**：signal 部分位置、虚拟/road samples 等                                                 | 少量官方字段不能 UI 修改                    | 按真实用户需求逐项评估                                              |
-| P2     | **多文档标签页/分屏编辑**                                                                               | 单文档模型；不能同时对比两张官方地图        | 若 QA 需要对照，增加多文档/dual view                                |
-| P2     | **Lane 宽度 Inspector 统一宽度**                                                                        | 变宽 lane 只能整体改 width，无法按段/点编辑 | 提供 sample/width 逐点编辑表                                        |
+> 新资产审计后的已修复项（local-ENU、实体 ID、数值点、拓扑编辑、virtual/多段边界、signal 模板、overlap 保真、场景事件/实体/扩展块/回放）见 [2026-12-25 新资产能力审计](../../audits/2026-12-25-new-assets-capability-audit.md)。下表为剩余缺口。
+
+| 优先级 | 缺口                                                                                                                                         | 用户影响                              | 建议                                                                          |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------- |
+| P1     | **Road 无画布绘制/数值点**，只能 LayerTree 新建空 road + 拖 lane；不能 rename/reorder/non-empty delete section；road boundary 无手工边/holes | 新画路网时操作绕、section/边界管理弱  | 增加 road 工具或 section 管理面板；支持非空 section 删除/重命名、边界手工编辑 |
+| P1     | **Lane 逐点宽度/road sample 不可编辑**：宽度只按比例缩放剖面                                                                                 | 无法逐点复刻官方变宽采样              | 提供 sample/width 逐点编辑表并支持 road sample 派生/编辑                      |
+| P1     | **Sim/Routing 配置不可见、routing txt 未进菜单**；sim txt 无 UI 入口                                                                         | 无法按 Apollo 版本调节参数或导出 text | 增加导出选项/配置面板；把 routing text 与 sim text 暴露到 UI                  |
+| P1     | **Scenario 时间轴只读展示；storyboard 高级结构未建模**（AND/OR、act 触发、priority/maxExec）                                                 | 复杂场景创作受限                      | 增加关键帧拖拽/条件组/触发树编辑；非 worldPosition 位置解析或显式提示         |
+| P1     | **Header bounds 只读**（projection 已可通过 ProjPicker 切换）                                                                                | 无法直接改 bounds                     | 如需精确 bounds 覆盖，增加显式编辑并校验几何范围                              |
+| P2     | **Overlap 无手动创建/删除/region 顶点编辑**                                                                                                  | 特殊手工 overlap 不可造               | 保留自动派生；可提供高级手动模式                                              |
+| P2     | **附属文件与原始字段**：`metaInfo.json`/`current_start_point.txt` 不读写；无地图 raw 字段编辑器                                              | 无法完整产出竞赛目录或补写未建模字段  | 按需增加 sidecar 导入/导出与高级字段覆盖                                      |
+| P2     | **OpenDRIVE 只导入不导出**                                                                                                                   | 不能导出 .xodr                        | 按产品需要决定是否实现                                                        |
+| P2     | **无地图文件拖放导入**                                                                                                                       | 操作仅文件选择                        | 可增加 drag/drop                                                              |
+| P2     | **部分只读字段**：signal 子灯增删/location、多段中心线编辑合并为单段等                                                                       | 少量官方字段不能 UI 修改              | 按真实用户需求逐项评估                                                        |
+| P2     | **多文档标签页/分屏编辑**                                                                                                                    | 单文档模型；不能同时对比两张官方地图  | 若 QA 需要对照，增加多文档/dual view                                          |
+| P2     | **Scenario 预览语义**：密集障碍无可行绕行间隙时 ego 仍停住；不模拟评分/碰撞                                                                  | 部分竞赛场景回放与真值有差异          | 按产品需要增强避障/评分仿真，或明确预览为近似                                 |
 
 ### R.3 结论
 
-对于**“制作/编辑 Apollo HD Map 并导出可被 Apollo 识别的 base/sim/routing 产物”**，当前功能与 UI 已覆盖主要闭环；上述 P1 缺口主要影响**官方复杂地图精修、复杂 road/section 管理、场景可视化编辑、参数化导出**。如果产品目标只是“地图编辑 + 官方地图复现 + 导出”，现有能力基本足够；如果要做“场景创作工具 / Apollo 全家桶替换”，需要把 R.2 的 P1 项纳入后续迭代。
+对于**“制作/编辑 Apollo HD Map 并导出可被 Apollo 识别的 base/sim/routing 产物”**，当前功能与 UI 已覆盖主要闭环，并且对 commit `ecc1689` 新增的 10 张地图与 11 个 2026CCF_决赛场景达到：**导入/渲染/round-trip 全部无损、编辑官方数据不再破坏性重写、语义级纯 GUI 手绘可行**。剩余 P1 缺口主要影响**逐点变宽/road sample 精修、road section 与边界手工管理、场景高级 storyboard 创作、参数化/文本导出暴露**。如果产品目标只是“地图编辑 + 官方地图复现 + 导出 + 竞赛场景回放”，现有能力已基本足够；如果要做“场景创作工具 / Apollo 全家桶替换”，需要把 R.2 的 P1 项纳入后续迭代。
 
 ---
 
@@ -392,6 +425,7 @@
 - `serializeBranches.test.ts`（约 1292 行）：覆盖 Apollo/OpenSCENARIO 原始文档 sparse/malformed 字段的 preserve-and-patch 行为；若后续重构 serializer，应优先保留行为断言并可拆分分文件。
 - 官方地图 LFS 相关测试：CI checkout 不取 LFS 时必须跳过 pointer 文件（统一使用 `hasMapBin`/size 检查），本地有 LFS 对象时执行完整 fidelity/end-to-end。
 - 旧 WIP 测试文件（如未提交的 `mapIO.worker.integration.test.ts`、OpenDRIVE/scenario 新测试）不在本次整理范围内，由对应功能负责人收尾后纳入。
+- 新资产（commit `ecc1689`）相关回归测试：`reconcileOfficialMaps.test.ts`（官方图 overlap 保留 + 幂等）、`mapMutationPipelineScope.test.ts`（属性编辑零副作用）、`mapTopologyImport.test.ts`/`mapStore.rename.test.ts`（拓扑覆盖与改名）、`schemaReferenceRules.test.ts`、`obstacleLifecycle.test.ts`、`scenarioEntityCategoryTrigger.test.ts`、`realMapScenarios.test.ts`/`avoidance.test.ts`（真实场景路由与避障）、`tests/e2e/task-progress-regression.spec.ts`（React #185）。语料计数期望为 **380**。
 
 ---
 
