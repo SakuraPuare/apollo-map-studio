@@ -182,6 +182,17 @@ function startRotateDrag(
 
 function startMoveDrag(map: maplibregl.Map, e: maplibregl.MapLayerMouseEvent): ObstacleDrag | null {
   if (e.originalEvent.button !== 0 || !canManipulate()) return null;
+  // Higher-priority selectable points (traffic lights, ego points) own the mousedown.
+  const higherPriorityLayers = [
+    SCENARIO_SELECTABLE_LAYERS.trafficLight,
+    SCENARIO_SELECTABLE_LAYERS.egoPoints,
+  ].filter((id) => Boolean(map.getLayer(id)));
+  if (
+    higherPriorityLayers.length > 0 &&
+    map.queryRenderedFeatures(e.point, { layers: higherPriorityLayers }).length > 0
+  ) {
+    return null;
+  }
   const uid = e.features?.[0]?.properties?.uid;
   if (typeof uid !== 'string') return null;
   const obstacle = selectedObstacle(uid);

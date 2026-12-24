@@ -13,6 +13,7 @@ import { useApolloLayer } from '@/hooks/useApolloLayer';
 import { useScenarioLayer } from '@/hooks/useScenarioLayer';
 import { useScenarioAuthoring } from '@/hooks/useScenarioAuthoring';
 import { useScenarioObstacleHandles } from '@/hooks/useScenarioObstacleHandles';
+import { useScenarioEgoHandles } from '@/hooks/useScenarioEgoHandles';
 import { useCursorManager } from '@/hooks/useCursorManager';
 import { useDragPan } from '@/hooks/useDragPan';
 import { useFocusEntity } from '@/hooks/useFocusEntity';
@@ -66,6 +67,7 @@ function MapCanvasRuntime({ actorRef }: MapCanvasProps) {
   useScenarioLayer(mapRef, mapLoadedRef);
   useScenarioAuthoring(mapRef, mapLoadedRef);
   useScenarioObstacleHandles(mapRef, mapLoadedRef);
+  useScenarioEgoHandles(mapRef, mapLoadedRef);
   useCursorManager(mapRef, actorRef);
   useDragPan(mapRef, actorRef);
   useFocusEntity(mapRef, mapLoadedRef);

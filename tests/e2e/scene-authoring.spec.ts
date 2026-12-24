@@ -186,6 +186,88 @@ test.describe('scene authoring', () => {
     const exported = await exportCurrentScenario(page);
     assertSingleNewVehicleTrajectory(exported, 3);
   });
+
+  test('drags ego start/end/waypoints directly on the map and supports undo', async ({
+    ams,
+    page,
+  }) => {
+    await ams.gotoWorkspace();
+    page.on('dialog', (dialog) => void dialog.accept());
+    await ams.switchMode('scene');
+    await ams.expectStatusField('app-mode', 'Scene');
+
+    const canvas = await CanvasClickHelper.create(page);
+    await loadBlankScenario(ams);
+    await canvas.waitForScenarioFit();
+
+    const startTarget = await setEgoPoint(page, canvas, 'setEgoStart', 0.42, 0.34);
+    const endTarget = await setEgoPoint(page, canvas, 'setEgoEnd', 0.68, 0.34);
+    const wpTarget = await setEgoPoint(page, canvas, 'addWaypoint', 0.55, 0.3);
+
+    await selectSceneObjectAt(page, canvas, startTarget, 'Start (world meters)');
+    const initial = await readEgoForm(page);
+
+    const movedStart = await dragEgoPoint(
+      page,
+      canvas,
+      startTarget,
+      { x: 36, y: -24 },
+      (before, after) => after.start.x !== before.start.x || after.start.y !== before.start.y,
+      'start',
+    );
+    expect(movedStart.start.x !== initial.start.x || movedStart.start.y !== initial.start.y).toBe(
+      true,
+    );
+    expect(movedStart.start.h).toBeCloseTo(initial.start.h, 6);
+    await expect(
+      formSection(inspector(page), 'Start (world meters)').getByLabel(/^X$/),
+    ).toBeVisible();
+    await expect(
+      formSection(inspector(page), 'End (world meters)').getByLabel(/^X$/),
+    ).toBeVisible();
+
+    await page.keyboard.press('Control+Z');
+    await canvas.waitForScenarioRender();
+    const undone = await readEgoForm(page);
+    expect(undone.start.x).toBeCloseTo(initial.start.x, 6);
+    expect(undone.start.y).toBeCloseTo(initial.start.y, 6);
+    expect(undone.start.h).toBeCloseTo(initial.start.h, 6);
+
+    await page.keyboard.press('Control+Shift+Z');
+    await canvas.waitForScenarioRender();
+    const redone = await readEgoForm(page);
+    expect(redone.start.x).toBeCloseTo(movedStart.start.x, 6);
+    expect(redone.start.y).toBeCloseTo(movedStart.start.y, 6);
+    expect(redone.start.h).toBeCloseTo(initial.start.h, 6);
+
+    const movedEnd = await dragEgoPoint(
+      page,
+      canvas,
+      endTarget,
+      { x: -28, y: 24 },
+      (before, after) => after.end.x !== before.end.x || after.end.y !== before.end.y,
+      'end',
+    );
+    expect(movedEnd.end.x !== redone.end.x || movedEnd.end.y !== redone.end.y).toBe(true);
+    expect(Number.isFinite(movedEnd.end.x)).toBe(true);
+    expect(Number.isFinite(movedEnd.end.y)).toBe(true);
+
+    const beforeWaypoint = await readEgoForm(page);
+    const movedWaypoint = await dragEgoPoint(
+      page,
+      canvas,
+      wpTarget,
+      { x: 24, y: 28 },
+      (before, after) =>
+        after.waypoint.x !== before.waypoint.x || after.waypoint.y !== before.waypoint.y,
+      'waypoint',
+    );
+    expect(
+      movedWaypoint.waypoint.x !== beforeWaypoint.waypoint.x ||
+        movedWaypoint.waypoint.y !== beforeWaypoint.waypoint.y,
+    ).toBe(true);
+    expect(await egoFormVisible(page)).toBe(true);
+  });
 });
 
 async function loadBlankScenario(ams: {
@@ -293,6 +375,49 @@ async function setEgoPoint(
   const point = await canvas.clickRatio(xRatio, yRatio);
   await canvas.waitForScenarioRender();
   return point;
+}
+
+const EGO_DRAG_POINTER_OFFSETS: Point[] = [
+  { x: 0, y: 0 },
+  { x: 1, y: 0 },
+  { x: -1, y: 0 },
+  { x: 0, y: 1 },
+  { x: 0, y: -1 },
+  { x: 2, y: 0 },
+  { x: -2, y: 0 },
+  { x: 0, y: 2 },
+  { x: 0, y: -2 },
+  { x: 1, y: 1 },
+];
+
+async function dragEgoPoint(
+  page: Page,
+  canvas: CanvasClickHelper,
+  target: CanvasTarget,
+  dragOffset: Point,
+  moved: (before: EgoInspectorSnapshot, after: EgoInspectorSnapshot) => boolean,
+  label: string,
+): Promise<EgoInspectorSnapshot> {
+  const before = await readEgoForm(page);
+
+  for (const pointerOffset of EGO_DRAG_POINTER_OFFSETS) {
+    const base = await canvas.pointForTarget(target);
+    const from = { x: base.x + pointerOffset.x, y: base.y + pointerOffset.y };
+    const to = { x: from.x + dragOffset.x, y: from.y + dragOffset.y };
+    await canvas.drag(from, to);
+    await canvas.waitForScenarioRender();
+
+    if (await egoFormVisible(page)) {
+      const after = await readEgoForm(page);
+      if (moved(before, after)) return after;
+    } else {
+      // A missed drag can let the map selection router clear selection on the
+      // trailing click; restore the Ego Inspector before the next offset.
+      await selectSceneObjectAt(page, canvas, target, 'Start (world meters)');
+    }
+  }
+
+  throw new Error(`Could not drag ego ${label}: no Inspector value changed`);
 }
 
 async function selectSceneTool(page: Page, tool: SceneTool) {
@@ -413,6 +538,37 @@ type EgoInspectorSnapshot = {
   end: Point;
   waypoint: Point;
 };
+
+async function egoFormVisible(page: Page): Promise<boolean> {
+  const start = formSection(inspector(page), 'Start (world meters)');
+  return start
+    .getByLabel(/^X$/)
+    .isVisible()
+    .catch(() => false);
+}
+
+async function readEgoForm(page: Page): Promise<EgoInspectorSnapshot> {
+  const panel = inspector(page);
+  const start = formSection(panel, 'Start (world meters)');
+  const end = formSection(panel, 'End (world meters)');
+  await expect(start.getByLabel(/^X$/)).toBeVisible();
+
+  return {
+    start: {
+      x: await readNumber(start.getByLabel(/^X$/)),
+      y: await readNumber(start.getByLabel(/^Y$/)),
+      h: await readNumber(start.getByLabel(/^Heading \(rad\)$/)),
+    },
+    end: {
+      x: await readNumber(end.getByLabel(/^X$/)),
+      y: await readNumber(end.getByLabel(/^Y$/)),
+    },
+    waypoint: {
+      x: await readNumber(panel.getByLabel(/^Point 1 X$/)),
+      y: await readNumber(panel.getByLabel(/^Point 1 Y$/)),
+    },
+  };
+}
 
 async function expectEgoInspectorReflectsCanvasEdits(page: Page): Promise<EgoInspectorSnapshot> {
   const panel = inspector(page);
@@ -857,6 +1013,15 @@ class CanvasClickHelper {
   async dblclick(point: Point): Promise<void> {
     await this.expectPointInsideCanvas(point);
     await this.page.mouse.dblclick(point.x, point.y);
+  }
+
+  async drag(from: Point, to: Point): Promise<void> {
+    await this.expectPointInsideCanvas(from);
+    await this.expectPointInsideCanvas(to);
+    await this.page.mouse.move(from.x, from.y);
+    await this.page.mouse.down();
+    await this.page.mouse.move(to.x, to.y, { steps: 8 });
+    await this.page.mouse.up();
   }
 
   async pointForTarget(target: CanvasTarget): Promise<Point> {

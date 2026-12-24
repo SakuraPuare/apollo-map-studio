@@ -120,6 +120,50 @@ export const SCENARIO_PREVIEW_LAYERS: maplibregl.LayerSpecification[] = [
   },
 ];
 
+/** 拖拽 ego 起点/终点/途经点时的实时预览 source。 */
+export const SCENARIO_EGO_PREVIEW_SOURCE = 'scenario-ego-preview';
+
+/** ego 拖拽预览图层：虚线路线 + 起点/终点/途经点（被拖动点高亮放大）。 */
+export const SCENARIO_EGO_PREVIEW_LAYERS: maplibregl.LayerSpecification[] = [
+  {
+    id: 'scenario-ego-preview-route',
+    type: 'line',
+    source: SCENARIO_EGO_PREVIEW_SOURCE,
+    filter: ['==', ['get', 'role'], 'egoPreviewRoute'],
+    paint: {
+      'line-color': '#38bdf8',
+      'line-width': 2.5,
+      'line-opacity': 0.95,
+      'line-dasharray': [3, 2],
+    },
+  },
+  {
+    id: 'scenario-ego-preview-points',
+    type: 'circle',
+    source: SCENARIO_EGO_PREVIEW_SOURCE,
+    filter: ['in', ['get', 'role'], ['literal', ['egoStart', 'egoEnd', 'egoWaypoint']]],
+    paint: {
+      'circle-radius': [
+        'case',
+        ['boolean', ['get', 'active'], false],
+        8,
+        ['match', ['get', 'role'], 'egoWaypoint', 4, 6.5],
+      ],
+      'circle-color': [
+        'match',
+        ['get', 'role'],
+        'egoStart',
+        '#22c55e',
+        'egoEnd',
+        '#ef4444',
+        '#38bdf8',
+      ],
+      'circle-stroke-color': ['case', ['boolean', ['get', 'active'], false], '#fafafa', '#0a0a0a'],
+      'circle-stroke-width': ['case', ['boolean', ['get', 'active'], false], 2.5, 1.5],
+    },
+  },
+];
+
 /** 画轨迹时的草稿预览 source（独立于已提交的 scenario 数据）。 */
 export const SCENARIO_DRAFT_SOURCE = 'scenario-draft-trajectory';
 
