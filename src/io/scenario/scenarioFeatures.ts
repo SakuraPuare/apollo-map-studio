@@ -1,6 +1,11 @@
 import type { Projection } from '@/io/proto/projection';
 import type { ScenarioDoc, ScenarioObstacle, WorldPoint } from '@/types/scenario';
 import type { PosedScenario } from './scenarioSampler';
+import { lineFeature, pointFeature, handleLineFeature, polygonFeature } from '@/lib/geoJsonHelpers';
+import {
+  obstacleHeadingArrowLength,
+  obstacleRotateHandlePosition,
+} from '@/core/geometry/scenarioObstacleHandles';
 import {
   obstacleBoxCorners,
   headingArrowTip,
@@ -153,7 +158,7 @@ function appendDynamicObstacle(
 
   // heading arrow (center → tip)
   const center = worldToLngLat(proj, pose);
-  const tipLen = Math.max(ob.dimensions.length / 2 + 1, 1.5);
+  const tipLen = obstacleHeadingArrowLength(ob.dimensions.length);
   const tip = worldToLngLat(proj, headingArrowTip(pose, tipLen));
   sink.headings.push({
     type: 'Feature',
@@ -239,6 +244,64 @@ function buildTrafficLightFeatures(
       blink,
     });
   });
+}
+
+function obstacleHandleFeatures(
+  proj: Projection,
+  ob: ScenarioObstacle,
+  pose: WorldPoint,
+): GeoJSON.Feature[] {
+  const center = worldToLngLat(proj, pose);
+  const handle = worldToLngLat(
+    proj,
+    obstacleRotateHandlePosition(pose, ob.dimensions.length, ob.dimensions.width),
+  );
+  const tip = worldToLngLat(
+    proj,
+    headingArrowTip(pose, obstacleHeadingArrowLength(ob.dimensions.length)),
+  );
+  return [
+    handleLineFeature(center, handle),
+    pointFeature(handle, 'handle', { uid: ob.uid, handleType: 'rotate' }),
+    pointFeature(tip, 'headingTip', { uid: ob.uid }),
+  ];
+}
+
+/**
+ * Selected-obstacle edit handles (rotate handle + dashed connector + heading
+ * tip), mirroring the map editor's hot rect handles. Uses the obstacle's static
+ * pose (same as the Inspector), not a sampled playback pose.
+ */
+export function buildScenarioObstacleHandleFeatures(
+  proj: Projection,
+  ob: ScenarioObstacle,
+): GeoJSON.FeatureCollection {
+  return fc(obstacleHandleFeatures(proj, ob, ob.position));
+}
+
+/**
+ * Live drag preview for an obstacle at a local `pose` (box + heading arrow +
+ * handles). Pure: the obstacle's stored pose is not mutated until mouseup.
+ */
+export function buildScenarioObstaclePreviewFeatures(
+  proj: Projection,
+  ob: ScenarioObstacle,
+  pose: WorldPoint,
+): GeoJSON.FeatureCollection {
+  const props = obstacleProps(ob);
+  const ring = obstacleBoxCorners(pose, ob.dimensions.length, ob.dimensions.width).map((c) =>
+    worldToLngLat(proj, c),
+  );
+  const center = worldToLngLat(proj, pose);
+  const tip = worldToLngLat(
+    proj,
+    headingArrowTip(pose, obstacleHeadingArrowLength(ob.dimensions.length)),
+  );
+  return fc([
+    polygonFeature(ring, { ...props, role: 'previewBox' }),
+    lineFeature([center, tip], { ...props, role: 'previewHeading' }),
+    ...obstacleHandleFeatures(proj, ob, pose),
+  ]);
 }
 
 function point(coord: LngLat, props: Record<string, unknown>): GeoJSON.Feature {

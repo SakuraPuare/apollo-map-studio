@@ -14,6 +14,83 @@ export const SCENARIO_SOURCE = {
 
 export type ScenarioSourceId = (typeof SCENARIO_SOURCE)[keyof typeof SCENARIO_SOURCE];
 
+/** 选中障碍物的编辑手柄 source（旋转手柄 + 虚线连接线 + 朝向尖端）。 */
+export const SCENARIO_HANDLE_SOURCE = 'scenario-obstacle-handles';
+
+/** 选中障碍物的编辑手柄图层：与地图 hot 手柄同款（白圆点 + 白色虚线连接线）。 */
+export const SCENARIO_HANDLE_LAYERS: maplibregl.LayerSpecification[] = [
+  {
+    id: 'scenario-obstacle-handle-line',
+    type: 'line',
+    source: SCENARIO_HANDLE_SOURCE,
+    filter: ['==', ['get', 'role'], 'handleLine'],
+    paint: {
+      'line-color': '#ffffff',
+      'line-width': 1,
+      'line-dasharray': [3, 2],
+    },
+  },
+  {
+    id: 'scenario-obstacle-handle-points',
+    type: 'circle',
+    source: SCENARIO_HANDLE_SOURCE,
+    filter: ['in', ['get', 'role'], ['literal', ['handle', 'headingTip']]],
+    paint: {
+      'circle-radius': ['match', ['get', 'role'], 'headingTip', 3, 5],
+      'circle-color': '#ffffff',
+      'circle-stroke-color': '#ffffff',
+      'circle-stroke-width': 2,
+    },
+  },
+];
+
+/** 拖拽障碍物时的实时预览 source（不改 store，松手才提交）。 */
+export const SCENARIO_PREVIEW_SOURCE = 'scenario-obstacle-preview';
+
+/** 拖拽预览图层：选中障碍物同款盒体 + 朝向线 + 手柄，叠在场景图层之上。 */
+export const SCENARIO_PREVIEW_LAYERS: maplibregl.LayerSpecification[] = [
+  {
+    id: 'scenario-obstacle-preview-fill',
+    type: 'fill',
+    source: SCENARIO_PREVIEW_SOURCE,
+    filter: ['==', ['get', 'role'], 'previewBox'],
+    paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.55 },
+  },
+  {
+    id: 'scenario-obstacle-preview-outline',
+    type: 'line',
+    source: SCENARIO_PREVIEW_SOURCE,
+    filter: ['==', ['get', 'role'], 'previewBox'],
+    paint: { 'line-color': ['get', 'color'], 'line-width': 2.5 },
+  },
+  {
+    id: 'scenario-obstacle-preview-heading',
+    type: 'line',
+    source: SCENARIO_PREVIEW_SOURCE,
+    filter: ['==', ['get', 'role'], 'previewHeading'],
+    paint: { 'line-color': '#fafafa', 'line-width': 1.5, 'line-opacity': 0.9 },
+  },
+  {
+    id: 'scenario-obstacle-preview-handle-line',
+    type: 'line',
+    source: SCENARIO_PREVIEW_SOURCE,
+    filter: ['==', ['get', 'role'], 'handleLine'],
+    paint: { 'line-color': '#ffffff', 'line-width': 1, 'line-dasharray': [3, 2] },
+  },
+  {
+    id: 'scenario-obstacle-preview-handle-points',
+    type: 'circle',
+    source: SCENARIO_PREVIEW_SOURCE,
+    filter: ['in', ['get', 'role'], ['literal', ['handle', 'headingTip']]],
+    paint: {
+      'circle-radius': ['match', ['get', 'role'], 'headingTip', 3, 5],
+      'circle-color': '#ffffff',
+      'circle-stroke-color': '#ffffff',
+      'circle-stroke-width': 2,
+    },
+  },
+];
+
 /** 画轨迹时的草稿预览 source（独立于已提交的 scenario 数据）。 */
 export const SCENARIO_DRAFT_SOURCE = 'scenario-draft-trajectory';
 
