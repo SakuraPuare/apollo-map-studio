@@ -6,8 +6,10 @@ import { usePlaybackStore } from '@/store/playbackStore';
 import { useScenarioStore } from '@/store/scenarioStore';
 import { buildTimelineTracks, pointerTimeOnTimeline, type TimelineTrack } from './timelineTracks';
 
-// Width (px) reserved on the left for the track-header column.
-const TRACK_HEADER_WIDTH = 160;
+// The track-header column narrows on compact panels (96px) and keeps the
+// classic 160px width from 420px up. Time math measures the track area itself,
+// so playhead/seek coordinates stay correct at any header width.
+const TRACK_HEADER_WIDTH_CLASS = 'w-24 @min-[420px]:w-40';
 // Right-side padding inside the track area so the last label isn't clipped.
 const TRACK_RIGHT_PADDING = 16;
 const PLAYBACK_SPEEDS = [0.25, 0.5, 1, 2, 4];
@@ -176,7 +178,11 @@ function formatTime(t: number) {
 /** 只订阅 currentTime 的叶子组件：每帧仅重渲染时间文本。 */
 function PlaybackTimeLabel() {
   const currentTime = usePlaybackStore((s) => s.currentTime);
-  return <span className="font-mono text-xs text-cyan-400 w-24">{formatTime(currentTime)}</span>;
+  return (
+    <span className="shrink-0 font-mono text-xs text-cyan-400 w-24 @max-[420px]:w-auto">
+      {formatTime(currentTime)}
+    </span>
+  );
 }
 
 interface TransportControlsProps {
@@ -196,7 +202,7 @@ function TransportControls({ duration }: TransportControlsProps) {
   const { toggle, stop, setSpeed } = usePlaybackStore.getState();
 
   return (
-    <div className="h-9 flex items-center gap-2 px-3 border-b border-white/[0.07] shrink-0">
+    <div className="min-h-9 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1 border-b border-white/[0.07] shrink-0">
       <IconButton
         ariaLabel={t('panels.timeline.transport.stepBack')}
         onClick={() => skipPlaybackBy(-1)}
@@ -222,16 +228,17 @@ function TransportControls({ duration }: TransportControlsProps) {
         <FaForwardStep className="size-4" />
       </IconButton>
 
-      <div className="w-px h-4 bg-white/10 mx-1" />
+      <div className="w-px h-4 shrink-0 bg-white/10 mx-1" />
       <PlaybackTimeLabel />
-      <span className="text-zinc-600 text-xs">/</span>
-      <span className="font-mono text-xs text-zinc-500 w-24">{formatTime(duration)}</span>
+      <span className="shrink-0 text-zinc-600 text-xs">/</span>
+      <span className="shrink-0 font-mono text-xs text-zinc-500 w-24 @max-[420px]:w-auto">
+        {formatTime(duration)}
+      </span>
 
-      <div className="flex-1" />
       <select
         value={speed}
         onChange={(e) => setSpeed(Number(e.target.value))}
-        className="bg-zinc-800 text-xs text-zinc-300 rounded px-1.5 py-0.5 border border-white/10 focus:outline-none"
+        className="ml-auto shrink-0 bg-zinc-800 text-xs text-zinc-300 rounded px-1.5 py-0.5 border border-white/10 focus:outline-none"
         title={t('panels.timeline.transport.speed')}
       >
         {PLAYBACK_SPEEDS.map((s) => (
@@ -263,7 +270,7 @@ function IconButton({
       onClick={onClick}
       className={clsx(
         prominent ? 'p-1.5' : 'p-1',
-        'hover:bg-white/10 rounded text-zinc-400 hover:text-zinc-200',
+        'shrink-0 hover:bg-white/10 rounded text-zinc-400 hover:text-zinc-200',
       )}
     >
       {children}
@@ -275,8 +282,10 @@ const TrackHeaders = memo(function TrackHeaders({ tracks }: { tracks: TimelineTr
   useTranslation();
   return (
     <div
-      className="shrink-0 flex flex-col border-r border-white/[0.07] bg-zinc-900/30"
-      style={{ width: `${TRACK_HEADER_WIDTH}px` }}
+      className={clsx(
+        'shrink-0 flex flex-col border-r border-white/[0.07] bg-zinc-900/30',
+        TRACK_HEADER_WIDTH_CLASS,
+      )}
     >
       <div className="h-6 border-b border-white/[0.07]" />
       {tracks.map((track) => (
@@ -289,9 +298,9 @@ const TrackHeaders = memo(function TrackHeaders({ tracks }: { tracks: TimelineTr
 const TrackHeader = memo(function TrackHeader({ track }: { track: TimelineTrack }) {
   useTranslation();
   return (
-    <div className="flex items-center gap-1.5 px-2 h-8 border-b border-white/[0.05]">
+    <div className="flex min-w-0 items-center gap-1.5 px-2 h-8 border-b border-white/[0.05]">
       <div className="size-2 rounded-full shrink-0" style={{ backgroundColor: track.color }} />
-      <span className="text-[11px] text-zinc-400 truncate">{track.name}</span>
+      <span className="min-w-0 flex-1 text-[11px] text-zinc-400 truncate">{track.name}</span>
     </div>
   );
 });
@@ -417,9 +426,9 @@ export function TimelinePanel() {
   const effectiveZoom = effectiveTimelineZoom(trackAreaWidth, duration);
 
   return (
-    <div className="h-full flex flex-col bg-zinc-950">
+    <div className="h-full min-w-0 flex flex-col bg-zinc-950 @container">
       <TransportControls duration={duration} />
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 min-w-0 flex overflow-hidden">
         <TrackHeaders tracks={tracks} />
         <TimelineTracks
           tracks={tracks}

@@ -68,6 +68,9 @@ describe('MapMetadataForm SSR rendering', () => {
 
     const html = renderToStaticMarkup(<MapMetadataForm />);
 
+    expect(html).toContain('@container');
+    expect(html).toContain('@min-[200px]:flex-row');
+    expect(html).toContain('max-w-40');
     expect(html).toContain('Source Info');
     expect(html).toContain('apollo_map.bin');
     expect(html).toContain('+proj=utm +zone=10');

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Section, Value } from '@/components/ui/form-fields';
+import { Section } from '@/components/ui/form-fields';
 import { formatDateTime, t, useTranslation, type TranslationKey } from '@/i18n';
 import { useApolloMapStore, type ApolloMapHeaderField } from '@/store/apolloMapStore';
 import { switchMapProjection } from '@/application/mapProjection';
@@ -119,12 +119,25 @@ function boundsRows(header: CanonicalHeader): MetadataRow[] {
   ];
 }
 
+function MetadataValue({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5 py-1 @min-[200px]:flex-row @min-[200px]:items-center @min-[200px]:gap-2">
+      <span className="min-w-0 break-words text-[11px] text-zinc-500 @min-[200px]:w-24 @min-[200px]:shrink-0">
+        {label}
+      </span>
+      <span className="min-w-0 flex-1 break-all font-mono text-[11px] text-zinc-400 select-text">
+        {value}
+      </span>
+    </div>
+  );
+}
+
 function MetadataSection({ title, rows }: { title: string; rows: MetadataRow[] }) {
   useTranslation();
   return (
     <Section title={title}>
       {rows.map((row) => (
-        <Value key={row.label} label={row.label} value={row.value} />
+        <MetadataValue key={row.label} label={row.label} value={row.value} />
       ))}
     </Section>
   );
@@ -157,13 +170,16 @@ function HeaderEditSection({
   return (
     <Section title={t('panels.metadata.section.editHeader')}>
       {HEADER_EDIT_FIELDS.map(({ field, labelKey, valueKey }) => (
-        <label key={field} className="mb-1 flex items-center justify-between gap-2 text-[11px]">
-          <span className="text-zinc-500">{t(labelKey)}</span>
+        <label
+          key={field}
+          className="mb-1 flex min-w-0 flex-col gap-1 text-[11px] @min-[200px]:flex-row @min-[200px]:items-center @min-[200px]:justify-between @min-[200px]:gap-2"
+        >
+          <span className="min-w-0 break-words text-zinc-500">{t(labelKey)}</span>
           <input
             aria-label={t(labelKey)}
             value={header[valueKey] ?? ''}
             onChange={(event) => onUpdate(field, event.target.value)}
-            className="w-40 rounded border border-zinc-700 bg-zinc-900 px-1 py-0.5 text-right text-[11px] text-zinc-200"
+            className="w-full min-w-0 max-w-40 rounded border border-zinc-700 bg-zinc-900 px-1 py-0.5 text-right text-[11px] text-zinc-200 @min-[200px]:w-40"
           />
         </label>
       ))}
@@ -174,7 +190,7 @@ function HeaderEditSection({
 function NoMetadataNotice() {
   const { t } = useTranslation();
   return (
-    <div className="px-3 py-4 text-[11px] text-zinc-500 italic">
+    <div className="min-w-0 break-words px-3 py-4 text-[11px] text-zinc-500 italic">
       {t('panels.metadata.noMetadata')}
     </div>
   );
@@ -193,14 +209,17 @@ export function MapMetadataForm() {
   if (!info) return <NoMetadataNotice />;
 
   return (
-    <div className="p-3">
+    <div className="min-w-0 p-3 @container">
       <Section title={t('panels.metadata.section.source')}>
-        <Value label={t('panels.metadata.field.file')} value={info.filename} />
-        <Value
+        <MetadataValue
+          label={t('panels.metadata.field.file')}
+          value={<span className="break-all">{info.filename}</span>}
+        />
+        <MetadataValue
           label={t('panels.metadata.field.importedAt')}
           value={<span suppressHydrationWarning>{formatDateTime(new Date(info.importedAt))}</span>}
         />
-        <Value
+        <MetadataValue
           label={t('panels.metadata.field.coordinateProjection')}
           value={
             <span className="flex min-w-0 flex-wrap items-center gap-1.5">

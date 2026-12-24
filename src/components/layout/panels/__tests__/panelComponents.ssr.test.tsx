@@ -138,6 +138,7 @@ describe('panel SSR smoke coverage', () => {
 
     const html = render(<MapOutline />);
 
+    expect(html).toContain('@container');
     expect(html).toContain('Road Network');
     expect(html).toContain('Road');
     expect(html).toContain('Lane');
@@ -154,6 +155,8 @@ describe('panel SSR smoke coverage', () => {
 
     const html = render(<ToolboxPanel />);
 
+    expect(html).toContain('@container');
+    expect(html).toContain('@max-[260px]:grid-cols-1');
     expect(html).toContain('Toolbox');
     expect(html).toContain('Entities');
     expect(html).toContain('Curves');
@@ -170,12 +173,15 @@ describe('panel SSR smoke coverage', () => {
       </SidebarProvider>,
     );
 
+    expect(searchHtml).toContain('@container');
     expect(searchHtml).toContain('Search entities by id or type');
     expect(searchHtml).toContain('Type to search');
     expect(searchHtml).toContain('Search across all entity ids and types.');
 
     const layerTreeHtml = render(<LayerTree />);
 
+    expect(layerTreeHtml).toContain('data-testid="layer-tree"');
+    expect(layerTreeHtml).toContain('@container');
     expect(layerTreeHtml).toContain('Road');
     expect(layerTreeHtml).toContain('RSU');
     expect(layerTreeHtml).toContain('No entities yet. Start drawing!');

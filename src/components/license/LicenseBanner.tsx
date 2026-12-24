@@ -119,17 +119,17 @@ export function LicenseBanner() {
 
   return (
     <div
-      className={`flex items-center justify-between px-4 py-1.5 border-b ${tone.bg} ${tone.border} ${tone.text}`}
+      className={`flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-1.5 border-b ${tone.bg} ${tone.border} ${tone.text}`}
     >
-      <div className="flex items-center gap-2 text-xs">
-        <Icon className="size-3.5" />
-        <span>{message}</span>
+      <div className="flex min-w-0 flex-1 items-center gap-2 text-xs">
+        <Icon className="size-3.5 shrink-0" />
+        <span className="min-w-0 break-words">{message}</span>
       </div>
       {shouldShowAction(state) ? (
         <button
           type="button"
           onClick={() => promptActivation()}
-          className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded border border-white/20 hover:bg-white/10"
+          className="inline-flex shrink-0 items-center gap-1 px-2 py-0.5 text-[11px] rounded border border-white/20 hover:bg-white/10"
         >
           <FaKey className="size-3" />
           {state.status === 'activated'

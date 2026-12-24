@@ -296,6 +296,8 @@ describe('ToolboxPanel SSR rendering', () => {
     const html = render(<ToolboxPanel />);
 
     expect(html).toContain('Toolbox');
+    expect(html).toContain('@container');
+    expect(html).toContain('@max-[260px]:grid-cols-1');
     expectMetric(html, 'Entities', '0');
     expectMetric(html, 'Curves', '0');
     expectMetric(html, 'Points', '0');
@@ -539,6 +541,7 @@ describe('SearchPanel SSR rendering', () => {
 
     const html = render(<SearchPanel selectedId={longLaneId} />);
 
+    expect(html).toContain('@container');
     expect(html).toContain('value="lane"');
     expect(html).toContain('2 matches');
     expect(html).toContain(`title="${longLaneId}"`);

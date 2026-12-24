@@ -55,7 +55,7 @@ function ReferenceMapBar() {
 
   return (
     <div
-      className="flex items-center gap-1.5 border-b border-white/[0.07] px-3 py-1.5 text-[10px] text-zinc-400"
+      className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 border-b border-white/[0.07] px-3 py-1.5 text-[10px] text-zinc-400"
       data-testid="scenario-reference-map"
     >
       <FaMap className="size-3 shrink-0 text-cyan-400/80" aria-hidden="true" />
@@ -121,8 +121,8 @@ function Toolbar({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-col gap-1.5 border-b border-white/[0.07] p-2">
-      <div className="flex items-center gap-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5 border-b border-white/[0.07] p-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         <button
           type="button"
           onClick={onLoad}
@@ -146,7 +146,7 @@ function Toolbar({
           {t('panels.scenarioBrowser.toolbar.export')}
         </button>
       </div>
-      <div className="flex items-center gap-1.5">
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         <button
           type="button"
           onClick={onNew}
@@ -224,7 +224,7 @@ export function ScenarioBrowser() {
   const displayedMessage = message ?? notice;
 
   return (
-    <div className="flex h-full flex-col bg-zinc-950/60 text-xs text-zinc-300">
+    <div className="flex h-full min-w-0 flex-col bg-zinc-950/60 text-xs text-zinc-300 @container">
       <ReferenceMapBar />
       <Toolbar
         busy={busy}
@@ -241,18 +241,18 @@ export function ScenarioBrowser() {
           role="status"
           aria-live="polite"
           data-testid="scenario-notice"
-          className="border-b border-white/[0.07] px-3 py-1.5 text-[10px] text-zinc-400"
+          className="min-w-0 break-words border-b border-white/[0.07] px-3 py-1.5 text-[10px] text-zinc-400"
         >
           {displayedMessage}
         </div>
       )}
 
       {current ? (
-        <ScrollArea className="flex-1">
+        <ScrollArea className="min-w-0 flex-1">
           <ScenarioSummary entry={current} onClose={handleClose} />
           {current.diagnostics && current.diagnostics.length > 0 && (
-            <div className="border-b border-white/[0.07] p-2">
-              <div className="mb-1 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+            <div className="min-w-0 border-b border-white/[0.07] p-2">
+              <div className="mb-1 break-words text-[10px] font-medium uppercase tracking-wider text-zinc-500">
                 {t('panels.scenarioBrowser.diagnostics.heading', {
                   count: current.diagnostics.length,
                 })}
@@ -265,7 +265,7 @@ export function ScenarioBrowser() {
           <TrafficLightList />
         </ScrollArea>
       ) : (
-        <div className="flex-1 px-3 py-8 text-center text-[11px] text-zinc-600">
+        <div className="min-w-0 flex-1 break-words px-3 py-8 text-center text-[11px] text-zinc-600">
           <div>{t('panels.scenarioBrowser.emptyHint')}</div>
           <div className="mt-2 text-[10px] text-zinc-700">
             {t('panels.scenarioBrowser.emptyHintSecondary')}
@@ -283,11 +283,11 @@ function ScenarioSummary({ entry, onClose }: { entry: ScenarioSession; onClose: 
     <section
       data-testid="scenario-summary"
       data-dirty={entry.dirty ? 'true' : 'false'}
-      className="border-b border-white/[0.07] p-3"
+      className="min-w-0 border-b border-white/[0.07] p-3"
     >
-      <div className="flex items-start gap-2">
+      <div className="flex min-w-0 items-start gap-2">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
+          <div className="flex min-w-0 items-center gap-1.5">
             {entry.dirty && (
               <span
                 aria-hidden="true"
@@ -298,7 +298,7 @@ function ScenarioSummary({ entry, onClose }: { entry: ScenarioSession; onClose: 
             )}
             <span
               data-testid="scenario-title"
-              className="truncate text-[12px] font-medium text-zinc-100"
+              className="min-w-0 truncate text-[12px] font-medium text-zinc-100"
               title={title}
             >
               {title}
@@ -311,12 +311,12 @@ function ScenarioSummary({ entry, onClose }: { entry: ScenarioSession; onClose: 
           </div>
           <div
             data-testid="scenario-filename"
-            className="mt-0.5 truncate text-[10px] text-zinc-500"
+            className="mt-0.5 min-w-0 truncate text-[10px] text-zinc-500"
             title={entry.filename}
           >
             {entry.filename}
           </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-zinc-400">
+          <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-zinc-400">
             <span className="flex items-center gap-1">
               <FaCarSide className="size-2.5" aria-hidden="true" />
               {t('panels.scenarioBrowser.summary.obstacles')} {entry.doc.obstacles.length}
@@ -352,19 +352,19 @@ function ObstacleList() {
   if (!doc || doc.obstacles.length === 0) return null;
 
   return (
-    <div className="border-b border-white/[0.07]">
-      <div className="px-3 py-1.5 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+    <div className="min-w-0 border-b border-white/[0.07]">
+      <div className="break-words px-3 py-1.5 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
         {t('panels.scenarioBrowser.obstacles.heading', { count: doc.obstacles.length })}
       </div>
-      <ul className="pb-2">
+      <ul className="min-w-0 pb-2">
         {doc.obstacles.map((ob) => (
-          <li key={ob.uid}>
+          <li key={ob.uid} className="min-w-0">
             <button
               type="button"
               aria-current={ob.uid === selectedUid}
               onClick={() => selectObstacle(ob.uid === selectedUid ? null : ob.uid)}
               className={clsx(
-                'flex w-full items-center gap-2 px-3 py-1 text-left hover:bg-white/[0.04]',
+                'flex w-full min-w-0 items-center gap-2 px-3 py-1 text-left hover:bg-white/[0.04]',
                 'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400/60',
                 ob.uid === selectedUid && 'bg-cyan-500/10',
               )}
@@ -373,11 +373,11 @@ function ObstacleList() {
                 className="size-2 shrink-0 rounded-sm"
                 style={{ backgroundColor: obstacleColor(ob.kind) }}
               />
-              <span className="truncate text-[11px]">
+              <span className="min-w-0 flex-1 truncate text-[11px]">
                 {ob.name} · {ob.kind}
               </span>
               {ob.moving && (
-                <span className="ml-auto text-[9px] text-zinc-600">
+                <span className="ml-auto shrink-0 text-[9px] text-zinc-600">
                   {t('panels.scenarioBrowser.movingBadge')}
                 </span>
               )}
@@ -403,21 +403,21 @@ function TrafficLightList() {
   if (!doc || doc.trafficLights.length === 0) return null;
 
   return (
-    <div className="border-b border-white/[0.07]">
-      <div className="px-3 py-1.5 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+    <div className="min-w-0 border-b border-white/[0.07]">
+      <div className="break-words px-3 py-1.5 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
         {t('panels.scenarioBrowser.trafficLights.heading', {
           count: doc.trafficLights.length,
         })}
       </div>
-      <ul className="pb-2">
+      <ul className="min-w-0 pb-2">
         {doc.trafficLights.map((tl) => (
-          <li key={tl.uid}>
+          <li key={tl.uid} className="min-w-0">
             <button
               type="button"
               aria-current={tl.uid === selectedUid}
               onClick={() => selectTrafficLight(tl.uid === selectedUid ? null : tl.uid)}
               className={clsx(
-                'flex w-full items-center gap-2 px-3 py-1 text-left hover:bg-white/[0.04]',
+                'flex w-full min-w-0 items-center gap-2 px-3 py-1 text-left hover:bg-white/[0.04]',
                 'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400/60',
                 tl.uid === selectedUid && 'bg-cyan-500/10',
               )}
@@ -426,8 +426,8 @@ function TrafficLightList() {
                 className={clsx('size-2 shrink-0 rounded-full', LIGHT_COLOR_CLASS[tl.initialColor])}
                 aria-hidden="true"
               />
-              <span className="truncate text-[11px]">{tl.signalId || tl.uid}</span>
-              <span className="ml-auto text-[9px] text-zinc-600">
+              <span className="min-w-0 flex-1 truncate text-[11px]">{tl.signalId || tl.uid}</span>
+              <span className="ml-auto min-w-0 shrink truncate text-[9px] text-zinc-600">
                 {tl.triggerType}
                 {tl.triggerValue !== undefined ? ` ${tl.triggerValue}` : ''}
               </span>

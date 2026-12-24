@@ -347,6 +347,8 @@ describe('LayerTree Node SSR rendering', () => {
     );
 
     expect(html).toContain('Lanes');
+    expect(html).toContain('min-w-0 flex-1 text-xs truncate');
+    expect(html).toContain('pointer-coarse:opacity-100');
     expect(html).toContain('opacity-50');
     expect(html).toContain('ring-1');
     expect(html).toContain('rotate-90');
@@ -503,7 +505,7 @@ describe('LayerTree panel SSR rendering', () => {
 
     expect(html).toContain('New Road');
     expect(html).toContain('New RSU');
-    expect(html).toContain('min-h-0 flex-1');
+    expect(html).toContain('min-h-0 min-w-0 flex-1');
     expect(html).not.toContain('No entities yet. Start drawing!');
   });
 });

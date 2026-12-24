@@ -15,7 +15,7 @@ export function NodeLabel({
   return (
     <span
       className={clsx(
-        'flex-1 text-xs truncate',
+        'min-w-0 flex-1 text-xs truncate',
         isGroup && 'text-zinc-300 font-medium',
         isSection && 'text-zinc-400 font-mono italic',
         isEntity && 'text-zinc-400 font-mono',

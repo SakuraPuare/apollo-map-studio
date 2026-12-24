@@ -74,6 +74,9 @@ describe('TimelinePanel scrubbing', () => {
   it('renders a draggable playhead slider reflecting current time and duration', () => {
     const html = render();
 
+    expect(html).toContain('@container');
+    expect(html).toContain('@min-[420px]:w-40');
+    expect(html).toContain('@max-[420px]:w-auto');
     expect(html).toContain('data-testid="timeline-track-area"');
     expect(html).toContain('data-testid="timeline-scrubber"');
     expect(html).toContain('role="slider"');

@@ -15,7 +15,7 @@ interface NodeActionsProps {
 
 export function NodeActions(props: NodeActionsProps) {
   return (
-    <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+    <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
       {props.kind === 'group' && (
         <GroupActions
           isVisible={props.isVisible}

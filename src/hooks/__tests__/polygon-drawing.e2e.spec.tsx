@@ -318,7 +318,7 @@ function assertLayerTree(entity: PolygonApolloEntity, testCase: PolygonElementCa
   expect(panelHtml).toContain('data-testid="layer-tree"');
   expect(panelHtml).toContain('New Road');
   expect(panelHtml).toContain('New RSU');
-  expect(panelHtml).toContain('min-h-0 flex-1');
+  expect(panelHtml).toContain('min-h-0 min-w-0 flex-1');
   expect(panelHtml).not.toContain('No entities yet. Start drawing!');
 
   const groupHtml = renderLayerTreeNode(group, { internal: true, open: true });

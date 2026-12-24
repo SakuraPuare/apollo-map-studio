@@ -98,7 +98,10 @@ export function LayerTree({ onSelect, selectedId, selectedIds, onSelectMany }: L
   );
 
   return (
-    <div className="h-full min-h-0 flex flex-col" data-testid="layer-tree">
+    <div
+      className="h-full min-h-0 min-w-0 flex flex-col @container"
+      data-testid="layer-tree"
+    >
       <LayerTreeActions
         roadLocked={isEntityTypeLocked(layerStates, 'road')}
         rsuLocked={isEntityTypeLocked(layerStates, 'rsu')}
@@ -137,7 +140,7 @@ const LayerTreeActions = memo(function LayerTreeActions({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex shrink-0 items-center gap-1 px-2 py-1 border-b border-zinc-800/60">
+    <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-1 px-2 py-1 border-b border-zinc-800/60">
       <button
         type="button"
         disabled={roadLocked}
@@ -145,7 +148,8 @@ const LayerTreeActions = memo(function LayerTreeActions({
         className={createButtonClass(roadLocked)}
         title={roadLocked ? t('tree.roadLocked') : t('tree.createRoadTitle')}
       >
-        <FaPlus className="size-2.5" /> {getEntityLabel('road')}
+        <FaPlus className="size-2.5 shrink-0" />
+        <span className="min-w-0 truncate">{getEntityLabel('road')}</span>
       </button>
       <button
         type="button"
@@ -154,7 +158,8 @@ const LayerTreeActions = memo(function LayerTreeActions({
         className={createButtonClass(rsuLocked)}
         title={rsuLocked ? t('tree.rsuLocked') : t('tree.createRsuTitle')}
       >
-        <FaPlus className="size-2.5" /> {getEntityLabel('rsu')}
+        <FaPlus className="size-2.5 shrink-0" />
+        <span className="min-w-0 truncate">{getEntityLabel('rsu')}</span>
       </button>
     </div>
   );
@@ -162,7 +167,7 @@ const LayerTreeActions = memo(function LayerTreeActions({
 
 function createButtonClass(disabled: boolean) {
   return clsx(
-    'flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded',
+    'flex min-w-0 max-w-full items-center gap-1 text-[11px] px-1.5 py-0.5 rounded',
     disabled
       ? 'cursor-not-allowed text-zinc-600'
       : 'text-zinc-300 hover:text-white hover:bg-white/5',
@@ -213,7 +218,7 @@ const LayerTreeView = memo(function LayerTreeView({
   const treeHeight = useElementHeight(containerRef);
 
   return (
-    <div ref={containerRef} className="min-h-0 flex-1">
+    <div ref={containerRef} className="min-h-0 min-w-0 flex-1">
       {treeHeight > 0 && (
         <Tree<TreeNode>
           ref={treeRef}

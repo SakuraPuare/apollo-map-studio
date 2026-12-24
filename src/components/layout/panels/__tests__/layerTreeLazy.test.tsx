@@ -243,6 +243,7 @@ describe('LayerTree lazy (data-virtualized) tree', () => {
         isCountable
       />,
     );
+    expect(html).toContain('shrink-0 text-[10px] font-mono');
     expect(html).toContain('>5091</span>');
   });
 });

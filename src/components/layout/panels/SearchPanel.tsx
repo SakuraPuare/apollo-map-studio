@@ -43,9 +43,9 @@ export function SearchPanel({ selectedId, onSelect }: SearchPanelProps) {
   }
 
   return (
-    <div className="h-full flex flex-col">
-      <div className="p-2 border-b border-white/[0.07] shrink-0">
-        <div className="relative">
+    <div className="h-full min-w-0 flex flex-col @container">
+      <div className="min-w-0 p-2 border-b border-white/[0.07] shrink-0">
+        <div className="relative min-w-0">
           <FaMagnifyingGlass className="absolute left-2 top-1/2 -translate-y-1/2 size-3 text-zinc-600" />
           <input
             ref={inputRef}
@@ -54,32 +54,37 @@ export function SearchPanel({ selectedId, onSelect }: SearchPanelProps) {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t('layout.search.placeholder')}
-            className="w-full bg-zinc-800/60 border border-white/[0.07] rounded pl-7 pr-2 py-1 text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-cyan-500/50"
+            className="w-full min-w-0 bg-zinc-800/60 border border-white/[0.07] rounded pl-7 pr-2 py-1 text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-cyan-500/50"
           />
         </div>
-        <div className="text-[10px] text-zinc-600 mt-1 px-1">{resultSummary}</div>
+        <div className="min-w-0 break-words text-[10px] text-zinc-600 mt-1 px-1">
+          {resultSummary}
+        </div>
       </div>
-      <ScrollArea className="flex-1">
+      <ScrollArea className="min-w-0 flex-1">
         {results.length === 0 ? (
-          <div className="p-4 text-center text-zinc-600 text-xs">
+          <div className="break-words p-4 text-center text-zinc-600 text-xs">
             {searchQuery ? t('layout.search.noMatches') : t('layout.search.emptyHint')}
           </div>
         ) : (
-          <ul className="py-1">
+          <ul className="min-w-0 py-1">
             {results.map((r) => (
-              <li key={r.id}>
+              <li key={r.id} className="min-w-0">
                 <button
                   type="button"
                   onClick={() => onSelect?.(r.id)}
                   className={clsx(
-                    'w-full px-3 py-1 cursor-pointer flex justify-between items-center gap-2 hover:bg-white/5',
+                    'w-full min-w-0 px-3 py-1 cursor-pointer flex justify-between items-center gap-2 hover:bg-white/5',
                     selectedId === r.id && 'bg-cyan-500/15',
                   )}
                 >
-                  <span className="text-xs font-mono text-zinc-300 truncate" title={r.id}>
+                  <span
+                    className="min-w-0 flex-1 text-xs font-mono text-zinc-300 truncate"
+                    title={r.id}
+                  >
                     {r.id.length > 22 ? `…${r.id.slice(-18)}` : r.id}
                   </span>
-                  <span className="text-[10px] tracking-wider text-zinc-500 shrink-0">
+                  <span className="max-w-[45%] shrink-0 truncate text-[10px] tracking-wider text-zinc-500">
                     {getEntityLabel(r.entityType)}
                   </span>
                 </button>

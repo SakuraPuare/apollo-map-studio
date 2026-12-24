@@ -267,7 +267,7 @@ function outlinePanel(page: Page): Locator {
 }
 
 async function expectSummaryMetric(panel: Locator, label: string, value: string): Promise<void> {
-  const summary = panel.locator('.grid.grid-cols-3').first();
+  const summary = panel.getByTestId('outline-summary');
   const metric = summary.locator(`xpath=./div[./div[1][normalize-space(.)=${xpathString(label)}]]`);
   await expect(metric).toHaveCount(1);
   await expect(metric.locator('xpath=./div[last()]')).toHaveText(value);

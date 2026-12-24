@@ -32,7 +32,7 @@ export function LaneRefList({ ids, short = true }: LaneRefListProps) {
   };
 
   return (
-    <div className="flex flex-wrap gap-1">
+    <div className="flex min-w-0 flex-wrap gap-1">
       {ids.map((id) => {
         const exists = useMapStore.getState().entities.has(id);
         const display = laneRefDisplayLabel(id, short);
@@ -44,7 +44,7 @@ export function LaneRefList({ ids, short = true }: LaneRefListProps) {
             disabled={!exists}
             title={id}
             className={clsx(
-              'px-1.5 py-0.5 rounded font-mono text-[10px] leading-none',
+              'min-w-0 max-w-full truncate px-1.5 py-0.5 rounded font-mono text-[10px] leading-none',
               'border transition-colors',
               exists
                 ? 'border-cyan-500/40 bg-cyan-500/10 text-cyan-300 hover:bg-cyan-500/20 cursor-pointer'

@@ -108,7 +108,7 @@ function nodeRowClass({
   willReceiveDrop: boolean;
 }) {
   return clsx(
-    'flex items-center gap-1 px-2 py-0.5 cursor-pointer select-none group',
+    'flex min-w-0 items-center gap-1 px-2 py-0.5 cursor-pointer select-none group',
     'hover:bg-white/5 rounded',
     selected && 'bg-cyan-500/15',
     dimmed && 'opacity-50',
