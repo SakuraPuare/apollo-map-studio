@@ -10,7 +10,7 @@ import { obstacleColor } from '@/io/scenario/scenarioFeatures';
 import type { SimulationContext } from '@/io/scenario/simulation/types';
 import {
   getScenarioEventTriggerTimes,
-  obstacleStartTime,
+  getScenarioObstacleMotionWindows,
   sampleScenarioAt,
   trafficLightStartTime,
 } from '@/io/scenario/scenarioSampler';
@@ -36,6 +36,9 @@ export interface TimelineTrack {
   name: string;
   color: string;
   keyframes: TimelineKeyframe[];
+  /** Motion span for dynamic actor tracks (start moving → stop). */
+  startTime?: number;
+  endTime?: number;
 }
 
 /** Convert a pointer X coordinate inside the track area into a clamped timeline time. */
@@ -214,6 +217,7 @@ export function buildTimelineTracks(
     if (!engineTriggerTimes) engineTriggerTimes = getScenarioEventTriggerTimes(doc, ctx);
     return engineTriggerTimes;
   };
+  const motionWindows = getScenarioObstacleMotionWindows(doc, ctx);
 
   // ego
   tracks.push({
@@ -226,17 +230,19 @@ export function buildTimelineTracks(
     ],
   });
 
-  // 障碍物
+  // 障碍物：静态障碍物不显示；动态障碍物只覆盖“开始移动到停下/到终点”的区间。
   for (const ob of doc.obstacles) {
-    const kfs: TimelineKeyframe[] = [];
-    const start = obstacleStartTime(ob, doc);
-    kfs.push({
-      time: start,
-      label: ob.moving ? t('panels.timeline.keyframe.move') : t('panels.timeline.keyframe.spawn'),
-    });
+    if (!ob.moving) continue;
+    const window = motionWindows.get(ob.uid);
+    if (!window) continue;
+    const kfs: TimelineKeyframe[] = [
+      { time: window.start, label: t('panels.timeline.keyframe.move') },
+      { time: window.end, label: t('panels.timeline.keyframe.end') },
+    ];
     for (const ev of ob.events) {
       const triggerTime = eventTriggerTime(doc, ob, ev, getFrames, getEngineTriggerTimes());
       if (triggerTime === null) continue;
+      if (triggerTime < window.start - 1e-6 || triggerTime > window.end + 1e-6) continue;
       kfs.push({
         time: triggerTime,
         label:
@@ -250,6 +256,8 @@ export function buildTimelineTracks(
       name: t('panels.timeline.track.obstacle', { name: ob.name, kind: ob.kind }),
       color: obstacleColor(ob.kind),
       keyframes: kfs.sort((a, b) => a.time - b.time),
+      startTime: window.start,
+      endTime: window.end,
     });
   }
 

@@ -123,6 +123,113 @@ export function getScenarioEventTriggerTimes(
   return getScenarioTriggerTimes(doc, ctx, scenarioDuration(doc));
 }
 
+export interface ObstacleMotionWindow {
+  start: number;
+  end: number;
+}
+
+/** Whether an obstacle has any speed source that can actually move it. */
+function hasPositiveMotion(ob: ScenarioObstacle): boolean {
+  if (Number.isFinite(ob.initialSpeed) && ob.initialSpeed > 0) return true;
+  if (
+    ob.trajectory.some(
+      (v) => (typeof v.speed === 'number' && v.speed > 0) || (typeof v.v === 'number' && v.v > 0),
+    )
+  ) {
+    return true;
+  }
+  return ob.events.some(
+    (ev) =>
+      ev.action.kind === 'speed' &&
+      (ev.action.relativeTargetSpeed
+        ? ev.action.relativeTargetSpeed.value > 0
+        : ev.action.targetSpeed > 0),
+  );
+}
+
+function analyticMotionWindow(
+  ob: ScenarioObstacle,
+  doc: ScenarioDoc,
+  duration: number,
+): ObstacleMotionWindow | null {
+  if (!ob.moving || ob.trajectory.length < 2 || !hasPositiveMotion(ob)) return null;
+  const profile = obstacleProfile(ob, doc);
+  if (!profile) return null;
+
+  let start: number;
+  let end: number;
+  if (profile.cumTime) {
+    // classic speed / OS vertex v: fixed per-segment timing.
+    start = profile.startTime;
+    end = profile.startTime + profile.totalTime;
+  } else if (profile.segStarts && profile.segSpeeds) {
+    // OS initialSpeed + simulationTime speed steps: first/last positive segment.
+    let firstStart: number | null = null;
+    let lastEnd: number | null = null;
+    for (let i = 0; i < profile.segSpeeds.length; i += 1) {
+      if (profile.segSpeeds[i]! <= 0) continue;
+      const segStart = profile.segStarts[i]!;
+      if (firstStart === null) firstStart = segStart;
+      const nextStart = profile.segStarts[i + 1];
+      lastEnd = nextStart !== undefined ? nextStart : profile.totalTime;
+    }
+    if (firstStart === null || lastEnd === null) return null;
+    start = profile.startTime + Math.max(0, firstStart);
+    end = profile.startTime + lastEnd;
+    if (profile.totalTime < MAX_INTEGRATION_T - 1)
+      end = Math.min(end, profile.startTime + profile.totalTime);
+  } else {
+    return null;
+  }
+
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return null;
+  start = Math.max(0, start);
+  end = Math.min(duration, end);
+  return end > start + 1e-3 ? { start, end } : null;
+}
+
+/**
+ * 动态障碍物真正在动的区间（秒，绝对仿真时刻）：起点=开始移动，终点=停下/到达轨迹终点。
+ * 静态障碍物（!moving 或无有效运动）不返回条目；供时间轴只展示运动中的动态障碍物。
+ */
+export function getScenarioObstacleMotionWindows(
+  doc: ScenarioDoc,
+  ctx?: SimulationContext,
+): Map<string, ObstacleMotionWindow> {
+  const duration = scenarioDuration(doc);
+  const resolution = resolveSimulation(doc, ctx, duration);
+  const out = new Map<string, ObstacleMotionWindow>();
+
+  if (resolution.mode === 'sim') {
+    const docUids = new Set(doc.obstacles.map((ob) => ob.uid));
+    const prev = new Map<string, { x: number; y: number; t: number }>();
+    for (const frame of resolution.trace.keyframes) {
+      for (const pose of frame.obstacles) {
+        if (!docUids.has(pose.uid)) continue;
+        const last = prev.get(pose.uid);
+        if (last && Math.hypot(pose.x - last.x, pose.y - last.y) > 1e-4) {
+          const win = out.get(pose.uid);
+          if (win) win.end = frame.t;
+          else out.set(pose.uid, { start: last.t, end: frame.t });
+        }
+        prev.set(pose.uid, { x: pose.x, y: pose.y, t: frame.t });
+      }
+    }
+    for (const [uid, win] of out) {
+      win.start = Math.max(0, win.start);
+      win.end = Math.min(duration, win.end);
+      if (win.end <= win.start + 1e-3) out.delete(uid);
+    }
+    return out;
+  }
+
+  for (const ob of doc.obstacles) {
+    const win = analyticMotionWindow(ob, doc, duration);
+    if (win) out.set(ob.uid, win);
+  }
+  return out;
+}
+
 function egoPosition(pose: { x: number; y: number; h?: number }): WorldPoint {
   return pose.h === undefined ? { x: pose.x, y: pose.y } : { x: pose.x, y: pose.y, h: pose.h };
 }

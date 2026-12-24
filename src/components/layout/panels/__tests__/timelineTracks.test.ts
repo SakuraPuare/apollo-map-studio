@@ -180,6 +180,79 @@ describe('buildTimelineTracks', () => {
     expect(track.keyframes[1]).toMatchObject({ time: 9, label: 'GREEN' });
   });
 
+  it('hides static obstacles and shows only the motion window for dynamic ones', () => {
+    const moving = obstacle({ uid: 'moving', name: 'mover' });
+    const staticOb = obstacle({
+      uid: 'static',
+      name: 'wall',
+      moving: false,
+      initialSpeed: 0,
+      trajectory: [],
+    });
+    const doc = baseDoc({ obstacles: [moving, staticOb] });
+
+    const tracks = buildTimelineTracks(doc, 10);
+    expect(tracks.map((track) => track.id)).toEqual(['ego', `ob-${moving.uid}`]);
+    const track = tracks[1]!;
+    expect(track.startTime).toBeCloseTo(0, 6);
+    expect(track.endTime).toBeCloseTo(10, 6);
+    expect(track.keyframes[0]).toMatchObject({
+      time: 0,
+      label: t('panels.timeline.keyframe.move'),
+    });
+    expect(track.keyframes.at(-1)).toMatchObject({
+      time: 10,
+      label: t('panels.timeline.keyframe.end'),
+    });
+  });
+
+  it('ends the motion track when a speed event stops the obstacle and drops later events', () => {
+    const ob = obstacle({
+      uid: 'stopper',
+      trajectory: [
+        { x: 0, y: 0 },
+        { x: 1000, y: 0 },
+      ],
+      events: [
+        event(
+          { kind: 'simulationTime', rule: 'greaterOrEqual', value: 5 },
+          {
+            uid: 'ev-stop',
+            action: {
+              kind: 'speed',
+              targetSpeed: 0,
+              dynamicsShape: 'linear',
+              dynamicsDimension: 'time',
+              dynamicsValue: 0,
+            },
+          },
+        ),
+        event(
+          { kind: 'simulationTime', rule: 'greaterOrEqual', value: 8 },
+          {
+            uid: 'ev-after-stop',
+            action: {
+              kind: 'speed',
+              targetSpeed: 0,
+              dynamicsShape: 'linear',
+              dynamicsDimension: 'time',
+              dynamicsValue: 0,
+            },
+          },
+        ),
+      ],
+    });
+    const doc = baseDoc({ obstacles: [ob] });
+
+    const track = buildTimelineTracks(doc, 20).find((item) => item.id === `ob-${ob.uid}`)!;
+    expect(track.startTime).toBeCloseTo(0, 6);
+    expect(track.endTime).toBeCloseTo(5, 6);
+    const speedTimes = track.keyframes
+      .filter((kf) => kf.label === t('panels.timeline.keyframe.speed'))
+      .map((kf) => kf.time);
+    expect(speedTimes).toEqual([5]);
+  });
+
   it('shows only the initial color at 0 for unreachable DISTANCE traffic lights', () => {
     const tl = trafficLight({
       location: { x: 50, y: 100 },

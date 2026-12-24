@@ -391,6 +391,20 @@ const KeyframeTrack = memo(function KeyframeTrack({
   const { t } = useTranslation();
   return (
     <div className="relative h-8 border-b border-white/[0.05]">
+      {track.startTime !== undefined &&
+        track.endTime !== undefined &&
+        track.endTime > track.startTime && (
+          <div
+            data-testid="timeline-track-span"
+            className="absolute top-1/2 h-1.5 rounded-sm opacity-25 pointer-events-none"
+            style={{
+              left: `${track.startTime * zoom}px`,
+              width: `${(track.endTime - track.startTime) * zoom}px`,
+              backgroundColor: track.color,
+              transform: 'translateY(-50%)',
+            }}
+          />
+        )}
       {track.keyframes.map((kf, i) => (
         <div
           key={i}
