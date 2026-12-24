@@ -14,6 +14,7 @@ afterEach(() => {
 describe('task progress stage/counts/ETA', () => {
   it('estimates ETA from elapsed time and completion ratio', () => {
     expect(estimateEtaSeconds(1000, 3000, 0.5)).toBe(2);
+    expect(estimateEtaSeconds(1000, 1100, 0.5)).toBe(1);
     expect(estimateEtaSeconds(1000, 3000, 0)).toBeUndefined();
     expect(estimateEtaSeconds(1000, 1000, 0.5)).toBeUndefined();
     expect(estimateEtaSeconds(1000, 3000, 1)).toBe(0);

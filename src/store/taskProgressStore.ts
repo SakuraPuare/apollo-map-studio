@@ -69,7 +69,7 @@ export function estimateEtaSeconds(
   if (progress >= 1) return 0;
   const elapsedMs = Math.max(0, now - startedAt);
   if (elapsedMs <= 0) return undefined;
-  return Math.max(0, Math.round((elapsedMs * (1 - progress)) / progress / 1000));
+  return Math.max(1, Math.round((elapsedMs * (1 - progress)) / progress / 1000));
 }
 
 export const useTaskProgressStore = create<TaskProgressState & TaskProgressActions>((set, get) => ({

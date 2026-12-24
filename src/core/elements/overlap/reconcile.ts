@@ -146,20 +146,18 @@ function scanDerivedOverlaps(
   for (let i = 0; i < dirtyLanes.length; i++) {
     const lane = dirtyLanes[i]!;
     const track = getLaneArcTrack(lane);
-    if (track) {
-      const bbox = bboxOfPoints(track.centerline);
-      if (bbox) {
-        for (const n of idx.queryBBox(bbox)) {
-          if (n.id === lane.id) continue;
-          const other = entities.get(n.id);
-          if (!other) continue;
-          pairsTested++;
-          const matched =
-            other.entityType === 'lane'
-              ? addLanePairOverlap(lane, other, derived)
-              : addRulePairOverlap(lane, other, derived);
-          if (matched) pairsMatched++;
-        }
+    const bbox = track ? bboxOfPoints(track.centerline) : null;
+    if (bbox) {
+      for (const n of idx.queryBBox(bbox)) {
+        if (n.id === lane.id) continue;
+        const other = entities.get(n.id);
+        if (!other) continue;
+        pairsTested++;
+        const matched =
+          other.entityType === 'lane'
+            ? addLanePairOverlap(lane, other, derived)
+            : addRulePairOverlap(lane, other, derived);
+        if (matched) pairsMatched++;
       }
     }
     onProgress?.(i + 1, total);

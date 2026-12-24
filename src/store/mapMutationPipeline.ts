@@ -1,7 +1,10 @@
 import type { MapEntity } from '@/types/entities';
 import { reconcileLaneTopologyIncremental } from '@/core/geometry/laneTopology';
 import { reconcileOverlaps, invalidateLaneCaches } from '@/core/elements/overlap';
-import { reconcileRoadBoundariesForRoadIds } from '@/core/elements/roadBoundary';
+import {
+  reconcileRoadBoundaryById,
+  reconcileRoadBoundariesForRoadIds,
+} from '@/core/elements/roadBoundary';
 
 /** lane / junction 几何变化才需要触发拓扑重算（pred/succ/junctionId） */
 export function topologyAffectingType(t: MapEntity['entityType']): boolean {
@@ -178,6 +181,32 @@ function applyRoadBoundaryStage(state: MutationState): void {
   applyRoadBoundaryReconcile(state.entities, state.meta, state.affectedRoadIds);
 }
 
+function collectRoadBoundaryTargets(state: MutationState): string[] {
+  const roadIds = new Set(state.affectedRoadIds);
+  for (const roadId of collectRoadIdsForLanes(state.entities, state.meta.changedLaneGeometryIds)) {
+    roadIds.add(roadId);
+  }
+  return [...roadIds];
+}
+
+async function applyRoadBoundaryStageAsync(
+  state: MutationState,
+  yieldFn: () => Promise<void>,
+  report: (fraction: number) => void,
+): Promise<void> {
+  const roadIds = collectRoadBoundaryTargets(state);
+  if (roadIds.length === 0) return;
+  let sliceStart = performance.now();
+  for (let i = 0; i < roadIds.length; i++) {
+    reconcileRoadBoundaryById(state.entities, roadIds[i]!);
+    if (performance.now() - sliceStart < 8) continue;
+    report(0.78 + 0.18 * ((i + 1) / roadIds.length));
+    await yieldFn();
+    sliceStart = performance.now();
+  }
+  report(0.96);
+}
+
 function finishMutation(state: MutationState): MapMutationResult {
   const { entities, meta, affectedRoadIds } = state;
   if (meta.changedLaneIds.size > 0) invalidateLaneCaches(meta.changedLaneIds);
@@ -212,13 +241,9 @@ export interface AsyncMapMutationOptions {
   yieldFn?: () => Promise<void>;
 }
 
-async function defaultYieldToMain(): Promise<void> {
-  const scheduler = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
-  if (scheduler?.yield) {
-    await scheduler.yield();
-    return;
-  }
-  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+function defaultYieldToMain(): Promise<void> {
+  // Normal-priority yield so rendering (progress overlay, ETA) can paint.
+  return new Promise<void>((resolve) => setTimeout(resolve, 0));
 }
 
 export async function applyMapMutationAsync(
@@ -240,7 +265,7 @@ export async function applyMapMutationAsync(
   report(0.78);
   await yieldFn();
 
-  applyRoadBoundaryStage(state);
+  await applyRoadBoundaryStageAsync(state, yieldFn, report);
   report(0.96);
   await yieldFn();
 

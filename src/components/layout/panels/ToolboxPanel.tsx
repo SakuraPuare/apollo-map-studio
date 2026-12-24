@@ -331,7 +331,7 @@ async function runSimplify(
       onProgress: (fraction) =>
         report({
           progress: 0.6 + 0.4 * fraction,
-          processed: Math.round(totalEntities * fraction),
+          processed: totalEntities,
           total: totalEntities,
         }),
     });
@@ -367,7 +367,7 @@ async function runRederive(
       onProgress: (fraction) =>
         report({
           progress: 0.55 + 0.45 * fraction,
-          processed: Math.round(totalEntities * fraction),
+          processed: totalEntities,
           total: totalEntities,
         }),
     });

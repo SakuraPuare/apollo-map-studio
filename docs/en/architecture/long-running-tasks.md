@@ -30,8 +30,10 @@ progress UI.
 ## 2. Never freeze the renderer
 
 - Prefer a Worker (`overlap.worker`, `spatial.worker`, `apolloIO.worker`).
-- Main-thread-only algorithms must be cooperative: ~8 ms slices followed by
-  `scheduler.yield()` (fallback `setTimeout(0)`), reporting progress each slice.
+- Main-thread-only algorithms must be cooperative: ~8 ms slices followed by a
+  normal-priority yield (`setTimeout(0)`) and a progress report. Higher-priority
+  `scheduler.yield()` continuations can starve paint/timers in tight loops, so
+  use them only when verified to let the progress overlay paint.
 - Never synchronously walk millions of points or run O(N²) matching and then
   write the store in one go.
 - Keep individual non-yieldable critical sections near ≤ 0.5 s; split phases

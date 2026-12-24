@@ -36,11 +36,9 @@ function nowMs(): number {
 }
 
 async function yieldToMain(): Promise<void> {
-  const scheduler = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
-  if (scheduler?.yield) {
-    await scheduler.yield();
-    return;
-  }
+  // Let rendering and timer callbacks run between slices. `scheduler.yield`
+  // continuations can outrun paint in tight loops, leaving the progress
+  // overlay invisible until the whole operation finishes.
   await new Promise<void>((resolve) => setTimeout(resolve, 0));
 }
 

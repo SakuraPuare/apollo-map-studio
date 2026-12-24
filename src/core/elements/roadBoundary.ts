@@ -162,14 +162,16 @@ export function reconcileRoadBoundariesForLane(
   }
 }
 
+export function reconcileRoadBoundaryById(entities: Map<string, MapEntity>, roadId: string): void {
+  const road = entities.get(roadId);
+  if (road?.entityType !== 'road') return;
+  const next = reconcileRoadBoundaryForRoad(road, entities);
+  if (next !== road) entities.set(roadId, next);
+}
+
 export function reconcileRoadBoundariesForRoadIds(
   entities: Map<string, MapEntity>,
   roadIds: Iterable<string>,
 ): void {
-  for (const roadId of roadIds) {
-    const road = entities.get(roadId);
-    if (road?.entityType !== 'road') continue;
-    const next = reconcileRoadBoundaryForRoad(road, entities);
-    if (next !== road) entities.set(roadId, next);
-  }
+  for (const roadId of roadIds) reconcileRoadBoundaryById(entities, roadId);
 }
