@@ -135,7 +135,7 @@ test.describe('menubar, command palette, and shortcuts', () => {
     await expect(expectPanel(page, 'inspector')).toBeHidden();
     await openMenu(page, 'View', 'view:toolbox');
     await clickMenuAction(page, 'view:toolbox');
-    await expect(expectPanel(page, 'toolbox')).toBeHidden();
+    await expect(expectPanel(page, 'toolbox')).toBeVisible();
     await openMenu(page, 'View', 'resetLayout');
     await clickMenuAction(page, 'resetLayout');
     await expectDefaultDrawingPanels(page);
@@ -192,16 +192,11 @@ test.describe('menubar, command palette, and shortcuts', () => {
     await runCommand(page, 'inspector', /^Inspector\b/);
     await expect(expectPanel(page, 'inspector')).toBeHidden();
     await runCommand(page, 'toolbox', /^Toolbox\b/);
-    await expect(expectPanel(page, 'toolbox')).toBeHidden();
+    await expect(expectPanel(page, 'toolbox')).toBeVisible();
     await seedLayoutStorage(page, DRAWING_LAYOUT_KEY);
     await runCommand(page, 'reset layout', /^Reset Layout\b/);
     await expectDefaultDrawingPanels(page);
-    await expectSavedLayoutPanels(page, DRAWING_LAYOUT_KEY, [
-      'inspector',
-      'map',
-      'sidebar',
-      'toolbox',
-    ]);
+    await expectSavedLayoutPanels(page, DRAWING_LAYOUT_KEY, ['inspector', 'map', 'sidebar']);
 
     await expectPaletteCheckmark(page, 'toggle grid', /^Toggle Grid\b/, true);
     await runCommand(page, 'toggle grid', /^Toggle Grid\b/);
@@ -250,9 +245,9 @@ test.describe('menubar, command palette, and shortcuts', () => {
     await expect(expectPanel(page, 'map')).toBeVisible();
 
     await runCommand(page, 'toolbox', /^Toolbox\b/);
-    await expect(expectPanel(page, 'toolbox')).toBeHidden();
-    await runCommand(page, 'toolbox', /^Toolbox\b/);
     await expect(expectPanel(page, 'toolbox')).toBeVisible();
+    await runCommand(page, 'toolbox', /^Toolbox\b/);
+    await expect(expectPanel(page, 'toolbox')).toBeHidden();
 
     await switchToSceneMode(page);
     await seedLayoutStorage(page, SCENE_LAYOUT_KEY);
@@ -263,7 +258,6 @@ test.describe('menubar, command palette, and shortcuts', () => {
       'map',
       'sidebar',
       'timeline',
-      'toolbox',
     ]);
     await runCommand(page, 'timeline', /^Timeline\b/);
     await expect(expectPanel(page, 'timeline')).toBeHidden();
@@ -477,7 +471,7 @@ async function expectDefaultDrawingPanels(page: Page): Promise<void> {
   await expect(expectPanel(page, 'map')).toBeVisible();
   await expect(expectPanel(page, 'sidebar')).toBeVisible();
   await expect(expectPanel(page, 'inspector')).toBeVisible();
-  await expect(expectPanel(page, 'toolbox')).toBeVisible();
+  await expect(expectPanel(page, 'toolbox')).toHaveCount(0);
   await expect(expectPanel(page, 'timeline')).toHaveCount(0);
 }
 
@@ -485,7 +479,7 @@ async function expectDefaultScenePanels(page: Page): Promise<void> {
   await expect(expectPanel(page, 'map')).toBeVisible();
   await expect(expectPanel(page, 'sidebar')).toBeVisible();
   await expect(expectPanel(page, 'inspector')).toBeVisible();
-  await expect(expectPanel(page, 'toolbox')).toBeVisible();
+  await expect(expectPanel(page, 'toolbox')).toHaveCount(0);
   await expect(expectPanel(page, 'timeline')).toBeVisible();
 }
 

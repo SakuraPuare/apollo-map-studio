@@ -57,6 +57,8 @@ interface AddPanelOptions {
   id: string;
   component: string;
   title: string;
+  initialWidth?: number;
+  initialHeight?: number;
   position?: {
     referencePanel: FakePanel;
     direction: string;
@@ -69,11 +71,7 @@ class FakePanel {
     setTitle: vi.fn((title: string) => {
       this.title = title;
     }),
-    setSize: vi.fn((size: { width?: number; height?: number }) => {
-      this.size = size;
-    }),
   };
-  size: { width?: number; height?: number } | undefined;
 
   constructor(
     public readonly id: string,
@@ -216,27 +214,34 @@ describe('dockviewLayout persistence', () => {
 
 describe('dockviewLayout default panels', () => {
   it.each([
-    ['drawing', ['map', 'sidebar', 'inspector', 'toolbox']],
-    ['scene', ['map', 'sidebar', 'inspector', 'toolbox', 'timeline']],
+    ['drawing', ['map', 'sidebar', 'inspector']],
+    ['scene', ['map', 'sidebar', 'inspector', 'timeline']],
   ] satisfies Array<[AppMode, string[]]>)(
-    'creates default %s panels in registry order',
+    'creates default %s panels in registry order without hidden panels',
     (mode, expectedPanelIds) => {
       const dockview = api();
 
       createDefaultLayout(dockview as never, mode);
 
       expect(dockview.addCalls.map((call) => call.id)).toEqual(expectedPanelIds);
+      expect(dockview.getPanel('toolbox')).toBeUndefined();
       expect(dockview.addCalls[0]!.position).toBeUndefined();
-      expect(dockview.addCalls[1]!.position?.direction).toBe('left');
-      expect(dockview.addCalls[2]!.position?.direction).toBe('right');
-      expect(dockview.addCalls.at(-1)!.position?.direction).toBe(
-        mode === 'scene' ? 'below' : 'right',
-      );
-      expect(dockview.getPanel('sidebar')!.api.setSize).toHaveBeenCalledWith({ width: 220 });
-      expect(dockview.getPanel('inspector')!.api.setSize).toHaveBeenCalledWith({ width: 280 });
-      expect(dockview.getPanel('toolbox')!.api.setSize).toHaveBeenCalledWith({ width: 320 });
+      expect(dockview.addCalls[1]).toMatchObject({
+        id: 'sidebar',
+        position: { direction: 'left' },
+        initialWidth: 240,
+      });
+      expect(dockview.addCalls[2]).toMatchObject({
+        id: 'inspector',
+        position: { direction: 'right' },
+        initialWidth: 280,
+      });
       if (mode === 'scene') {
-        expect(dockview.getPanel('timeline')!.api.setSize).toHaveBeenCalledWith({ height: 180 });
+        expect(dockview.addCalls.at(-1)).toMatchObject({
+          id: 'timeline',
+          position: { direction: 'below' },
+          initialHeight: 180,
+        });
       }
     },
   );
@@ -281,8 +286,50 @@ describe('dockviewLayout open/close helpers', () => {
         referencePanel: editor,
         direction: 'right',
       },
+      initialWidth: 280,
     });
-    expect(opened?.api.setSize).toHaveBeenCalledWith({ width: 280 });
+    expect(opened?.id).toBe('inspector');
+  });
+
+  it('docks the toolbox below the inspector with a bounded height', () => {
+    const dockview = api();
+    dockview.addPanel({ id: 'map', component: 'map', title: 'Map' });
+    const inspector = dockview.addPanel({
+      id: 'inspector',
+      component: 'inspector',
+      title: 'Inspector',
+    });
+
+    const opened = openWorkspacePanel(dockview as never, 'toolbox', { mode: 'drawing' });
+
+    expect(opened?.id).toBe('toolbox');
+    expect(dockview.addCalls.at(-1)).toMatchObject({
+      id: 'toolbox',
+      position: {
+        referencePanel: inspector,
+        direction: 'below',
+      },
+      initialHeight: 280,
+    });
+    expect(opened?.id).toBe('toolbox');
+  });
+
+  it('falls back to the right column when the toolbox preferred dock target is closed', () => {
+    const dockview = api();
+    const editor = dockview.addPanel({ id: 'map', component: 'map', title: 'Map' });
+
+    const opened = openWorkspacePanel(dockview as never, 'toolbox', { mode: 'drawing' });
+
+    expect(opened?.id).toBe('toolbox');
+    expect(dockview.addCalls.at(-1)).toMatchObject({
+      id: 'toolbox',
+      position: {
+        referencePanel: editor,
+        direction: 'right',
+      },
+      initialWidth: 280,
+    });
+    expect(opened?.id).toBe('toolbox');
   });
 
   it('does not open panels unavailable in the current mode', () => {

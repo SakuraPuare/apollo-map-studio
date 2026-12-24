@@ -97,12 +97,17 @@ ActivityBar 的 `settings` tab 不进 sidebar，而是直接调 `onOpenSettings(
 
 `createDefaultLayout` (`dockviewLayout.ts:34-60`)：
 
-| 面板 id     | component             | 初始位置 | 初始尺寸  | 仅 scene 模式? |
-| ----------- | --------------------- | -------- | --------- | -------------- |
-| `map`       | MapPanelContent       | 中心     | 自适应    | 否             |
-| `sidebar`   | SidebarSlot           | map 左侧 | 240 px 宽 | 否             |
-| `inspector` | InspectorPanelContent | map 右侧 | 280 px 宽 | 否             |
-| `timeline`  | TimelinePanelContent  | map 下方 | 180 px 高 | **是**         |
+| 面板 id     | component             | 初始位置                                | 初始尺寸                    | 默认显示 | 仅 scene 模式? |
+| ----------- | --------------------- | --------------------------------------- | --------------------------- | -------- | -------------- |
+| `map`       | MapPanelContent       | 中心                                    | 自适应                      | 是       | 否             |
+| `sidebar`   | SidebarSlot           | map 左侧                                | 240 px 宽                   | 是       | 否             |
+| `inspector` | InspectorPanelContent | map 右侧                                | 280 px 宽                   | 是       | 否             |
+| `toolbox`   | ToolboxPanelContent   | 默认不打开；打开时停靠在 inspector 下方 | 280 px 高（兜底 280 px 宽） | 否       | 否             |
+| `timeline`  | TimelinePanelContent  | map 下方                                | 180 px 高                   | 是       | **是**         |
+
+默认布局写入 `workspacePanels.ts` 的 `defaultOpen` / `preferredDock` / `defaultSize`。
+右侧只有 `inspector` 一列（280 px），`toolbox` 按需从 View 菜单或命令面板打开，
+停靠在 inspector 下方，不会额外挤压地图宽度。
 
 Dockview 支持的操作：
 
@@ -113,7 +118,11 @@ Dockview 支持的操作：
 
 ### 布局持久化
 
-`saveLayout` 在每次 `onDidLayoutChange` 触发时把 `api.toJSON()` 写入 localStorage：
+`saveLayout` 在每次 `onDidLayoutChange` 触发时把 `api.toJSON()` 写入 localStorage。
+保存内容覆盖面板显示/隐藏、停靠位置、分栏宽高、标签顺序与当前激活标签；
+`loadLayout` 按 mode 恢复完整布局（`Reset Layout` 或清除 key 后才回到新的默认布局）。
+Activity Bar 当前选中的侧边栏视图（Outline / Layers / Search / Scenarios）单独记录在
+`apollo-map-studio:sidebar:view`，刷新后恢复；当前模式下不可用时回退到默认视图：
 
 | 模式    | localStorage key                   | 写入函数                  |
 | ------- | ---------------------------------- | ------------------------- |

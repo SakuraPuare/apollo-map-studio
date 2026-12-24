@@ -14,8 +14,8 @@ interface DockviewFixtures {
 
 const DRAWING_LAYOUT_KEY = 'apollo-map-studio:layout:drawing';
 const SCENE_LAYOUT_KEY = 'apollo-map-studio:layout:scene';
-const DRAWING_DEFAULT_PANELS: PanelId[] = ['map', 'sidebar', 'inspector', 'toolbox'];
-const WORKSPACE_PANEL_IDS = new Set<PanelId>([...DRAWING_DEFAULT_PANELS, 'timeline']);
+const DRAWING_DEFAULT_PANELS: PanelId[] = ['map', 'sidebar', 'inspector'];
+const WORKSPACE_PANEL_IDS = new Set<PanelId>([...DRAWING_DEFAULT_PANELS, 'toolbox', 'timeline']);
 const WEB_LICENSE_RECORD = JSON.stringify({
   trialStart: 0,
   activation: {
@@ -55,7 +55,6 @@ test.describe('Dockview workspace layout', () => {
     const toggleCases: Array<{ actionId: string; panel: PanelId }> = [
       { actionId: 'view:mapEditor', panel: 'map' },
       { actionId: 'view:inspector', panel: 'inspector' },
-      { actionId: 'view:toolbox', panel: 'toolbox' },
     ];
 
     for (const { actionId, panel } of toggleCases) {
@@ -65,6 +64,13 @@ test.describe('Dockview workspace layout', () => {
       await clickViewAction(ams.page, actionId);
       await expectPanel(ams.page, panel);
     }
+
+    await expectNoPanel(ams.page, 'toolbox');
+    await clickViewAction(ams.page, 'view:toolbox');
+    await expectPanel(ams.page, 'toolbox');
+    await expectPanel(ams.page, 'inspector');
+    await clickViewAction(ams.page, 'view:toolbox');
+    await expectNoPanel(ams.page, 'toolbox');
 
     await openViewMenu(ams.page);
     await expect(ams.page.locator(selectors.menu.action('view:timeline'))).toHaveCount(0);
@@ -83,6 +89,12 @@ test.describe('Dockview workspace layout', () => {
 
     await ams.openActivityPanel('layers');
     await expectPanel(ams.page, 'sidebar');
+    await expect(ams.page.getByTestId('layer-tree')).toBeVisible();
+
+    await ams.page.reload();
+    await ams.waitForWorkspaceReady();
+    await expectPanel(ams.page, 'sidebar');
+    await expect(ams.page.getByTestId('layer-tree')).toBeVisible();
 
     await ams.openActivityPanel('search');
     await expectPanel(ams.page, 'sidebar');
@@ -110,7 +122,7 @@ test.describe('Dockview workspace layout', () => {
     await ams.page.reload();
     await ams.waitForWorkspaceReady();
     await expectNoPanel(ams.page, 'inspector');
-    await expectPanel(ams.page, 'toolbox');
+    await expectNoPanel(ams.page, 'toolbox');
     await expectNoPanel(ams.page, 'timeline');
 
     await clickViewAction(ams.page, 'view:inspector');
@@ -153,14 +165,21 @@ test.describe('Dockview workspace layout', () => {
   test('reset layout restores current-mode defaults', async ({ ams }) => {
     await clickViewAction(ams.page, 'view:inspector');
     await clickViewAction(ams.page, 'view:toolbox');
-    await waitSavedPanelIds(ams.page, DRAWING_LAYOUT_KEY, (ids) => !ids.has('inspector'));
-    await expectNoPanel(ams.page, 'toolbox');
+    await waitSavedPanelIds(
+      ams.page,
+      DRAWING_LAYOUT_KEY,
+      (ids) => !ids.has('inspector') && ids.has('toolbox'),
+    );
+    await expectPanel(ams.page, 'toolbox');
 
     await clickViewAction(ams.page, 'resetLayout');
     await expectDrawingDefaults(ams.page);
+    await expectNoPanel(ams.page, 'toolbox');
     await expectNoPanel(ams.page, 'timeline');
-    await waitForMissingOrPanelIds(ams.page, DRAWING_LAYOUT_KEY, (ids) =>
-      hasAll(ids, DRAWING_DEFAULT_PANELS),
+    await waitForMissingOrPanelIds(
+      ams.page,
+      DRAWING_LAYOUT_KEY,
+      (ids) => hasAll(ids, DRAWING_DEFAULT_PANELS) && !ids.has('toolbox'),
     );
 
     await ams.page.reload();
@@ -195,7 +214,7 @@ test.describe('Dockview workspace layout', () => {
 
     await switchMode(ams.page, 'drawing');
     await expectNoPanel(ams.page, 'inspector');
-    await expectPanel(ams.page, 'toolbox');
+    await expectNoPanel(ams.page, 'toolbox');
     await expectNoPanel(ams.page, 'timeline');
   });
 
@@ -304,6 +323,7 @@ async function expectDrawingDefaults(page: Page) {
   for (const panel of DRAWING_DEFAULT_PANELS) {
     await expectPanel(page, panel);
   }
+  await expectNoPanel(page, 'toolbox');
 }
 
 async function expectSceneDefaults(page: Page) {

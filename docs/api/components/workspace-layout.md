@@ -120,7 +120,8 @@ export function WorkspaceLayout(): JSX.Element;
 1. `map`（中央，title=`Map Editor`）
 2. `sidebar`（左，`width: 240`）
 3. `inspector`（右，`width: 280`）
-4. `timeline`（底，仅 `scene` 模式，`height: 180`）
+4. `toolbox`（默认不打开；打开时停靠在 `inspector` 下方，`height: 280`）
+5. `timeline`（底，仅 `scene` 模式，`height: 180`）
 
 布局序列化键：
 

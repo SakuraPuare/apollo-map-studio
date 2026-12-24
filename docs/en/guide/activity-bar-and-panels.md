@@ -97,12 +97,17 @@ The `settings` tab does not enter the sidebar. It calls `onOpenSettings()` to op
 
 `createDefaultLayout` (`dockviewLayout.ts:34-60`):
 
-| Panel id    | component             | Initial position | Initial size | Scene-only? |
-| ----------- | --------------------- | ---------------- | ------------ | ----------- |
-| `map`       | MapPanelContent       | center           | flex         | no          |
-| `sidebar`   | SidebarSlot           | left of map      | 240 px wide  | no          |
-| `inspector` | InspectorPanelContent | right of map     | 280 px wide  | no          |
-| `timeline`  | TimelinePanelContent  | below map        | 180 px tall  | **yes**     |
+| Panel id    | component             | Initial position                                     | Initial size                       | Shown by default | Scene-only? |
+| ----------- | --------------------- | ---------------------------------------------------- | ---------------------------------- | ---------------- | ----------- |
+| `map`       | MapPanelContent       | center                                               | flex                               | yes              | no          |
+| `sidebar`   | SidebarSlot           | left of map                                          | 240 px wide                        | yes              | no          |
+| `inspector` | InspectorPanelContent | right of map                                         | 280 px wide                        | yes              | no          |
+| `toolbox`   | ToolboxPanelContent   | closed by default; docks below inspector when opened | 280 px tall (280 px wide fallback) | no               | no          |
+| `timeline`  | TimelinePanelContent  | below map                                            | 180 px tall                        | yes              | **yes**     |
+
+Defaults live in `workspacePanels.ts` (`defaultOpen` / `preferredDock` / `defaultSize`).
+The right side keeps a single 280 px `inspector` column; `toolbox` opens on demand
+from the View menu or command palette below the inspector without squeezing the map.
 
 Dockview affordances:
 
@@ -113,7 +118,12 @@ Dockview affordances:
 
 ### Layout persistence
 
-`saveLayout` writes `api.toJSON()` to `localStorage` on every `onDidLayoutChange`:
+`saveLayout` writes `api.toJSON()` to `localStorage` on every `onDidLayoutChange`.
+The snapshot stores panel visibility, docking, split widths/heights, tab order and the
+active tab; `loadLayout` restores it per mode (new defaults apply only after
+`Reset Layout` or clearing the key). The selected Activity Bar sidebar view (Outline /
+Layers / Search / Scenarios) is stored separately in `apollo-map-studio:sidebar:view`
+and restored on reload, falling back to the default when unavailable in the current mode:
 
 | Mode    | Key                                | Writer                    |
 | ------- | ---------------------------------- | ------------------------- |

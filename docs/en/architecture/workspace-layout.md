@@ -121,7 +121,9 @@ const LAYOUT_KEY_BY_MODE: Record<AppMode, string> = {
    mode
 
 `drawing` mode default: `map` centre, `sidebar` 240 px left, `inspector` 280 px
-right. `scene` mode adds a `timeline` 180 px tall along the bottom.
+right. `toolbox` is closed by default; when opened it docks below `inspector`
+(280 px tall) instead of adding another column. `scene` mode adds a `timeline`
+180 px tall along the bottom.
 
 ## 7. Lazy-loading strategy
 

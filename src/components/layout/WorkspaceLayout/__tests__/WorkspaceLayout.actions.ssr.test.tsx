@@ -11,6 +11,8 @@ interface AddPanelOptions {
   id: string;
   component: string;
   title: string;
+  initialWidth?: number;
+  initialHeight?: number;
   position?: {
     referencePanel: FakePanel;
     direction: string;
@@ -23,11 +25,7 @@ class FakePanel {
     setTitle: vi.fn((title: string) => {
       this.title = title;
     }),
-    setSize: vi.fn((size: { width?: number; height?: number }) => {
-      this.size = size;
-    }),
   };
-  size: { width?: number; height?: number } | undefined;
 
   constructor(
     public readonly id: string,
@@ -223,12 +221,7 @@ describe('WorkspaceLayout action to Dockview integration without jsdom', () => {
   it('opens and closes workspace panel actions through the Dockview API', () => {
     const { dockview, execute } = renderWorkspaceWithDockview('drawing');
 
-    expect(dockview.addCalls.map((call) => call.id)).toEqual([
-      'map',
-      'sidebar',
-      'inspector',
-      'toolbox',
-    ]);
+    expect(dockview.addCalls.map((call) => call.id)).toEqual(['map', 'sidebar', 'inspector']);
 
     execute('view:inspector');
 
@@ -246,8 +239,9 @@ describe('WorkspaceLayout action to Dockview integration without jsdom', () => {
       position: {
         direction: 'right',
       },
+      initialWidth: 280,
     });
-    expect(reopened?.api.setSize).toHaveBeenCalledWith({ width: 280 });
+    expect(reopened?.id).toBe('inspector');
   });
 
   it('routes sidebar view actions to the shared sidebar panel title and active toggle state', () => {
@@ -276,12 +270,7 @@ describe('WorkspaceLayout action to Dockview integration without jsdom', () => {
     changeTab('settings');
 
     expect(dockview.getPanel('sidebar')).toBeUndefined();
-    expect(dockview.addCalls.map((call) => call.id)).toEqual([
-      'map',
-      'sidebar',
-      'inspector',
-      'toolbox',
-    ]);
+    expect(dockview.addCalls.map((call) => call.id)).toEqual(['map', 'sidebar', 'inspector']);
     expect(setActiveTabMock).toHaveBeenCalledWith('outline');
   });
 
@@ -300,23 +289,13 @@ describe('WorkspaceLayout action to Dockview integration without jsdom', () => {
     execute('view:timeline');
 
     expect(dockview.getPanel('timeline')).toBeUndefined();
-    expect(dockview.addCalls.map((call) => call.id)).toEqual([
-      'map',
-      'sidebar',
-      'inspector',
-      'toolbox',
-    ]);
+    expect(dockview.addCalls.map((call) => call.id)).toEqual(['map', 'sidebar', 'inspector']);
   });
 
   it('resets the active mode layout by clearing saved state and rebuilding default panels', () => {
     const { dockview, execute } = renderWorkspaceWithDockview('drawing');
 
-    expect(dockview.addCalls.map((call) => call.id)).toEqual([
-      'map',
-      'sidebar',
-      'inspector',
-      'toolbox',
-    ]);
+    expect(dockview.addCalls.map((call) => call.id)).toEqual(['map', 'sidebar', 'inspector']);
 
     execute('view:inspector');
     expect(dockview.getPanel('inspector')).toBeUndefined();
@@ -325,12 +304,11 @@ describe('WorkspaceLayout action to Dockview integration without jsdom', () => {
 
     expect(localStorageMock.removeItem).toHaveBeenCalledWith('apollo-map-studio:layout:drawing');
     expect(dockview.clear).toHaveBeenCalledTimes(1);
-    expect(dockview.panels.map((panel) => panel.id)).toEqual([
-      'map',
-      'sidebar',
-      'inspector',
-      'toolbox',
+    expect(dockview.panels.map((panel) => panel.id)).toEqual(['map', 'sidebar', 'inspector']);
+    expect(dockview.addCalls.slice(-3)).toMatchObject([
+      { id: 'map' },
+      { id: 'sidebar', initialWidth: 240 },
+      { id: 'inspector', initialWidth: 280 },
     ]);
-    expect(dockview.getPanel('inspector')?.api.setSize).toHaveBeenCalledWith({ width: 280 });
   });
 });

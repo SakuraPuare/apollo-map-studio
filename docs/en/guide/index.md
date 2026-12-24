@@ -91,6 +91,7 @@ The table below lists every `localStorage` key written by AMS — handy when mig
 | `apollo-map-studio:laneArrowSpacing`              | `settingsStore.setLaneArrowSpacing` | number | arrow symbol spacing (px)      |
 | `apollo-map-studio:layout:drawing`                | `WorkspaceLayout/dockviewLayout.ts` | JSON   | drawing-mode dockview snapshot |
 | `apollo-map-studio:layout:scene`                  | same                                | JSON   | scene-mode dockview snapshot   |
+| `apollo-map-studio:sidebar:view`                  | `SidebarContext`                    | string | last active sidebar view id    |
 
 ::: warning Desktop license storage
 The desktop (Electron) build also writes `license.json` and `machine.bind` under the OS user-data folder. Activation state is **not** stored in `localStorage`. See [License Activation](./license-activation.md).

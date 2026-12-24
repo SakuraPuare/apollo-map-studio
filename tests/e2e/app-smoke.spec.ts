@@ -13,7 +13,6 @@ const DEFAULT_PANELS: Array<{ id: PanelId; title: string }> = [
   { id: 'map', title: 'Map Editor' },
   { id: 'sidebar', title: 'Outline' },
   { id: 'inspector', title: 'Inspector' },
-  { id: 'toolbox', title: 'Toolbox' },
 ];
 
 test.describe('app startup smoke', () => {
@@ -50,8 +49,8 @@ test.describe('app startup smoke', () => {
     await expectMapLibreCanvasPainted(page, initialCanvas);
 
     await clickViewAction(page, 'view:toolbox');
-    await expect(page.getByTestId('workspace-panel-toolbox')).toHaveCount(0);
-    await waitForSavedLayout(page, DRAWING_LAYOUT_KEY, (ids) => !ids.has('toolbox'));
+    await expect(page.getByTestId('workspace-panel-toolbox')).toBeVisible();
+    await waitForSavedLayout(page, DRAWING_LAYOUT_KEY, (ids) => ids.has('toolbox'));
 
     await page.reload({ waitUntil: 'domcontentloaded' });
     await waitForWorkspaceReady(page);
@@ -59,10 +58,11 @@ test.describe('app startup smoke', () => {
     await expect(page.getByTestId('workspace-panel-map')).toBeVisible();
     await expect(page.getByTestId('workspace-panel-sidebar')).toBeVisible();
     await expect(page.getByTestId('workspace-panel-inspector')).toBeVisible();
-    await expect(page.getByTestId('workspace-panel-toolbox')).toHaveCount(0);
+    await expect(page.getByTestId('workspace-panel-toolbox')).toBeVisible();
     await expectDockviewTitle(page, 'Map Editor');
     await expectDockviewTitle(page, 'Outline');
     await expectDockviewTitle(page, 'Inspector');
+    await expectDockviewTitle(page, 'Toolbox');
     await expect(page.getByTestId('status-toggle-grid')).toHaveAttribute('data-enabled', 'true');
 
     const restoredCanvas = await waitForMapLibreCanvas(page, { requireWebGl: true });
@@ -117,6 +117,7 @@ async function expectDefaultDockview(page: Page): Promise<void> {
     await expect(page.getByTestId(`workspace-panel-${panel.id}`)).toBeVisible();
     await expectDockviewTitle(page, panel.title);
   }
+  await expect(page.getByTestId('workspace-panel-toolbox')).toHaveCount(0);
   await expect(page.getByTestId('workspace-panel-timeline')).toHaveCount(0);
 }
 

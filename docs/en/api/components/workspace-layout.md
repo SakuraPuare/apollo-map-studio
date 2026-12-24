@@ -125,7 +125,8 @@ cross-subtree communication flows through `EditorProvider`,
 1. `map` (center, title = `Map Editor`)
 2. `sidebar` (left, `width: 240`)
 3. `inspector` (right, `width: 280`)
-4. `timeline` (bottom, **scene mode only**, `height: 180`)
+4. `toolbox` (closed by default; docks below `inspector` when opened, `height: 280`)
+5. `timeline` (bottom, **scene mode only**, `height: 180`)
 
 Layout serialization keys:
 

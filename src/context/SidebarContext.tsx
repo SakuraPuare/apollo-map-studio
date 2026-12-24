@@ -1,5 +1,37 @@
 import { createContext, use, useState, useCallback, useMemo } from 'react';
-import { getDefaultSidebarViewId, type SidebarViewId } from '@/core/workspaceViews';
+import {
+  getDefaultSidebarViewId,
+  getSidebarViewDef,
+  isSidebarViewAvailable,
+  type SidebarViewId,
+} from '@/core/workspaceViews';
+import { useUIStore, type AppMode } from '@/store/uiStore';
+
+export const SIDEBAR_TAB_STORAGE_KEY = 'apollo-map-studio:sidebar:view';
+
+function readInitialSidebarTab(mode: AppMode): SidebarViewId {
+  try {
+    const saved = localStorage.getItem(SIDEBAR_TAB_STORAGE_KEY);
+    if (
+      saved &&
+      getSidebarViewDef(saved)?.kind === 'panel' &&
+      isSidebarViewAvailable(saved, mode)
+    ) {
+      return saved;
+    }
+  } catch {
+    /* ignore unavailable storage */
+  }
+  return getDefaultSidebarViewId(mode);
+}
+
+function persistSidebarTab(tab: SidebarViewId) {
+  try {
+    localStorage.setItem(SIDEBAR_TAB_STORAGE_KEY, tab);
+  } catch {
+    /* ignore */
+  }
+}
 
 interface SidebarContextValue {
   activeTab: SidebarViewId;
@@ -12,10 +44,15 @@ interface SidebarContextValue {
 const SidebarContext = createContext<SidebarContextValue | null>(null);
 
 export function SidebarProvider({ children }: { children: React.ReactNode }) {
-  const [activeTab, setActiveTab] = useState<SidebarViewId>(() => getDefaultSidebarViewId());
+  const [activeTab, setActiveTab] = useState<SidebarViewId>(() =>
+    readInitialSidebarTab(useUIStore.getState().appMode),
+  );
   const [searchQuery, setSearchQuery] = useState('');
 
-  const setTab = useCallback((tab: SidebarViewId) => setActiveTab(tab), []);
+  const setTab = useCallback((tab: SidebarViewId) => {
+    setActiveTab(tab);
+    persistSidebarTab(tab);
+  }, []);
   const setQuery = useCallback((q: string) => setSearchQuery(q), []);
 
   const value = useMemo<SidebarContextValue>(

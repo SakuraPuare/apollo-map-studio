@@ -23,6 +23,8 @@ export interface SidebarViewRenderProps {
 
 type SidebarViewRenderer = (props: SidebarViewRenderProps) => ReactNode;
 
+export type WorkspaceDockDirection = 'left' | 'right' | 'above' | 'below' | 'within';
+
 export interface WorkspacePanelDef {
   id: WorkspacePanelId;
   component: WorkspacePanelComponent;
@@ -30,6 +32,10 @@ export interface WorkspacePanelDef {
   zone: WorkbenchPanelZone;
   order: number;
   defaultSize?: { width?: number; height?: number };
+  /** Built into the fresh/default layout. Defaults to true; false hides it until opened. */
+  defaultOpen?: boolean;
+  /** Preferred dock target when the panel is opened; falls back to its zone placement. */
+  preferredDock?: { referencePanel: WorkspacePanelId; direction: WorkspaceDockDirection };
   when?: WorkspaceWhenClause;
 }
 

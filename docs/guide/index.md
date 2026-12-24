@@ -91,6 +91,7 @@ flowchart LR
 | `apollo-map-studio:laneArrowSpacing`              | `settingsStore.setLaneArrowSpacing` | number | 箭头符号间距 (px)          |
 | `apollo-map-studio:layout:drawing`                | `WorkspaceLayout/dockviewLayout.ts` | JSON   | 绘图模式 dockview 布局快照 |
 | `apollo-map-studio:layout:scene`                  | 同上                                | JSON   | 场景模式布局快照           |
+| `apollo-map-studio:sidebar:view`                  | `SidebarContext`                    | string | 上次激活的侧边栏视图 id    |
 
 ::: warning 桌面端许可证 (Desktop license)
 桌面端 (Electron) 还会在用户数据目录下写入两个文件：`license.json` 与 `machine.bind`。激活信息**不会**进入 `localStorage`。详情见 [License Activation](./license-activation.md)。

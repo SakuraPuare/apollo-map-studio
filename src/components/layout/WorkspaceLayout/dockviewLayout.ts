@@ -7,6 +7,8 @@ import {
   isWorkspacePanelId,
   isWorkspacePanelAvailable,
   type SidebarViewId,
+  type WorkspaceDockDirection,
+  type WorkspacePanelDef,
   type WorkspacePanelId,
 } from '@/core/workspaceViews';
 import { t } from '@/i18n';
@@ -68,20 +70,24 @@ export function createDefaultLayout(api: DockviewApi, mode: AppMode) {
     id: editorDef.id,
     component: editorDef.component,
     title: t(editorDef.defaultTitleKey),
+    ...getInitialSizeOptions(editorDef.defaultSize),
   });
-  applyPanelDefaultSize(editorPanel, editorDef.defaultSize);
 
-  for (const panel of panels.filter((candidate) => candidate.id !== editorDef.id)) {
-    const dockPanel = api.addPanel({
+  for (const panel of panels.filter(
+    (candidate) => candidate.id !== editorDef.id && candidate.defaultOpen !== false,
+  )) {
+    const preferredDock = getPreferredDock(api, panel);
+    const position = preferredDock ?? {
+      referencePanel: editorPanel,
+      direction: getPanelDirection(panel),
+    };
+    api.addPanel({
       id: panel.id,
       component: panel.component,
       title: t(panel.defaultTitleKey),
-      position: {
-        referencePanel: editorPanel,
-        direction: getPanelDirection(panel),
-      },
+      position,
+      ...getInitialSizeOptions(panel.defaultSize, position.direction),
     });
-    applyPanelDefaultSize(dockPanel, panel.defaultSize);
   }
 }
 
@@ -145,20 +151,19 @@ export function openWorkspacePanel(
   const def = getWorkspacePanelDef(panelId);
   if (!isWorkspacePanelAvailable(def, options.mode)) return undefined;
   const title = options.title ?? t(def.defaultTitleKey);
-  const referencePanel = getReferencePanel(api, panelId);
-  const position = referencePanel
-    ? { referencePanel, direction: getPanelDirection(def) }
-    : undefined;
+  const preferredDock = getPreferredDock(api, def);
+  const referencePanel = preferredDock?.referencePanel ?? getReferencePanel(api, panelId);
+  const direction: WorkspaceDockDirection | undefined =
+    preferredDock?.direction ?? (referencePanel ? getPanelDirection(def) : undefined);
+  const position = referencePanel && direction ? { referencePanel, direction } : undefined;
 
-  const panel = api.addPanel({
+  return api.addPanel({
     id: def.id,
     component: def.component,
     title,
     position,
+    ...getInitialSizeOptions(def.defaultSize, direction),
   });
-
-  applyPanelDefaultSize(panel, def.defaultSize);
-  return panel;
 }
 
 export function closeWorkspacePanel(api: DockviewApi, panelId: WorkspacePanelId): boolean {
@@ -196,16 +201,26 @@ function getReferencePanel(api: DockviewApi, panelId: WorkspacePanelId) {
   return undefined;
 }
 
-function getPanelDirection(panel: ReturnType<typeof getWorkspacePanelDef>) {
+function getPreferredDock(api: DockviewApi, panel: WorkspacePanelDef) {
+  if (!panel.preferredDock) return undefined;
+  const referencePanel = api.getPanel(panel.preferredDock.referencePanel);
+  if (!referencePanel) return undefined;
+  return { referencePanel, direction: panel.preferredDock.direction };
+}
+
+function getPanelDirection(panel: WorkspacePanelDef): WorkspaceDockDirection {
   if (panel.zone === 'primarySidebar') return 'left';
   if (panel.zone === 'bottomPanel') return 'below';
   return 'right';
 }
 
-function applyPanelDefaultSize(
-  panel: ReturnType<DockviewApi['getPanel']>,
+function getInitialSizeOptions(
   size: { width?: number; height?: number } | undefined,
+  direction?: WorkspaceDockDirection,
 ) {
-  if (!panel || !size) return;
-  panel.api.setSize(size);
+  if (!size || direction === 'within') return {};
+  if (direction === 'above' || direction === 'below') {
+    return size.height !== undefined ? { initialHeight: size.height } : {};
+  }
+  return size.width !== undefined ? { initialWidth: size.width } : {};
 }

@@ -186,7 +186,7 @@ test.describe('Settings, About, and projection picker dialogs', () => {
     await expect(page.getByTestId('workspace-panel-map')).toBeVisible();
     await expect(page.getByTestId('workspace-panel-sidebar')).toBeVisible();
     await expect(page.getByTestId('workspace-panel-inspector')).toBeVisible();
-    await expect(page.getByTestId('workspace-panel-toolbox')).toBeVisible();
+    await expect(page.getByTestId('workspace-panel-toolbox')).toHaveCount(0);
     await expect(page.getByTestId('workspace-panel-timeline')).toHaveCount(0);
     await expectRemovedLayoutKeys(page, DRAWING_LAYOUT_KEY, SCENE_LAYOUT_KEY);
     await expectStoredValueNot(page, DRAWING_LAYOUT_KEY, SENTINEL_LAYOUT);

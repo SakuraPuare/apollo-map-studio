@@ -111,6 +111,7 @@ const LAYOUT_KEY_BY_MODE: Record<AppMode, string> = {
 3. `createDefaultLayout(apiRef.current, appMode)` —— 按当前 mode 重建
 
 `drawing` mode 默认布局：`map` 居中，`sidebar` 左 240px，`inspector` 右 280px。
+`toolbox` 默认不打开；打开时停靠在 `inspector` 下方（高 280px），不再额外占一列。
 `scene` mode 在此之上叠加 `timeline` 底部 180px。
 
 ## 7. 懒加载策略

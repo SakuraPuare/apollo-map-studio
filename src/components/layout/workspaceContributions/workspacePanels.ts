@@ -25,7 +25,7 @@ export function registerWorkspaceContribution(): void {
       defaultTitleKey: 'workspace.panel.sidebar',
       zone: 'primarySidebar',
       order: 20,
-      defaultSize: { width: 220 },
+      defaultSize: { width: 240 },
     },
     duplicate,
   );
@@ -49,7 +49,9 @@ export function registerWorkspaceContribution(): void {
       defaultTitleKey: 'workspace.panel.toolbox',
       zone: 'secondarySidebar',
       order: 35,
-      defaultSize: { width: 320 },
+      defaultOpen: false,
+      preferredDock: { referencePanel: 'inspector', direction: 'below' },
+      defaultSize: { width: 280, height: 280 },
     },
     duplicate,
   );
