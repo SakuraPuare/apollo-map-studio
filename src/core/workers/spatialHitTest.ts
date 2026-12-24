@@ -5,10 +5,15 @@ import type { HitResult } from './protocol';
 import type { SpatialState } from './spatialState';
 
 /**
- * Pick priority: lower tier wins ties when multiple entity types fall inside
- * hit radius. Mirrors the cold-layer render stack (small symbols on top, big
- * areas on the bottom) so a click on a signal icon never gets stolen by the
- * junction polygon underneath.
+ * Pick priority: lower tier wins before distance, then distance, then id.
+ * Ordered by interaction specificity so a click inside a junction/lane never
+ * gets stolen by a road's outer boundary passing nearby:
+ *   0 small point symbols (signal, sign, rsu, ...)
+ *   1 small road markings/objects (crosswalk, speed bump, parking space)
+ *   2 lane (primary editable geometry)
+ *   3 area/intersection polygons (junction, pncJunction, clearArea, parkingLot, area)
+ *   4 other/custom drawing entities (fallback default)
+ *   5 road outer boundary + overlap metadata (context only, lowest priority)
  */
 const PICK_TIER: Record<string, number> = {
   signal: 0,
@@ -21,16 +26,16 @@ const PICK_TIER: Record<string, number> = {
   speedBump: 1,
   parkingSpace: 1,
   lane: 2,
-  road: 2,
-  overlap: 2,
   clearArea: 3,
   junction: 3,
   pncJunction: 3,
   parkingLot: 3,
   area: 3,
+  road: 5,
+  overlap: 5,
 };
 
-const DEFAULT_TIER = 9;
+const DEFAULT_TIER = 4;
 
 function pickTier(entityType: string): number {
   return PICK_TIER[entityType] ?? DEFAULT_TIER;
@@ -74,7 +79,8 @@ export function hitTest(state: SpatialState, point: [number, number], radius: nu
     const ta = pickTier(a.entityType);
     const tb = pickTier(b.entityType);
     if (ta !== tb) return ta - tb;
-    return a.distance - b.distance;
+    if (a.distance !== b.distance) return a.distance - b.distance;
+    return a.id.localeCompare(b.id);
   });
   return results;
 }

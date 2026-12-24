@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { createApolloEntity } from '@/core/geometry/apolloCompile';
 import type { LngLat } from '@/core/geometry/interpolate';
-import type { AreaEntity, LaneEntity, SignalEntity } from '@/types/apollo';
+import type {
+  AreaEntity,
+  JunctionEntity,
+  LaneEntity,
+  PncJunctionEntity,
+  RoadEntity,
+  SignalEntity,
+} from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
 import { createSpatialState, type SpatialState } from '../spatialState';
 import { groupFeaturesByEntity, featureGroupsForState } from '../spatialFeatures';
@@ -54,6 +61,74 @@ function makeSignal(id: string, points: LngLat[]): SignalEntity {
   return {
     ...(createApolloEntity('signal', 'drawPolyline', points, []) as SignalEntity),
     id,
+  };
+}
+
+function makeJunction(id: string): JunctionEntity {
+  return {
+    ...(createApolloEntity(
+      'junction',
+      'drawPolygon',
+      [
+        [116.0, 30.0],
+        [116.002, 30.0],
+        [116.002, 30.002],
+        [116.0, 30.002],
+      ],
+      [],
+    ) as JunctionEntity),
+    id,
+  };
+}
+
+function makePncJunction(id: string): PncJunctionEntity {
+  return {
+    ...(createApolloEntity(
+      'pncJunction',
+      'drawPolygon',
+      [
+        [116.0, 30.0],
+        [116.002, 30.0],
+        [116.002, 30.002],
+        [116.0, 30.002],
+      ],
+      [],
+    ) as PncJunctionEntity),
+    id,
+  };
+}
+
+function makeRoad(id: string, points: LngLat[]): RoadEntity {
+  return {
+    id,
+    entityType: 'road',
+    junctionId: null,
+    type: 'CITY_ROAD',
+    sections: [
+      {
+        id: `${id}-s1`,
+        laneIds: [],
+        boundary: {
+          outerPolygon: {
+            edges: [
+              {
+                type: 'LEFT_BOUNDARY',
+                curve: {
+                  segments: [
+                    {
+                      lineSegment: {
+                        points: points.map(([x, y]) => ({ x, y })),
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+          holes: [],
+        },
+      },
+    ],
   };
 }
 
@@ -182,6 +257,53 @@ describe('spatialHitTest', () => {
 
     expect(hits.map((hit) => hit.id)).toEqual(['signal_1', 'lane_1', 'area_1']);
     expect(hits.find((hit) => hit.id === 'area_1')!.distance).toBe(0);
+  });
+
+  it('prefers lane and junction/pncJunction over an overlapping road boundary', () => {
+    const road = makeRoad('road_1', [
+      [116.0005, 30.001],
+      [116.0015, 30.001],
+    ]);
+    const lane = makeLane('lane_1', [
+      [116.0005, 30.001],
+      [116.0015, 30.001],
+    ]);
+    const junction = makeJunction('junction_1');
+    const pnc = makePncJunction('pnc_1');
+
+    const hits = hitTest(hitState([road, junction, pnc, lane]), [116.001, 30.001], 0.01);
+
+    expect(hits.map((hit) => hit.id)).toEqual(['lane_1', 'junction_1', 'pnc_1', 'road_1']);
+  });
+
+  it('keeps an overlapping road clickable when no higher-priority entity is there', () => {
+    const road = makeRoad('road_1', [
+      [116.0005, 30.001],
+      [116.0015, 30.001],
+    ]);
+    const farSignal = makeSignal('signal_far', [
+      [116.05, 30.05],
+      [116.051, 30.05],
+    ]);
+
+    const hits = hitTest(hitState([road, farSignal]), [116.001, 30.001], 0.001);
+
+    expect(hits.map((hit) => hit.id)).toEqual(['road_1']);
+  });
+
+  it('breaks same-tier, same-distance ties deterministically by id', () => {
+    const a = makeLane('lane_b', [
+      [116.0005, 30.0],
+      [116.0015, 30.0],
+    ]);
+    const b = makeLane('lane_a', [
+      [116.0005, 30.0],
+      [116.0015, 30.0],
+    ]);
+
+    const hits = hitTest(hitState([a, b]), [116.001, 30.0], 0.001);
+
+    expect(hits.map((hit) => hit.id)).toEqual(['lane_a', 'lane_b']);
   });
 
   it('uses absolute radius values and skips tree candidates missing from entityMap', () => {
