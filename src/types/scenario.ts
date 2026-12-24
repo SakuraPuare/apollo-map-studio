@@ -77,7 +77,14 @@ export interface ScenarioTrigger {
 /** 变速动作（达到目标速度，按 dynamics 平滑）。 */
 export interface SpeedEventAction {
   kind: 'speed';
+  /** 绝对目标速度（m/s）；relativeTargetSpeed 存在时忽略（固定 0）。 */
   targetSpeed: number;
+  /** OpenSCENARIO relativeTargetSpeed（相对某实体当前速度的 factor/delta）。 */
+  relativeTargetSpeed?: {
+    entityRef: string;
+    valueType: 'factor' | 'delta';
+    value: number;
+  };
   dynamicsShape: 'linear';
   dynamicsDimension: 'time' | 'distance' | 'rate';
   dynamicsValue: number;

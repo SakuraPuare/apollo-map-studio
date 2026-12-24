@@ -135,7 +135,8 @@ describe('buildTimelineTracks', () => {
     const timeKf = track.keyframes.find((kf) => kf.label === speedLabel && kf.time === 7);
 
     expect(distanceKf?.time).toBeCloseTo(3.95, 5);
-    expect(relativeKf?.time).toBeCloseTo(4, 5);
+    // ev1 slows the obstacle to 5 m/s at 3.95s, so it reaches x=40 (ev2) 0.1s later.
+    expect(relativeKf?.time).toBeCloseTo(4.05, 5);
     expect(timeKf?.time).toBe(7);
     expect(track.keyframes.map((kf) => kf.time)).toEqual(
       [...track.keyframes.map((kf) => kf.time)].sort((a, b) => a - b),

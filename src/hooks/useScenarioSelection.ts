@@ -32,25 +32,34 @@ const SELECTABLE_LAYER_PRIORITY = [
   SCENARIO_SELECTABLE_LAYERS.obstacleFill,
 ] as const;
 
-function hitTestScenarioSelection(
-  map: maplibregl.Map,
-  e: maplibregl.MapMouseEvent,
-): string | null {
+function hitTestScenarioSelection(map: maplibregl.Map, e: maplibregl.MapMouseEvent): string | null {
   const layers = SELECTABLE_LAYER_PRIORITY.filter((id) => Boolean(map.getLayer(id)));
   if (layers.length === 0) return null;
 
   const hits = map.queryRenderedFeatures(hitBbox(e.point), { layers: [...layers] });
+  const doc = useScenarioStore.getState().current?.doc ?? null;
   for (const layerId of layers) {
-    const hit = hits.find((f) => f.layer?.id === layerId);
-    if (!hit) continue;
     if (layerId === SCENARIO_SELECTABLE_LAYERS.trafficLight) {
-      const uid = hit.properties?.uid;
+      const hit = hits.find((f) => f.layer?.id === layerId);
+      const uid = hit?.properties?.uid;
       if (typeof uid === 'string' && uid.length > 0) return `${TRAFFIC_LIGHT_PREFIX}${uid}`;
-    } else if (layerId === SCENARIO_SELECTABLE_LAYERS.egoPoints) {
-      return EGO_ID;
-    } else {
+      continue;
+    }
+    if (layerId === SCENARIO_SELECTABLE_LAYERS.egoPoints) {
+      if (hits.some((f) => f.layer?.id === layerId)) return EGO_ID;
+      continue;
+    }
+    for (const hit of hits) {
+      if (hit.layer?.id !== layerId) continue;
       const uid = hit.properties?.uid;
-      if (typeof uid === 'string' && uid.length > 0) return `${OBSTACLE_PREFIX}${uid}`;
+      // Virtual flow actors are not document obstacles and cannot be selected.
+      if (
+        typeof uid === 'string' &&
+        uid.length > 0 &&
+        doc?.obstacles.some((ob) => ob.uid === uid)
+      ) {
+        return `${OBSTACLE_PREFIX}${uid}`;
+      }
     }
   }
   return null;
@@ -169,8 +178,7 @@ export function useScenarioSelection(
       if (!mapLoadedRef.current) return;
       ensureSelectionLayers(map);
       const source = map.getSource(SCENARIO_SELECTION_SOURCE) as
-        | maplibregl.GeoJSONSource
-        | undefined;
+        maplibregl.GeoJSONSource | undefined;
       source?.setData(features);
     };
 
@@ -184,8 +192,7 @@ export function useScenarioSelection(
     return () => {
       try {
         const source = map.getSource(SCENARIO_SELECTION_SOURCE) as
-          | maplibregl.GeoJSONSource
-          | undefined;
+          maplibregl.GeoJSONSource | undefined;
         source?.setData(EMPTY_FC);
       } catch {
         /* map style already torn down */

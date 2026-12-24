@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import type * as maplibregl from 'maplibre-gl';
 import { useScenarioStore } from '@/store/scenarioStore';
 import { usePlaybackStore } from '@/store/playbackStore';
+import { useMapStore } from '@/store/mapStore';
 import { useScenarioSelection } from './useScenarioSelection';
 import { makeProjection } from '@/io/proto/projection';
 import {
@@ -10,6 +11,8 @@ import {
 } from '@/io/scenario/scenarioFeatures';
 import { scenarioBoundsLngLat } from '@/io/scenario/scenarioProjection';
 import { sampleScenarioAt, scenarioDuration } from '@/io/scenario/scenarioSampler';
+import { buildLaneNetwork } from '@/io/scenario/simulation/laneNetwork';
+import type { PosedScenario, SimulationContext } from '@/io/scenario/simulation/types';
 import {
   SCENARIO_SOURCE,
   SCENARIO_LAYERS,
@@ -40,6 +43,7 @@ export function useScenarioLayer(
   const doc = useScenarioStore((s) => s.current?.doc ?? null);
   const projString = useScenarioStore((s) => s.projString);
   const selectedUid = useScenarioStore((s) => s.selectedObstacleUid);
+  const entities = useMapStore((s) => s.entities);
 
   const proj = useMemo(() => {
     if (!projString) return null;
@@ -49,6 +53,14 @@ export function useScenarioLayer(
       return null;
     }
   }, [projString]);
+
+  // Map lanes drive ego lane-following / lane-change preview; absent lanes fall
+  // back to the straight/waypoint approximation inside the sampler.
+  const lanes = useMemo(() => buildLaneNetwork(entities), [entities]);
+  const simContext = useMemo<SimulationContext | undefined>(
+    () => (lanes.lanes.size > 0 ? { lanes } : undefined),
+    [lanes],
+  );
 
   const staticCollections = useMemo<ScenarioStaticFeatureCollections | null>(() => {
     if (!doc || !proj) return null;
@@ -60,14 +72,21 @@ export function useScenarioLayer(
   }, [doc, proj]);
 
   // 初始动态集合（t=0 / 地图首次安装 source 时使用）；播放帧由 playback 单独构建。
+  // 采样 t=0 让感知覆盖层与流车初始状态也能渲染；采样失败退回文档初始姿态。
   const initialDynamicCollections = useMemo<ScenarioDynamicFeatureCollections | null>(() => {
     if (!doc || !proj) return null;
+    let posed: PosedScenario | null;
     try {
-      return buildScenarioDynamicFeatures(proj, doc, null);
+      posed = sampleScenarioAt(doc, 0, simContext);
+    } catch {
+      posed = null;
+    }
+    try {
+      return buildScenarioDynamicFeatures(proj, doc, posed);
     } catch {
       return null;
     }
-  }, [doc, proj]);
+  }, [doc, proj, simContext]);
 
   // 激活场景变化时同步播放时钟时长 + 复位。
   useEffect(() => {
@@ -75,7 +94,7 @@ export function useScenarioLayer(
   }, [doc]);
 
   useScenarioRender(mapRef, mapLoadedRef, staticCollections, initialDynamicCollections);
-  useScenarioPlayback(mapRef, doc, proj);
+  useScenarioPlayback(mapRef, doc, proj, simContext);
   useScenarioFitBounds(mapRef, mapLoadedRef, scenarioKey, doc, projString);
   useObstacleSelection(mapRef, selectedUid);
   useScenarioSelection(mapRef, mapLoadedRef);
@@ -89,6 +108,7 @@ const DYNAMIC_SOURCE_FIELDS: ReadonlyArray<
   [SCENARIO_SOURCE.obstacleLabels, 'obstacleLabels'],
   [SCENARIO_SOURCE.trafficLights, 'trafficLights'],
   [SCENARIO_SOURCE.egoCurrent, 'egoCurrent'],
+  [SCENARIO_SOURCE.perception, 'perception'],
 ];
 
 const STATIC_SOURCE_FIELDS: ReadonlyArray<
@@ -116,6 +136,7 @@ function useScenarioPlayback(
   mapRef: React.RefObject<maplibregl.Map | null>,
   doc: ScenarioDoc | null,
   proj: Projection | null,
+  simContext: SimulationContext | undefined,
 ) {
   useEffect(() => {
     const map = mapRef.current;
@@ -124,7 +145,7 @@ function useScenarioPlayback(
     const render = (t: number) => {
       let dynamic: ScenarioDynamicFeatureCollections;
       try {
-        const posed = t > 0 ? sampleScenarioAt(doc, t) : null;
+        const posed = sampleScenarioAt(doc, t, simContext);
         dynamic = buildScenarioDynamicFeatures(proj, doc, posed);
       } catch {
         return;
@@ -145,7 +166,8 @@ function useScenarioPlayback(
       render(s.currentTime);
     });
     return unsub;
-  }, [mapRef, doc, proj]);
+    // `simContext` changes when map lanes change → re-render the current time.
+  }, [mapRef, doc, proj, simContext]);
 }
 
 function useScenarioRender(
@@ -255,4 +277,3 @@ function useObstacleSelection(
     };
   }, [mapRef, selectedUid]);
 }
-

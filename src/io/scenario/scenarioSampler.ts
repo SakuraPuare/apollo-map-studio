@@ -2,56 +2,46 @@ import type {
   ScenarioDoc,
   ScenarioObstacle,
   ScenarioTrafficLight,
-  TrafficLightColor,
   TrajectoryVertex,
   WorldPoint,
 } from '@/types/scenario';
+import type {
+  EgoPose,
+  ObstaclePose,
+  PosedScenario,
+  SimulationContext,
+  TrafficLightPose,
+  WorldsimConfigs,
+} from './simulation/types';
+import { configsForDoc, getScenarioTriggerTimes, resolveSimulation } from './simulation/engine';
+import { sampleSimulationTrace } from './simulation/engineSample';
+import {
+  evaluatePerception,
+  perceptionOverlayFromState,
+  trafficLightDetected,
+} from './simulation/perception';
+
+export type {
+  EgoPose,
+  ObstaclePose,
+  PosedScenario,
+  SimulationContext,
+  TrafficLightPose,
+} from './simulation/types';
 
 /**
  * 场景时间采样器（纯函数，无副作用，便于单测）。
  *
- * 给定一份场景文档与仿真时刻 `t`（秒），算出每个动态实体在该时刻的姿态：
- *   - 障碍物：沿 trajectory 按速度积分求弧长位置 + 朝向（段方向）。
- *   - 红绿灯：按 stateGroup 的 keepTime 累加求当前色（循环）。
- *   - ego：沿 start→waypoints→end 在 simulatorTime 内匀速推进。
- *
- * **速度来源（见 [[apollo-scenario-format]]）**：
- *   - classic：trajectory 顶点逐点带 speed → 逐段按平均速度求段时长，精确。
- *   - openscenario：顶点无 speed → 用 initialSpeed 匀速，叠加 speedAction 事件
- *     （simulationTime 触发）构造分段速度剖面，再积分。
+ * 给定一份场景文档与仿真时刻 `t`（秒），算出每个动态实体在该时刻的姿态。
+ * 简单场景走解析快路径（classic speed / OS 顶点 v、initialSpeed、simulationTime 瞬变、
+ * 匀速 ego、红绿灯循环）；需要动态语义时走固定步长仿真引擎
+ * （distance/relativeDistance 触发、speedAction time/distance/rate 渐变、
+ * relativeTargetSpeed、laneChange、ego IDM 车道跟随、intelligentObstacle NPC、
+ * dynamicTrafficFlow 车流），并在两种路径上统一叠加 realisticPerception / detectDistance 预览。
  *
  * 设计为「派生姿态」而非「改 doc」：返回轻量 PosedScenario，渲染层据此打补丁，
  * 绝不污染 ScenarioDoc.raw 的 round-trip 保真度。
- *
- * 性能：store 通过 immer 做不可变更新，编辑会生成新的 doc / obstacle 对象。
- * 因此按对象身份用 WeakMap 缓存运动剖面（含预计算的累积时间/距离表）与场景时长，
- * 60fps 采样时不再逐帧重建或数值积分。
  */
-
-/** 某障碍物在某时刻的姿态。 */
-export interface ObstaclePose {
-  uid: string;
-  position: WorldPoint;
-}
-
-/** 某红绿灯在某时刻的颜色。 */
-export interface TrafficLightPose {
-  uid: string;
-  color: TrafficLightColor;
-  blink: boolean;
-}
-
-/** ego 在某时刻的姿态。 */
-export interface EgoPose {
-  position: WorldPoint;
-}
-
-/** 整份场景在某时刻的派生姿态。 */
-export interface PosedScenario {
-  obstacles: ObstaclePose[];
-  trafficLights: TrafficLightPose[];
-  ego: EgoPose | null;
-}
 
 /** 默认仿真时长（秒），当 meta.simulatorTime 缺省时兜底。 */
 export const DEFAULT_SIM_DURATION = 30;
@@ -91,12 +81,97 @@ function computeScenarioDuration(doc: ScenarioDoc): number {
 }
 
 /** 在时刻 t 采样整份场景。 */
-export function sampleScenarioAt(doc: ScenarioDoc, t: number): PosedScenario {
-  return {
-    obstacles: doc.obstacles.map((ob) => sampleObstacle(ob, t, doc)),
-    trafficLights: doc.trafficLights.map((tl) => sampleTrafficLight(doc, tl, t)),
-    ego: sampleEgo(doc, t),
-  };
+export function sampleScenarioAt(
+  doc: ScenarioDoc,
+  t: number,
+  ctx?: SimulationContext,
+): PosedScenario {
+  const configs = configsForDoc(doc);
+  const resolution = resolveSimulation(doc, ctx, scenarioDuration(doc));
+  if (resolution.mode === 'sim') {
+    const trace = resolution.trace;
+    const sampled = sampleSimulationTrace(trace, t);
+    const obstacles: ObstaclePose[] = sampled.obstacles.map((actor) => {
+      const position =
+        actor.h === undefined ? { x: actor.x, y: actor.y } : { x: actor.x, y: actor.y, h: actor.h };
+      if (actor.virtual) {
+        const pose: ObstaclePose = { uid: actor.uid, position, virtual: true };
+        if (actor.kind !== undefined) pose.kind = actor.kind;
+        if (actor.name !== undefined) pose.name = actor.name;
+        if (actor.dimensions !== undefined) pose.dimensions = actor.dimensions;
+        return pose;
+      }
+      return { uid: actor.uid, position };
+    });
+    const trafficLights = doc.trafficLights.map((tl, i) =>
+      sampleTrafficLightWithStart(tl, trace.trafficLightStarts[i] ?? Infinity, t),
+    );
+    const ego = sampled.ego ? { position: egoPosition(sampled.ego) } : null;
+    return finalizePosedScenario(doc, configs, obstacles, trafficLights, ego, t);
+  }
+  const obstacles = doc.obstacles.map((ob) => sampleObstacle(ob, t, doc));
+  const trafficLights = doc.trafficLights.map((tl) => sampleTrafficLight(doc, tl, t));
+  const ego = sampleEgo(doc, t);
+  return finalizePosedScenario(doc, configs, obstacles, trafficLights, ego, t);
+}
+
+/** 各事件（key = event.uid）的精确触发时刻；永不触发的事件不出现。 */
+export function getScenarioEventTriggerTimes(
+  doc: ScenarioDoc,
+  ctx?: SimulationContext,
+): Map<string, number> {
+  return getScenarioTriggerTimes(doc, ctx, scenarioDuration(doc));
+}
+
+function egoPosition(pose: { x: number; y: number; h?: number }): WorldPoint {
+  return pose.h === undefined ? { x: pose.x, y: pose.y } : { x: pose.x, y: pose.y, h: pose.h };
+}
+
+function finalizePosedScenario(
+  doc: ScenarioDoc,
+  configs: WorldsimConfigs,
+  obstacles: ObstaclePose[],
+  trafficLights: TrafficLightPose[],
+  ego: EgoPose | null,
+  t: number,
+): PosedScenario {
+  const docNames = new Map(doc.obstacles.map((ob) => [ob.uid, ob.name]));
+  const actors = obstacles.map((pose) => ({
+    uid: pose.uid,
+    position: pose.position,
+    name: pose.name ?? docNames.get(pose.uid) ?? pose.uid,
+  }));
+  const egoPos = ego?.position ?? null;
+  const egoHeading = egoPos?.h ?? 0;
+  const state = evaluatePerception(egoPos, egoHeading, actors, t, configs.realisticPerception);
+  let perception: PosedScenario['perception'];
+  if (state.enabled) {
+    for (const pose of obstacles) {
+      const actorState = state.actors.get(pose.uid);
+      if (!actorState) continue;
+      if (!actorState.detected) pose.detected = false;
+      if (actorState.perceptionId !== null) pose.perceptionId = actorState.perceptionId;
+    }
+    perception = perceptionOverlayFromState(egoPos, egoHeading, state);
+  }
+  const detectDistance = configs.detectDistance;
+  if (
+    egoPos &&
+    typeof detectDistance === 'number' &&
+    Number.isFinite(detectDistance) &&
+    detectDistance > 0
+  ) {
+    for (let i = 0; i < trafficLights.length; i += 1) {
+      const tl = doc.trafficLights[i];
+      if (!tl) continue;
+      if (!trafficLightDetected(egoPos, tl.location, detectDistance)) {
+        trafficLights[i]!.detected = false;
+      }
+    }
+  }
+  const posed: PosedScenario = { obstacles, trafficLights, ego };
+  if (perception !== undefined) posed.perception = perception;
+  return posed;
 }
 
 // ─── 障碍物运动 ──────────────────────────────────────────────────────────────
@@ -178,7 +253,7 @@ function buildObstacleProfile(ob: ScenarioObstacle, doc: ScenarioDoc): MotionPro
 
   const startTime = obstacleStartTime(ob, doc);
   // 任一顶点带 speed → classic 逐点速度模式。
-  const classic = verts.some((v) => typeof v.speed === 'number');
+  const classic = verts.some((v) => typeof v.speed === 'number' && Number.isFinite(v.speed));
 
   if (classic) {
     const cumTime = [0];
@@ -186,6 +261,41 @@ function buildObstacleProfile(ob: ScenarioObstacle, doc: ScenarioDoc): MotionPro
       const segLen = cumDist[i]! - cumDist[i - 1]!;
       const v = segmentClassicSpeed(verts[i - 1]!, verts[i]!) ?? Math.max(ob.initialSpeed, 0.1);
       cumTime.push(cumTime[i - 1]! + segLen / Math.max(v, 0.1));
+    }
+    return {
+      startTime,
+      totalTime: cumTime[cumTime.length - 1]!,
+      cumDist,
+      vertices: verts,
+      cumTime,
+      segStarts: null,
+      segSpeeds: null,
+      segStartDist: null,
+    };
+  }
+
+  // openscenario worldPosition.v 逐点速度（缺失值用初速/前值回填，段速度取两端均值）。
+  if (verts.some((v) => typeof v.v === 'number' && Number.isFinite(v.v))) {
+    const base = Number.isFinite(ob.initialSpeed) ? ob.initialSpeed : 0;
+    const vertexSpeeds: number[] = [];
+    let previous = base;
+    for (let i = 0; i < verts.length; i++) {
+      const value = verts[i]!.v;
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        previous = value;
+        vertexSpeeds.push(value);
+      } else if (i === 0) {
+        vertexSpeeds.push(base);
+        previous = base;
+      } else {
+        vertexSpeeds.push(previous);
+      }
+    }
+    const cumTime = [0];
+    for (let i = 1; i < verts.length; i++) {
+      const segLen = cumDist[i]! - cumDist[i - 1]!;
+      const speed = Math.max((vertexSpeeds[i - 1]! + vertexSpeeds[i]!) / 2, 0.1);
+      cumTime.push(cumTime[i - 1]! + segLen / speed);
     }
     return {
       startTime,
@@ -414,9 +524,13 @@ function sampleObstacle(ob: ScenarioObstacle, t: number, doc: ScenarioDoc): Obst
   if (!prof) return { uid: ob.uid, position: ob.position };
   const localTime = t - prof.startTime;
   if (localTime <= 0) {
-    // 未触发：停在轨迹起点（保留初始朝向）。
+    // 未触发：停在轨迹起点（保留初始朝向；缺失时回落到首顶点 heading）。
     const first = prof.vertices[0]!;
-    return { uid: ob.uid, position: { x: first.x, y: first.y, h: ob.position.h } };
+    const h = ob.position.h ?? first.h;
+    return {
+      uid: ob.uid,
+      position: h === undefined ? { x: first.x, y: first.y } : { x: first.x, y: first.y, h },
+    };
   }
   const d = distanceAtTime(prof, localTime);
   return { uid: ob.uid, position: pointAtDistance(prof, d) };
@@ -503,7 +617,18 @@ function computeTrafficLightStartTime(doc: ScenarioDoc, tl: ScenarioTrafficLight
  *     全程未进入返回 Infinity（保持初始色）；
  *   - 其它：0。
  */
-export function trafficLightStartTime(doc: ScenarioDoc, tl: ScenarioTrafficLight): number {
+export function trafficLightStartTime(
+  doc: ScenarioDoc,
+  tl: ScenarioTrafficLight,
+  ctx?: SimulationContext,
+): number {
+  if (ctx) {
+    const resolution = resolveSimulation(doc, ctx, scenarioDuration(doc));
+    if (resolution.mode === 'sim') {
+      const index = doc.trafficLights.indexOf(tl);
+      if (index >= 0) return resolution.trace.trafficLightStarts[index] ?? Infinity;
+    }
+  }
   const byTl = trafficLightStartCache.get(doc);
   const cached = byTl?.get(tl);
   if (cached !== undefined) return cached;
@@ -524,12 +649,19 @@ function sampleTrafficLight(
   tl: ScenarioTrafficLight,
   t: number,
 ): TrafficLightPose {
+  return sampleTrafficLightWithStart(tl, trafficLightStartTime(doc, tl), t);
+}
+
+function sampleTrafficLightWithStart(
+  tl: ScenarioTrafficLight,
+  start: number,
+  t: number,
+): TrafficLightPose {
   const cycle = trafficLightCycle(tl);
   // 无配时方案：恒为初始色。
   if (cycle <= 0 || tl.stateGroup.length === 0) {
     return { uid: tl.uid, color: tl.initialColor, blink: tl.initialBlink ?? false };
   }
-  const start = trafficLightStartTime(doc, tl);
   if (t < start) {
     return { uid: tl.uid, color: tl.initialColor, blink: tl.initialBlink ?? false };
   }

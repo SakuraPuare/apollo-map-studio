@@ -397,6 +397,36 @@ export function isModeledRawActionRecord(record: unknown): boolean {
   return isRecord(record) && parseEventAction(record.privateAction) !== null;
 }
 
+function parseEventSpeedAction(
+  speedAction: Record<string, unknown> | undefined,
+  dynamics: Record<string, unknown> | undefined,
+): ScenarioEventAction | null {
+  const tgt =
+    speedAction && isRecord(speedAction.speedActionTarget)
+      ? speedAction.speedActionTarget
+      : undefined;
+  const base = {
+    kind: 'speed' as const,
+    dynamicsShape: 'linear' as const,
+    dynamicsDimension: parseDynamicsDimension(dynamics?.dynamicsDimension),
+    dynamicsValue: dynamics ? num(dynamics.value) : 0,
+  };
+  const abs = tgt && isRecord(tgt.absoluteTargetSpeed) ? tgt.absoluteTargetSpeed : undefined;
+  if (abs) return { ...base, targetSpeed: num(abs.value) };
+  const rel = tgt && isRecord(tgt.relativeTargetSpeed) ? tgt.relativeTargetSpeed : undefined;
+  if (!rel) return null;
+  const entityRef = isRecord(rel.entityRef) ? str(rel.entityRef.entityRef) : '';
+  return {
+    ...base,
+    targetSpeed: 0,
+    relativeTargetSpeed: {
+      entityRef: entityRef || 'Ego',
+      valueType: str(rel.speedTargetValueType) === 'delta' ? 'delta' : 'factor',
+      value: num(rel.value),
+    },
+  };
+}
+
 function parseEventAction(privateAction: unknown): ScenarioEventAction | null {
   if (!isRecord(privateAction)) return null;
   const lon = isRecord(privateAction.longitudinalAction)
@@ -405,17 +435,8 @@ function parseEventAction(privateAction: unknown): ScenarioEventAction | null {
   if (lon) {
     const sa = isRecord(lon.speedAction) ? lon.speedAction : undefined;
     const dyn = sa && isRecord(sa.speedActionDynamics) ? sa.speedActionDynamics : undefined;
-    const tgt = sa && isRecord(sa.speedActionTarget) ? sa.speedActionTarget : undefined;
-    const abs = tgt && isRecord(tgt.absoluteTargetSpeed) ? tgt.absoluteTargetSpeed : undefined;
-    if (abs) {
-      return {
-        kind: 'speed',
-        targetSpeed: num(abs.value),
-        dynamicsShape: 'linear',
-        dynamicsDimension: parseDynamicsDimension(dyn?.dynamicsDimension),
-        dynamicsValue: dyn ? num(dyn.value) : 0,
-      };
-    }
+    const parsed = parseEventSpeedAction(sa, dyn);
+    if (parsed) return parsed;
   }
   const lat = isRecord(privateAction.lateralAction) ? privateAction.lateralAction : undefined;
   if (lat) {

@@ -1,14 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { makeProjection, utmProjString } from '@/io/proto/projection';
 import { parseScenario } from '../parse';
-import type { PosedScenario } from '../scenarioSampler';
+import type { PosedScenario } from '../simulation/types';
 import {
   buildScenarioDynamicFeatures,
   buildScenarioFeatures,
   buildScenarioStaticFeatures,
   obstacleColor,
 } from '../scenarioFeatures';
-import { worldToLngLat } from '../scenarioProjection';
+import { lngLatToWorld, worldToLngLat } from '../scenarioProjection';
 
 const proj = makeProjection(utmProjString(50, 'N'));
 
@@ -183,6 +183,7 @@ describe('buildScenarioFeatures', () => {
       'obstacleLabels',
       'trafficLights',
       'egoCurrent',
+      'perception',
     ]);
 
     const trajectory = staticFeatures.trajectories.features[0]!.geometry as GeoJSON.LineString;
@@ -207,5 +208,184 @@ describe('buildScenarioFeatures', () => {
       color: '#9ca3af',
       initialColor: 'GREEN',
     });
+  });
+
+  it('passes detected: false on traffic lights only when the pose is undetected', () => {
+    const doc = fixture();
+    const tl = doc.trafficLights[0]!;
+    const undetected = buildScenarioFeatures(proj, doc, {
+      obstacles: [],
+      trafficLights: [{ uid: tl.uid, color: 'GREEN', blink: false, detected: false }],
+      ego: null,
+    });
+    expect(undetected.trafficLights.features[0]!.properties!.detected).toBe(false);
+
+    const detected = buildScenarioFeatures(proj, doc, {
+      obstacles: [],
+      trafficLights: [{ uid: tl.uid, color: 'GREEN', blink: false, detected: true }],
+      ego: null,
+    });
+    expect('detected' in detected.trafficLights.features[0]!.properties!).toBe(false);
+  });
+
+  it('renders virtual flow actors from posed data with defaults and metadata props', () => {
+    const doc = fixture();
+    const posed: PosedScenario = {
+      obstacles: [
+        { uid: 'flow-0', position: { x: 423270, y: 4438770, h: 0 }, virtual: true },
+        {
+          uid: 'flow-1',
+          position: { x: 423280, y: 4438780, h: Math.PI / 2 },
+          kind: 'pedestrian',
+          name: 'walker',
+          dimensions: { length: 0.6, width: 0.6, height: 1.7 },
+          virtual: true,
+        },
+      ],
+      trafficLights: [],
+      ego: null,
+    };
+
+    const f = buildScenarioFeatures(proj, doc, posed);
+    const box = f.obstacleBoxes.features.find((feat) => feat.properties!.uid === 'flow-0')!;
+    expect(box.id).toBe('flow-0');
+    expect(box.properties).toMatchObject({
+      uid: 'flow-0',
+      name: 'flow',
+      kind: 'vehicle',
+      color: obstacleColor('vehicle'),
+      virtual: true,
+    });
+    expect(box.properties!.detected).toBeUndefined();
+    expect((box.geometry as GeoJSON.Polygon).coordinates[0]).toHaveLength(5);
+    const label = f.obstacleLabels.features.find((feat) => feat.properties!.uid === 'flow-0')!;
+    expect(label.properties!.label).toBe('flow · vehicle');
+
+    const walker = f.obstacleBoxes.features.find((feat) => feat.properties!.uid === 'flow-1')!;
+    expect(walker.properties).toMatchObject({
+      name: 'walker',
+      kind: 'pedestrian',
+      color: obstacleColor('pedestrian'),
+      virtual: true,
+    });
+  });
+
+  it('propagates undetected state and perception id labels from posed actors', () => {
+    const doc = fixture();
+    const ob = doc.obstacles[0]!;
+    const posed: PosedScenario = {
+      obstacles: [
+        {
+          uid: ob.uid,
+          position: ob.position,
+          detected: false,
+          perceptionId: 'ghost-3',
+        },
+      ],
+      trafficLights: [],
+      ego: null,
+    };
+
+    const f = buildScenarioFeatures(proj, doc, posed);
+    expect(f.obstacleBoxes.features[0]!.properties).toMatchObject({
+      detected: false,
+      perceptionId: 'ghost-3',
+    });
+    expect(f.obstacleLabels.features[0]!.properties!.label).toBe('ghost-3 · vehicle');
+  });
+
+  it('builds FOV wedge and range ring features for an enabled perception overlay', () => {
+    const doc = fixture();
+    const ego = { x: 423300, y: 4438800, h: 0 };
+    const posed: PosedScenario = {
+      obstacles: [],
+      trafficLights: [],
+      ego: { position: ego },
+      perception: {
+        enabled: true,
+        egoPosition: ego,
+        egoHeading: 0,
+        fovAngle: Math.PI / 2,
+        rangeMin: 5,
+        rangeMax: 50,
+      },
+    };
+
+    const f = buildScenarioFeatures(proj, doc, posed);
+    const fov = f.perception.features.filter((feat) => feat.properties!.role === 'fov');
+    const rings = f.perception.features.filter((feat) => feat.properties!.role === 'rangeRing');
+    expect(fov).toHaveLength(1);
+    // rangeMax ring + rangeMin inner ring
+    expect(rings).toHaveLength(2);
+    expect(fov[0]!.properties!.color).toBe('#22d3ee');
+    expect(rings.every((feat) => feat.properties!.color === '#22d3ee')).toBe(true);
+
+    const ring = (fov[0]!.geometry as GeoJSON.Polygon).coordinates[0]!;
+    expect(ring[0]).toEqual(worldToLngLat(proj, ego));
+    expect(ring[ring.length - 1]).toEqual(ring[0]);
+    // apex + >= 2 arc segments + closing point
+    expect(ring.length).toBeGreaterThanOrEqual(5);
+    for (const coord of ring) {
+      const world = lngLatToWorld(proj, coord[0]!, coord[1]!);
+      expect(world.x).toBeGreaterThanOrEqual(ego.x - 1e-6);
+    }
+
+    const ringCoords = (rings[0]!.geometry as GeoJSON.LineString).coordinates;
+    expect(ringCoords[0]).toEqual(ringCoords[ringCoords.length - 1]);
+  });
+
+  it('clamps non-finite perception rangeMax and skips overlays without ego or enablement', () => {
+    const doc = fixture();
+    const ego = { x: 423300, y: 4438800, h: 0 };
+    const infinite = buildScenarioDynamicFeatures(proj, doc, {
+      obstacles: [],
+      trafficLights: [],
+      ego: { position: ego },
+      perception: {
+        enabled: true,
+        egoPosition: ego,
+        egoHeading: 0,
+        fovAngle: Math.PI * 2,
+        rangeMin: 0,
+        rangeMax: Infinity,
+      },
+    });
+    const fov = infinite.perception.features.find((feat) => feat.properties!.role === 'fov')!;
+    const ring = (fov.geometry as GeoJSON.Polygon).coordinates[0]!;
+    for (const coord of ring) {
+      const world = lngLatToWorld(proj, coord[0]!, coord[1]!);
+      expect(Math.hypot(world.x - ego.x, world.y - ego.y)).toBeLessThanOrEqual(200.001);
+    }
+
+    const disabled = buildScenarioDynamicFeatures(proj, doc, {
+      obstacles: [],
+      trafficLights: [],
+      ego: null,
+      perception: {
+        enabled: false,
+        egoPosition: null,
+        egoHeading: 0,
+        fovAngle: 1,
+        rangeMin: 0,
+        rangeMax: 50,
+      },
+    });
+    expect(disabled.perception.features).toEqual([]);
+
+    const noEgo = buildScenarioDynamicFeatures(proj, doc, {
+      obstacles: [],
+      trafficLights: [],
+      ego: null,
+      perception: {
+        enabled: true,
+        egoPosition: null,
+        egoHeading: 0,
+        fovAngle: 1,
+        rangeMin: 0,
+        rangeMax: 50,
+      },
+    });
+    expect(noEgo.perception.features).toEqual([]);
+    expect(buildScenarioDynamicFeatures(proj, doc, null).perception.features).toEqual([]);
   });
 });

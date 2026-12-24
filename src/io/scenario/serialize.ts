@@ -483,9 +483,10 @@ function patchEventActionInto(pa: Record<string, unknown>, action: ScenarioEvent
     dynamics.dynamicsDimension = action.dynamicsDimension;
     dynamics.dynamicsShape = action.dynamicsShape;
     dynamics.value = action.dynamicsValue;
-    const target = asRecord(sa, 'speedActionTarget') ?? (sa.speedActionTarget = {});
-    const abs = asRecord(target, 'absoluteTargetSpeed') ?? (target.absoluteTargetSpeed = {});
-    abs.value = action.targetSpeed;
+    writeSpeedActionTarget(
+      asRecord(sa, 'speedActionTarget') ?? (sa.speedActionTarget = {}),
+      action,
+    );
   } else {
     delete pa.longitudinalAction;
     const lateralAction = asRecord(pa, 'lateralAction') ?? (pa.lateralAction = {});
@@ -505,6 +506,25 @@ function patchEventActionInto(pa: Record<string, unknown>, action: ScenarioEvent
     else delete rel.entityRef;
     rel.value = action.relativeTargetLane;
   }
+}
+
+function writeSpeedActionTarget(
+  target: Record<string, unknown>,
+  action: ScenarioEventAction,
+): void {
+  if (action.kind !== 'speed') return;
+  if (action.relativeTargetSpeed) {
+    delete target.absoluteTargetSpeed;
+    const rel = asRecord(target, 'relativeTargetSpeed') ?? (target.relativeTargetSpeed = {});
+    const ref = asRecord(rel, 'entityRef') ?? (rel.entityRef = {});
+    ref.entityRef = action.relativeTargetSpeed.entityRef;
+    rel.speedTargetValueType = action.relativeTargetSpeed.valueType;
+    rel.value = action.relativeTargetSpeed.value;
+    return;
+  }
+  delete target.relativeTargetSpeed;
+  const abs = asRecord(target, 'absoluteTargetSpeed') ?? (target.absoluteTargetSpeed = {});
+  abs.value = action.targetSpeed;
 }
 
 function eventActionMatches(
@@ -707,6 +727,15 @@ function buildConditionWithEntities(
 
 function buildEventAction(action: ScenarioEventAction): Record<string, unknown> {
   if (action.kind === 'speed') {
+    const target = action.relativeTargetSpeed
+      ? {
+          relativeTargetSpeed: {
+            entityRef: { entityRef: action.relativeTargetSpeed.entityRef },
+            speedTargetValueType: action.relativeTargetSpeed.valueType,
+            value: action.relativeTargetSpeed.value,
+          },
+        }
+      : { absoluteTargetSpeed: { value: action.targetSpeed } };
     return {
       longitudinalAction: {
         speedAction: {
@@ -715,7 +744,7 @@ function buildEventAction(action: ScenarioEventAction): Record<string, unknown> 
             dynamicsShape: 'linear',
             value: action.dynamicsValue,
           },
-          speedActionTarget: { absoluteTargetSpeed: { value: action.targetSpeed } },
+          speedActionTarget: target,
         },
       },
     };

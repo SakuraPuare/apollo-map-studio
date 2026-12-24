@@ -11,6 +11,7 @@ export const SCENARIO_SOURCE = {
   ego: 'scenario-ego',
   egoCurrent: 'scenario-ego-current',
   trafficLights: 'scenario-traffic-lights',
+  perception: 'scenario-perception',
 } as const;
 
 export type ScenarioSourceId = (typeof SCENARIO_SOURCE)[keyof typeof SCENARIO_SOURCE];
@@ -129,7 +130,7 @@ interface LayerSpec {
   layer: maplibregl.LayerSpecification;
 }
 
-/** 自下而上：轨迹 → ego 路线 → 障碍框 → 朝向 → 顶点/端点 → 红绿灯 → 标签。 */
+/** 自下而上：轨迹 → ego 路线 → 感知覆盖层 → 障碍框 → 朝向 → 顶点/端点 → 红绿灯 → 标签。 */
 export const SCENARIO_LAYERS: LayerSpec[] = [
   {
     source: SCENARIO_SOURCE.trajectories,
@@ -155,6 +156,49 @@ export const SCENARIO_LAYERS: LayerSpec[] = [
       paint: { 'line-color': '#38bdf8', 'line-width': 2, 'line-opacity': 0.85 },
     },
   },
+  // 感知覆盖层（realisticPerceptionConfig 预览）：FOV 楔形 + 探测距离环，置于障碍框之下。
+  {
+    source: SCENARIO_SOURCE.perception,
+    layer: {
+      id: 'scenario-perception-fov-fill',
+      type: 'fill',
+      source: SCENARIO_SOURCE.perception,
+      filter: ['==', ['get', 'role'], 'fov'],
+      paint: {
+        'fill-color': ['get', 'color'],
+        'fill-opacity': 0.08,
+      },
+    },
+  },
+  {
+    source: SCENARIO_SOURCE.perception,
+    layer: {
+      id: 'scenario-perception-fov-outline',
+      type: 'line',
+      source: SCENARIO_SOURCE.perception,
+      filter: ['==', ['get', 'role'], 'fov'],
+      paint: {
+        'line-color': ['get', 'color'],
+        'line-width': 1,
+        'line-opacity': 0.6,
+        'line-dasharray': [2, 2],
+      },
+    },
+  },
+  {
+    source: SCENARIO_SOURCE.perception,
+    layer: {
+      id: 'scenario-perception-range-ring',
+      type: 'line',
+      source: SCENARIO_SOURCE.perception,
+      filter: ['==', ['get', 'role'], 'rangeRing'],
+      paint: {
+        'line-color': ['get', 'color'],
+        'line-width': 1,
+        'line-opacity': 0.45,
+      },
+    },
+  },
   {
     source: SCENARIO_SOURCE.obstacleBoxes,
     layer: {
@@ -163,7 +207,17 @@ export const SCENARIO_LAYERS: LayerSpec[] = [
       source: SCENARIO_SOURCE.obstacleBoxes,
       paint: {
         'fill-color': ['get', 'color'],
-        'fill-opacity': ['case', ['boolean', ['feature-state', 'selected'], false], 0.55, 0.3],
+        // 选中 0.55 > 虚拟流车 0.38 > 普通 0.3 > 未探测到 0.08。
+        'fill-opacity': [
+          'case',
+          ['boolean', ['feature-state', 'selected'], false],
+          0.55,
+          ['==', ['get', 'detected'], false],
+          0.08,
+          ['==', ['get', 'virtual'], true],
+          0.38,
+          0.3,
+        ],
       },
     },
   },
@@ -175,7 +229,17 @@ export const SCENARIO_LAYERS: LayerSpec[] = [
       source: SCENARIO_SOURCE.obstacleBoxes,
       paint: {
         'line-color': ['get', 'color'],
-        'line-width': ['case', ['boolean', ['feature-state', 'selected'], false], 2.5, 1.2],
+        'line-width': [
+          'case',
+          ['boolean', ['feature-state', 'selected'], false],
+          2.5,
+          ['==', ['get', 'detected'], false],
+          0.8,
+          ['==', ['get', 'virtual'], true],
+          1,
+          1.2,
+        ],
+        'line-opacity': ['case', ['==', ['get', 'detected'], false], 0.35, 1],
       },
     },
   },
@@ -244,6 +308,7 @@ export const SCENARIO_LAYERS: LayerSpec[] = [
       paint: {
         'circle-radius': 5,
         'circle-color': ['get', 'color'],
+        'circle-opacity': ['case', ['==', ['get', 'detected'], false], 0.25, 1],
         'circle-stroke-color': ['case', ['boolean', ['get', 'blink'], false], '#fde047', '#0a0a0a'],
         'circle-stroke-width': ['case', ['boolean', ['get', 'blink'], false], 2.5, 1.5],
       },
@@ -270,6 +335,8 @@ export const SCENARIO_LAYERS: LayerSpec[] = [
       id: 'scenario-obstacle-label',
       type: 'symbol',
       source: SCENARIO_SOURCE.obstacleLabels,
+      // 未探测到的目标不显示标签；虚拟流车用青色标签区分。
+      filter: ['!=', ['get', 'detected'], false],
       layout: {
         'text-field': ['get', 'label'],
         'text-size': 10,
@@ -279,7 +346,7 @@ export const SCENARIO_LAYERS: LayerSpec[] = [
         'text-allow-overlap': false,
       },
       paint: {
-        'text-color': '#e5e7eb',
+        'text-color': ['case', ['==', ['get', 'virtual'], true], '#67e8f9', '#e5e7eb'],
         'text-halo-color': '#0a0a0a',
         'text-halo-width': 1.2,
       },

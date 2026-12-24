@@ -4,6 +4,9 @@ import { clsx } from 'clsx';
 import { useTranslation } from '@/i18n';
 import { usePlaybackStore } from '@/store/playbackStore';
 import { useScenarioStore } from '@/store/scenarioStore';
+import { useMapStore } from '@/store/mapStore';
+import { buildLaneNetwork } from '@/io/scenario/simulation/laneNetwork';
+import type { SimulationContext } from '@/io/scenario/simulation/types';
 import { buildTimelineTracks, pointerTimeOnTimeline, type TimelineTrack } from './timelineTracks';
 
 // The track-header column narrows on compact panels (96px) and keeps the
@@ -415,11 +418,17 @@ export function TimelinePanel() {
   const duration = usePlaybackStore((s) => s.duration);
 
   const doc = useScenarioStore((s) => s.current?.doc ?? null);
+  const entities = useMapStore((s) => s.entities);
+  const lanes = useMemo(() => buildLaneNetwork(entities), [entities]);
+  const simContext = useMemo<SimulationContext | undefined>(
+    () => (lanes.lanes.size > 0 ? { lanes } : undefined),
+    [lanes],
+  );
   const tracks = useMemo(
-    () => (doc ? buildTimelineTracks(doc, duration) : []),
+    () => (doc ? buildTimelineTracks(doc, duration, simContext) : []),
     // buildTimelineTracks reads localized labels; locale is the re-translation signal.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [doc, duration, locale],
+    [doc, duration, locale, simContext],
   );
 
   const { trackAreaRef, trackAreaWidth } = useTrackAreaWidth();

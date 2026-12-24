@@ -1,6 +1,17 @@
 import type { Projection } from '@/io/proto/projection';
-import type { ScenarioDoc, ScenarioObstacle, WorldPoint } from '@/types/scenario';
-import type { PosedScenario } from './scenarioSampler';
+import type {
+  Dimensions,
+  ObstacleKind,
+  ScenarioDoc,
+  ScenarioObstacle,
+  WorldPoint,
+} from '@/types/scenario';
+import type {
+  ObstaclePose,
+  PerceptionOverlay,
+  PosedScenario,
+  TrafficLightPose,
+} from './simulation/types';
 import { lineFeature, pointFeature, handleLineFeature, polygonFeature } from '@/lib/geoJsonHelpers';
 import {
   obstacleHeadingArrowLength,
@@ -37,6 +48,7 @@ export interface ScenarioDynamicFeatureCollections {
   obstacleLabels: GeoJSON.FeatureCollection;
   trafficLights: GeoJSON.FeatureCollection;
   egoCurrent: GeoJSON.FeatureCollection;
+  perception: GeoJSON.FeatureCollection;
 }
 
 export interface ScenarioFeatureCollections
@@ -59,6 +71,17 @@ const TL_COLOR: Record<string, string> = {
   GREEN: '#22c55e',
   YELLOW: '#eab308',
 };
+
+/** Defaults for virtual (flow-spawned) actors that have no document obstacle. */
+const VIRTUAL_DEFAULT_KIND: ObstacleKind = 'vehicle';
+const VIRTUAL_DEFAULT_NAME = 'flow';
+const VIRTUAL_DEFAULT_DIMENSIONS: Dimensions = { length: 4.5, width: 2, height: 1.5 };
+
+const PERCEPTION_COLOR = '#22d3ee';
+const PERCEPTION_RING_SEGMENTS = 64;
+/** Clamp non-finite (e.g. Infinity) detection ranges so the wedge stays renderable. */
+const PERCEPTION_RANGE_FALLBACK = 200;
+const FULL_TURN = Math.PI * 2;
 
 function fc(features: GeoJSON.Feature[]): GeoJSON.FeatureCollection {
   return { type: 'FeatureCollection', features };
@@ -104,7 +127,7 @@ export function buildScenarioStaticFeatures(
   };
 }
 
-/** 动态集合：障碍框/朝向/标签、红绿灯颜色、ego 当前点。缺省 posed 时用文档初始姿态。 */
+/** 动态集合：障碍框/朝向/标签、红绿灯颜色、ego 当前点、感知覆盖层。缺省 posed 时用文档初始姿态。 */
 export function buildScenarioDynamicFeatures(
   proj: Projection,
   doc: ScenarioDoc,
@@ -113,13 +136,26 @@ export function buildScenarioDynamicFeatures(
   const boxes: GeoJSON.Feature[] = [];
   const headings: GeoJSON.Feature[] = [];
   const labels: GeoJSON.Feature[] = [];
-
-  const obPoseByUid = new Map<string, WorldPoint>();
-  if (posed) for (const p of posed.obstacles) obPoseByUid.set(p.uid, p.position);
-
   const sink: DynamicObstacleSink = { boxes, headings, labels };
-  for (const ob of doc.obstacles) {
-    appendDynamicObstacle(proj, ob, obPoseByUid.get(ob.uid) ?? ob.position, sink);
+
+  if (posed) {
+    const poseByUid = new Map<string, ObstaclePose>();
+    for (const p of posed.obstacles) poseByUid.set(p.uid, p);
+
+    // Document obstacles keep their metadata; a missing pose falls back to the doc pose.
+    const docUids = new Set<string>();
+    for (const ob of doc.obstacles) {
+      docUids.add(ob.uid);
+      appendDynamicObstacle(proj, docActor(ob, poseByUid.get(ob.uid)), sink);
+    }
+
+    // Virtual actors (flow-spawned) carry their own metadata.
+    for (const pose of posed.obstacles) {
+      if (docUids.has(pose.uid)) continue;
+      appendDynamicObstacle(proj, virtualActor(pose), sink);
+    }
+  } else {
+    for (const ob of doc.obstacles) appendDynamicObstacle(proj, docActor(ob, undefined), sink);
   }
 
   return {
@@ -128,6 +164,7 @@ export function buildScenarioDynamicFeatures(
     obstacleLabels: fc(labels),
     trafficLights: fc(buildTrafficLightFeatures(proj, doc, posed)),
     egoCurrent: fc(buildEgoCurrentFeatures(proj, posed)),
+    perception: fc(buildPerceptionFeatures(proj, posed?.perception ?? null)),
   };
 }
 
@@ -137,28 +174,76 @@ interface DynamicObstacleSink {
   labels: GeoJSON.Feature[];
 }
 
+interface DynamicObstacleActor {
+  uid: string;
+  position: WorldPoint;
+  kind: ObstacleKind;
+  name: string;
+  dimensions: Dimensions;
+  virtual?: boolean;
+  detected?: boolean;
+  perceptionId?: string | null;
+}
+
+/** Document obstacle actor; `pose` undefined keeps the initial document pose/props. */
+function docActor(ob: ScenarioObstacle, pose: ObstaclePose | undefined): DynamicObstacleActor {
+  return {
+    uid: ob.uid,
+    position: pose?.position ?? ob.position,
+    kind: ob.kind,
+    name: ob.name,
+    dimensions: ob.dimensions,
+    virtual: pose?.virtual === true,
+    detected: pose?.detected,
+    perceptionId: pose?.perceptionId ?? null,
+  };
+}
+
+/** Flow-spawned actor that has no document obstacle. */
+function virtualActor(pose: ObstaclePose): DynamicObstacleActor {
+  return {
+    uid: pose.uid,
+    position: pose.position,
+    kind: pose.kind ?? VIRTUAL_DEFAULT_KIND,
+    name: pose.name ?? VIRTUAL_DEFAULT_NAME,
+    dimensions: pose.dimensions ?? VIRTUAL_DEFAULT_DIMENSIONS,
+    virtual: true,
+    detected: pose.detected,
+    perceptionId: pose.perceptionId ?? null,
+  };
+}
+
 function appendDynamicObstacle(
   proj: Projection,
-  ob: ScenarioObstacle,
-  pose: WorldPoint,
+  actor: DynamicObstacleActor,
   sink: DynamicObstacleSink,
 ): void {
-  const props = obstacleProps(ob);
+  const props: Record<string, unknown> = {
+    uid: actor.uid,
+    name: actor.name,
+    kind: actor.kind,
+    color: obstacleColor(actor.kind),
+  };
+  if (actor.virtual) props.virtual = true;
+  if (actor.detected === false) props.detected = false;
+  if (actor.perceptionId) props.perceptionId = actor.perceptionId;
+
+  const pose = actor.position;
 
   // oriented box polygon — 用采样姿态（动态时是当前时刻位置/朝向）。
-  const corners = obstacleBoxCorners(pose, ob.dimensions.length, ob.dimensions.width);
+  const corners = obstacleBoxCorners(pose, actor.dimensions.length, actor.dimensions.width);
   const ring = corners.map((c) => worldToLngLat(proj, c));
   if (ring.length > 0) ring.push(ring[0]!);
   sink.boxes.push({
     type: 'Feature',
-    id: ob.uid,
+    id: actor.uid,
     properties: props,
     geometry: { type: 'Polygon', coordinates: [ring] },
   });
 
   // heading arrow (center → tip) + filled arrowhead polygon at the tip
   const center = worldToLngLat(proj, pose);
-  const tipLen = obstacleHeadingArrowLength(ob.dimensions.length);
+  const tipLen = obstacleHeadingArrowLength(actor.dimensions.length);
   const tip = worldToLngLat(proj, headingArrowTip(pose, tipLen));
   sink.headings.push({
     type: 'Feature',
@@ -167,10 +252,13 @@ function appendDynamicObstacle(
   });
   sink.headings.push(headingArrowFeature(proj, pose, tipLen, { ...props, role: 'headingArrow' }));
 
-  // label anchor (center point)
+  // label anchor (center point); perception id-switch replaces the actor name.
   sink.labels.push({
     type: 'Feature',
-    properties: { ...props, label: `${ob.name} · ${ob.kind}` },
+    properties: {
+      ...props,
+      label: `${actor.perceptionId ?? actor.name} · ${actor.kind}`,
+    },
     geometry: { type: 'Point', coordinates: center },
   });
 }
@@ -230,7 +318,7 @@ function buildTrafficLightFeatures(
   doc: ScenarioDoc,
   posed?: PosedScenario | null,
 ): GeoJSON.Feature[] {
-  const poseByUid = new Map<string, PosedScenario['trafficLights'][number]>();
+  const poseByUid = new Map<string, TrafficLightPose>();
   if (posed) for (const p of posed.trafficLights) poseByUid.set(p.uid, p);
   return doc.trafficLights.map((tl) => {
     const pose = poseByUid.get(tl.uid);
@@ -243,6 +331,7 @@ function buildTrafficLightFeatures(
       color: TL_COLOR[activeColor] ?? '#9ca3af',
       initialColor: tl.initialColor,
       blink,
+      ...(pose?.detected === false ? { detected: false } : {}),
     });
   });
 }
@@ -279,6 +368,76 @@ function headingArrowFeature(
     worldToLngLat(proj, { x: baseX - perpX * halfWidth, y: baseY - perpY * halfWidth }),
   ];
   return polygonFeature(ring, props);
+}
+
+/** FOV wedge + detection range ring(s) for realisticPerceptionConfig preview. */
+function buildPerceptionFeatures(
+  proj: Projection,
+  overlay: PerceptionOverlay | null | undefined,
+): GeoJSON.Feature[] {
+  if (!overlay?.enabled || !overlay.egoPosition) return [];
+  const rangeMax = Number.isFinite(overlay.rangeMax) ? overlay.rangeMax : PERCEPTION_RANGE_FALLBACK;
+  if (rangeMax <= 0) return [];
+
+  const features: GeoJSON.Feature[] = [];
+  const ego = overlay.egoPosition;
+  const rawFov = Number.isFinite(overlay.fovAngle) ? overlay.fovAngle : 0;
+  const fov = Math.min(Math.max(rawFov, 0), FULL_TURN);
+  if (fov > 0) {
+    const ring =
+      fov >= FULL_TURN - 1e-9
+        ? circlePoints(ego, rangeMax)
+        : wedgePoints(ego, rangeMax, overlay.egoHeading, fov);
+    features.push(
+      polygonFeature(worldPathToLngLat(proj, ring), { role: 'fov', color: PERCEPTION_COLOR }),
+    );
+  }
+
+  features.push(ringFeature(proj, ego, rangeMax));
+  if (overlay.rangeMin > 0 && overlay.rangeMin < rangeMax) {
+    features.push(ringFeature(proj, ego, overlay.rangeMin));
+  }
+  return features;
+}
+
+/** Closed circle polyline (first point repeated at the end). */
+function circlePoints(center: WorldPoint, radius: number): WorldPoint[] {
+  const points: WorldPoint[] = [];
+  for (let i = 0; i <= PERCEPTION_RING_SEGMENTS; i++) {
+    const angle = (FULL_TURN * i) / PERCEPTION_RING_SEGMENTS;
+    points.push({
+      x: center.x + Math.cos(angle) * radius,
+      y: center.y + Math.sin(angle) * radius,
+    });
+  }
+  return points;
+}
+
+/** Sector polygon: ego apex + arc from heading - fov/2 to heading + fov/2. */
+function wedgePoints(
+  center: WorldPoint,
+  radius: number,
+  heading: number,
+  fov: number,
+): WorldPoint[] {
+  const segments = Math.max(2, Math.ceil(fov / (Math.PI / 36)));
+  const start = heading - fov / 2;
+  const points: WorldPoint[] = [center];
+  for (let i = 0; i <= segments; i++) {
+    const angle = start + (fov * i) / segments;
+    points.push({
+      x: center.x + Math.cos(angle) * radius,
+      y: center.y + Math.sin(angle) * radius,
+    });
+  }
+  return points;
+}
+
+function ringFeature(proj: Projection, center: WorldPoint, radius: number): GeoJSON.Feature {
+  return lineFeature(worldPathToLngLat(proj, circlePoints(center, radius)), {
+    role: 'rangeRing',
+    color: PERCEPTION_COLOR,
+  });
 }
 
 function obstacleHandleFeatures(

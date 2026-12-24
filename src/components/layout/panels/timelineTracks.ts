@@ -7,7 +7,9 @@ import type {
   WorldPoint,
 } from '@/types/scenario';
 import { obstacleColor } from '@/io/scenario/scenarioFeatures';
+import type { SimulationContext } from '@/io/scenario/simulation/types';
 import {
+  getScenarioEventTriggerTimes,
   obstacleStartTime,
   sampleScenarioAt,
   trafficLightStartTime,
@@ -66,13 +68,17 @@ interface Vec2 {
   y: number;
 }
 
-function buildTimelineFrames(doc: ScenarioDoc, duration: number): TimelineFrame[] {
+function buildTimelineFrames(
+  doc: ScenarioDoc,
+  duration: number,
+  ctx?: SimulationContext,
+): TimelineFrame[] {
   const span = Number.isFinite(duration) && duration > 0 ? duration : 0;
   const steps = span > 0 ? TIMELINE_SAMPLE_COUNT : 1;
   const frames: TimelineFrame[] = [];
   for (let i = 0; i <= steps; i++) {
     const time = span > 0 ? (span * i) / steps : 0;
-    const posed = sampleScenarioAt(doc, time);
+    const posed = sampleScenarioAt(doc, time, ctx);
     const obstacles = new Map<string, WorldPoint>();
     for (const p of posed.obstacles) obstacles.set(p.uid, p.position);
     frames.push({ t: time, ego: posed.ego?.position ?? null, obstacles });
@@ -153,7 +159,13 @@ function eventTriggerTime(
   ob: ScenarioObstacle,
   ev: ScenarioEvent,
   getFrames: () => TimelineFrame[],
+  engineTriggerTimes: ReadonlyMap<string, number>,
 ): number | null {
+  // Exact engine trigger times win: frame root-solving drifts once an earlier
+  // distance-triggered event changes the motion profile.
+  const engineTime = engineTriggerTimes.get(ev.uid);
+  if (engineTime !== undefined) return engineTime;
+
   const trigger = ev.trigger;
   if (!trigger) return null;
   if (trigger.kind === 'simulationTime') return trigger.value;
@@ -186,12 +198,21 @@ function eventTriggerTime(
   return firstSatisfiedTime(getFrames(), trigger, vectorAt);
 }
 
-export function buildTimelineTracks(doc: ScenarioDoc, duration: number): TimelineTrack[] {
+export function buildTimelineTracks(
+  doc: ScenarioDoc,
+  duration: number,
+  ctx?: SimulationContext,
+): TimelineTrack[] {
   const tracks: TimelineTrack[] = [];
   let frames: TimelineFrame[] | null = null;
   const getFrames = (): TimelineFrame[] => {
-    if (!frames) frames = buildTimelineFrames(doc, duration);
+    if (!frames) frames = buildTimelineFrames(doc, duration, ctx);
     return frames;
+  };
+  let engineTriggerTimes: ReadonlyMap<string, number> | null = null;
+  const getEngineTriggerTimes = (): ReadonlyMap<string, number> => {
+    if (!engineTriggerTimes) engineTriggerTimes = getScenarioEventTriggerTimes(doc, ctx);
+    return engineTriggerTimes;
   };
 
   // ego
@@ -214,7 +235,7 @@ export function buildTimelineTracks(doc: ScenarioDoc, duration: number): Timelin
       label: ob.moving ? t('panels.timeline.keyframe.move') : t('panels.timeline.keyframe.spawn'),
     });
     for (const ev of ob.events) {
-      const triggerTime = eventTriggerTime(doc, ob, ev, getFrames);
+      const triggerTime = eventTriggerTime(doc, ob, ev, getFrames, getEngineTriggerTimes());
       if (triggerTime === null) continue;
       kfs.push({
         time: triggerTime,
@@ -235,7 +256,7 @@ export function buildTimelineTracks(doc: ScenarioDoc, duration: number): Timelin
   // 红绿灯
   for (const tl of doc.trafficLights) {
     const kfs: TimelineKeyframe[] = [];
-    const start = trafficLightStartTime(doc, tl);
+    const start = trafficLightStartTime(doc, tl, ctx);
     if (Number.isFinite(start)) {
       let time = start;
       for (const st of tl.stateGroup) {
