@@ -164,7 +164,10 @@ function parseEgoOpenScenario(scenario: Record<string, unknown>): ScenarioEgo {
     for (const w of rr.waypoint) {
       if (isRecord(w)) {
         const p = parsePointLike(w.pose);
-        if (p) waypoints.push(p);
+        if (p) {
+          if (p.h === undefined && typeof w.heading === 'number') p.h = w.heading;
+          waypoints.push(p);
+        }
       }
     }
   }
@@ -203,7 +206,7 @@ function parseObstaclesOpenScenario(scenario: Record<string, unknown>): Scenario
     if (!isRecord(obj)) return;
     const name = str(obj.name, String(num(obj.id)));
     const apolloId = num(obj.id);
-    const { kind, dimensions } = parseEntityObject(obj.entityObject);
+    const { kind, category, dimensions } = parseEntityObject(obj.entityObject);
     const privateIndex = privateByName.get(name);
     const priv = privateIndex !== undefined ? privates[privateIndex] : undefined;
     const motion = parsePrivateMotion(isRecord(priv) ? priv : undefined);
@@ -212,6 +215,7 @@ function parseObstaclesOpenScenario(scenario: Record<string, unknown>): Scenario
       name,
       apolloId,
       kind,
+      ...(category !== undefined ? { category } : {}),
       dimensions,
       position: motion.position,
       initialSpeed: motion.initialSpeed,
@@ -225,15 +229,36 @@ function parseObstaclesOpenScenario(scenario: Record<string, unknown>): Scenario
   return result;
 }
 
-function parseEntityObject(entityObject: unknown): { kind: ObstacleKind; dimensions: Dimensions } {
+function parseEntityObject(entityObject: unknown): {
+  kind: ObstacleKind;
+  category?: string;
+  dimensions: Dimensions;
+} {
   const eo = isRecord(entityObject) ? entityObject : {};
   if (isRecord(eo.vehicle)) {
     const cat = str(eo.vehicle.vehicleCategory);
     const kind: ObstacleKind = cat === 'bicycle' ? 'bicycle' : 'vehicle';
-    return { kind, dimensions: parseDimensions(eo.vehicle.boundingBox) };
+    return {
+      kind,
+      ...(cat ? { category: cat } : {}),
+      dimensions: parseDimensions(eo.vehicle.boundingBox),
+    };
   }
   if (isRecord(eo.pedestrian)) {
-    return { kind: 'pedestrian', dimensions: parseDimensions(eo.pedestrian.boundingBox) };
+    const cat = str(eo.pedestrian.pedestrianCategory);
+    return {
+      kind: 'pedestrian',
+      ...(cat ? { category: cat } : {}),
+      dimensions: parseDimensions(eo.pedestrian.boundingBox),
+    };
+  }
+  if (isRecord(eo.miscObject)) {
+    const cat = str(eo.miscObject.miscObjectCategory);
+    return {
+      kind: 'miscObject',
+      ...(cat ? { category: cat } : {}),
+      dimensions: parseDimensions(eo.miscObject.boundingBox),
+    };
   }
   if (isRecord(eo.unknownUnmovableObject)) {
     return {
@@ -338,7 +363,7 @@ function parseStories(scenario: Record<string, unknown>): Map<string, ScenarioEv
             if (!parsed) return;
             for (const actor of actors) {
               const list = byActor.get(actor) ?? [];
-              list.push(parsed);
+              list.push(withTriggerDefaults(parsed, actor));
               byActor.set(actor, list);
             }
           });
@@ -347,6 +372,22 @@ function parseStories(scenario: Record<string, unknown>): Map<string, ScenarioEv
     });
   });
   return byActor;
+}
+
+/** byEntity 触发缺 triggeringEntities 时按 OSC 默认补 any + 所属 actor（序列化对默认值不写键，保 round-trip）。 */
+function withTriggerDefaults(ev: ScenarioEvent, actor: string): ScenarioEvent {
+  const trig = ev.trigger;
+  if (!trig || trig.kind === 'simulationTime') return ev;
+  if (trig.triggeringEntitiesRule !== undefined && trig.triggeringEntityRefs !== undefined)
+    return ev;
+  return {
+    ...ev,
+    trigger: {
+      ...trig,
+      triggeringEntitiesRule: trig.triggeringEntitiesRule ?? 'any',
+      triggeringEntityRefs: trig.triggeringEntityRefs ?? [actor],
+    },
+  };
 }
 
 /** maneuverGroup.actors.entityRefs[].entityRef → 名字数组。 */
@@ -480,12 +521,14 @@ function parseStartTrigger(startTrigger: unknown): ScenarioTrigger | null {
 
 function parseCondition(cond: unknown): ScenarioTrigger | null {
   if (!isRecord(cond)) return null;
+  const meta = parseConditionMeta(cond);
   const byValue = isRecord(cond.byValueCondition) ? cond.byValueCondition : undefined;
   if (byValue && isRecord(byValue.simulationTimeCondition)) {
     const st = byValue.simulationTimeCondition;
-    return { kind: 'simulationTime', rule: parseRule(st.rule), value: num(st.value) };
+    return { kind: 'simulationTime', rule: parseRule(st.rule), value: num(st.value), ...meta };
   }
   const byEntity = isRecord(cond.byEntityCondition) ? cond.byEntityCondition : undefined;
+  const triggering = parseTriggeringEntities(byEntity);
   const ec = byEntity && isRecord(byEntity.entityCondition) ? byEntity.entityCondition : undefined;
   if (ec && isRecord(ec.distanceCondition)) {
     const dc = ec.distanceCondition;
@@ -496,6 +539,8 @@ function parseCondition(cond: unknown): ScenarioTrigger | null {
       value: num(dc.value),
       position: pos ?? undefined,
       relativeDistanceType: str(dc.relativeDistanceType) || undefined,
+      ...meta,
+      ...triggering,
     };
   }
   if (ec && isRecord(ec.relativeDistanceCondition)) {
@@ -507,9 +552,45 @@ function parseCondition(cond: unknown): ScenarioTrigger | null {
       value: num(rdc.value),
       targetRef: entityRef || undefined,
       relativeDistanceType: str(rdc.relativeDistanceType) || undefined,
+      ...meta,
+      ...triggering,
     };
   }
   return null;
+}
+
+/** condition 级元数据：name / conditionEdge / delay（raw 缺键则模型缺省，序列化不补键）。 */
+function parseConditionMeta(
+  cond: Record<string, unknown>,
+): Pick<ScenarioTrigger, 'conditionName' | 'conditionEdge' | 'delay'> {
+  const out: Pick<ScenarioTrigger, 'conditionName' | 'conditionEdge' | 'delay'> = {};
+  const name = str(cond.name);
+  if (name) out.conditionName = name;
+  const edge = str(cond.conditionEdge);
+  if (edge) out.conditionEdge = edge;
+  if (typeof cond.delay === 'number') out.delay = cond.delay;
+  return out;
+}
+
+/** byEntityCondition.triggeringEntities（rule + entityRefs）；raw 无此键则模型缺省。 */
+function parseTriggeringEntities(
+  byEntity: Record<string, unknown> | undefined,
+): Pick<ScenarioTrigger, 'triggeringEntitiesRule' | 'triggeringEntityRefs'> {
+  const te =
+    byEntity && isRecord(byEntity.triggeringEntities) ? byEntity.triggeringEntities : undefined;
+  if (!te) return {};
+  const out: Pick<ScenarioTrigger, 'triggeringEntitiesRule' | 'triggeringEntityRefs'> = {};
+  const rule = str(te.triggeringEntitiesRule);
+  if (rule === 'any' || rule === 'all') out.triggeringEntitiesRule = rule;
+  if (Array.isArray(te.entityRefs)) {
+    const refs: string[] = [];
+    for (const ref of te.entityRefs) {
+      const name = isRecord(ref) ? str(ref.entityRef) : typeof ref === 'string' ? ref : '';
+      if (name) refs.push(name);
+    }
+    out.triggeringEntityRefs = refs;
+  }
+  return out;
 }
 
 function parseRule(value: unknown): TriggerRule {

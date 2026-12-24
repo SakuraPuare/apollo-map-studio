@@ -28,9 +28,13 @@ export interface Dimensions {
   height: number;
 }
 
-/** 障碍物类别。openscenario 用 vehicle/pedestrian/unknownUnmovableObject 三选一；
- *  classic 用 agent.type。统一成本枚举，序列化时各自映射回去。 */
-export type ObstacleKind = 'vehicle' | 'bicycle' | 'pedestrian' | 'staticObstacle' | 'unknown';
+/** 障碍物类别。openscenario 用 vehicle/pedestrian/miscObject/unknownUnmovableObject 四选一；
+ *  classic 用 agent.type。统一成本枚举，序列化时各自映射回去。
+ *  staticObstacle = OS unknownUnmovableObject / classic UNKNOWN_UNMOVABLE；
+ *  miscObject = OS miscObject（静态杂项物体，category 保留 miscObjectCategory）；
+ *  unknown = 无法识别的原始形状（classic UNKNOWN_MOVABLE / OS entityObject 未知键）。 */
+export type ObstacleKind =
+  'vehicle' | 'bicycle' | 'pedestrian' | 'staticObstacle' | 'miscObject' | 'unknown';
 
 /** 轨迹顶点（障碍物路径上的一个点）。 */
 export interface TrajectoryVertex {
@@ -72,7 +76,20 @@ export interface ScenarioTrigger {
   targetRef?: string;
   /** relativeDistance 的距离类型（'cartesianDistance' 等），原样保留。 */
   relativeDistanceType?: string;
+  /** 条件名（raw condition.name）；缺省=raw 无此键。 */
+  conditionName?: string;
+  /** conditionEdge 字面量（none/rising/falling/risingOrFalling）；缺省=raw 无此键。 */
+  conditionEdge?: string;
+  /** 条件延迟秒数（raw condition.delay）；缺省=raw 无此键。 */
+  delay?: number;
+  /** byEntityCondition.triggeringEntities.triggeringEntitiesRule（'any' | 'all'）；缺省按 any。 */
+  triggeringEntitiesRule?: TriggeringEntitiesRule;
+  /** byEntityCondition.triggeringEntities.entityRefs[].entityRef；缺省按所属 actor。 */
+  triggeringEntityRefs?: string[];
 }
+
+/** triggeringEntities 聚合规则（语料仅 any）。 */
+export type TriggeringEntitiesRule = 'any' | 'all';
 
 /** 变速动作（达到目标速度，按 dynamics 平滑）。 */
 export interface SpeedEventAction {
@@ -133,6 +150,9 @@ export interface ScenarioObstacle {
   /** Apollo 数值 id（openscenario scenarioObject.id；classic agent.id）。 */
   apolloId: number;
   kind: ObstacleKind;
+  /** 原始类别字面量（OS: vehicleCategory / pedestrianCategory / miscObjectCategory）。
+   *  vehicle/bicycle 区分、truck/bus/van 等分类靠它保留；classic 与未带类别键的实体缺省。 */
+  category?: string;
   dimensions: Dimensions;
   /** 初始位置 + 朝向（世界米）。 */
   position: WorldPoint;

@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createActor, type ActorRefFrom } from 'xstate';
 import { editorMachine } from '@/core/fsm/editorMachine';
 import { resetSharedSpatialIndex } from '@/core/elements/overlap';
@@ -8,6 +10,8 @@ import {
   makeTrafficLight,
   nextApolloId,
 } from '@/io/scenario/factory';
+import { parseScenario } from '@/io/scenario/parse';
+import { getValueAtPath } from '@/io/scenario/schema';
 import type { LicenseState } from '@/lib/license-bridge';
 import { useLicenseStore } from '@/store/licenseStore';
 import { useMapStore } from '@/store/mapStore';
@@ -83,6 +87,24 @@ function openScenario(): void {
     key: 'scenario-history',
     filename: 'scenario.json',
     doc: makeBlankScenario('openscenario', { mapDir: 'modules/map/data/test' }),
+  });
+  useScenarioStore.temporal.getState().clear();
+}
+
+const NEW_CCF_SET = resolve(
+  import.meta.dirname,
+  '../../../assets/scenario_sets/6a803b6888402142a8986548/scenarios',
+);
+
+function openNamedAsset(file: string): void {
+  const raw = JSON.parse(readFileSync(resolve(NEW_CCF_SET, file), 'utf-8')) as Record<
+    string,
+    unknown
+  >;
+  useScenarioStore.getState().openScenario({
+    key: file,
+    filename: file,
+    doc: parseScenario(raw),
   });
   useScenarioStore.temporal.getState().clear();
 }
@@ -346,5 +368,83 @@ describe('scenario scene-mode history', () => {
     expect(actor.getSnapshot().context.drawPoints).toEqual([[0, 0]]);
     expect(mapEntityIds()).toEqual(['polyline_1']);
     expect(activeDoc().obstacles.map((ob) => ob.uid)).toEqual([obstacle.uid]);
+  });
+
+  it('undoes and redoes an obstacle rename together with its entity references', () => {
+    const actor = createStartedActor();
+    const execute = createExecute(actor);
+    openNamedAsset('69d520a3b58e96002b6da07b.json');
+    useUIStore.setState({ appMode: 'scene' });
+
+    const target = activeDoc().obstacles[0]!;
+    const privateRefPath = [
+      'scenario',
+      'storyboard',
+      'init',
+      'actions',
+      'privates',
+      0,
+      'entityRef',
+      'entityRef',
+    ] as const;
+    const actorRefPath = [
+      'scenario',
+      'storyboard',
+      'stories',
+      0,
+      'acts',
+      0,
+      'maneuverGroups',
+      0,
+      'actors',
+      'entityRefs',
+      0,
+      'entityRef',
+    ] as const;
+
+    useScenarioStore.getState().updateObstacle(target.uid, { name: 'cone-a' });
+    expect(activeDoc().obstacles[0]!.name).toBe('cone-a');
+    expect(getValueAtPath(activeDoc().raw, privateRefPath)).toBe('cone-a');
+    expect(getValueAtPath(activeDoc().raw, actorRefPath)).toBe('cone-a');
+
+    execute('undo');
+    expect(activeDoc().obstacles[0]!.name).toBe('1602');
+    expect(getValueAtPath(activeDoc().raw, privateRefPath)).toBe('1602');
+    expect(getValueAtPath(activeDoc().raw, actorRefPath)).toBe('1602');
+
+    execute('redo');
+    expect(activeDoc().obstacles[0]!.name).toBe('cone-a');
+    expect(getValueAtPath(activeDoc().raw, privateRefPath)).toBe('cone-a');
+    expect(getValueAtPath(activeDoc().raw, actorRefPath)).toBe('cone-a');
+  });
+
+  it('undoes and redoes obstacle deletion including pruned maneuverGroups', () => {
+    const actor = createStartedActor();
+    const execute = createExecute(actor);
+    openNamedAsset('69d520a3b58e96002b6da07b.json');
+    useUIStore.setState({ appMode: 'scene' });
+
+    const target = activeDoc().obstacles[0]!;
+    const groupsPath = [
+      'scenario',
+      'storyboard',
+      'stories',
+      0,
+      'acts',
+      0,
+      'maneuverGroups',
+    ] as const;
+
+    useScenarioStore.getState().removeObstacle(target.uid);
+    expect(activeDoc().obstacles.map((ob) => ob.name)).toEqual(['6607', '7571']);
+    expect(getValueAtPath(activeDoc().raw, groupsPath)).toHaveLength(2);
+
+    execute('undo');
+    expect(activeDoc().obstacles.map((ob) => ob.name)).toEqual(['1602', '6607', '7571']);
+    expect(getValueAtPath(activeDoc().raw, groupsPath)).toHaveLength(3);
+
+    execute('redo');
+    expect(activeDoc().obstacles.map((ob) => ob.name)).toEqual(['6607', '7571']);
+    expect(getValueAtPath(activeDoc().raw, groupsPath)).toHaveLength(2);
   });
 });

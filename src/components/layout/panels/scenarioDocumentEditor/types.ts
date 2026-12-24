@@ -20,6 +20,8 @@ export interface ScenarioEditorHandlers {
   defaultExpandDepth?: number;
   /** Field paths hidden from the form; values stay intact in raw. */
   hiddenPaths?: readonly string[];
+  /** 当独立区块命中搜索时，避免通用树同时显示「无匹配字段」提示。 */
+  suppressEmptySearchNotice?: boolean;
 }
 
 export interface ScenarioNodeEditorProps {

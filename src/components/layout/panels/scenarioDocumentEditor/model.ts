@@ -6,6 +6,7 @@ import {
   resolveSchemaNode,
   type SchemaAnyNode,
   type SchemaNode,
+  type SchemaObjectNode,
   type SchemaOneOfNode,
   type SchemaRegistry,
 } from '@/io/scenario/schema';
@@ -16,6 +17,17 @@ export const INPUT_CLASS =
 export const SELECT_CLASS = `${INPUT_CLASS} text-[10px]`;
 
 export const ANY_SCHEMA: SchemaAnyNode = { kind: 'any' };
+
+/** 属性表单默认展开到扩展块/一级子对象，更深的数组项保持折叠（可用搜索强制展开）。 */
+export const DEFAULT_SCENARIO_EXPAND_DEPTH = 3;
+
+export type ScenarioPropertiesExpandMode = 'default' | 'expanded' | 'collapsed';
+
+export function resolveScenarioExpandDepth(mode: ScenarioPropertiesExpandMode): number {
+  if (mode === 'expanded') return Number.MAX_SAFE_INTEGER;
+  if (mode === 'collapsed') return -1;
+  return DEFAULT_SCENARIO_EXPAND_DEPTH;
+}
 
 export function formatPath(path: readonly (string | number)[]): string {
   if (path.length === 0) return '$';
@@ -169,4 +181,98 @@ export function unknownKeysFor(
     if (!(key in fields)) out.push(key);
   }
   return out;
+}
+
+/** 搜索匹配：按格式化的字段路径（如 `scenario.autoCarInfo.start.x`）与叶子值匹配子树。 */
+export function subtreeContainsQuery(value: unknown, pathKey: string, query: string): boolean {
+  if (typeof value === 'string') return value.toLowerCase().includes(query);
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return String(value).toLowerCase().includes(query);
+  }
+  if (Array.isArray(value)) {
+    return value.some((item, index) => {
+      const itemPath = `${pathKey}[${index}]`;
+      return itemPath.toLowerCase().includes(query) || subtreeContainsQuery(item, itemPath, query);
+    });
+  }
+  if (isRecord(value)) {
+    return Object.keys(value).some((key) => {
+      const childPath = `${pathKey}.${key}`;
+      return (
+        childPath.toLowerCase().includes(query) ||
+        subtreeContainsQuery(value[key], childPath, query)
+      );
+    });
+  }
+  return false;
+}
+
+/** 独立区块的可见性判据：路径/key 命中或子树值命中（query 为空视为全部可见）。 */
+export function matchesFieldQuery(value: unknown, pathKey: string, query: string): boolean {
+  const needle = query.trim().toLowerCase();
+  if (needle === '') return true;
+  return pathKey.toLowerCase().includes(needle) || subtreeContainsQuery(value, pathKey, needle);
+}
+
+/** schema 字段名（含嵌套对象/数组项/oneOf 变体）是否命中搜索词。 */
+export function schemaContainsQuery(
+  node: SchemaNode,
+  query: string,
+  registry: SchemaRegistry,
+): boolean {
+  const needle = query.trim().toLowerCase();
+  if (needle === '') return true;
+  return schemaNodeContains(node, needle, registry, new Set(), 0);
+}
+
+function schemaNodeContains(
+  node: SchemaNode,
+  needle: string,
+  registry: SchemaRegistry,
+  seenRefs: Set<string>,
+  depth: number,
+): boolean {
+  if (depth > 12) return false;
+  if (node.kind === 'ref') {
+    if (seenRefs.has(node.ref)) return false;
+    const target = registry[node.ref];
+    if (!target) return false;
+    const nextSeen = new Set(seenRefs);
+    nextSeen.add(node.ref);
+    return schemaNodeContains(target, needle, registry, nextSeen, depth + 1);
+  }
+  if (node.kind === 'object') {
+    return Object.entries(node.fields).some(
+      ([key, child]) =>
+        key.toLowerCase().includes(needle) ||
+        schemaNodeContains(child, needle, registry, seenRefs, depth + 1),
+    );
+  }
+  if (node.kind === 'array') {
+    return schemaNodeContains(node.items, needle, registry, seenRefs, depth + 1);
+  }
+  if (node.kind === 'oneOf') {
+    const variantsMatch = Object.entries(node.variants).some(
+      ([key, child]) =>
+        key.toLowerCase().includes(needle) ||
+        schemaNodeContains(child, needle, registry, seenRefs, depth + 1),
+    );
+    if (variantsMatch) return true;
+    if (!node.fields) return false;
+    return Object.entries(node.fields).some(
+      ([key, child]) =>
+        key.toLowerCase().includes(needle) ||
+        schemaNodeContains(child, needle, registry, seenRefs, depth + 1),
+    );
+  }
+  return false;
+}
+
+export function resolveObjectNode(
+  node: SchemaNode | undefined,
+  registry: SchemaRegistry,
+): SchemaObjectNode | null {
+  if (!node) return null;
+  const resolved = resolveSchemaNode(node, registry);
+  return resolved?.kind === 'object' ? resolved : null;
 }

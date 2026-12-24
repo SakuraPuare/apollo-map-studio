@@ -55,10 +55,14 @@ export function ScenarioEgoForm({ ego }: { ego: ScenarioEgo }) {
   const patchEnd = (key: keyof WorldPoint, value: number | undefined) =>
     patchPoint('end', key, value);
 
-  const updateParkingPoint = (patch: Partial<WorldPoint>) => {
+  const updateParkingPoint = (key: 'x' | 'y' | 'z' | 'h', value: number | undefined) => {
     const current = liveEgo();
-    const base = current.parkingPoint ?? { x: current.end.x, y: current.end.y };
-    updateEgo({ parkingPoint: { ...base, ...patch } });
+    const next: WorldPoint = {
+      ...(current.parkingPoint ?? { x: current.end.x, y: current.end.y }),
+    };
+    if (value === undefined) Reflect.deleteProperty(next, key);
+    else next[key] = value;
+    updateEgo({ parkingPoint: next });
   };
 
   return (
@@ -132,12 +136,23 @@ export function ScenarioEgoForm({ ego }: { ego: ScenarioEgo }) {
             <NumRow
               label={t('scenario.field.parkingX')}
               value={ego.parkingPoint.x}
-              onChange={(v) => updateParkingPoint({ x: v })}
+              onChange={(v) => updateParkingPoint('x', v)}
             />
             <NumRow
               label={t('scenario.field.parkingY')}
               value={ego.parkingPoint.y}
-              onChange={(v) => updateParkingPoint({ y: v })}
+              onChange={(v) => updateParkingPoint('y', v)}
+            />
+            <OptionalNumRow
+              label={t('scenario.field.parkingHeading')}
+              value={ego.parkingPoint.h}
+              step={0.01}
+              onChange={(v) => updateParkingPoint('h', v)}
+            />
+            <OptionalNumRow
+              label={t('scenario.field.parkingZ')}
+              value={ego.parkingPoint.z}
+              onChange={(v) => updateParkingPoint('z', v)}
             />
             <button
               type="button"

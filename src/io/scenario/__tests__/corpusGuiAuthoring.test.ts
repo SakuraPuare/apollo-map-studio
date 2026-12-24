@@ -28,7 +28,7 @@ import type {
 import { serializeScenario } from '../serialize';
 
 const CORPUS_ROOT = resolve(import.meta.dirname, '../../../../assets/scenario_sets');
-const EXPECTED_FILES = 369;
+const EXPECTED_FILES = 380;
 
 /** Representative files for re-running the same helper through real store actions. */
 const STORE_FIDELITY_SAMPLES = [
@@ -432,7 +432,7 @@ const describeIfCorpus = hasCorpus ? describe : describe.skip;
 describeIfCorpus('full-corpus GUI authoring reconstruction (assets/scenario_sets)', () => {
   const files = hasCorpus ? collectScenarioFiles(CORPUS_ROOT) : [];
 
-  it('collects all 369 scenario JSON files', () => {
+  it('collects all 380 scenario JSON files', () => {
     expect(files).toHaveLength(EXPECTED_FILES);
   });
 

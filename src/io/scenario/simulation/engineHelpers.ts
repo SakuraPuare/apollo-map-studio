@@ -218,6 +218,18 @@ export function buildEgoPath(doc: ScenarioDoc): EgoPathData | null {
   return { points, cumDist, length, singlePose: null };
 }
 
+/** Distance over which a uniform-path ego turns from start.heading to the path tangent. */
+const EGO_TURN_IN_DISTANCE = 10;
+
+function blendInitialHeading(path: EgoPathData, pose: SimPose, s: number): SimPose {
+  if (pose.h === undefined) return pose;
+  const startHeading = finiteNumber(path.points[0]?.h);
+  if (startHeading === undefined || s >= EGO_TURN_IN_DISTANCE) return pose;
+  const t = clamp(s / EGO_TURN_IN_DISTANCE, 0, 1);
+  const weight = t * t * (3 - 2 * t);
+  return { ...pose, h: lerpAngle(startHeading, pose.h, weight) };
+}
+
 export function sampleUniformEgo(
   path: EgoPathData | null,
   duration: number,
@@ -228,7 +240,8 @@ export function sampleUniformEgo(
     return path.singlePose ?? poseFromPoint(path.points[0]!);
   }
   const frac = clamp(t / Math.max(duration, 1e-6), 0, 1);
-  return samplePath(path, path.length * frac);
+  const s = path.length * frac;
+  return blendInitialHeading(path, samplePath(path, s), s);
 }
 
 export function egoUniformDistance(path: EgoPathData | null, duration: number, t: number): number {
@@ -400,8 +413,25 @@ function chooseSuccessor(
 
 const intelligentPathCache = new WeakMap<LaneNetwork, WeakMap<ScenarioObstacle, PathData | null>>();
 
+/**
+ * A vehicle with a single-vertex trajectory is treated as an intelligent
+ * lane-following agent only when it can actually move (initial speed or a
+ * speed-changing event). Stationary barrier vehicles must keep their authored
+ * pose instead of snapping onto the nearest lane centerline.
+ */
 export function isIntelligentCandidate(ob: ScenarioObstacle): boolean {
-  return ob.kind === 'vehicle' && ob.trajectory.length < 2;
+  if (ob.kind !== 'vehicle' || ob.trajectory.length >= 2) return false;
+  if (ob.moving) return true;
+  if ((finiteNumber(ob.initialSpeed) ?? 0) > 0) return true;
+  return ob.events.some((event) => {
+    const actions = event.actions && event.actions.length > 0 ? event.actions : [event.action];
+    return actions.some((action) => {
+      if (action.kind !== 'speed') return false;
+      return action.relativeTargetSpeed
+        ? action.relativeTargetSpeed.value > 0
+        : (finiteNumber(action.targetSpeed) ?? 0) > 0;
+    });
+  });
 }
 
 /** Follow the nearest lane forward through successorIds (greedy start/heading). */

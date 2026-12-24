@@ -115,6 +115,61 @@ describe('buildTimelineTracks simulation context passthrough', () => {
     expect(times.some((time) => Math.abs(time - 3.95) < 0.1)).toBe(true);
   });
 
+  it('applies triggeringEntityRefs and delay in the frame-sampling fallback', () => {
+    const refEvent: ScenarioEvent = {
+      uid: 'ev-ref-delay',
+      name: 'ev',
+      trigger: {
+        kind: 'relativeDistance',
+        rule: 'lessOrEqual',
+        value: 20,
+        targetRef: 'Ego',
+        relativeDistanceType: 'euclidianDistance',
+        triggeringEntitiesRule: 'any',
+        triggeringEntityRefs: ['npc2'],
+        delay: 1,
+      },
+      action: {
+        kind: 'speed',
+        targetSpeed: 5,
+        dynamicsShape: 'linear',
+        dynamicsDimension: 'time',
+        dynamicsValue: 0,
+      },
+      ref: null,
+    };
+    const owner = {
+      ...obstacle([refEvent]),
+      uid: 'ob1',
+      name: 'npc1',
+      position: { x: 0, y: 50, h: 0 },
+      trajectory: [
+        { x: 0, y: 50 },
+        { x: 120, y: 50 },
+      ],
+    };
+    const npc2 = {
+      ...obstacle([]),
+      uid: 'ob2',
+      name: 'npc2',
+      position: { x: 0, y: 0, h: 0 },
+      trajectory: [
+        { x: 0, y: 0 },
+        { x: 120, y: 0 },
+      ],
+    };
+    const doc = baseDoc({
+      meta: { id: 'timeline-ctx-refs', tags: [], simulatorTime: 12 },
+      ego: { start: { x: 100, y: 0 }, end: { x: 100, y: 0 }, waypoints: [] },
+      obstacles: [owner, npc2],
+    });
+    omitEngineTimes.value = true;
+
+    const times = eventKeyframes(doc);
+
+    expect(times.some((time) => Math.abs(time - 9) < 0.1)).toBe(true);
+  });
+
   it('samples without a context when none is supplied', () => {
     const doc = baseDoc({ obstacles: [obstacle([distanceEvent()])] });
     omitEngineTimes.value = true;

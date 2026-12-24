@@ -3,14 +3,30 @@ import { useTranslation, type TranslateFn, type TranslationKey } from '@/i18n';
 import { useScenarioStore } from '@/store/scenarioStore';
 import { makeEvent } from '@/io/scenario/factory';
 import type {
+  EventRef,
   ScenarioObstacle,
   ScenarioEvent,
   ScenarioTrigger,
   ScenarioEventAction,
   SpeedEventAction,
   TriggerRule,
+  TriggeringEntitiesRule,
 } from '@/types/scenario';
 import { Row, inputCls } from './scenarioFormRows';
+import {
+  actionNamePath,
+  effectiveTriggeringRefs,
+  entityRefOptions,
+  nextTriggerForKind,
+  patchRelativeTargetSpeed,
+  readActionName,
+  toggleTriggeringEntity,
+  triggeringEntityOptions,
+  withSpeedTargetMode,
+  withTriggeringEntitiesRule,
+  type SpeedTargetMode,
+  type SpeedTargetValueType,
+} from './scenarioEventsEditorHelpers';
 
 /**
  * 障碍物动态事件（中途变速/变道）编辑。每个事件 = 触发条件 + 一个或多个动作。
@@ -35,6 +51,17 @@ const ACTION_KINDS: ReadonlyArray<{
 const RULE_OPTIONS: ReadonlyArray<{ value: TriggerRule; labelKey: TranslationKey }> = [
   { value: 'greaterOrEqual', labelKey: 'scenario.events.rule.greaterOrEqual' },
   { value: 'lessOrEqual', labelKey: 'scenario.events.rule.lessOrEqual' },
+];
+const TRIGGERING_RULES: ReadonlyArray<{ value: TriggeringEntitiesRule; labelKey: TranslationKey }> =
+  [
+    { value: 'any', labelKey: 'scenario.events.triggeringEntitiesRule.any' },
+    { value: 'all', labelKey: 'scenario.events.triggeringEntitiesRule.all' },
+  ];
+const CONDITION_EDGES: ReadonlyArray<{ value: string; labelKey: TranslationKey }> = [
+  { value: 'none', labelKey: 'scenario.events.conditionEdge.none' },
+  { value: 'rising', labelKey: 'scenario.events.conditionEdge.rising' },
+  { value: 'falling', labelKey: 'scenario.events.conditionEdge.falling' },
+  { value: 'risingOrFalling', labelKey: 'scenario.events.conditionEdge.risingOrFalling' },
 ];
 const RELATIVE_DISTANCE_TYPES: ReadonlyArray<{ value: string; labelKey: TranslationKey }> = [
   {
@@ -71,41 +98,17 @@ function optionsFor(
   return out;
 }
 
-function targetOptions(
-  t: TranslateFn,
-  names: readonly string[],
-  current: string | undefined,
-): Array<{ value: string; label: string }> {
-  const values: string[] = [];
-  for (const name of [...names, ...(current ? [current] : [])]) {
-    if (name && !values.includes(name)) values.push(name);
-  }
-  return [
-    { value: '', label: t('scenario.events.unset') },
-    ...values.map((name) => ({ value: name, label: name })),
-  ];
-}
-
 function ensureTrigger(trig: ScenarioTrigger | null): ScenarioTrigger {
   return trig ?? { kind: 'simulationTime', rule: 'greaterOrEqual', value: 0 };
-}
-
-function nextTriggerForKind(
-  prev: ScenarioTrigger | null,
-  kind: ScenarioTrigger['kind'],
-  seedTargetRef: string,
-): ScenarioTrigger {
-  const next: ScenarioTrigger = { ...ensureTrigger(prev), kind };
-  if (kind === 'distance' && !next.position) next.position = { x: 0, y: 0 };
-  if (kind === 'relativeDistance' && !next.targetRef) next.targetRef = seedTargetRef;
-  return next;
 }
 
 export function EventsEditor({ obstacle }: { obstacle: ScenarioObstacle }) {
   const { t } = useTranslation();
   const addEvent = useScenarioStore((s) => s.addEvent);
   const removeEvent = useScenarioStore((s) => s.removeEvent);
-  const docObstacles = useScenarioStore((s) => s.current?.doc.obstacles);
+  const subscribedObstacles = useScenarioStore((s) => s.current?.doc.obstacles);
+  // SSR 的 useSyncExternalStore 快照恒为初始状态；无订阅值时回落到实时 store，保证选项完整。
+  const docObstacles = subscribedObstacles ?? useScenarioStore.getState().current?.doc.obstacles;
   const obstacleNames: string[] = [];
   for (const ob of docObstacles ?? []) {
     if (ob.name && !obstacleNames.includes(ob.name)) obstacleNames.push(ob.name);
@@ -121,6 +124,7 @@ export function EventsEditor({ obstacle }: { obstacle: ScenarioObstacle }) {
           obstacleUid={obstacle.uid}
           index={i}
           ev={ev}
+          actorName={obstacle.name}
           obstacleNames={obstacleNames}
           seedTargetRef={seedTargetRef}
           onRemove={() => removeEvent(obstacle.uid, i)}
@@ -142,6 +146,7 @@ function EventCard({
   obstacleUid,
   index,
   ev,
+  actorName,
   obstacleNames,
   seedTargetRef,
   onRemove,
@@ -149,6 +154,7 @@ function EventCard({
   obstacleUid: string;
   index: number;
   ev: ScenarioEvent;
+  actorName: string;
   obstacleNames: readonly string[];
   seedTargetRef: string;
   onRemove: () => void;
@@ -211,12 +217,7 @@ function EventCard({
           className={inputCls}
         />
       </Row>
-      <TriggerRows
-        ev={ev}
-        patch={patch}
-        obstacleNames={obstacleNames}
-        seedTargetRef={seedTargetRef}
-      />
+      <TriggerRows ev={ev} patch={patch} actorName={actorName} obstacleNames={obstacleNames} />
       {actions.map((action, actionIndex) => (
         <div key={actionIndex} className="mt-1 border-t border-white/[0.05] pt-1">
           {actionIndex > 0 && (
@@ -227,6 +228,7 @@ function EventCard({
           <ActionRows
             action={action}
             actionIndex={actionIndex}
+            eventRef={ev.ref}
             totalActions={actions.length}
             obstacleNames={obstacleNames}
             onSwitchKind={(kind) =>
@@ -259,18 +261,20 @@ function EventCard({
 function TriggerRows({
   ev,
   patch,
+  actorName,
   obstacleNames,
-  seedTargetRef,
 }: {
   ev: ScenarioEvent;
   patch: (
     update: Partial<ScenarioEvent> | ((live: ScenarioEvent) => Partial<ScenarioEvent>),
   ) => void;
+  actorName: string;
   obstacleNames: readonly string[];
-  seedTargetRef: string;
 }) {
   const { t } = useTranslation();
   const trig = ev.trigger;
+  const triggeringRefs = effectiveTriggeringRefs(trig, actorName);
+  const isByEntity = trig?.kind === 'distance' || trig?.kind === 'relativeDistance';
 
   return (
     <>
@@ -280,11 +284,7 @@ function TriggerRows({
           value={trig?.kind ?? 'simulationTime'}
           onChange={(e) =>
             patch((live) => ({
-              trigger: nextTriggerForKind(
-                live.trigger,
-                e.target.value as ScenarioTrigger['kind'],
-                seedTargetRef,
-              ),
+              trigger: nextTriggerForKind(live.trigger, e.target.value as ScenarioTrigger['kind']),
             }))
           }
           className={inputCls}
@@ -385,13 +385,112 @@ function TriggerRows({
             }
             className={inputCls}
           >
-            {targetOptions(t, obstacleNames, trig.targetRef).map((option) => (
+            {entityRefOptions(t, obstacleNames, trig.targetRef).map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
             ))}
           </select>
         </Row>
+      )}
+      <Row label={t('scenario.events.conditionName')}>
+        <input
+          type="text"
+          aria-label={t('scenario.events.conditionName')}
+          value={trig?.conditionName ?? ''}
+          onChange={(e) =>
+            patch((live) => ({
+              trigger: { ...ensureTrigger(live.trigger), conditionName: e.target.value },
+            }))
+          }
+          className={inputCls}
+        />
+      </Row>
+      <Row label={t('scenario.events.conditionEdge')}>
+        <select
+          aria-label={t('scenario.events.conditionEdge')}
+          value={trig?.conditionEdge ?? 'none'}
+          onChange={(e) =>
+            patch((live) => ({
+              trigger: { ...ensureTrigger(live.trigger), conditionEdge: e.target.value },
+            }))
+          }
+          className={inputCls}
+        >
+          {optionsFor(CONDITION_EDGES, trig?.conditionEdge, t).map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </Row>
+      <Row label={t('scenario.events.conditionDelay')}>
+        <input
+          type="number"
+          aria-label={t('scenario.events.conditionDelay')}
+          value={trig?.delay ?? 0}
+          onChange={(e) => {
+            const v = Number(e.target.value);
+            if (Number.isFinite(v)) {
+              patch((live) => ({ trigger: { ...ensureTrigger(live.trigger), delay: v } }));
+            }
+          }}
+          className={inputCls}
+        />
+      </Row>
+      {isByEntity && (
+        <>
+          <Row label={t('scenario.events.triggeringEntitiesRule')}>
+            <select
+              aria-label={t('scenario.events.triggeringEntitiesRule')}
+              value={trig?.triggeringEntitiesRule ?? 'any'}
+              onChange={(e) =>
+                patch((live) => ({
+                  trigger: withTriggeringEntitiesRule(
+                    live.trigger,
+                    actorName,
+                    e.target.value as TriggeringEntitiesRule,
+                  ),
+                }))
+              }
+              className={inputCls}
+            >
+              {TRIGGERING_RULES.map(({ value, labelKey }) => (
+                <option key={value} value={value}>
+                  {t(labelKey)}
+                </option>
+              ))}
+            </select>
+          </Row>
+          <Row label={t('scenario.events.triggeringEntities')}>
+            <div className="flex flex-wrap gap-1">
+              {triggeringEntityOptions(obstacleNames, triggeringRefs).map((option) => (
+                <label
+                  key={option.value}
+                  className="flex items-center gap-1 rounded bg-white/5 px-1.5 py-0.5 text-[11px] text-zinc-300"
+                >
+                  <input
+                    type="checkbox"
+                    aria-label={t('scenario.events.triggeringEntityAria', { name: option.value })}
+                    checked={triggeringRefs.includes(option.value)}
+                    onChange={(e) =>
+                      patch((live) => ({
+                        trigger: toggleTriggeringEntity(
+                          live.trigger,
+                          actorName,
+                          option.value,
+                          e.target.checked,
+                        ),
+                      }))
+                    }
+                    className="size-3 rounded border-white/20 bg-zinc-800 accent-cyan-500"
+                  />
+                  {option.label}
+                </label>
+              ))}
+            </div>
+          </Row>
+        </>
       )}
       {(trig?.kind === 'distance' || trig?.kind === 'relativeDistance') && (
         <Row label={t('scenario.events.relativeDistanceType')}>
@@ -424,6 +523,7 @@ function TriggerRows({
 function ActionRows({
   action,
   actionIndex,
+  eventRef,
   totalActions,
   obstacleNames,
   onSwitchKind,
@@ -432,6 +532,7 @@ function ActionRows({
 }: {
   action: ScenarioEventAction;
   actionIndex: number;
+  eventRef: EventRef | null;
   totalActions: number;
   obstacleNames: readonly string[];
   onSwitchKind: (kind: ScenarioEventAction['kind']) => void;
@@ -439,6 +540,10 @@ function ActionRows({
   onRemove: () => void;
 }) {
   const { t } = useTranslation();
+  const setDocumentValue = useScenarioStore((s) => s.setDocumentValue);
+  const subscribedRaw = useScenarioStore((s) => s.current?.doc.raw);
+  const raw = subscribedRaw ?? useScenarioStore.getState().current?.doc.raw;
+  const actionName = readActionName(raw, eventRef, actionIndex);
   const a = action;
   const dimensionOptions = optionsFor(DYNAMICS_DIMENSIONS, a.dynamicsDimension, t);
   const shapeOptions = optionsFor(
@@ -463,22 +568,105 @@ function ActionRows({
           ))}
         </select>
       </Row>
+      <Row label={t('scenario.events.actionName')}>
+        <input
+          type="text"
+          aria-label={t('scenario.events.actionNameAria', { index: actionIndex + 1 })}
+          value={actionName}
+          disabled={!eventRef}
+          onChange={(e) => {
+            if (eventRef) setDocumentValue(actionNamePath(eventRef, actionIndex), e.target.value);
+          }}
+          className={inputCls}
+        />
+      </Row>
       {a.kind === 'speed' ? (
         <>
-          <Row label={t('scenario.events.targetSpeed')}>
-            <input
-              type="number"
-              aria-label={t('scenario.events.targetSpeed')}
-              value={a.targetSpeed}
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                if (Number.isFinite(v)) {
-                  onChange((cur) => (cur.kind === 'speed' ? { ...cur, targetSpeed: v } : cur));
-                }
-              }}
+          <Row label={t('scenario.events.speedTargetMode')}>
+            <select
+              aria-label={t('scenario.events.speedTargetMode')}
+              value={a.relativeTargetSpeed ? 'relative' : 'absolute'}
+              onChange={(e) =>
+                onChange((cur) =>
+                  cur.kind === 'speed'
+                    ? withSpeedTargetMode(cur, e.target.value as SpeedTargetMode)
+                    : cur,
+                )
+              }
               className={inputCls}
-            />
+            >
+              <option value="absolute">{t('scenario.events.speedTargetMode.absolute')}</option>
+              <option value="relative">{t('scenario.events.speedTargetMode.relative')}</option>
+            </select>
           </Row>
+          {a.relativeTargetSpeed ? (
+            <>
+              <Row label={t('scenario.events.relativeTargetRef')}>
+                <select
+                  aria-label={t('scenario.events.relativeTargetRef')}
+                  value={a.relativeTargetSpeed.entityRef}
+                  onChange={(e) =>
+                    onChange((cur) => patchRelativeTargetSpeed(cur, { entityRef: e.target.value }))
+                  }
+                  className={inputCls}
+                >
+                  {entityRefOptions(t, obstacleNames, a.relativeTargetSpeed.entityRef, false).map(
+                    (option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ),
+                  )}
+                </select>
+              </Row>
+              <Row label={t('scenario.events.speedTargetValueType')}>
+                <select
+                  aria-label={t('scenario.events.speedTargetValueType')}
+                  value={a.relativeTargetSpeed.valueType}
+                  onChange={(e) =>
+                    onChange((cur) =>
+                      patchRelativeTargetSpeed(cur, {
+                        valueType: e.target.value as SpeedTargetValueType,
+                      }),
+                    )
+                  }
+                  className={inputCls}
+                >
+                  <option value="factor">{t('scenario.events.speedTargetValueType.factor')}</option>
+                  <option value="delta">{t('scenario.events.speedTargetValueType.delta')}</option>
+                </select>
+              </Row>
+              <Row label={t('scenario.events.relativeTargetValue')}>
+                <input
+                  type="number"
+                  aria-label={t('scenario.events.relativeTargetValue')}
+                  value={a.relativeTargetSpeed.value}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    if (Number.isFinite(v)) {
+                      onChange((cur) => patchRelativeTargetSpeed(cur, { value: v }));
+                    }
+                  }}
+                  className={inputCls}
+                />
+              </Row>
+            </>
+          ) : (
+            <Row label={t('scenario.events.targetSpeed')}>
+              <input
+                type="number"
+                aria-label={t('scenario.events.targetSpeed')}
+                value={a.targetSpeed}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  if (Number.isFinite(v)) {
+                    onChange((cur) => (cur.kind === 'speed' ? { ...cur, targetSpeed: v } : cur));
+                  }
+                }}
+                className={inputCls}
+              />
+            </Row>
+          )}
           <Row label={t('scenario.events.dynamicsShape')}>
             <select
               aria-label={t('scenario.events.dynamicsShape')}
@@ -555,7 +743,7 @@ function ActionRows({
               }
               className={inputCls}
             >
-              {targetOptions(t, obstacleNames, a.targetRef).map((option) => (
+              {entityRefOptions(t, obstacleNames, a.targetRef).map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>

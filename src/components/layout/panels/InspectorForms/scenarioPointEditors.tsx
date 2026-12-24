@@ -11,7 +11,7 @@ import { useStableRowKeys } from './useStableRowKeys';
  */
 
 type EditablePoint = WorldPoint & { speed?: number };
-type ExtraPointField = 'h' | 'v' | 'speed';
+type ExtraPointField = 'h' | 'v' | 'speed' | 'z';
 
 function pointSignature(point: EditablePoint) {
   return [point.x, point.y, point.z ?? '', point.h ?? '', point.v ?? '', point.speed ?? ''].join(
@@ -34,6 +34,12 @@ function extraFieldMeta(
     return {
       aria: t('scenario.points.vAria', { index: index + 1 }),
       title: t('scenario.points.vTitle'),
+    };
+  }
+  if (field === 'z') {
+    return {
+      aria: t('scenario.points.zAria', { index: index + 1 }),
+      title: t('scenario.points.zTitle'),
     };
   }
   return {
@@ -212,10 +218,15 @@ export function WaypointEditor({ ego }: { ego: ScenarioEgo }) {
           key={rowKey}
           index={i}
           point={w}
+          extraFields={['h', 'z']}
           onChange={(key, value) => {
-            if (value === undefined) return;
             const live = useScenarioStore.getState().current?.doc.ego.waypoints[i];
-            update(i, { ...(live ?? w), [key]: value });
+            const next: WorldPoint = { ...(live ?? w) };
+            if (key !== 'speed' && key !== 'v') {
+              if (value === undefined) Reflect.deleteProperty(next, key);
+              else next[key] = value;
+            }
+            update(i, next);
           }}
           onRemove={() => remove(i)}
         />

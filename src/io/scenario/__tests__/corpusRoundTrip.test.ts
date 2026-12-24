@@ -443,8 +443,8 @@ const describeIfCorpus = hasCorpus ? describe : describe.skip;
 describeIfCorpus('full Apollo scenario corpus (assets/scenario_sets)', () => {
   const files = hasCorpus ? collectCorpusScenarioFiles(CORPUS_ROOT) : [];
 
-  it('collects all 369 scenario JSON files', () => {
-    expect(files).toHaveLength(369);
+  it('collects all 380 scenario JSON files', () => {
+    expect(files).toHaveLength(380);
   });
 
   it('parse -> serialize is lossless for every corpus scenario', () => {
@@ -479,6 +479,6 @@ describeIfCorpus('full Apollo scenario corpus (assets/scenario_sets)', () => {
           .join('\n')}`,
       );
     }
-    expect(parsed).toBe(369);
+    expect(parsed).toBe(380);
   });
 });

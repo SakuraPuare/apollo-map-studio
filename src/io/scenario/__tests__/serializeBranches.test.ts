@@ -3,6 +3,20 @@ import type { ScenarioEvent } from '@/types/scenario';
 import { parseScenario } from '../parse';
 import { serializeScenario } from '../serialize';
 
+function asRecord(value: unknown): Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new Error('expected object');
+  }
+  return value as Record<string, unknown>;
+}
+
+function openScenarioWaypoints(raw: Record<string, unknown>): unknown {
+  const scenario = asRecord(raw.scenario);
+  const aci = asRecord(scenario.autoCarInfo);
+  const rr = asRecord(aci.routingRequest);
+  return rr.waypoint;
+}
+
 function scenarioObject(name = 'NPC_A') {
   return {
     name,
@@ -787,6 +801,55 @@ describe('serializeScenario ego branch edges', () => {
     expect(out.scenario.autoCarInfo.routingRequest.waypoint).toEqual([
       { pose: { x: 15, y: 16 } },
       { pose: { x: 17, y: 18 } },
+    ]);
+  });
+
+  it('emits waypoint z/h when rebuilding openscenario waypoint arrays and omits absent ones', () => {
+    const doc = parseScenario({
+      id: 'ego-open-rebuild-waypoints-hz',
+      scenario: {
+        autoCarInfo: {
+          start: { x: 1, y: 2, heading: 0 },
+          end: { x: 3, y: 4 },
+          routingRequest: { waypoint: [{ pose: { x: 5, y: 6, laneId: 'drop-me' } }] },
+        },
+      },
+    });
+    doc.ego.waypoints = [
+      { x: 15, y: 16, z: 2.5, h: 0.7 },
+      { x: 17, y: 18 },
+    ];
+
+    expect(openScenarioWaypoints(serializeScenario(doc))).toEqual([
+      { pose: { x: 15, y: 16, z: 2.5 }, heading: 0.7 },
+      { pose: { x: 17, y: 18 } },
+    ]);
+  });
+
+  it('patches same-count openscenario waypoint z/h while keeping lane extras', () => {
+    const doc = parseScenario({
+      id: 'ego-open-same-count-waypoints-hz',
+      scenario: {
+        autoCarInfo: {
+          start: { x: 1, y: 2, heading: 0 },
+          end: { x: 3, y: 4 },
+          routingRequest: {
+            waypoint: [
+              { pose: { x: 5, y: 6, laneId: 'keep-wp-1' } },
+              { pose: { x: 7, y: 8, laneId: 'keep-wp-2' } },
+            ],
+          },
+        },
+      },
+    });
+    doc.ego.waypoints = [
+      { x: 15, y: 16, z: 2.5, h: 0.4 },
+      { x: 17, y: 18 },
+    ];
+
+    expect(openScenarioWaypoints(serializeScenario(doc))).toEqual([
+      { pose: { x: 15, y: 16, z: 2.5, laneId: 'keep-wp-1' }, heading: 0.4 },
+      { pose: { x: 17, y: 18, laneId: 'keep-wp-2' } },
     ]);
   });
 

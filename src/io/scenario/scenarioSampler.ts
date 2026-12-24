@@ -823,6 +823,26 @@ function egoProfile(doc: ScenarioDoc): EgoProfile | null {
   return profile;
 }
 
+/** Distance over which a uniform-path ego turns from start.heading to the path tangent. */
+const EGO_TURN_IN_DISTANCE = 10;
+
+function normalizeAngle(angle: number): number {
+  const twoPi = Math.PI * 2;
+  let wrapped = angle % twoPi;
+  if (wrapped > Math.PI) wrapped -= twoPi;
+  if (wrapped <= -Math.PI) wrapped += twoPi;
+  return wrapped;
+}
+
+function blendStartHeading(start: WorldPoint, pathHeading: number, distance: number): number {
+  const startHeading =
+    typeof start.h === 'number' && Number.isFinite(start.h) ? start.h : undefined;
+  if (startHeading === undefined || distance >= EGO_TURN_IN_DISTANCE) return pathHeading;
+  const t = Math.min(Math.max(distance / EGO_TURN_IN_DISTANCE, 0), 1);
+  const weight = t * t * (3 - 2 * t);
+  return normalizeAngle(startHeading + normalizeAngle(pathHeading - startHeading) * weight);
+}
+
 /**
  * ego 在 simulatorTime 内沿 start→waypoints→end 匀速推进。
  * ego 无逐点速度（见 [[apollo-scenario-format]]），只能按总时长均匀分配。
@@ -850,7 +870,7 @@ function sampleEgo(doc: ScenarioDoc, t: number): EgoPose | null {
     position: {
       x: a.x + (b.x - a.x) * f,
       y: a.y + (b.y - a.y) * f,
-      h: Math.atan2(b.y - a.y, b.x - a.x),
+      h: blendStartHeading(valid[0]!, Math.atan2(b.y - a.y, b.x - a.x), target),
     },
   };
 }

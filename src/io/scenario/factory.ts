@@ -31,6 +31,7 @@ const DEFAULT_DIMS: Record<ObstacleKind, { length: number; width: number; height
   bicycle: { length: 2, width: 0.6, height: 1.5 },
   pedestrian: { length: 0.5, width: 0.5, height: 1.8 },
   staticObstacle: { length: 1, width: 1, height: 1 },
+  miscObject: { length: 1, width: 1, height: 1 },
   unknown: { length: 1, width: 1, height: 1 },
 };
 

@@ -6,54 +6,120 @@ import { useTranslation } from '@/i18n';
 import { useApolloMapStore } from '@/store/apolloMapStore';
 import { useOpenDriveStore } from '@/store/openDriveStore';
 import { useScenarioStore, type ScenarioSession } from '@/store/scenarioStore';
-import { closeCurrentScenario } from '@/io/scenario/scenarioController';
+import {
+  closeCurrentScenario,
+  describeLoadedMap,
+  describeScenarioMapDeclaration,
+  referenceMapStatus,
+} from '@/io/scenario/scenarioController';
+import type { ReferenceMapStatus, ScenarioMapDeclaration } from '@/io/scenario/scenarioController';
 import { obstacleColor } from '@/io/scenario/scenarioFeatures';
 import { scenarioDisplayTitle } from '@/io/scenario/display';
 import { ScenarioPropertiesEditor } from './scenarioDocumentEditor/ScenarioPropertiesEditor';
 import { ScenarioDiagnosticsList } from './scenarioDocumentEditor/ScenarioDiagnosticsList';
 import type { TrafficLightColor } from '@/types/scenario';
 
+const REFERENCE_MAP_STATUS_LABEL = {
+  match: 'panels.scenarioBrowser.referenceMap.match',
+  mismatch: 'panels.scenarioBrowser.referenceMap.mismatch',
+  unloaded: 'panels.scenarioBrowser.referenceMap.notLoaded',
+} as const;
+
+function ReferenceMapDeclaration({
+  declared,
+  status,
+}: {
+  declared: ScenarioMapDeclaration;
+  status: ReferenceMapStatus;
+}) {
+  const { t } = useTranslation();
+  const declaredText = declared.mapDir ?? declared.mapId;
+  if (!declaredText) return null;
+  const declaredTitle = [declared.mapDir, declared.mapId ? `mapId: ${declared.mapId}` : null]
+    .filter((part): part is string => Boolean(part))
+    .join(' · ');
+  const statusText = status === 'undeclared' ? null : t(REFERENCE_MAP_STATUS_LABEL[status]);
+
+  return (
+    <div className="flex min-w-0 basis-full items-center gap-x-1.5">
+      <span className="shrink-0 text-zinc-500">
+        {t('panels.scenarioBrowser.referenceMap.declared')}
+      </span>
+      <span
+        className="min-w-0 flex-1 truncate text-zinc-300"
+        title={declaredTitle}
+        data-testid="scenario-reference-map-declared"
+      >
+        {declaredText}
+      </span>
+      {statusText && (
+        <span
+          className={clsx(
+            'shrink-0 rounded px-1 text-[9px]',
+            status === 'match'
+              ? 'bg-emerald-500/15 text-emerald-300'
+              : 'bg-amber-500/15 text-amber-300',
+          )}
+          data-testid="scenario-reference-map-status"
+          data-status={status}
+        >
+          {statusText}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function ReferenceMapBar() {
   const { t } = useTranslation();
   const apolloInfo = useApolloMapStore((s) => s.info);
+  const apolloHeader = useApolloMapStore((s) => s.header);
   const openDriveFilename = useOpenDriveStore((s) => s.filename);
   const projString = useScenarioStore((s) => s.projString);
-  const mapName = apolloInfo?.filename ?? openDriveFilename;
+  const current = useScenarioStore((s) => s.current);
+  const loaded = describeLoadedMap(apolloInfo, apolloHeader, openDriveFilename);
+  const declared = describeScenarioMapDeclaration(current?.doc);
+  const status = referenceMapStatus(loaded, declared);
+  const mapName = loaded?.filename ?? null;
 
   return (
     <div
       className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 border-b border-white/[0.07] px-3 py-1.5 text-[10px] text-zinc-400"
       data-testid="scenario-reference-map"
+      data-reference-map-status={status}
     >
-      <FaMap className="size-3 shrink-0 text-cyan-400/80" aria-hidden="true" />
-      {mapName ? (
-        <>
-          <span className="shrink-0 text-zinc-500">
-            {t('panels.scenarioBrowser.referenceMap.label')}
-          </span>
-          <span
-            className="min-w-0 flex-1 truncate text-zinc-300"
-            title={
-              projString
-                ? t('panels.scenarioBrowser.referenceMap.projTitle', { proj: projString })
-                : mapName
-            }
-            data-testid="scenario-reference-map-name"
-          >
-            {mapName}
-          </span>
-          {projString && (
-            <span className="shrink-0 rounded bg-cyan-500/10 px-1 text-[9px] text-cyan-300">
-              PROJ
+      <div className="flex min-w-0 flex-1 items-center gap-x-1.5">
+        <FaMap className="size-3 shrink-0 text-cyan-400/80" aria-hidden="true" />
+        {mapName ? (
+          <>
+            <span className="shrink-0 text-zinc-500">
+              {t('panels.scenarioBrowser.referenceMap.label')}
             </span>
-          )}
-        </>
-      ) : (
-        <span className="min-w-0 flex-1 truncate text-zinc-500">
-          {t('panels.scenarioBrowser.referenceMap.none')}
-          {projString && ` · ${t('panels.scenarioBrowser.referenceMap.manualProj')}`}
-        </span>
-      )}
+            <span
+              className="min-w-0 flex-1 truncate text-zinc-300"
+              title={
+                projString
+                  ? t('panels.scenarioBrowser.referenceMap.projTitle', { proj: projString })
+                  : mapName
+              }
+              data-testid="scenario-reference-map-name"
+            >
+              {mapName}
+            </span>
+            {projString && (
+              <span className="shrink-0 rounded bg-cyan-500/10 px-1 text-[9px] text-cyan-300">
+                PROJ
+              </span>
+            )}
+          </>
+        ) : (
+          <span className="min-w-0 flex-1 truncate text-zinc-500">
+            {t('panels.scenarioBrowser.referenceMap.none')}
+            {projString && ` · ${t('panels.scenarioBrowser.referenceMap.manualProj')}`}
+          </span>
+        )}
+      </div>
+      {declared && <ReferenceMapDeclaration declared={declared} status={status} />}
     </div>
   );
 }

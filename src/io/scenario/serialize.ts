@@ -10,7 +10,8 @@ import type {
   TrajectoryVertex,
   WorldPoint,
 } from '@/types/scenario';
-import { deepClone, isRecord, str } from './detect';
+import { deepClone, isRecord, num, str } from './detect';
+import { MISC_OBJECT_CATEGORY_VALUES, PEDESTRIAN_CATEGORY_VALUES } from './schema/oscEntities';
 import { patchMetaClassic, patchMetaOpenScenario } from './metaPatch';
 import { classicTypeToKind, isModeledRawActionRecord, isModeledRawEvent } from './parse';
 import { buildState, buildTrafficLight } from './serializeTrafficLight';
@@ -21,6 +22,8 @@ const KIND_TO_CLASSIC: Record<ScenarioObstacle['kind'], string> = {
   pedestrian: 'PEDESTRIAN',
   staticObstacle: 'UNKNOWN_UNMOVABLE',
   bicycle: 'BICYCLE',
+  // classic 没有 miscObject；静态杂项物体按 UNKNOWN_UNMOVABLE 落盘（parse 回来是 staticObstacle）。
+  miscObject: 'UNKNOWN_UNMOVABLE',
   // classic enum 没有 UNKNOWN；UNKNOWN_MOVABLE 是合法值且 parse 回来仍归为 unknown。
   unknown: 'UNKNOWN_MOVABLE',
 };
@@ -93,22 +96,22 @@ function patchEgoOpenScenario(scenario: Record<string, unknown>, ego: ScenarioEg
       // 顶点数一致逐点就地覆写（无损）。
       existing.forEach((w, i) => {
         const wp = ego.waypoints[i];
-        if (isRecord(w) && wp) patchWorldXY(asRecord(w, 'pose'), wp);
+        if (isRecord(w) && wp) patchOpenScenarioWaypoint(w, wp);
       });
     } else if (existing || ego.waypoints.length > 0) {
       // 数目变化或新增：重建数组（仅当原本有 waypoint 或确有航点要写，避免凭空加键）。
-      rr.waypoint = ego.waypoints.map((wp) => ({ pose: { x: wp.x, y: wp.y } }));
+      rr.waypoint = ego.waypoints.map(buildOpenScenarioWaypoint);
     }
   } else if (ego.waypoints.length > 0) {
     aci.routingRequest = {
-      waypoint: ego.waypoints.map((wp) => ({ pose: { x: wp.x, y: wp.y } })),
+      waypoint: ego.waypoints.map(buildOpenScenarioWaypoint),
     };
   }
   setIfPresent(aci, 'startVelocity', ego.startVelocity);
   setIfPresent(aci, 'startAcceleration', ego.startAcceleration);
   if (ego.parkingPoint) {
     const pp = asRecord(aci, 'parkingPoint');
-    if (pp) patchWorldXY(pp, ego.parkingPoint);
+    if (pp) patchParkingPoint(pp, ego.parkingPoint);
     else aci.parkingPoint = buildPoint(ego.parkingPoint);
   } else if (
     isRecord(aci.parkingPoint) &&
@@ -116,6 +119,43 @@ function patchEgoOpenScenario(scenario: Record<string, unknown>, ego: ScenarioEg
     typeof aci.parkingPoint.y === 'number'
   ) {
     delete aci.parkingPoint;
+  }
+}
+
+/** openscenario LaneWaypoint：{ pose: PointEnu{x,y,z}, heading }。z/h 缺省时不写键。 */
+function buildOpenScenarioWaypoint(wp: WorldPoint): Record<string, unknown> {
+  const pose: Record<string, unknown> = { x: wp.x, y: wp.y };
+  if (typeof wp.z === 'number') pose.z = wp.z;
+  const out: Record<string, unknown> = { pose };
+  if (typeof wp.h === 'number') out.heading = wp.h;
+  return out;
+}
+
+/** 同数覆写既有 waypoint：保留 laneId 等额外键；h 优先沿用既有 pose 键，否则写 schema 的 heading。 */
+function patchOpenScenarioWaypoint(raw: Record<string, unknown>, wp: WorldPoint): void {
+  const pose = asRecord(raw, 'pose') ?? (raw.pose = {});
+  pose.x = wp.x;
+  pose.y = wp.y;
+  if (typeof wp.z === 'number') pose.z = wp.z;
+  else delete pose.z;
+  if (typeof wp.h !== 'number') {
+    delete pose.h;
+    delete pose.heading;
+    delete raw.heading;
+    return;
+  }
+  if (typeof pose.h === 'number' || 'h' in pose) pose.h = wp.h;
+  else if (typeof pose.heading === 'number' || 'heading' in pose) pose.heading = wp.h;
+  else raw.heading = wp.h;
+}
+
+/** parkingPoint：parse 完整读 z/h，模型缺省即删除 raw 可选键（清空输入能落盘）。 */
+function patchParkingPoint(target: Record<string, unknown>, p: WorldPoint): void {
+  patchWorldXY(target, p);
+  if (typeof p.z !== 'number') delete target.z;
+  if (typeof p.h !== 'number') {
+    delete target.h;
+    delete target.heading;
   }
 }
 
@@ -155,6 +195,7 @@ function patchObstaclesOpenScenario(
     (o) => o.ref?.kind === 'openscenario' && o.ref.privateIndex === undefined && hasMotion(o),
   );
   const { objs, privates } = resolveOpenScenarioArrays(scenario, hasNew || needsPrivate);
+  const removedNames = removedEntityNames(objs, obstacles);
 
   // 先 patch 既有项（此时 ref 索引仍有效），再按存活索引剪枝（删除回写），最后 append 新建。
   for (const ob of obstacles) {
@@ -174,10 +215,25 @@ function patchObstaclesOpenScenario(
   if (objs && privates) appendObstaclesOpenScenario(obstacles, objs, privates);
 
   const sb = asRecord(scenario, 'storyboard');
-  if (sb) appendEventsOpenScenario(sb, obstacles);
-  else if (obstacles.some((o) => o.events.some((e) => !e.ref))) {
+  if (sb) {
+    appendEventsOpenScenario(sb, obstacles);
+    pruneStoryboardForRemovedEntities(sb, removedNames);
+  } else if (obstacles.some((o) => o.events.some((e) => !e.ref))) {
     appendEventsOpenScenario((scenario.storyboard = {}) as Record<string, unknown>, obstacles);
   }
+}
+
+/** 计算本次序列化中被删除的实体名（raw scenarioObjects 原有、但在存活集合里消失的名字）。 */
+function removedEntityNames(objs: unknown[] | null, obstacles: ScenarioObstacle[]): Set<string> {
+  const removed = new Set<string>();
+  if (!objs) return removed;
+  const survivors = new Set(obstacles.map((ob) => ob.name));
+  for (const obj of objs) {
+    if (!isRecord(obj)) continue;
+    const name = str(obj.name, String(num(obj.id)));
+    if (name !== '' && !survivors.has(name)) removed.add(name);
+  }
+  return removed;
 }
 
 /** prune 之后追加：新建障碍物（obj+private），以及 private-less 但被编辑出运动的障碍物（仅 private）。 */
@@ -263,7 +319,7 @@ function ensureArray(parent: Record<string, unknown>, key: string): unknown[] {
   return parent[key] as unknown[];
 }
 
-/** openscenario kind → entityObject 子树。 */
+/** openscenario kind → entityObject 子树（保留 category；缺省用该 kind 的规范默认值）。 */
 function buildEntityObject(ob: ScenarioObstacle): Record<string, unknown> {
   const bb = {
     boundingBox: {
@@ -275,12 +331,34 @@ function buildEntityObject(ob: ScenarioObstacle): Record<string, unknown> {
     },
   };
   if (ob.kind === 'vehicle' || ob.kind === 'bicycle') {
-    return { vehicle: { vehicleCategory: ob.kind === 'bicycle' ? 'bicycle' : 'car', ...bb } };
+    return { vehicle: { vehicleCategory: vehicleCategoryFor(ob), ...bb } };
   }
   if (ob.kind === 'pedestrian') {
-    return { pedestrian: { pedestrianCategory: 'pedestrian', ...bb } };
+    const category =
+      ob.category && (PEDESTRIAN_CATEGORY_VALUES as readonly string[]).includes(ob.category)
+        ? ob.category
+        : 'pedestrian';
+    return { pedestrian: { pedestrianCategory: category, ...bb } };
+  }
+  if (ob.kind === 'miscObject') {
+    const category =
+      ob.category && (MISC_OBJECT_CATEGORY_VALUES as readonly string[]).includes(ob.category)
+        ? ob.category
+        : 'none';
+    return { miscObject: { miscObjectCategory: category, ...bb } };
+  }
+  if (ob.kind === 'unknown') {
+    // OS 没有 unknown holder；落到 miscObject(none) 而不是 unknownUnmovableObject，
+    // 避免重新解析时被折叠成 staticObstacle（保 kind 稳定）。
+    return { miscObject: { miscObjectCategory: 'none', ...bb } };
   }
   return { unknownUnmovableObject: { ...bb } };
+}
+
+/** vehicle/bicycle 的 vehicleCategory：bicycle 固定 bicycle；vehicle 保留非 bicycle 的原始类别。 */
+function vehicleCategoryFor(ob: ScenarioObstacle): string {
+  if (ob.kind === 'bicycle') return 'bicycle';
+  return ob.category && ob.category !== 'bicycle' ? ob.category : 'car';
 }
 
 function buildScenarioObject(ob: ScenarioObstacle): Record<string, unknown> {
@@ -293,6 +371,7 @@ function entityObjectKind(eo: Record<string, unknown>): ObstacleKind {
     return str(eo.vehicle.vehicleCategory) === 'bicycle' ? 'bicycle' : 'vehicle';
   }
   if (isRecord(eo.pedestrian)) return 'pedestrian';
+  if (isRecord(eo.miscObject)) return 'miscObject';
   if (isRecord(eo.unknownUnmovableObject)) return 'staticObstacle';
   return 'unknown';
 }
@@ -564,13 +643,18 @@ function writeTriggerInto(
   if (!c0) {
     conds.push(buildTriggerCondition(actorName, trigger));
   } else if (conditionMatchesTrigger(c0, trigger.kind)) {
-    patchConditionInto(c0, trigger);
+    patchConditionInto(c0, trigger, actorName);
   } else {
     replaceConditionInto(c0, actorName, trigger);
   }
 }
 
-function patchConditionInto(c0: Record<string, unknown>, trigger: ScenarioTrigger): void {
+function patchConditionInto(
+  c0: Record<string, unknown>,
+  trigger: ScenarioTrigger,
+  actorName: string,
+): void {
+  patchConditionMetaInto(c0, trigger);
   if (trigger.kind === 'simulationTime') {
     const st = asRecord(asRecord(c0, 'byValueCondition') ?? {}, 'simulationTimeCondition');
     if (st) {
@@ -609,6 +693,64 @@ function patchConditionInto(c0: Record<string, unknown>, trigger: ScenarioTrigge
     if (trigger.targetRef) dc.entityRef = { entityRef: trigger.targetRef };
     else delete dc.entityRef;
   }
+  patchTriggeringEntitiesInto(c0, trigger, actorName);
+}
+
+/** 覆写 condition 级元数据（仅写模型带值的键；模型缺省=保留 raw 原样，保 round-trip）。 */
+function patchConditionMetaInto(c0: Record<string, unknown>, trigger: ScenarioTrigger): void {
+  if (
+    trigger.conditionEdge !== undefined &&
+    ('conditionEdge' in c0 || trigger.conditionEdge !== 'none')
+  ) {
+    c0.conditionEdge = trigger.conditionEdge;
+  }
+  if (trigger.conditionName !== undefined) {
+    if (trigger.conditionName) c0.name = trigger.conditionName;
+    else if ('name' in c0) delete c0.name;
+  }
+  if (trigger.delay !== undefined) c0.delay = trigger.delay;
+}
+
+/**
+ * 覆写 byEntityCondition.triggeringEntities（rule + refs）。
+ * raw 原本没有该键时，只有模型偏离默认（any + 所属 actor）才补建 —— 默认值不写键，保 round-trip。
+ */
+function patchTriggeringEntitiesInto(
+  c0: Record<string, unknown>,
+  trigger: ScenarioTrigger,
+  actorName: string,
+): void {
+  if (trigger.kind === 'simulationTime') return;
+  const byEntity = asRecord(c0, 'byEntityCondition');
+  if (!byEntity) return;
+  const rule = trigger.triggeringEntitiesRule;
+  const refs = trigger.triggeringEntityRefs;
+  const existing = asRecord(byEntity, 'triggeringEntities');
+  if (existing) {
+    if (rule && existing.triggeringEntitiesRule !== rule) existing.triggeringEntitiesRule = rule;
+    if (refs && !sameRawEntityRefs(existing.entityRefs, refs)) {
+      existing.entityRefs = refs.map((name) => ({ entityRef: name }));
+    }
+    return;
+  }
+  const effectiveRule = rule ?? 'any';
+  const effectiveRefs = refs && refs.length > 0 ? refs : [actorName];
+  const isDefault =
+    effectiveRule === 'any' && effectiveRefs.length === 1 && effectiveRefs[0] === actorName;
+  if (isDefault) return;
+  byEntity.triggeringEntities = {
+    triggeringEntitiesRule: effectiveRule,
+    entityRefs: effectiveRefs.map((name) => ({ entityRef: name })),
+  };
+}
+
+/** raw entityRefs 是否已与模型 refs 等价（等价则不动 raw，保留原形状与键序）。 */
+function sameRawEntityRefs(rawRefs: unknown, refs: readonly string[]): boolean {
+  if (!Array.isArray(rawRefs) || rawRefs.length !== refs.length) return false;
+  return rawRefs.every((raw, i) => {
+    const name = isRecord(raw) ? str(raw.entityRef) : typeof raw === 'string' ? raw : '';
+    return name === refs[i];
+  });
 }
 
 function conditionMatchesTrigger(
@@ -652,7 +794,9 @@ function buildTriggerCondition(
   trigger: NonNullable<ScenarioEvent['trigger']>,
 ): Record<string, unknown> {
   return {
-    conditionEdge: 'none',
+    conditionEdge: trigger.conditionEdge ?? 'none',
+    ...(trigger.conditionName ? { name: trigger.conditionName } : {}),
+    ...(typeof trigger.delay === 'number' ? { delay: trigger.delay } : {}),
     ...buildConditionWithEntities(actorName, trigger),
   };
 }
@@ -693,6 +837,81 @@ function mgActorMatches(mg: Record<string, unknown>, actorName: string): boolean
   return refs.some((r) => isRecord(r) && r.entityRef === actorName);
 }
 
+/** 实体被删除后清理 storyboard：移除 actors 中对已删实体的引用、丢弃空 maneuverGroup、
+ *  剪掉引用已删实体的事件（triggeringEntities / relativeDistanceCondition / 动作目标等）。 */
+function pruneStoryboardForRemovedEntities(
+  sb: Record<string, unknown>,
+  removedNames: ReadonlySet<string>,
+): void {
+  if (removedNames.size === 0) return;
+  const stories = Array.isArray(sb.stories) ? sb.stories : [];
+  for (const story of stories) {
+    if (!isRecord(story) || !Array.isArray(story.acts)) continue;
+    for (const act of story.acts) {
+      if (!isRecord(act) || !Array.isArray(act.maneuverGroups)) continue;
+      let dropped = false;
+      const groups = act.maneuverGroups;
+      for (let i = groups.length - 1; i >= 0; i--) {
+        const mg = groups[i];
+        if (!isRecord(mg)) continue;
+        if (pruneManeuverGroupActors(mg, removedNames)) {
+          groups.splice(i, 1);
+          dropped = true;
+          continue;
+        }
+        pruneManeuverGroupEvents(mg, removedNames);
+      }
+      if (dropped && groups.length === 0) delete act.maneuverGroups;
+    }
+  }
+}
+
+/** 从 maneuverGroup.actors.entityRefs 移除已删实体引用；返回是否应整体丢弃该组（actors 已空）。 */
+function pruneManeuverGroupActors(
+  mg: Record<string, unknown>,
+  removedNames: ReadonlySet<string>,
+): boolean {
+  const actors = asRecord(mg, 'actors');
+  if (!actors || !Array.isArray(actors.entityRefs)) return false;
+  const refs = actors.entityRefs;
+  const kept = refs.filter((ref) => {
+    const name =
+      typeof ref === 'string'
+        ? ref
+        : isRecord(ref) && typeof ref.entityRef === 'string'
+          ? ref.entityRef
+          : '';
+    return !removedNames.has(name);
+  });
+  if (kept.length === refs.length) return false;
+  if (kept.length === 0) return true;
+  actors.entityRefs = kept;
+  return false;
+}
+
+/** 剪掉 maneuver/events 中引用了已删实体的事件（含触发条件与动作目标引用）。 */
+function pruneManeuverGroupEvents(
+  mg: Record<string, unknown>,
+  removedNames: ReadonlySet<string>,
+): void {
+  const maneuvers = Array.isArray(mg.maneuvers) ? mg.maneuvers : [];
+  for (const man of maneuvers) {
+    if (!isRecord(man) || !Array.isArray(man.events)) continue;
+    const kept = man.events.filter((ev) => !rawReferencesRemovedEntity(ev, removedNames));
+    if (kept.length !== man.events.length) man.events = kept;
+  }
+}
+
+/** raw 片段里是否出现指向已删实体的 entityRef（字符串或 { entityRef } 形态）。 */
+function rawReferencesRemovedEntity(node: unknown, removedNames: ReadonlySet<string>): boolean {
+  if (Array.isArray(node)) {
+    return node.some((item) => rawReferencesRemovedEntity(item, removedNames));
+  }
+  if (!isRecord(node)) return false;
+  if (typeof node.entityRef === 'string' && removedNames.has(node.entityRef)) return true;
+  return Object.values(node).some((value) => rawReferencesRemovedEntity(value, removedNames));
+}
+
 function buildEvent(actorName: string, ev: ScenarioEvent): Record<string, unknown> {
   const name = ev.name || cryptoName();
   const actions = eventActionTargets(ev).map((action) => ({
@@ -706,7 +925,7 @@ function buildEvent(actorName: string, ev: ScenarioEvent): Record<string, unknow
   return out;
 }
 
-/** byEntityCondition 需要 triggeringEntities（指向自身 actor）；simulationTime 不需要。 */
+/** byEntityCondition 需要 triggeringEntities（模型给 rule/refs，缺省 any + 自身 actor）；simulationTime 不需要。 */
 function buildConditionWithEntities(
   actorName: string,
   trigger: NonNullable<ScenarioEvent['trigger']>,
@@ -714,11 +933,15 @@ function buildConditionWithEntities(
   const cond = buildCondition(trigger);
   if (trigger.kind === 'simulationTime') return cond;
   const byEntity = cond.byEntityCondition as Record<string, unknown>;
+  const refs =
+    trigger.triggeringEntityRefs && trigger.triggeringEntityRefs.length > 0
+      ? trigger.triggeringEntityRefs
+      : [actorName];
   return {
     byEntityCondition: {
       triggeringEntities: {
-        triggeringEntitiesRule: 'any',
-        entityRefs: [{ entityRef: actorName }],
+        triggeringEntitiesRule: trigger.triggeringEntitiesRule ?? 'any',
+        entityRefs: refs.map((name) => ({ entityRef: name })),
       },
       ...byEntity,
     },
@@ -813,26 +1036,59 @@ function patchOneObstacleOpenScenario(
   }
 }
 
-/** 回写 scenarioObject 的 name/id、kind（变更时重建 entityObject 子树）与尺寸。 */
+/** 回写 scenarioObject 的 name/id、kind、category 与尺寸（只在跨 holder 变更时重建 entityObject）。 */
 function patchScenarioObject(obj: Record<string, unknown>, ob: ScenarioObstacle): void {
   if ('name' in obj || ob.name) obj.name = ob.name;
-  if ('id' in obj) obj.id = ob.apolloId;
+  if ('id' in obj || ob.apolloId !== 0) obj.id = ob.apolloId;
   const eo = asRecord(obj, 'entityObject');
   if (!eo) {
     obj.entityObject = buildEntityObject(ob);
     return;
   }
-  // kind 变了：重建 entityObject 持有者子树（与 classic 的 type 重写对称）。
-  if (entityObjectKind(eo) !== ob.kind) {
+  // kind 变了：vehicle↔bicycle 共用 vehicle holder → 就地改 vehicleCategory（保留 mass/properties/axles 等）；
+  // 其余跨 holder 变更才重建 entityObject 子树（与 classic 的 type 重写对称）。
+  if (entityObjectKind(eo) !== ob.kind && !patchVehicleFamilyKind(eo, ob)) {
     obj.entityObject = buildEntityObject(ob);
     return;
   }
   patchEntityObjectDims(eo, ob);
+  patchEntityObjectCategory(eo, ob);
+}
+
+/** vehicle ↔ bicycle 共用 vehicle holder：就地改 vehicleCategory，保留其它子字段。 */
+function patchVehicleFamilyKind(eo: Record<string, unknown>, ob: ScenarioObstacle): boolean {
+  const v = asRecord(eo, 'vehicle');
+  if (!v) return false;
+  if (ob.kind !== 'vehicle' && ob.kind !== 'bicycle') return false;
+  v.vehicleCategory = vehicleCategoryFor(ob);
+  return true;
+}
+
+/** 就地覆写类别字面量（仅当模型带 category；缺省时保留 raw 原值，编辑其他字段不丢类别）。 */
+function patchEntityObjectCategory(eo: Record<string, unknown>, ob: ScenarioObstacle): void {
+  if (ob.category === undefined) return;
+  if (ob.kind === 'vehicle' || ob.kind === 'bicycle') {
+    const v = asRecord(eo, 'vehicle');
+    if (v) v.vehicleCategory = ob.kind === 'bicycle' ? 'bicycle' : ob.category;
+    return;
+  }
+  if (ob.kind === 'pedestrian') {
+    const p = asRecord(eo, 'pedestrian');
+    if (p) p.pedestrianCategory = ob.category;
+    return;
+  }
+  if (ob.kind === 'miscObject') {
+    const m = asRecord(eo, 'miscObject');
+    if (m) m.miscObjectCategory = ob.category;
+  }
 }
 
 function patchEntityObjectDims(eo: Record<string, unknown>, ob: ScenarioObstacle): void {
   const holder =
-    asRecord(eo, 'vehicle') ?? asRecord(eo, 'pedestrian') ?? asRecord(eo, 'unknownUnmovableObject');
+    asRecord(eo, 'vehicle') ??
+    asRecord(eo, 'pedestrian') ??
+    asRecord(eo, 'miscObject') ??
+    asRecord(eo, 'unknownUnmovableObject');
   const bb = holder && asRecord(holder, 'boundingBox');
   const dims = bb && asRecord(bb, 'dimensions');
   if (!dims) return;
@@ -844,15 +1100,23 @@ function patchEntityObjectDims(eo: Record<string, unknown>, ob: ScenarioObstacle
 function patchPrivateMotion(priv: Record<string, unknown>, ob: ScenarioObstacle): void {
   const actions = Array.isArray(priv.privateActions) ? priv.privateActions : [];
   let hasRoutingAction = false;
+  const kept: unknown[] = [];
   for (const a of actions) {
-    if (!isRecord(a)) continue;
+    if (!isRecord(a)) {
+      kept.push(a);
+      continue;
+    }
     if (isRecord(a.teleportAction)) patchWorldPosition(a.teleportAction, ob.position);
     if (isRecord(a.longitudinalAction)) patchSpeedAction(a.longitudinalAction, ob.initialSpeed);
     if (isRecord(a.routingAction)) {
+      // 轨迹被删空（如移除最后一个顶点）→ 移除 routingAction，避免留下空 polyline.vertices。
+      if (ob.trajectory.length === 0) continue;
       hasRoutingAction = true;
       patchTrajectory(a.routingAction, ob.trajectory);
     }
+    kept.push(a);
   }
+  if (kept.length !== actions.length) priv.privateActions = kept;
   if (!hasRoutingAction && ob.trajectory.length > 0) {
     ensureArray(priv, 'privateActions').push(buildRoutingAction(ob.trajectory));
   }
@@ -979,7 +1243,13 @@ function patchClassicWaypoint(raw: Record<string, unknown>, wp: WorldPoint): voi
   pose.x = wp.x;
   pose.y = wp.y;
   if (typeof wp.z === 'number') pose.z = wp.z;
-  if (typeof wp.h !== 'number') return;
+  else delete pose.z;
+  if (typeof wp.h !== 'number') {
+    delete pose.h;
+    delete pose.heading;
+    delete raw.heading;
+    return;
+  }
   // 既有 pose 中的朝向键就地覆写；否则写到 schema 允许的 waypoint.heading（pose 仅 x/y/z）。
   if (typeof pose.h === 'number' || 'h' in pose) pose.h = wp.h;
   else if (typeof pose.heading === 'number' || 'heading' in pose) pose.heading = wp.h;
@@ -1018,7 +1288,7 @@ function patchOneAgentClassic(a: Record<string, unknown>, ob: ScenarioObstacle):
   a.length = ob.dimensions.length;
   a.width = ob.dimensions.width;
   a.height = ob.dimensions.height;
-  if (typeof a.id === 'number' || ('id' in a && ob.apolloId !== 0)) a.id = ob.apolloId;
+  if ('id' in a || ob.apolloId !== 0) a.id = ob.apolloId;
   // 仅当 kind 实际被改动时才覆写 type，否则保留原字面量（含未识别变体）以维持无损 round-trip。
   if ('type' in a && classicTypeToKind(typeof a.type === 'string' ? a.type : '') !== ob.kind) {
     a.type = KIND_TO_CLASSIC[ob.kind];

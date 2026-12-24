@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { registerBuiltinWorkspaceContributions } from '@/components/layout/workspaceContributions';
 import { _resetIsMacCache } from '@/core/actions/registry/helpers';
 import { makeBlankScenario } from '@/io/scenario/factory';
+import { useApolloMapStore } from '@/store/apolloMapStore';
+import { useOpenDriveStore } from '@/store/openDriveStore';
 import { useScenarioStore } from '@/store/scenarioStore';
 import { useUIStore } from '@/store/uiStore';
 import type {
@@ -14,6 +16,7 @@ import type {
   ScenarioObstacle,
   ScenarioTrafficLight,
 } from '@/types/scenario';
+import type * as ScenarioControllerModule from '@/io/scenario/scenarioController';
 import { CommandPalette } from '../CommandPalette';
 import { ScenarioBrowser } from '../ScenarioBrowser';
 
@@ -59,7 +62,10 @@ vi.mock('react/jsx-dev-runtime', async () => {
   return { ...actual, jsxDEV };
 });
 
-vi.mock('@/io/scenario/scenarioController', () => scenarioLoaderMock);
+vi.mock('@/io/scenario/scenarioController', async (importOriginal) => {
+  const actual = await importOriginal<typeof ScenarioControllerModule>();
+  return { ...actual, closeCurrentScenario: scenarioLoaderMock.closeCurrentScenario };
+});
 
 const initialUIState = useUIStore.getState();
 
@@ -73,6 +79,8 @@ function resetScenarioStore() {
     notice: null,
   });
   useScenarioStore.temporal.getState().clear();
+  useApolloMapStore.getState().clear();
+  useOpenDriveStore.getState().clear();
 }
 
 function mockClientStoreSnapshot() {
@@ -367,5 +375,106 @@ describe('ScenarioBrowser SSR integration', () => {
     await clickCapturedButton(capturedButtonByText('signal_main'));
     expect(useScenarioStore.getState().selectedKind).toBe('trafficLight');
     expect(useScenarioStore.getState().selectedTrafficLightUid).toBe('tl-1');
+  });
+
+  it('shows the scenario declared map path when no map is loaded', () => {
+    useScenarioStore.setState({
+      current: {
+        key: 'declared-only',
+        filename: 'declared-only.json',
+        doc: makeBlankScenario('openscenario', { mapDir: 'modules/map/data/Xh_2026_contest' }),
+      },
+    });
+
+    const html = render(<ScenarioBrowser />);
+
+    expect(html).toContain('data-reference-map-status="unloaded"');
+    expect(html).toContain('data-testid="scenario-reference-map-declared"');
+    expect(html).toContain('modules/map/data/Xh_2026_contest');
+    expect(html).toContain('Not loaded');
+    expect(html).toContain('No reference map');
+    expect(html).not.toContain('Open Scenario');
+    expect(html).not.toContain('Import map');
+  });
+
+  it('marks a loaded map that matches the declared map path', () => {
+    useScenarioStore.setState({
+      current: {
+        key: 'declared-match',
+        filename: 'declared-match.json',
+        doc: makeBlankScenario('openscenario', { mapDir: 'modules/map/data/Xh_2026_contest' }),
+      },
+    });
+    useApolloMapStore.getState().setImported(
+      {
+        filename: 'base_map.bin',
+        counts: {},
+        projString: '+proj=utm +zone=50',
+        importedAt: 1,
+      },
+      null,
+      { version: 'xh_2026_contest-6' },
+    );
+
+    const html = render(<ScenarioBrowser />);
+
+    expect(html).toContain('data-reference-map-status="match"');
+    expect(html).toContain('Matches loaded map');
+    expect(html).toContain('base_map.bin');
+    expect(html).toContain('modules/map/data/Xh_2026_contest');
+    expect(html).not.toContain('Loaded map differs');
+  });
+
+  it('marks a loaded map that differs from the declared map path', () => {
+    useScenarioStore.setState({
+      current: {
+        key: 'declared-mismatch',
+        filename: 'declared-mismatch.json',
+        doc: makeBlankScenario('openscenario', { mapDir: 'modules/map/data/Xh_2026_contest' }),
+      },
+    });
+    useApolloMapStore.getState().setImported(
+      {
+        filename: 'base_map.bin',
+        counts: {},
+        projString: '+proj=utm +zone=50',
+        importedAt: 1,
+      },
+      null,
+      { version: 'xh_2025_gs_contest' },
+    );
+
+    const html = render(<ScenarioBrowser />);
+
+    expect(html).toContain('data-reference-map-status="mismatch"');
+    expect(html).toContain('Loaded map differs');
+    expect(html).toContain('modules/map/data/Xh_2026_contest');
+    expect(html).not.toContain('Matches loaded map');
+  });
+
+  it('shows a declared mapId and matches it against the loaded map header mapId', () => {
+    useScenarioStore.setState({
+      current: {
+        key: 'declared-map-id',
+        filename: 'declared-map-id.json',
+        doc: makeBlankScenario('openscenario', { mapId: '69d51ffd0e41e1217f2fda19' }),
+      },
+    });
+    useApolloMapStore.getState().setImported(
+      {
+        filename: 'custom_map.bin',
+        counts: {},
+        projString: '+proj=utm +zone=50',
+        importedAt: 1,
+      },
+      null,
+      { mapId: '69d51ffd0e41e1217f2fda19' },
+    );
+
+    const html = render(<ScenarioBrowser />);
+
+    expect(html).toContain('data-reference-map-status="match"');
+    expect(html).toContain('69d51ffd0e41e1217f2fda19');
+    expect(html).toContain('Matches loaded map');
   });
 });

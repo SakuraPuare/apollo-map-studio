@@ -37,6 +37,15 @@ export interface LaneChangeGeometry {
   offsetAt(base: WorldPoint): { dx: number; dy: number } | null;
 }
 
+/** Stationary world-meter obstacle footprint used for ego route avoidance. */
+export interface LaneObstacle {
+  x: number;
+  y: number;
+  h: number;
+  length: number;
+  width: number;
+}
+
 // ─── IDM controller ──────────────────────────────────────────────────────────
 
 export interface IdmConfig {

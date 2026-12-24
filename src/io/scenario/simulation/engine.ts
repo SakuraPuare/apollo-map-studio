@@ -3,8 +3,15 @@ import type {
   ScenarioEventAction,
   ScenarioObstacle,
   ScenarioTrigger,
+  WorldPoint,
 } from '@/types/scenario';
-import type { IdmLeader, LaneNetwork, SimulationContext, WorldsimConfigs } from './types';
+import type {
+  IdmLeader,
+  LaneNetwork,
+  LaneObstacle,
+  SimulationContext,
+  WorldsimConfigs,
+} from './types';
 import type {
   ActorState,
   EgoState,
@@ -22,10 +29,12 @@ import { DEFAULT_EGO_IDM, DEFAULT_NPC_IDM, idmAcceleration, idmConfigFromIntelli
 import { buildFlowSpawnPlans, pickFlowCruiseSpeed } from './dynamicTrafficFlow';
 import { readWorldsimConfigs } from './worldsimConfigs';
 import {
-  conditionHolds,
+  conditionEdgeOf,
+  effectiveTriggeringEntityRefs,
   evaluateEventTrigger,
+  evaluateTriggerLevel,
   isStructurallyImpossibleTrigger,
-  triggerValueNow,
+  triggerDelayOf,
   type TriggerKinematics,
   type Vec2,
 } from './engineEvents';
@@ -52,6 +61,7 @@ import {
   segmentIndexAtDistance,
 } from './engineHelpers';
 import { planEgoLaneRoute, planLaneChangeToMapLane, sampleLaneRoute } from './laneNetwork';
+import { EGO_HALF_LENGTH, EGO_HALF_WIDTH, planObstacleAvoidanceRoute } from './laneAvoidance';
 
 export { sampleSimulationTrace } from './engineSample';
 
@@ -96,6 +106,8 @@ function isAnalyticEvent(ev: {
 }): boolean {
   if (!ev.trigger) return true;
   if (ev.trigger.kind !== 'simulationTime') return false;
+  if (conditionEdgeOf(ev.trigger) !== 'none') return false;
+  if (triggerDelayOf(ev.trigger) > 0) return false;
   if (!Number.isFinite(ev.trigger.value)) return false;
   if (ev.trigger.rule !== 'greaterOrEqual') return false;
   if (ev.actions && ev.actions.length > 1) return false;
@@ -198,6 +210,8 @@ function createEventRuntimes(ob: ScenarioObstacle): EventRuntime[] {
       actions,
       fired: false,
       impossible: isStructurallyImpossibleTrigger(event.trigger),
+      prevLevel: false,
+      satisfiedAt: null,
     });
   }
   return out;
@@ -315,6 +329,23 @@ function createDocActor(
   return actor;
 }
 
+function staticLaneObstacles(doc: ScenarioDoc): LaneObstacle[] {
+  const out: LaneObstacle[] = [];
+  for (const ob of doc.obstacles) {
+    if (ob.moving) continue;
+    if (!Number.isFinite(ob.position.x) || !Number.isFinite(ob.position.y)) continue;
+    const h = finiteNumber(ob.position.h) ?? finiteNumber(ob.trajectory[0]?.h) ?? 0;
+    out.push({
+      x: ob.position.x,
+      y: ob.position.y,
+      h,
+      length: ob.dimensions.length,
+      width: ob.dimensions.width,
+    });
+  }
+  return out;
+}
+
 function createEgoState(
   doc: ScenarioDoc,
   ctx: SimulationContext | undefined,
@@ -322,8 +353,12 @@ function createEgoState(
 ): EgoState {
   const lanes = ctx?.lanes;
   if (lanes) {
-    const route = planEgoLaneRoute(lanes, doc.ego.start, doc.ego.end, doc.ego.waypoints);
-    if (route) {
+    const baseRoute = planEgoLaneRoute(lanes, doc.ego.start, doc.ego.end, doc.ego.waypoints);
+    if (baseRoute) {
+      // Static obstacles may block the nominal lane route (construction zones);
+      // plan a lane-change detour when one exists, otherwise keep the base route.
+      const route =
+        planObstacleAvoidanceRoute(lanes, baseRoute, staticLaneObstacles(doc)) ?? baseRoute;
       const startVelocity = Math.max(finiteNumber(doc.ego.startVelocity) ?? 0, 0);
       const limit = finiteNumber(route.speedLimit);
       const desiredSpeed = limit !== undefined && limit > 0 ? limit : 10;
@@ -802,26 +837,75 @@ function resolveEntitySpeed(state: SimState, ref: string): number | null {
   return Math.max(finiteNumber(actor.v) ?? 0, 0);
 }
 
-function eventKinematics(
+function ownerKinematics(owner: ActorState): TriggerKinematics {
+  return {
+    ownerPos: { x: owner.pose.x, y: owner.pose.y },
+    ownerVel: getActorVelocity(owner),
+    targetPos: null,
+    targetVel: { x: 0, y: 0 },
+    targetHeading: null,
+  };
+}
+
+/**
+ * Build per-triggering-entity kinematics. `triggeringEntityRefs` defaults to the
+ * owning actor; refs resolve to `Ego` or another obstacle by name/uid. Unresolved
+ * refs yield null (condition cannot hold for that entity).
+ */
+function eventTriggerKinematics(
   state: SimState,
   owner: ActorState,
   trigger: ScenarioTrigger,
-): TriggerKinematics {
-  const ownerPos = { x: owner.pose.x, y: owner.pose.y };
-  const ownerVel = getActorVelocity(owner);
-  if (trigger.kind === 'relativeDistance' && trigger.targetRef) {
-    const target = resolveTarget(state, trigger.targetRef);
-    if (target) {
-      return {
-        ownerPos,
-        ownerVel,
-        targetPos: { x: target.pos.x, y: target.pos.y },
-        targetVel: target.vel,
-        targetHeading: target.heading,
-      };
+): Array<TriggerKinematics | null> {
+  const refs = effectiveTriggeringEntityRefs(trigger, owner.name || owner.uid);
+  const target =
+    trigger.kind === 'relativeDistance' && trigger.targetRef
+      ? resolveTarget(state, trigger.targetRef)
+      : null;
+  const targetPos = target ? { x: target.pos.x, y: target.pos.y } : null;
+  const targetVel = target ? target.vel : { x: 0, y: 0 };
+  const targetHeading = target ? target.heading : null;
+  return refs.map((ref) => {
+    if (ref === owner.name || ref === owner.uid) {
+      return { ...ownerKinematics(owner), targetPos, targetVel, targetHeading };
     }
+    const subject = resolveTarget(state, ref);
+    if (!subject) return null;
+    return {
+      ownerPos: { x: subject.pos.x, y: subject.pos.y },
+      ownerVel: subject.vel,
+      targetPos,
+      targetVel,
+      targetHeading,
+    };
+  });
+}
+
+/** Record edge/level satisfaction at the current simulation time. */
+function recordEventCondition(
+  state: SimState,
+  owner: ActorState,
+  ev: EventRuntime,
+  trigger: ScenarioTrigger,
+): void {
+  if (ev.satisfiedAt !== null) return;
+  const subjects = eventTriggerKinematics(state, owner, trigger);
+  const level = evaluateTriggerLevel(trigger, subjects, state.time, SIM_DT, ev.prevLevel);
+  const edge = conditionEdgeOf(trigger);
+  let satisfied: boolean;
+  if (edge === 'rising') {
+    satisfied = level.risingTau !== null && level.risingTau <= SIM_EPS;
+  } else if (edge === 'falling') {
+    satisfied = level.fallingTau !== null && level.fallingTau <= SIM_EPS;
+  } else if (edge === 'risingOrFalling') {
+    satisfied =
+      (level.risingTau !== null && level.risingTau <= SIM_EPS) ||
+      (level.fallingTau !== null && level.fallingTau <= SIM_EPS);
+  } else {
+    satisfied = level.holdsNow;
   }
-  return { ownerPos, ownerVel, targetPos: null, targetVel: { x: 0, y: 0 }, targetHeading: null };
+  if (satisfied) ev.satisfiedAt = state.time;
+  ev.prevLevel = level.holdsNow;
 }
 
 // ─── Events / starts ─────────────────────────────────────────────────────────
@@ -871,9 +955,11 @@ function fireDueEvents(state: SimState): boolean {
           ev.impossible = true;
           continue;
         }
-        const kin = eventKinematics(state, actor, trigger);
-        const value = triggerValueNow(trigger, kin, state.time);
-        if (value !== null && conditionHolds(value, trigger)) due.push({ ev, owner: actor });
+        recordEventCondition(state, actor, ev, trigger);
+        if (ev.satisfiedAt !== null) {
+          const delay = triggerDelayOf(trigger);
+          if (state.time >= ev.satisfiedAt + delay - SIM_EPS) due.push({ ev, owner: actor });
+        }
       }
     }
     if (due.length === 0) break;
@@ -930,10 +1016,26 @@ function activateDueStarts(state: SimState): boolean {
 
 // ─── Motion advance ──────────────────────────────────────────────────────────
 
+const LEADER_LATERAL_CLEARANCE = 0.05;
+
+interface LeaderCandidate {
+  x: number;
+  y: number;
+  h: number;
+  halfLength: number;
+  halfWidth: number;
+  vel: Vec2;
+}
+
+/**
+ * Nearest obstacle whose oriented box laterally overlaps the follower's box
+ * within the lane corridor. Using real box extents (instead of a fixed
+ * `laneWidth * 0.75` band) keeps small roadside cones from blocking a lane the
+ * ego can physically pass through.
+ */
 function pickLeader(
-  self: { x: number; y: number; h: number; halfLen: number },
-  candidates: Array<{ x: number; y: number; halfLen: number; vel: Vec2 }>,
-  lateralLimit: number,
+  self: { x: number; y: number; h: number; halfLength: number; halfWidth: number },
+  candidates: readonly LeaderCandidate[],
 ): IdmLeader | null {
   const tx = Math.cos(self.h);
   const ty = Math.sin(self.h);
@@ -946,9 +1048,88 @@ function pickLeader(
     const longitudinal = rx * tx + ry * ty;
     if (longitudinal <= 0) continue;
     const lateral = Math.abs(rx * lx + ry * ly);
-    if (lateral > lateralLimit) continue;
-    const gap = longitudinal - self.halfLen - candidate.halfLen;
+    const dh = candidate.h - self.h;
+    const dc = Math.abs(Math.cos(dh));
+    const ds = Math.abs(Math.sin(dh));
+    const candidateLong = candidate.halfLength * dc + candidate.halfWidth * ds;
+    const candidateLat = candidate.halfLength * ds + candidate.halfWidth * dc;
+    if (lateral > self.halfWidth + candidateLat + LEADER_LATERAL_CLEARANCE) continue;
+    const gap = longitudinal - self.halfLength - candidateLong;
     const leaderSpeed = candidate.vel.x * tx + candidate.vel.y * ty;
+    if (best === null || gap < best.gap) best = { gap, speed: leaderSpeed };
+  }
+  return best;
+}
+
+function leaderCandidate(actor: ActorState): LeaderCandidate {
+  return {
+    x: actor.pose.x,
+    y: actor.pose.y,
+    h: finiteNumber(actor.pose.h) ?? 0,
+    halfLength: actor.dimensions.length / 2,
+    halfWidth: actor.dimensions.width / 2,
+    vel: getActorVelocity(actor),
+  };
+}
+
+const EGO_LEADER_LOOKAHEAD = 120;
+
+/**
+ * Nearest obstacle ahead along the ego's planned route. Projecting onto the
+ * route (instead of the instantaneous heading corridor) lets the ego keep
+ * driving when its route curves around an obstacle that is currently straight
+ * ahead in heading terms.
+ */
+function pickLeaderAlongRoute(
+  route: { points: WorldPoint[]; cumDist: number[]; length: number },
+  egoS: number,
+  candidates: readonly LeaderCandidate[],
+): IdmLeader | null {
+  const { points, cumDist, length } = route;
+  if (points.length < 2) return null;
+  const windowEnd = Math.min(length, egoS + EGO_LEADER_LOOKAHEAD);
+  let startSegment = 0;
+  while (startSegment < cumDist.length - 2 && cumDist[startSegment + 1]! <= egoS) {
+    startSegment += 1;
+  }
+  let best: IdmLeader | null = null;
+  for (const candidate of candidates) {
+    let bestS = Infinity;
+    let bestDistance = Infinity;
+    let tangentX = 1;
+    let tangentY = 0;
+    for (let i = startSegment; i < points.length - 1; i += 1) {
+      if (cumDist[i]! > windowEnd) break;
+      const a = points[i]!;
+      const b = points[i + 1]!;
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const span2 = dx * dx + dy * dy;
+      if (span2 <= 1e-12) continue;
+      const t = clamp(((candidate.x - a.x) * dx + (candidate.y - a.y) * dy) / span2, 0, 1);
+      const s = cumDist[i]! + t * (cumDist[i + 1]! - cumDist[i]!);
+      if (s < egoS - SIM_EPS) continue;
+      const px = a.x + dx * t;
+      const py = a.y + dy * t;
+      const distance = Math.hypot(px - candidate.x, py - candidate.y);
+      if (distance < bestDistance - SIM_EPS) {
+        bestDistance = distance;
+        bestS = s;
+        const span = Math.sqrt(span2);
+        tangentX = dx / span;
+        tangentY = dy / span;
+      }
+    }
+    if (!(bestS < Infinity)) continue;
+    const heading = Math.atan2(tangentY, tangentX);
+    const dh = candidate.h - heading;
+    const dc = Math.abs(Math.cos(dh));
+    const ds = Math.abs(Math.sin(dh));
+    const candidateLong = candidate.halfLength * dc + candidate.halfWidth * ds;
+    const candidateLat = candidate.halfLength * ds + candidate.halfWidth * dc;
+    if (bestDistance > EGO_HALF_WIDTH + candidateLat + LEADER_LATERAL_CLEARANCE) continue;
+    const gap = bestS - egoS - EGO_HALF_LENGTH - candidateLong;
+    const leaderSpeed = candidate.vel.x * tangentX + candidate.vel.y * tangentY;
     if (best === null || gap < best.gap) best = { gap, speed: leaderSpeed };
   }
   return best;
@@ -957,30 +1138,12 @@ function pickLeader(
 function computeEgoLeader(state: SimState): IdmLeader | null {
   const ego = state.ego;
   if (ego.mode !== 'idm' || !ego.route || !ego.pose) return null;
-  const candidates: Array<{ x: number; y: number; halfLen: number; vel: Vec2 }> = [];
-  for (const actor of state.docActors) {
-    candidates.push({
-      x: actor.pose.x,
-      y: actor.pose.y,
-      halfLen: actor.dimensions.length / 2,
-      vel: getActorVelocity(actor),
-    });
-  }
+  const candidates: LeaderCandidate[] = [];
+  for (const actor of state.docActors) candidates.push(leaderCandidate(actor));
   for (const runtime of state.flowRuntimes) {
-    for (const actor of runtime.active) {
-      candidates.push({
-        x: actor.pose.x,
-        y: actor.pose.y,
-        halfLen: actor.dimensions.length / 2,
-        vel: getActorVelocity(actor),
-      });
-    }
+    for (const actor of runtime.active) candidates.push(leaderCandidate(actor));
   }
-  let best = pickLeader(
-    { x: ego.pose.x, y: ego.pose.y, h: ego.heading, halfLen: 2.25 },
-    candidates,
-    state.laneWidth * 0.75,
-  );
+  let best = pickLeaderAlongRoute(ego.route, ego.s, candidates);
   const remaining = ego.route.length - ego.s;
   if (remaining <= SIM_END_STOP_THRESHOLD) {
     const gap = Math.max(0, remaining);
@@ -991,33 +1154,25 @@ function computeEgoLeader(state: SimState): IdmLeader | null {
 
 function computeActorLeader(state: SimState, actor: ActorState): IdmLeader | null {
   if (!actor.path || !actor.pose) return null;
-  const candidates: Array<{ x: number; y: number; halfLen: number; vel: Vec2 }> = [];
+  const candidates: LeaderCandidate[] = [];
   if (state.ego.pose) {
     candidates.push({
       x: state.ego.pose.x,
       y: state.ego.pose.y,
-      halfLen: 2.25,
+      h: state.ego.heading,
+      halfLength: EGO_HALF_LENGTH,
+      halfWidth: EGO_HALF_WIDTH,
       vel: getEgoVelocity(state),
     });
   }
   for (const other of state.docActors) {
     if (other === actor) continue;
-    candidates.push({
-      x: other.pose.x,
-      y: other.pose.y,
-      halfLen: other.dimensions.length / 2,
-      vel: getActorVelocity(other),
-    });
+    candidates.push(leaderCandidate(other));
   }
   for (const runtime of state.flowRuntimes) {
     for (const other of runtime.active) {
       if (other === actor) continue;
-      candidates.push({
-        x: other.pose.x,
-        y: other.pose.y,
-        halfLen: other.dimensions.length / 2,
-        vel: getActorVelocity(other),
-      });
+      candidates.push(leaderCandidate(other));
     }
   }
   return pickLeader(
@@ -1025,10 +1180,10 @@ function computeActorLeader(state: SimState, actor: ActorState): IdmLeader | nul
       x: actor.pose.x,
       y: actor.pose.y,
       h: finiteNumber(actor.pose.h) ?? 0,
-      halfLen: actor.dimensions.length / 2,
+      halfLength: actor.dimensions.length / 2,
+      halfWidth: actor.dimensions.width / 2,
     },
     candidates,
-    state.laneWidth * 0.75,
   );
 }
 
@@ -1175,9 +1330,29 @@ function findEarliestBoundary(state: SimState, horizon: number): number | null {
       if (ev.fired || ev.impossible) continue;
       const trigger = ev.event.trigger;
       if (!trigger) continue;
-      const kin = eventKinematics(state, actor, trigger);
-      const result = evaluateEventTrigger(trigger, kin, state.time, dt);
-      if (!result.holdsNow && result.crossingTime !== null) consider(result.crossingTime);
+      if (ev.satisfiedAt !== null) {
+        consider(ev.satisfiedAt + triggerDelayOf(trigger));
+        continue;
+      }
+      const subjects = eventTriggerKinematics(state, actor, trigger);
+      const level = evaluateTriggerLevel(trigger, subjects, state.time, dt, ev.prevLevel);
+      const edge = conditionEdgeOf(trigger);
+      let tau: number | null;
+      if (edge === 'rising') {
+        tau = level.risingTau;
+      } else if (edge === 'falling') {
+        tau = level.fallingTau;
+      } else if (edge === 'risingOrFalling') {
+        tau =
+          level.risingTau === null
+            ? level.fallingTau
+            : level.fallingTau === null
+              ? level.risingTau
+              : Math.min(level.risingTau, level.fallingTau);
+      } else {
+        tau = level.firstTrueTau;
+      }
+      if (tau !== null) consider(state.time + tau);
     }
   }
   const egoTraveled = getEgoTraveled(state);
@@ -1332,6 +1507,10 @@ function isSettled(state: SimState): boolean {
       if (ev.fired || ev.impossible) continue;
       const trigger = ev.event.trigger;
       if (!trigger) continue;
+      if (ev.satisfiedAt !== null) {
+        if (ev.satisfiedAt + triggerDelayOf(trigger) <= state.duration + SIM_EPS) return false;
+        continue;
+      }
       if (trigger.kind === 'simulationTime') {
         if (
           trigger.rule === 'greaterOrEqual' &&
@@ -1340,6 +1519,16 @@ function isSettled(state: SimState): boolean {
           trigger.value <= state.duration + SIM_EPS
         ) {
           return false;
+        }
+        const edge = conditionEdgeOf(trigger);
+        if (
+          edge !== 'none' &&
+          Number.isFinite(trigger.value) &&
+          trigger.value > state.time + SIM_EPS &&
+          trigger.value <= state.duration + SIM_EPS
+        ) {
+          if (trigger.rule === 'lessOrEqual' && edge !== 'rising') return false;
+          if (trigger.rule === 'greaterOrEqual' && edge !== 'falling') return false;
         }
         continue;
       }

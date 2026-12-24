@@ -90,13 +90,7 @@ test.describe('scene authoring', () => {
       trafficLightCount: 0,
       obstacleRows: ['1 · vehicle', '2 · pedestrian', '3 · bicycle', '4 · staticObstacle'],
     });
-    await expectTimelineTracks(page, [
-      'Ego',
-      '1 · vehicle',
-      '2 · pedestrian',
-      '3 · bicycle',
-      '4 · staticObstacle',
-    ]);
+    await expectTimelineTracks(page, ['Ego']);
 
     const trafficLightPoint = await placeSceneObject(
       page,
@@ -611,6 +605,9 @@ async function drawTrajectoryOnSelectedVehicle(page: Page, canvas: CanvasClickHe
   await expect(panel).toContainText('Trajectory vertices (world meters)');
   await expect(panel.getByLabel(/^Point 1 X$/)).toBeVisible();
   await expect(panel.getByLabel(/^Point 2 X$/)).toBeVisible();
+  // Timeline only lists dynamic obstacles with a positive-motion window.
+  await fillNumber(panel.getByLabel(/^Initial speed \(m\/s\)$/), '4.2');
+  await canvas.waitForScenarioRender();
 }
 
 function inspector(page: Page): Locator {

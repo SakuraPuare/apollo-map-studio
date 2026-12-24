@@ -87,7 +87,7 @@ describe('classic ego waypoints', () => {
     ]);
     expect(serializeScenario(doc)).toEqual(raw);
 
-    doc.ego.waypoints[0] = { x: 11, y: 12, h: 0.7 };
+    doc.ego.waypoints[0] = { x: 11, y: 12, h: 0.7, z: 3 };
     const out = serializeScenario(doc);
     expect(at(out, 'scenario', 'routingRequest', 'waypoint', 0)).toMatchObject({
       id: 'lane-a',

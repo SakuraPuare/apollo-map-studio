@@ -477,9 +477,19 @@ describe('semantic scenario inspector forms', () => {
       kind: 'relativeDistance',
       rule: 'greaterOrEqual',
       value: 30,
-      targetRef: 'npc_vehicle_1',
+      targetRef: 'Ego',
       relativeDistanceType: 'lateral',
     });
+
+    renderForCapture(<ScenarioObstacleForm obstacle={activeDoc().obstacles[0]!} />);
+    expect(capturedSelectByLabel('Trigger target entity').props.value).toBe('Ego');
+    expect(capturedElements('option', (props) => props.value === 'Ego').length).toBeGreaterThan(0);
+    changeCapturedSelect(capturedSelectByLabel('Trigger target entity'), 'npc_vehicle_1');
+    expect(activeDoc().obstacles[0]?.events[0]?.trigger?.targetRef).toBe('npc_vehicle_1');
+    renderForCapture(<ScenarioObstacleForm obstacle={activeDoc().obstacles[0]!} />);
+    changeCapturedSelect(capturedSelectByLabel('Trigger target entity'), 'Ego');
+    expect(activeDoc().obstacles[0]?.events[0]?.trigger?.targetRef).toBe('Ego');
+    renderForCapture(<ScenarioObstacleForm obstacle={activeDoc().obstacles[0]!} />);
 
     const triggerTypeSelects = selectsByLabel('Trigger type');
     changeCapturedSelect(triggerTypeSelects[1]!, 'distance');
@@ -494,7 +504,7 @@ describe('semantic scenario inspector forms', () => {
     changeCapturedSelect(triggerTypeSelects[2]!, 'relativeDistance');
     expect(activeDoc().obstacles[0]?.events[2]?.trigger).toMatchObject({
       kind: 'relativeDistance',
-      targetRef: 'npc_vehicle_1',
+      targetRef: 'Ego',
     });
   });
 

@@ -564,6 +564,7 @@ test.describe('ScenarioBrowser scene E2E', () => {
     const properties = browser.getByTestId('scenario-properties');
     await expect(properties).toBeVisible();
     await expect(properties.getByTestId('scenario-properties-form')).toBeVisible();
+    await properties.getByTestId('scenario-properties-expand-all').click();
     await expect(ams.page.getByTestId('scenario-document-dialog')).toHaveCount(0);
     await expect(browser.getByTestId('scenario-edit-document')).toHaveCount(0);
     await expect(properties.getByTestId('scenario-field-id')).toBeVisible();

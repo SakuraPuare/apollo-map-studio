@@ -63,8 +63,8 @@ const describeIfCorpus = hasCorpus ? describe : describe.skip;
 describeIfCorpus('full corpus schema completeness (assets/scenario_sets)', () => {
   const files = hasCorpus ? collectScenarioFiles(CORPUS_ROOT) : [];
 
-  it('collects all 369 scenario JSON files', () => {
-    expect(files).toHaveLength(369);
+  it('collects all 380 scenario JSON files', () => {
+    expect(files).toHaveLength(380);
   });
 
   it('produces no unknown-key warnings or errors for any corpus scenario', () => {
@@ -83,7 +83,7 @@ describeIfCorpus('full corpus schema completeness (assets/scenario_sets)', () =>
       }
     }
 
-    expect(parsed).toBe(369);
+    expect(parsed).toBe(380);
     if (unknownKeys.length > 0) {
       throw new Error(
         `${unknownKeys.length} unknown-key diagnostics:\n${unknownKeys.slice(0, 20).join('\n')}`,

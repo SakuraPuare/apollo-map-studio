@@ -1,9 +1,12 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { useScenarioStore } from '../scenarioStore';
 import { useSceneToolStore, isPlaceTool, PLACE_TOOL_KIND } from '../sceneToolStore';
+import { isRecord } from '@/io/scenario/detect';
 import { parseScenario } from '@/io/scenario/parse';
 import { serializeScenario } from '@/io/scenario/serialize';
-import { getValueAtPath } from '@/io/scenario/schema';
+import { getValueAtPath, validateApolloScenarioFile } from '@/io/scenario/schema';
 import {
   makeBlankScenario,
   makeEvent,
@@ -798,6 +801,494 @@ describe('scenarioStore: dirty state and notices', () => {
 
     s.openScenario(loadEntry('a'));
     expect(useScenarioStore.getState().notice).toBeNull();
+  });
+});
+
+const NEW_CCF_SET = resolve(
+  import.meta.dirname,
+  '../../../assets/scenario_sets/6a803b6888402142a8986548/scenarios',
+);
+
+function openScenarioAsset(file: string): ScenarioDoc {
+  const doc = parseScenario(
+    JSON.parse(readFileSync(resolve(NEW_CCF_SET, file), 'utf-8')) as Record<string, unknown>,
+  );
+  useScenarioStore.getState().openScenario({ key: file, filename: file, doc });
+  useScenarioStore.temporal.getState().clear();
+  return doc;
+}
+
+function groupsAt(raw: Record<string, unknown>): unknown[] {
+  return (
+    (getValueAtPath(raw, ['scenario', 'storyboard', 'stories', 0, 'acts', 0, 'maneuverGroups']) as
+      unknown[] | undefined) ?? []
+  );
+}
+
+function actorNamesAt(raw: Record<string, unknown>): unknown[] {
+  return groupsAt(raw).flatMap((mg) => {
+    const refs = getValueAtPath(mg, ['actors', 'entityRefs']) as unknown[];
+    return refs.map((ref) => getValueAtPath(ref, ['entityRef']));
+  });
+}
+
+describe('scenarioStore: obstacle identity, pose sync, and deletion', () => {
+  beforeEach(() => {
+    useScenarioStore.setState({
+      current: null,
+      projString: null,
+      selectedObstacleUid: null,
+      selectedTrafficLightUid: null,
+      selectedKind: null,
+      notice: null,
+    });
+    useScenarioStore.temporal.getState().clear();
+  });
+
+  it('renames an OpenSCENARIO entity and propagates refs across privates and maneuverGroups', () => {
+    const doc = openScenarioAsset('69d520a3b58e96002b6da07b.json');
+    const target = doc.obstacles.find((o) => o.name === '1602')!;
+    const originalPosition = { ...target.position };
+    const originalTrajectory = structuredClone(target.trajectory);
+
+    useScenarioStore.getState().updateObstacle(target.uid, { name: 'cone-a' });
+    const next = active();
+    const renamed = next.obstacles.find((o) => o.uid === target.uid)!;
+    expect(renamed.name).toBe('cone-a');
+    expect(renamed.apolloId).toBe(3850);
+    expect(renamed.position).toEqual(originalPosition);
+    expect(renamed.trajectory).toEqual(originalTrajectory);
+
+    expect(getValueAtPath(next.raw, ['scenario', 'entities', 'scenarioObjects', 0, 'name'])).toBe(
+      'cone-a',
+    );
+    expect(getValueAtPath(next.raw, ['scenario', 'entities', 'scenarioObjects', 0, 'id'])).toBe(
+      3850,
+    );
+    expect(
+      getValueAtPath(next.raw, [
+        'scenario',
+        'storyboard',
+        'init',
+        'actions',
+        'privates',
+        0,
+        'entityRef',
+        'entityRef',
+      ]),
+    ).toBe('cone-a');
+    expect(actorNamesAt(next.raw)).toEqual(['cone-a', '6607', '7571']);
+    expect(serializeScenario(next)).toEqual(next.raw);
+    expect(validateApolloScenarioFile(next.raw)).toEqual([]);
+  });
+
+  it('rewrites event trigger and action entity references when an entity is renamed', () => {
+    const doc = openScenarioAsset('69d520a3b58e96002b6da07b.json');
+    const target = doc.obstacles.find((o) => o.name === '1602')!;
+    const speedActor = doc.obstacles.find((o) => o.name === '6607')!;
+    const laneActor = doc.obstacles.find((o) => o.name === '7571')!;
+    const s = useScenarioStore.getState();
+
+    s.addEvent(speedActor.uid, {
+      uid: 'ev-speed',
+      name: 'follow-target',
+      trigger: {
+        kind: 'relativeDistance',
+        rule: 'lessOrEqual',
+        value: 30,
+        targetRef: '1602',
+        relativeDistanceType: 'euclidianDistance',
+      },
+      action: {
+        kind: 'speed',
+        targetSpeed: 0,
+        relativeTargetSpeed: { entityRef: '1602', valueType: 'factor', value: 0.5 },
+        dynamicsShape: 'linear',
+        dynamicsDimension: 'rate',
+        dynamicsValue: 2,
+      },
+      ref: null,
+    });
+    s.addEvent(laneActor.uid, {
+      uid: 'ev-lane',
+      name: 'lane-vs-target',
+      trigger: { kind: 'simulationTime', rule: 'greaterOrEqual', value: 5 },
+      action: {
+        kind: 'laneChange',
+        relativeTargetLane: 1,
+        targetRef: '1602',
+        dynamicsDimension: 'time',
+        dynamicsValue: 2,
+      },
+      ref: null,
+    });
+
+    s.updateObstacle(target.uid, { name: 'wall' });
+    const next = active();
+    const speedNext = next.obstacles.find((o) => o.uid === speedActor.uid)!;
+    const laneNext = next.obstacles.find((o) => o.uid === laneActor.uid)!;
+    expect(speedNext.events[0]!.trigger?.targetRef).toBe('wall');
+    const speedAction = speedNext.events[0]!.action;
+    expect(speedAction.kind === 'speed' && speedAction.relativeTargetSpeed?.entityRef).toBe('wall');
+    const laneAction = laneNext.events[0]!.action;
+    expect(laneAction.kind === 'laneChange' && laneAction.targetRef).toBe('wall');
+
+    const groups = groupsAt(next.raw);
+    const speedEventPrefix = [1, 'maneuvers', 0, 'events', 0] as const;
+    const speedConditionPrefix = [
+      ...speedEventPrefix,
+      'startTrigger',
+      'conditionGroups',
+      0,
+      'conditions',
+      0,
+      'byEntityCondition',
+    ];
+    expect(
+      getValueAtPath(next.raw, [
+        'scenario',
+        'storyboard',
+        'stories',
+        0,
+        'acts',
+        0,
+        'maneuverGroups',
+        ...speedConditionPrefix,
+        'entityCondition',
+        'relativeDistanceCondition',
+        'entityRef',
+        'entityRef',
+      ]),
+    ).toBe('wall');
+    expect(
+      getValueAtPath(next.raw, [
+        'scenario',
+        'storyboard',
+        'stories',
+        0,
+        'acts',
+        0,
+        'maneuverGroups',
+        ...speedConditionPrefix,
+        'triggeringEntities',
+        'entityRefs',
+        0,
+        'entityRef',
+      ]),
+    ).toBe('6607');
+    expect(
+      getValueAtPath(next.raw, [
+        'scenario',
+        'storyboard',
+        'stories',
+        0,
+        'acts',
+        0,
+        'maneuverGroups',
+        ...speedEventPrefix,
+        'actions',
+        0,
+        'privateAction',
+        'longitudinalAction',
+        'speedAction',
+        'speedActionTarget',
+        'relativeTargetSpeed',
+        'entityRef',
+        'entityRef',
+      ]),
+    ).toBe('wall');
+    expect(
+      getValueAtPath(next.raw, [
+        'scenario',
+        'storyboard',
+        'stories',
+        0,
+        'acts',
+        0,
+        'maneuverGroups',
+        2,
+        'maneuvers',
+        0,
+        'events',
+        0,
+        'actions',
+        0,
+        'privateAction',
+        'lateralAction',
+        'laneChangeAction',
+        'laneChangeTarget',
+        'relativeTargetLane',
+        'entityRef',
+        'entityRef',
+      ]),
+    ).toBe('wall');
+    expect(groups).toHaveLength(3);
+    expect(serializeScenario(next)).toEqual(next.raw);
+    expect(validateApolloScenarioFile(next.raw)).toEqual([]);
+
+    // 重命名 actor 本身：mg actor 与 triggeringEntities 同步更新，事件目标保持为 wall。
+    useScenarioStore.getState().updateObstacle(speedActor.uid, { name: 'actor-b' });
+    const afterActorRename = active();
+    const actorRenamed = afterActorRename.obstacles.find((o) => o.uid === speedActor.uid)!;
+    expect(actorRenamed.name).toBe('actor-b');
+    expect(actorRenamed.events[0]!.trigger?.targetRef).toBe('wall');
+    expect(actorNamesAt(afterActorRename.raw)).toEqual(['wall', 'actor-b', '7571']);
+    expect(
+      getValueAtPath(afterActorRename.raw, [
+        'scenario',
+        'storyboard',
+        'stories',
+        0,
+        'acts',
+        0,
+        'maneuverGroups',
+        ...speedConditionPrefix,
+        'triggeringEntities',
+        'entityRefs',
+        0,
+        'entityRef',
+      ]),
+    ).toBe('actor-b');
+    expect(validateApolloScenarioFile(afterActorRename.raw)).toEqual([]);
+  });
+
+  it('rewrites raw entityRefs on unmodeled action paths when renaming', () => {
+    const asset = JSON.parse(
+      readFileSync(resolve(NEW_CCF_SET, '69d520a3b58e96002b6da07b.json'), 'utf-8'),
+    ) as Record<string, unknown>;
+    const groups = getValueAtPath(asset, [
+      'scenario',
+      'storyboard',
+      'stories',
+      0,
+      'acts',
+      0,
+      'maneuverGroups',
+    ]) as Array<Record<string, unknown>>;
+    const maneuvers = groups[0]!.maneuvers as Array<Record<string, unknown>>;
+    maneuvers[0]!.events = [
+      {
+        name: 'relative-teleport',
+        actions: [
+          {
+            name: 'rel',
+            privateAction: {
+              teleportAction: {
+                position: {
+                  relativeWorldPosition: {
+                    entityRef: { entityRef: '1602' },
+                    dx: 1,
+                    dy: 2,
+                    dz: 0,
+                  },
+                },
+              },
+            },
+          },
+        ],
+      },
+    ];
+
+    const doc = parseScenario(asset);
+    useScenarioStore.getState().openScenario({ key: 'unmodeled', filename: 'u.json', doc });
+    const target = doc.obstacles.find((o) => o.name === '1602')!;
+    useScenarioStore.getState().updateObstacle(target.uid, { name: 'wall' });
+
+    const next = active();
+    expect(
+      getValueAtPath(next.raw, [
+        'scenario',
+        'storyboard',
+        'stories',
+        0,
+        'acts',
+        0,
+        'maneuverGroups',
+        0,
+        'maneuvers',
+        0,
+        'events',
+        0,
+        'actions',
+        0,
+        'privateAction',
+        'teleportAction',
+        'position',
+        'relativeWorldPosition',
+        'entityRef',
+        'entityRef',
+      ]),
+    ).toBe('wall');
+    expect(next.obstacles.find((o) => o.uid === target.uid)!.events).toEqual([]);
+    expect(validateApolloScenarioFile(next.raw)).toEqual([]);
+  });
+
+  it('rejects empty, duplicate, and non-integer identity edits without mutating the document', () => {
+    const doc = openScenarioAsset('69d520a3b58e96002b6da07b.json');
+    const [first] = doc.obstacles;
+    const before = structuredClone(active());
+    const s = useScenarioStore.getState();
+
+    s.updateObstacle(first!.uid, { name: '' });
+    s.updateObstacle(first!.uid, { name: '   ' });
+    s.updateObstacle(first!.uid, { name: '6607' });
+    s.updateObstacle(first!.uid, { apolloId: 4566 });
+    s.updateObstacle(first!.uid, { apolloId: 12.5 });
+    s.updateObstacle(first!.uid, { apolloId: -1 });
+
+    expect(active()).toEqual(before);
+  });
+
+  it('edits apolloId for OpenSCENARIO and classic entities while keeping the uid stable', () => {
+    const doc = openScenarioAsset('69d520a3b58e96002b6da07b.json');
+    const target = doc.obstacles[0]!;
+    const s = useScenarioStore.getState();
+    s.updateObstacle(target.uid, { apolloId: 4242 });
+
+    const next = active();
+    const updated = next.obstacles.find((o) => o.uid === target.uid)!;
+    expect(updated.apolloId).toBe(4242);
+    expect(updated.name).toBe('1602');
+    expect(updated.uid).toBe(target.uid);
+    expect(getValueAtPath(next.raw, ['scenario', 'entities', 'scenarioObjects', 0])).toMatchObject({
+      name: '1602',
+      id: 4242,
+    });
+    expect(serializeScenario(next)).toEqual(next.raw);
+    expect(validateApolloScenarioFile(next.raw)).toEqual([]);
+
+    s.newScenario('classic', { mapDir: 'm/c' });
+    const classicObstacle = makeObstacle('vehicle', { x: 1, y: 2 }, 1);
+    s.addObstacle(classicObstacle);
+    s.updateObstacle(classicObstacle.uid, { apolloId: 42 });
+    s.updateObstacle(classicObstacle.uid, { name: 'cannot-rename-classic' });
+
+    const classicDoc = active();
+    const classic = classicDoc.obstacles[0]!;
+    expect(classic.uid).toBe(classicObstacle.uid);
+    expect(classic.apolloId).toBe(42);
+    expect(classic.name).toBe('42');
+    expect(getValueAtPath(classicDoc.raw, ['scenario', 'agent', 0, 'id'])).toBe(42);
+  });
+
+  it('moves a static obstacle pose and its single-vertex trajectory together', () => {
+    const doc = openScenarioAsset('6880ae2cc034210021ff892e.json');
+    const obstacle = doc.obstacles[0]!;
+    expect(obstacle.trajectory).toHaveLength(1);
+
+    const nextPosition = {
+      x: obstacle.position.x + 10,
+      y: obstacle.position.y + 10,
+      h: (obstacle.position.h ?? 0) + 0.5,
+    };
+    useScenarioStore.getState().updateObstaclePosition(obstacle.uid, nextPosition);
+
+    const next = active();
+    const moved = next.obstacles.find((o) => o.uid === obstacle.uid)!;
+    expect(moved.position).toEqual(nextPosition);
+    expect(moved.trajectory[0]).toMatchObject(nextPosition);
+
+    const privateActionsPath = [
+      'scenario',
+      'storyboard',
+      'init',
+      'actions',
+      'privates',
+      moved.ref!.privateIndex!,
+      'privateActions',
+    ] as const;
+    const teleport = getValueAtPath(next.raw, [
+      ...privateActionsPath,
+      0,
+      'teleportAction',
+      'position',
+      'worldPosition',
+    ]);
+    const vertex = getValueAtPath(next.raw, [
+      ...privateActionsPath,
+      2,
+      'routingAction',
+      'followTrajectoryAction',
+      'trajectoryRef',
+      'trajectory',
+      'shape',
+      'polyline',
+      'vertices',
+      0,
+      'position',
+      'worldPosition',
+    ]);
+    expect(teleport).toMatchObject(nextPosition);
+    expect(vertex).toMatchObject(nextPosition);
+    expect(serializeScenario(next)).toEqual(next.raw);
+
+    const reparsed = parseScenario(next.raw).obstacles.find((o) => o.uid === moved.uid);
+    expect(reparsed?.position).toEqual(nextPosition);
+    expect(reparsed?.trajectory[0]).toMatchObject(nextPosition);
+    expect(validateApolloScenarioFile(next.raw)).toEqual([]);
+  });
+
+  it('translates and rotates multi-vertex trajectories while preserving relative shape', () => {
+    useScenarioStore.getState().newScenario('openscenario', { mapDir: 'm/x' });
+    const s = useScenarioStore.getState();
+    const obstacle = makeObstacle('vehicle', { x: 10, y: 0, h: 0 }, 1);
+    obstacle.trajectory = [
+      { x: 10, y: 0, h: 0 },
+      { x: 20, y: 0, h: 0 },
+    ];
+    obstacle.moving = true;
+    s.addObstacle(obstacle);
+    s.updateObstaclePosition(obstacle.uid, { x: 15, y: 5, h: Math.PI / 2 });
+
+    const moved = active().obstacles[0]!;
+    expect(moved.trajectory[0]).toMatchObject({ x: 15, y: 5 });
+    expect(moved.trajectory[0]!.h).toBeCloseTo(Math.PI / 2);
+    expect(moved.trajectory[1]!.x).toBeCloseTo(15, 10);
+    expect(moved.trajectory[1]!.y).toBeCloseTo(15, 10);
+    expect(moved.trajectory[1]!.h).toBeCloseTo(Math.PI / 2);
+
+    const reparsed = parseScenario(active().raw).obstacles[0]!;
+    expect(reparsed.position).toMatchObject({ x: 15, y: 5 });
+    expect(reparsed.trajectory[1]!.x).toBeCloseTo(15, 9);
+    expect(reparsed.trajectory[1]!.y).toBeCloseTo(15, 9);
+  });
+
+  it('deletes an obstacle and drops its maneuverGroup and actors refs', () => {
+    const doc = openScenarioAsset('69d520a3b58e96002b6da07b.json');
+    const target = doc.obstacles[0]!;
+    useScenarioStore.getState().removeObstacle(target.uid);
+
+    const next = active();
+    expect(next.obstacles.map((o) => o.name)).toEqual(['6607', '7571']);
+    expect(groupsAt(next.raw)).toHaveLength(2);
+    expect(actorNamesAt(next.raw)).toEqual(['6607', '7571']);
+    expect(serializeScenario(next)).toEqual(next.raw);
+    expect(validateApolloScenarioFile(next.raw)).toEqual([]);
+  });
+
+  it('removes the routingAction when deleting the last trajectory vertex', () => {
+    const doc = openScenarioAsset('6880ae2cc034210021ff892e.json');
+    const obstacle = doc.obstacles[0]!;
+    useScenarioStore.getState().removeTrajectoryVertex(obstacle.uid, 0);
+
+    const next = active();
+    const updated = next.obstacles.find((o) => o.uid === obstacle.uid)!;
+    expect(updated.trajectory).toEqual([]);
+    expect(updated.moving).toBe(false);
+    const actions = getValueAtPath(next.raw, [
+      'scenario',
+      'storyboard',
+      'init',
+      'actions',
+      'privates',
+      0,
+      'privateActions',
+    ]) as unknown[];
+    expect(actions.some((a) => isRecord(a) && 'routingAction' in a)).toBe(false);
+    expect(serializeScenario(next)).toEqual(next.raw);
+    expect(validateApolloScenarioFile(next.raw).map((d) => d.code)).not.toContain(
+      'empty-polyline-vertices',
+    );
   });
 });
 

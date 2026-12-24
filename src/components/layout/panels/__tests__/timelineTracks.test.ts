@@ -6,7 +6,7 @@ import type {
   ScenarioObstacle,
   ScenarioTrafficLight,
 } from '@/types/scenario';
-import { trafficLightStartTime } from '@/io/scenario/scenarioSampler';
+import { getScenarioEventTriggerTimes, trafficLightStartTime } from '@/io/scenario/scenarioSampler';
 import { obstacleColor } from '@/io/scenario/scenarioFeatures';
 import { buildTimelineTracks } from '../timelineTracks';
 
@@ -251,6 +251,141 @@ describe('buildTimelineTracks', () => {
       .filter((kf) => kf.label === t('panels.timeline.keyframe.speed'))
       .map((kf) => kf.time);
     expect(speedTimes).toEqual([5]);
+  });
+
+  it('uses triggeringEntityRefs, rule and delay for event keyframes like the engine', () => {
+    const owner = obstacle({
+      uid: 'ob1',
+      name: 'npc1',
+      position: { x: 0, y: 50, h: 0 },
+      trajectory: [
+        { x: 0, y: 50 },
+        { x: 250, y: 50 },
+      ],
+      initialSpeed: 10,
+      events: [
+        event(
+          {
+            kind: 'relativeDistance',
+            rule: 'greaterOrEqual',
+            value: 10,
+            targetRef: 'Ego',
+            relativeDistanceType: 'euclidianDistance',
+            triggeringEntitiesRule: 'any',
+            triggeringEntityRefs: ['npc2', 'npc3'],
+          },
+          { uid: 'ev-any' },
+        ),
+        event(
+          {
+            kind: 'relativeDistance',
+            rule: 'greaterOrEqual',
+            value: 10,
+            targetRef: 'Ego',
+            relativeDistanceType: 'euclidianDistance',
+            triggeringEntitiesRule: 'all',
+            triggeringEntityRefs: ['npc2', 'npc3'],
+          },
+          { uid: 'ev-all' },
+        ),
+      ],
+    });
+    const npc2 = obstacle({
+      uid: 'ob2',
+      name: 'npc2',
+      position: { x: 0, y: 0, h: 0 },
+      trajectory: [
+        { x: 0, y: 0 },
+        { x: 250, y: 0 },
+      ],
+      initialSpeed: 10,
+    });
+    const npc3 = obstacle({
+      uid: 'ob3',
+      name: 'npc3',
+      position: { x: 0, y: 0, h: Math.PI / 2 },
+      trajectory: [
+        { x: 0, y: 0 },
+        { x: 0, y: 100 },
+      ],
+      initialSpeed: 5,
+    });
+    const delayed = obstacle({
+      uid: 'ob4',
+      name: 'delayed',
+      position: { x: 0, y: 0, h: 0 },
+      trajectory: [
+        { x: 0, y: 0 },
+        { x: 250, y: 0 },
+      ],
+      initialSpeed: 10,
+      events: [
+        event(
+          {
+            kind: 'distance',
+            rule: 'lessOrEqual',
+            value: 0.5,
+            position: { x: 40, y: 0 },
+            delay: 2,
+          },
+          { uid: 'ev-delay' },
+        ),
+      ],
+    });
+    const falling = obstacle({
+      uid: 'ob5',
+      name: 'falling',
+      position: { x: 0, y: 0, h: 0 },
+      trajectory: [
+        { x: 0, y: 0 },
+        { x: 250, y: 0 },
+      ],
+      initialSpeed: 10,
+      events: [
+        event(
+          {
+            kind: 'distance',
+            rule: 'greaterOrEqual',
+            value: 5,
+            position: { x: 40.3, y: 0 },
+            conditionEdge: 'falling',
+          },
+          { uid: 'ev-falling' },
+        ),
+      ],
+    });
+    const doc = baseDoc({
+      meta: { id: 'timeline-trigger-meta', tags: [], simulatorTime: 25 },
+      ego: { start: { x: 0, y: 0 }, end: { x: 0, y: 0 }, waypoints: [] },
+      obstacles: [owner, npc2, npc3, delayed, falling],
+    });
+
+    const tracks = buildTimelineTracks(doc, 25);
+    const engineTimes = getScenarioEventTriggerTimes(doc);
+    const speedLabel = t('panels.timeline.keyframe.speed');
+    const keyframeTimes = (id: string): number[] =>
+      tracks
+        .find((item) => item.id === id)!
+        .keyframes.filter((kf) => kf.label === speedLabel)
+        .map((kf) => kf.time);
+
+    expect(engineTimes.get('ev-any')).toBeCloseTo(1, 5);
+    expect(engineTimes.get('ev-all')).toBeCloseTo(2, 5);
+    expect(engineTimes.get('ev-delay')).toBeCloseTo(3.95 + 2, 5);
+    expect(engineTimes.get('ev-falling')).toBeCloseTo(3.53, 5);
+
+    const expectedByTrack: Array<[string, string[]]> = [
+      ['ob-ob1', ['ev-any', 'ev-all']],
+      ['ob-ob4', ['ev-delay']],
+      ['ob-ob5', ['ev-falling']],
+    ];
+    for (const [trackId, eventIds] of expectedByTrack) {
+      const times = keyframeTimes(trackId);
+      for (const id of eventIds) {
+        const expected = engineTimes.get(id)!;
+        expect(times.some((time) => Math.abs(time - expected) <= 1e-6)).toBe(true);
+      }
+    }
   });
 
   it('shows only the initial color at 0 for unreachable DISTANCE traffic lights', () => {

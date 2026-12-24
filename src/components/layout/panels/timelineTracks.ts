@@ -7,6 +7,13 @@ import type {
   WorldPoint,
 } from '@/types/scenario';
 import { obstacleColor } from '@/io/scenario/scenarioFeatures';
+import {
+  conditionEdgeOf,
+  effectiveTriggeringEntityRefs,
+  evaluateTriggerLevel,
+  triggerDelayOf,
+  type TriggerKinematics,
+} from '@/io/scenario/simulation/engineEvents';
 import type { SimulationContext } from '@/io/scenario/simulation/types';
 import {
   getScenarioEventTriggerTimes,
@@ -89,72 +96,96 @@ function buildTimelineFrames(
   return frames;
 }
 
-function conditionHoldsAtSqDist(distSq: number, trigger: ScenarioTrigger): boolean {
-  const value = trigger.value;
-  if (!Number.isFinite(value)) return false;
-  if (trigger.rule === 'lessOrEqual') return value >= 0 && distSq <= value * value + EPS;
-  return value <= 0 || distSq + EPS >= value * value;
+function framePointForRef(doc: ScenarioDoc, frame: TimelineFrame, ref: string): WorldPoint | null {
+  if (ref.toLowerCase() === 'ego') return frame.ego;
+  const ob = doc.obstacles.find((candidate) => candidate.name === ref || candidate.uid === ref);
+  if (!ob) return null;
+  return frame.obstacles.get(ob.uid) ?? null;
+}
+
+function frameSubjectKinematics(
+  doc: ScenarioDoc,
+  trigger: ScenarioTrigger,
+  ref: string,
+  prev: TimelineFrame,
+  cur: TimelineFrame,
+): TriggerKinematics | null {
+  const p0 = framePointForRef(doc, prev, ref);
+  const p1 = framePointForRef(doc, cur, ref);
+  if (!p0 || !p1) return null;
+  let targetPos: Vec2 | null = null;
+  let targetVel: Vec2 = { x: 0, y: 0 };
+  let targetHeading: number | null = null;
+  if (trigger.kind === 'relativeDistance' && trigger.targetRef) {
+    const t0 = framePointForRef(doc, prev, trigger.targetRef);
+    const t1 = framePointForRef(doc, cur, trigger.targetRef);
+    if (!t0 || !t1) return null;
+    targetPos = { x: t0.x, y: t0.y };
+    targetVel = { x: t1.x - t0.x, y: t1.y - t0.y };
+    targetHeading = typeof t0.h === 'number' && Number.isFinite(t0.h) ? t0.h : null;
+  }
+  return {
+    ownerPos: { x: p0.x, y: p0.y },
+    ownerVel: { x: p1.x - p0.x, y: p1.y - p0.y },
+    targetPos,
+    targetVel,
+    targetHeading,
+  };
 }
 
 /**
- * 在相对位移 [r0, r1] 线性插值区间内求最早满足触发条件的参数 u∈[0,1]。
- * 距离平方是 u 的二次函数，可直接解根，避免窄阈值被粗采样漏掉。
+ * Frame-based fallback mirroring engine trigger semantics (triggering refs,
+ * any/all rule, conditionEdge, delay). Each frame pair is linearised as u∈[0,1]
+ * and solved by the same interval math the engine uses.
  */
-function firstSatisfiedU(r0: Vec2, r1: Vec2, trigger: ScenarioTrigger): number | null {
-  const f0 = r0.x * r0.x + r0.y * r0.y;
-  if (conditionHoldsAtSqDist(f0, trigger)) return 0;
-  const value = trigger.value;
-  if (!Number.isFinite(value)) return null;
-  if (trigger.rule === 'lessOrEqual' && value < 0) return null;
-  if (trigger.rule === 'greaterOrEqual' && value <= 0) return null;
-
-  const r2 = value * value;
-  const dx = r1.x - r0.x;
-  const dy = r1.y - r0.y;
-  const A = dx * dx + dy * dy;
-  if (A <= 1e-18) return null;
-  const B = 2 * (r0.x * dx + r0.y * dy);
-  const C = f0 - r2;
-  const disc = B * B - 4 * A * C;
-  if (disc < 0) return null;
-  const root = Math.sqrt(disc);
-
-  if (trigger.rule === 'lessOrEqual') {
-    const u1 = (-B - root) / (2 * A);
-    const u2 = (-B + root) / (2 * A);
-    if (u2 < -EPS || u1 > 1 + EPS) return null;
-    return Math.min(Math.max(u1, 0), 1);
-  }
-
-  // greaterOrEqual（f0 < r2）：凸二次函数向上穿越上根 u2。
-  const u2 = (-B + root) / (2 * A);
-  if (u2 < -EPS || u2 > 1 + EPS) return null;
-  return Math.min(Math.max(u2, 0), 1);
-}
-
-function firstSatisfiedTime(
-  frames: TimelineFrame[],
+function frameTriggerTime(
+  doc: ScenarioDoc,
+  ob: ScenarioObstacle,
   trigger: ScenarioTrigger,
-  vectorAt: (frame: TimelineFrame) => Vec2 | null,
+  frames: TimelineFrame[],
 ): number | null {
-  if (frames.length === 0) return null;
-  const firstVec = vectorAt(frames[0]!);
-  if (
-    firstVec &&
-    conditionHoldsAtSqDist(firstVec.x * firstVec.x + firstVec.y * firstVec.y, trigger)
-  )
-    return frames[0]!.t;
-
-  for (let i = 1; i < frames.length; i++) {
+  if (frames.length < 2) return null;
+  const refs = effectiveTriggeringEntityRefs(trigger, ob.name || ob.uid);
+  const edge = conditionEdgeOf(trigger);
+  const delay = triggerDelayOf(trigger);
+  let prevLevel = false;
+  let best: number | null = null;
+  const consider = (tau: number | null, prevT: number, curT: number): void => {
+    if (tau === null) return;
+    const clamped = Math.min(Math.max(tau, 0), 1);
+    const time = prevT + (curT - prevT) * clamped;
+    if (best === null || time < best) best = time;
+  };
+  for (let i = 1; i < frames.length; i += 1) {
     const prev = frames[i - 1]!;
     const cur = frames[i]!;
-    const r0 = vectorAt(prev);
-    const r1 = vectorAt(cur);
-    if (!r0 || !r1) continue;
-    const u = firstSatisfiedU(r0, r1, trigger);
-    if (u !== null) return prev.t + (cur.t - prev.t) * u;
+    const subjects = refs.map((ref) => frameSubjectKinematics(doc, trigger, ref, prev, cur));
+    const level = evaluateTriggerLevel(trigger, subjects, prev.t, 1, prevLevel);
+    if (edge === 'rising') consider(level.risingTau, prev.t, cur.t);
+    else if (edge === 'falling') consider(level.fallingTau, prev.t, cur.t);
+    else if (edge === 'risingOrFalling') {
+      consider(level.risingTau, prev.t, cur.t);
+      consider(level.fallingTau, prev.t, cur.t);
+    } else {
+      consider(level.firstTrueTau, prev.t, cur.t);
+    }
+    prevLevel = level.intervals.some((iv) => iv.end >= 1 - EPS);
   }
-  return null;
+  return best === null ? null : best + delay;
+}
+
+function simulationTimeTriggerTime(trigger: ScenarioTrigger): number | null {
+  const value = trigger.value;
+  if (!Number.isFinite(value)) return null;
+  const delay = triggerDelayOf(trigger);
+  const edge = conditionEdgeOf(trigger);
+  if (trigger.rule === 'lessOrEqual') {
+    if (value < 0) return null;
+    if (edge === 'falling') return value + delay;
+    return delay;
+  }
+  if (edge === 'falling') return null;
+  return Math.max(0, value) + delay;
 }
 
 function eventTriggerTime(
@@ -171,34 +202,8 @@ function eventTriggerTime(
 
   const trigger = ev.trigger;
   if (!trigger) return null;
-  if (trigger.kind === 'simulationTime') return trigger.value;
-
-  if (trigger.kind === 'distance') {
-    const position = trigger.position;
-    if (!position || !Number.isFinite(position.x) || !Number.isFinite(position.y)) return 0;
-    const vectorAt = (frame: TimelineFrame): Vec2 => {
-      const p = frame.obstacles.get(ob.uid) ?? ob.position;
-      return { x: p.x - position.x, y: p.y - position.y };
-    };
-    return firstSatisfiedTime(getFrames(), trigger, vectorAt);
-  }
-
-  const targetRef = trigger.targetRef;
-  const useEgo = !targetRef || targetRef.toLowerCase() === 'ego';
-  let targetOb: ScenarioObstacle | undefined;
-  if (!useEgo) {
-    targetOb = doc.obstacles.find(
-      (candidate) => candidate.name === targetRef || candidate.uid === targetRef,
-    );
-    if (!targetOb) return 0;
-  }
-  const vectorAt = (frame: TimelineFrame): Vec2 | null => {
-    const source = frame.obstacles.get(ob.uid) ?? ob.position;
-    const target = useEgo ? frame.ego : frame.obstacles.get(targetOb!.uid);
-    if (!target) return null;
-    return { x: source.x - target.x, y: source.y - target.y };
-  };
-  return firstSatisfiedTime(getFrames(), trigger, vectorAt);
+  if (trigger.kind === 'simulationTime') return simulationTimeTriggerTime(trigger);
+  return frameTriggerTime(doc, ob, trigger, getFrames());
 }
 
 export function buildTimelineTracks(

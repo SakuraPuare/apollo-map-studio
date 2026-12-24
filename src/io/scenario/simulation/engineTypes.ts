@@ -105,6 +105,10 @@ export interface EventRuntime {
   actions: ScenarioEventAction[];
   fired: boolean;
   impossible: boolean;
+  /** Aggregated condition level at the previous evaluation (for conditionEdge). */
+  prevLevel: boolean;
+  /** Absolute time the condition/edge was first satisfied; delay is added on firing. */
+  satisfiedAt: number | null;
 }
 
 export interface ActorState {

@@ -6,8 +6,14 @@ import type { LaneChangeGeometry, LaneNetwork, LanePath, LaneRoute } from './typ
 const EPS = 1e-9;
 const HEADING_PENALTY = 10;
 const FAR_OFF_LANE = 8;
+/** Extra routing cost (meters) for a lane-change edge, to prefer fewer lane changes. */
+const LANE_CHANGE_PENALTY = 12;
+/** Max lateral jump when connecting a lane end to a neighboring lane. */
+const MAX_LANE_CHANGE_JUMP = 12;
+/** Minimum heading alignment (cosine) between adjacent lanes for a lane-change edge. */
+const NEIGHBOR_MIN_ALIGNMENT = 0.5;
 
-interface Projection {
+export interface Projection {
   s: number;
   point: WorldPoint;
   distance: number;
@@ -24,6 +30,18 @@ interface LegRoute {
 }
 interface QueueNode {
   id: string;
+  cost: number;
+}
+type LaneEdgeKind = 'successor' | 'left' | 'right';
+type PathEdgeKind = 'start' | LaneEdgeKind;
+interface LanePathResult {
+  laneIds: string[];
+  /** `edgeKinds[i]` describes how `laneIds[i]` is entered (`start` for the first lane). */
+  edgeKinds: PathEdgeKind[];
+}
+interface LaneEdge {
+  id: string;
+  kind: LaneEdgeKind;
   cost: number;
 }
 
@@ -234,14 +252,55 @@ function popHeap(heap: QueueNode[]): QueueNode | undefined {
   return top;
 }
 
+function outgoingLaneEdges(lane: LanePath, lanes: ReadonlyMap<string, LanePath>): LaneEdge[] {
+  const out: LaneEdge[] = [];
+  const endPoint = lane.points[lane.points.length - 1];
+  if (!endPoint) return out;
+  const endHeading = headingAt(lane.points, lane.cumDist, lane.length);
+  for (const nextId of lane.successorIds) {
+    const next = lanes.get(nextId);
+    if (!next) continue;
+    out.push({ id: nextId, kind: 'successor', cost: next.length });
+  }
+  // Lane-change edges: an adjacent lane in the same direction is reachable
+  // from this lane's end (Apollo's routing graph emits left/right edges for
+  // dotted boundaries; preview also allows them as a last-resort connection
+  // so U-turn / intersection scenarios whose successor graph dead-ends still
+  // route through the neighboring lane).
+  const neighborGroups: Array<[LaneEdgeKind, string[]]> = [
+    ['left', lane.leftNeighborForwardIds],
+    ['right', lane.rightNeighborForwardIds],
+  ];
+  for (const [kind, ids] of neighborGroups) {
+    for (const nextId of ids) {
+      if (nextId === lane.id) continue;
+      const next = lanes.get(nextId);
+      if (!next) continue;
+      const proj = projectOnPolyline(next.points, next.cumDist, endPoint);
+      if (proj.distance > MAX_LANE_CHANGE_JUMP) continue;
+      const nextHeading = headingAt(next.points, next.cumDist, proj.s);
+      if (
+        endHeading !== undefined &&
+        nextHeading !== undefined &&
+        Math.cos(nextHeading - endHeading) < NEIGHBOR_MIN_ALIGNMENT
+      ) {
+        continue;
+      }
+      const remaining = Math.max(next.length - proj.s, 0);
+      out.push({ id: nextId, kind, cost: remaining + LANE_CHANGE_PENALTY });
+    }
+  }
+  return out;
+}
+
 function findLanePath(
   lanes: ReadonlyMap<string, LanePath>,
   startId: string,
   endId: string,
-): string[] | null {
-  if (startId === endId) return [startId];
+): LanePathResult | null {
+  if (startId === endId) return { laneIds: [startId], edgeKinds: ['start'] };
   const dist = new Map<string, number>([[startId, 0]]);
-  const prev = new Map<string, string>();
+  const prev = new Map<string, { id: string; kind: PathEdgeKind }>();
   const heap: QueueNode[] = [{ id: startId, cost: 0 }];
   while (heap.length > 0) {
     const node = popHeap(heap)!;
@@ -249,28 +308,76 @@ function findLanePath(
     if (node.id === endId) break;
     const lane = lanes.get(node.id);
     if (!lane) continue;
-    for (const nextId of lane.successorIds) {
-      const next = lanes.get(nextId);
-      if (!next) continue;
-      const cost = node.cost + next.length;
-      if (cost < (dist.get(nextId) ?? Infinity)) {
-        dist.set(nextId, cost);
-        prev.set(nextId, node.id);
-        pushHeap(heap, { id: nextId, cost });
+    for (const edge of outgoingLaneEdges(lane, lanes)) {
+      const cost = node.cost + edge.cost;
+      if (cost < (dist.get(edge.id) ?? Infinity) - EPS) {
+        dist.set(edge.id, cost);
+        prev.set(edge.id, { id: node.id, kind: edge.kind });
+        pushHeap(heap, { id: edge.id, cost });
       }
     }
   }
   if (!dist.has(endId)) return null;
-  const path: string[] = [];
+  const laneIds: string[] = [];
+  const edgeKinds: PathEdgeKind[] = [];
   let at: string | undefined = endId;
   while (at !== undefined) {
-    path.push(at);
-    if (at === startId) break;
-    at = prev.get(at);
+    laneIds.push(at);
+    if (at === startId) {
+      edgeKinds.push('start');
+      break;
+    }
+    const link = prev.get(at);
+    if (!link) return null;
+    edgeKinds.push(link.kind);
+    at = link.id;
   }
-  if (path[path.length - 1] !== startId) return null;
-  path.reverse();
-  return path;
+  if (laneIds[laneIds.length - 1] !== startId) return null;
+  laneIds.reverse();
+  edgeKinds.reverse();
+  return { laneIds, edgeKinds };
+}
+
+/** Length (meters) over which a lane change is blended laterally. */
+const LANE_CHANGE_BLEND_LENGTH = 8;
+
+function smoothstep(t: number): number {
+  const x = clamp(t, 0, 1);
+  return x * x * (3 - 2 * x);
+}
+
+/**
+ * Append a lateral transition from `fromLane` (currently at `fromS`) onto
+ * `toLane`, ramping over the last `LANE_CHANGE_BLEND_LENGTH` meters of the
+ * source lane. Returns the arc-length on `toLane` where the transition ends
+ * (the projection of the source lane end), or null when the lanes are too far
+ * apart to connect.
+ */
+function appendLaneChangeRamp(
+  points: WorldPoint[],
+  fromLane: LanePath,
+  fromS: number,
+  toLane: LanePath,
+): number | null {
+  const rampStart = Math.max(fromS, fromLane.length - LANE_CHANGE_BLEND_LENGTH);
+  appendPoints(points, slicePolyline(fromLane.points, fromLane.cumDist, fromS, rampStart));
+  const endPoint = pointAt(fromLane.points, fromLane.cumDist, fromLane.length);
+  if (!endPoint) return null;
+  const targetProj = projectOnPolyline(toLane.points, toLane.cumDist, endPoint);
+  if (targetProj.distance > MAX_LANE_CHANGE_JUMP) return null;
+  const span = fromLane.length - rampStart;
+  const steps = Math.max(2, Math.ceil(span / 0.5));
+  for (let step = 1; step <= steps; step += 1) {
+    const t = step / steps;
+    const source = pointAt(fromLane.points, fromLane.cumDist, rampStart + span * t);
+    if (!source) return null;
+    const target = projectOnPolyline(toLane.points, toLane.cumDist, source).point;
+    const w = smoothstep(t);
+    appendPoints(points, [
+      { x: source.x + (target.x - source.x) * w, y: source.y + (target.y - source.y) * w },
+    ]);
+  }
+  return targetProj.s;
 }
 
 function routeLeg(net: LaneNetwork, from: WorldPoint, to: WorldPoint): LegRoute | null {
@@ -279,9 +386,10 @@ function routeLeg(net: LaneNetwork, from: WorldPoint, to: WorldPoint): LegRoute 
   if (!start) return null;
   const end = findNearestLane(net.lanes, to, finiteHeading(to.h));
   if (!end) return null;
-  const pathIds = findLanePath(net.lanes, start.path.id, end.path.id);
-  if (!pathIds) return null;
-  if (pathIds.length === 1) {
+  const path = findLanePath(net.lanes, start.path.id, end.path.id);
+  if (!path) return null;
+  const { laneIds, edgeKinds } = path;
+  if (laneIds.length === 1) {
     if (end.projection.s <= start.projection.s + EPS) return null;
     const points = slicePolyline(
       start.path.points,
@@ -292,17 +400,45 @@ function routeLeg(net: LaneNetwork, from: WorldPoint, to: WorldPoint): LegRoute 
     return points.length >= 2 ? { laneIds: [start.path.id], points } : null;
   }
   const points: WorldPoint[] = [];
+  const lastIdx = laneIds.length - 1;
+  let currentLane = net.lanes.get(laneIds[0]!);
+  if (!currentLane) return null;
+  let currentS = start.projection.s;
+  let laneIdx = 0;
+  while (laneIdx < lastIdx) {
+    const nextIdx = laneIdx + 1;
+    const kind = edgeKinds[nextIdx]!;
+    if (kind === 'successor') {
+      appendPoints(
+        points,
+        slicePolyline(currentLane.points, currentLane.cumDist, currentS, currentLane.length),
+      );
+      const nextLane = net.lanes.get(laneIds[nextIdx]!);
+      if (!nextLane) return null;
+      currentLane = nextLane;
+      currentS = 0;
+      laneIdx = nextIdx;
+      continue;
+    }
+    // Collapse consecutive lane-change edges into one blended transition so
+    // crossing two adjacent lanes over a short segment does not jump sideways
+    // at a single point.
+    let runEnd = nextIdx;
+    while (runEnd < lastIdx && edgeKinds[runEnd + 1] !== 'successor') runEnd += 1;
+    const targetLane = net.lanes.get(laneIds[runEnd]!);
+    if (!targetLane) return null;
+    const entryS = appendLaneChangeRamp(points, currentLane, currentS, targetLane);
+    if (entryS === null) return null;
+    currentLane = targetLane;
+    currentS = entryS;
+    laneIdx = runEnd;
+  }
+  if (end.projection.s <= currentS + EPS) return null;
   appendPoints(
     points,
-    slicePolyline(start.path.points, start.path.cumDist, start.projection.s, start.path.length),
+    slicePolyline(currentLane.points, currentLane.cumDist, currentS, end.projection.s),
   );
-  for (let i = 1; i < pathIds.length - 1; i += 1) {
-    const lane = net.lanes.get(pathIds[i]!);
-    if (!lane) return null;
-    appendPoints(points, lane.points);
-  }
-  appendPoints(points, slicePolyline(end.path.points, end.path.cumDist, 0, end.projection.s));
-  return points.length >= 2 ? { laneIds: pathIds, points } : null;
+  return points.length >= 2 ? { laneIds, points } : null;
 }
 
 /** Build world-meter lane centerlines and topology from map entities. */
@@ -354,15 +490,7 @@ function routeTargets(start: WorldPoint, end: WorldPoint, waypoints: WorldPoint[
   return out;
 }
 
-/** Plan a continuous ego route through start → waypoints → end along lane successors. */
-export function planEgoLaneRoute(
-  net: LaneNetwork,
-  start: WorldPoint,
-  end: WorldPoint,
-  waypoints: WorldPoint[],
-): LaneRoute | null {
-  if (net.lanes.size === 0) return null;
-  const targets = routeTargets(start, end, waypoints);
+function buildLaneRouteThroughTargets(net: LaneNetwork, targets: WorldPoint[]): LaneRoute | null {
   const points: WorldPoint[] = [];
   const laneIds: string[] = [];
   let speedLimit: number | undefined;
@@ -386,6 +514,35 @@ export function planEgoLaneRoute(
   return { laneIds, points, cumDist, length, speedLimit };
 }
 
+/**
+ * Plan a continuous ego route through start → waypoints → end along the lane
+ * graph (successors plus adjacent-lane transitions). When a routingRequest
+ * waypoint makes the ordered chain unroutable (e.g. a stale/inconsistent
+ * waypoint past the destination), retry without that waypoint and finally
+ * without middle waypoints so the ego still follows real lanes.
+ */
+export function planEgoLaneRoute(
+  net: LaneNetwork,
+  start: WorldPoint,
+  end: WorldPoint,
+  waypoints: WorldPoint[],
+): LaneRoute | null {
+  if (net.lanes.size === 0) return null;
+  const targets = routeTargets(start, end, waypoints);
+  const full = buildLaneRouteThroughTargets(net, targets);
+  if (full) return full;
+  if (targets.length > 2) {
+    for (let i = 1; i < targets.length - 1; i += 1) {
+      const reduced = targets.filter((_, index) => index !== i);
+      const route = buildLaneRouteThroughTargets(net, reduced);
+      if (route) return route;
+    }
+    const direct = buildLaneRouteThroughTargets(net, [targets[0]!, targets[targets.length - 1]!]);
+    if (direct) return direct;
+  }
+  return null;
+}
+
 /** Sample a world-meter position (and lane-direction heading) along a planned route. */
 export function sampleLaneRoute(
   route: LaneRoute,
@@ -399,7 +556,7 @@ export function sampleLaneRoute(
   return { position: heading === undefined ? point : { ...point, h: heading } };
 }
 
-function walkNeighborLanes(
+export function walkNeighborLanes(
   lanes: ReadonlyMap<string, LanePath>,
   start: LanePath,
   left: boolean,
@@ -432,6 +589,18 @@ function walkNeighborLanes(
     current = best;
   }
   return current;
+}
+
+export function lanePointAt(lane: LanePath, s: number): WorldPoint | null {
+  return pointAt(lane.points, lane.cumDist, s);
+}
+
+export function laneHeadingAt(lane: LanePath, s: number): number | undefined {
+  return headingAt(lane.points, lane.cumDist, s);
+}
+
+export function projectOnLane(lane: LanePath, target: WorldPoint): Projection {
+  return projectOnPolyline(lane.points, lane.cumDist, target);
 }
 
 /** Map a relative lane-change action onto real neighbor lane centerlines. */

@@ -15,7 +15,8 @@ import { useMapStore } from '@/store/mapStore';
 import { useOpenDriveStore } from '@/store/openDriveStore';
 import { useProjDialogStore } from '@/store/projDialogStore';
 import { useUIStore } from '@/store/uiStore';
-import type { ScenarioFormat } from '@/types/scenario';
+import type { ApolloMapHeader, ApolloMapImportInfo } from '@/types/apollo';
+import type { ScenarioDoc, ScenarioFormat } from '@/types/scenario';
 import type { ScenarioReadOptions } from '@/io/scenario/scenarioFileIO';
 import { t as translateText, type TranslationKey, type TranslationParams } from '@/i18n';
 
@@ -36,6 +37,177 @@ function confirmDiscardDirtyScenario(messageKey: ConfirmMessageKey): boolean {
   return window.confirm(translateText(messageKey));
 }
 
+/** 已加载地图的身份信息（展示名、可匹配的地图名候选、header/info 中的 mapId）。 */
+export interface LoadedMapIdentity {
+  /** 导入时的源文件名（UI 展示用）。 */
+  filename: string;
+  /** 可用来匹配 `logicFile.filepath` 末段的地图名候选（去扩展名）。 */
+  names: string[];
+  /** 地图 header/info 中声明的 mapId（若存在）。 */
+  mapId: string | null;
+}
+
+/** 场景 raw 中声明的参考地图绑定。 */
+export interface ScenarioMapDeclaration {
+  /** `roadNetwork.logicFile.filepath`（或 classic `mapDir`）。 */
+  mapDir: string | null;
+  /** 场景顶层 `mapId`。 */
+  mapId: string | null;
+}
+
+export type ReferenceMapStatus = 'undeclared' | 'unloaded' | 'match' | 'mismatch';
+
+export interface ReferenceMapBinding {
+  mapDir?: string;
+  mapId?: string;
+}
+
+const MAP_ID_KEYS = ['mapId', 'map_id', 'mapid'] as const;
+const GENERIC_MAP_FILENAMES: Record<string, true> = {
+  base_map: true,
+  routing_map: true,
+  sim_map: true,
+};
+const MAP_DATA_PREFIX = 'modules/map/data';
+
+/** 把 header 字段（string / Uint8Array / Buffer / ArrayBuffer）解成非空字符串。 */
+function headerText(value: unknown): string | null {
+  if (typeof value === 'string') {
+    const text = value.trim();
+    return text.length > 0 ? text : null;
+  }
+  if (value instanceof Uint8Array || value instanceof ArrayBuffer) {
+    try {
+      const bytes = value instanceof Uint8Array ? value : new Uint8Array(value);
+      const text = new TextDecoder().decode(bytes).trim();
+      return text.length > 0 ? text : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/** 取路径末段并去掉 Apollo 地图文件扩展名（base_map.bin / map.pb.txt / map.xodr）。 */
+function mapFileBaseName(path: string): string {
+  const leaf = path.split(/[\\/]/).filter(Boolean).pop() ?? '';
+  return leaf.replace(/\.(?:pb\.txt|bin|txt|xodr)$/i, '').trim();
+}
+
+/**
+ * header.version 是 Apollo 地图常见的目录名来源（如 `xh_2026_contest-6`）；
+ * 去掉代次后缀，并拒绝 `1.4` 这类纯版本号。
+ */
+function headerVersionMapName(value: unknown): string | null {
+  const version = headerText(value);
+  if (!version) return null;
+  const name = version.replace(/-\d+$/, '').trim();
+  return /[A-Za-z]/.test(name) ? name : null;
+}
+
+function findMapId(record: unknown): string | null {
+  if (!isRecord(record)) return null;
+  for (const key of MAP_ID_KEYS) {
+    const id = headerText(record[key]);
+    if (id) return id;
+  }
+  const editorMeta = isRecord(record.editor_meta)
+    ? record.editor_meta
+    : isRecord(record.editorMeta)
+      ? record.editorMeta
+      : null;
+  if (editorMeta) {
+    for (const key of MAP_ID_KEYS) {
+      const id = headerText(editorMeta[key]);
+      if (id) return id;
+    }
+  }
+  return null;
+}
+
+/**
+ * 从已加载地图推导身份信息：文件名去扩展名 + header.version 去代次后缀作为
+ * 地图名候选（文件名是 `base_map.bin` 等通用名时优先 header.version），
+ * mapId 取 header / info 中的 mapId 字段（Apollo 官方 map header 无 mapId，
+ * 此时为 null）。
+ */
+export function describeLoadedMap(
+  info: ApolloMapImportInfo | null | undefined,
+  header: ApolloMapHeader | null | undefined,
+  openDriveFilename: string | null | undefined,
+): LoadedMapIdentity | null {
+  const filename = isNonEmptyString(info?.filename)
+    ? info.filename
+    : isNonEmptyString(openDriveFilename)
+      ? openDriveFilename
+      : null;
+  if (!filename) return null;
+  const fileBase = mapFileBaseName(filename);
+  const versionBase = headerVersionMapName(header?.version);
+  const names: string[] = [];
+  if (fileBase && !GENERIC_MAP_FILENAMES[fileBase.toLowerCase()]) names.push(fileBase);
+  if (versionBase && !names.some((name) => name.toLowerCase() === versionBase.toLowerCase())) {
+    names.push(versionBase);
+  }
+  if (names.length === 0 && fileBase) names.push(fileBase);
+  const mapId = findMapId(header) ?? findMapId(info);
+  return { filename, names, mapId };
+}
+
+function readRawMapDir(
+  format: ScenarioFormat,
+  scenario: Record<string, unknown> | null,
+): string | null {
+  if (!scenario) return null;
+  if (format === 'classic') return headerText(scenario.mapDir);
+  const roadNetwork = isRecord(scenario.roadNetwork) ? scenario.roadNetwork : null;
+  const logicFile = roadNetwork && isRecord(roadNetwork.logicFile) ? roadNetwork.logicFile : null;
+  return logicFile ? headerText(logicFile.filepath) : null;
+}
+
+/** 读取场景 raw 中声明的参考地图（logicFile.filepath / mapDir / mapId）。 */
+export function describeScenarioMapDeclaration(
+  doc: ScenarioDoc | null | undefined,
+): ScenarioMapDeclaration | null {
+  if (!doc) return null;
+  const rawScenario = isRecord(doc.raw.scenario) ? doc.raw.scenario : null;
+  const mapDir = headerText(doc.meta?.mapDir) ?? readRawMapDir(doc.format, rawScenario);
+  const mapId = headerText(doc.meta?.mapId) ?? headerText(doc.raw.mapId);
+  if (!mapDir && !mapId) return null;
+  return { mapDir, mapId };
+}
+
+/** 比较场景声明的地图与当前已加载地图（mapId 优先，其次地图名，大小写不敏感）。 */
+export function referenceMapStatus(
+  loaded: LoadedMapIdentity | null | undefined,
+  declared: ScenarioMapDeclaration | null | undefined,
+): ReferenceMapStatus {
+  if (!declared) return 'undeclared';
+  if (!loaded) return 'unloaded';
+  if (declared.mapId && loaded.mapId) {
+    return declared.mapId.toLowerCase() === loaded.mapId.toLowerCase() ? 'match' : 'mismatch';
+  }
+  const declaredBase = declared.mapDir ? mapFileBaseName(declared.mapDir) : '';
+  if (declaredBase && loaded.names.length > 0) {
+    const expected = declaredBase.toLowerCase();
+    return loaded.names.some((name) => name.toLowerCase() === expected) ? 'match' : 'mismatch';
+  }
+  return 'mismatch';
+}
+
+/** 新场景的参考地图绑定：由已加载 Apollo/OpenDRIVE 地图推导。 */
+export function deriveReferenceMapBinding(): ReferenceMapBinding {
+  const apollo = useApolloMapStore.getState();
+  const openDrive = useOpenDriveStore.getState();
+  const loaded = describeLoadedMap(apollo.info, apollo.header, openDrive.filename);
+  if (!loaded) return {};
+  const binding: ReferenceMapBinding = {};
+  const base = loaded.names[0];
+  if (base) binding.mapDir = `${MAP_DATA_PREFIX}/${base}`;
+  if (loaded.mapId) binding.mapId = loaded.mapId;
+  return binding;
+}
+
 /**
  * scene 模式是隐式文档：没有当前场景时自动创建一份干净的未命名 OpenSCENARIO
  * （不弹投影选择、不切 appMode）。已有当前场景时无操作。
@@ -43,16 +215,16 @@ function confirmDiscardDirtyScenario(messageKey: ConfirmMessageKey): boolean {
 export async function ensureScenarioDocument(): Promise<boolean> {
   if (useScenarioStore.getState().current) return true;
   const proj =
-    useScenarioStore.getState().projString ??
     useApolloMapStore.getState().info?.projString ??
     useOpenDriveStore.getState().projString ??
+    useScenarioStore.getState().projString ??
     null;
   const store = useScenarioStore.getState();
   if (proj) store.setProjString(proj);
   store.openScenario({
     key: nanoid(),
     filename: UNTITLED_SCENARIO_FILENAME,
-    doc: makeBlankScenario('openscenario'),
+    doc: makeBlankScenario('openscenario', deriveReferenceMapBinding()),
     dirty: false,
   });
   useScenarioStore.temporal.getState().clear();
@@ -149,14 +321,16 @@ export function formatScenarioLoadMessage(
   return parts.join(translate('panels.scenarioBrowser.message.separator'));
 }
 
-/** 解析渲染投影：优先用已加载地图的，缺失则请求用户选择。 */
+/**
+ * 解析渲染投影：已加载地图的 CRS 优先（切换地图后不会沿用上一份场景的旧投影），
+ * 其次沿用已有场景投影，缺失则请求用户选择。
+ */
 async function resolveProjString(): Promise<string | null> {
+  const mapProj =
+    useApolloMapStore.getState().info?.projString ?? useOpenDriveStore.getState().projString;
+  if (mapProj) return mapProj;
   const existing = useScenarioStore.getState().projString;
   if (existing) return existing;
-  const mapProj = useApolloMapStore.getState().info?.projString;
-  if (mapProj) return mapProj;
-  const openDriveProj = useOpenDriveStore.getState().projString;
-  if (openDriveProj) return openDriveProj;
   return useProjDialogStore.getState().request();
 }
 
@@ -255,7 +429,7 @@ export async function newScenarioFromUI(format: ScenarioFormat): Promise<boolean
   if (!proj) return false; // user cancelled projection picker
   const store = useScenarioStore.getState();
   store.setProjString(proj);
-  store.newScenario(format);
+  store.newScenario(format, deriveReferenceMapBinding());
   useScenarioStore.temporal.getState().clear();
   useUIStore.getState().setAppMode('scene');
   return true;

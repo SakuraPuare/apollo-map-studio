@@ -174,6 +174,23 @@ function changeCapturedSelect(select: { props: Record<string, unknown> }, value:
   onChange({ target: { value } });
 }
 
+function capturedSelectOptions(label: string, occurrence = 0): string[] {
+  const select = capturedSelectByLabel(label, occurrence);
+  const values: string[] = [];
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item);
+      return;
+    }
+    if (!React.isValidElement(node)) return;
+    const props = node.props as { value?: unknown; children?: unknown };
+    if (node.type === 'option') values.push(String(props.value ?? ''));
+    visit(props.children);
+  };
+  visit(select.props.children);
+  return values;
+}
+
 function toggleCapturedCheckbox(input: { props: Record<string, unknown> }, checked: boolean) {
   const onChange = input.props.onChange;
   if (typeof onChange !== 'function') throw new Error('expected checkbox change handler');
@@ -643,11 +660,17 @@ describe('EventsEditor completeness', () => {
     );
     expect(activeObstacle().events[0]?.trigger).toMatchObject({
       kind: 'relativeDistance',
-      targetRef: 'NPC_1',
+      targetRef: 'Ego',
     });
     html = renderObstacleForm();
     expect(html).toContain(t('scenario.events.triggerTargetRef'));
-    expect(capturedSelectByLabel(t('scenario.events.triggerTargetRef')).props.value).toBe('NPC_1');
+    expect(capturedSelectByLabel(t('scenario.events.triggerTargetRef')).props.value).toBe('Ego');
+    expect(capturedSelectOptions(t('scenario.events.triggerTargetRef'))).toEqual([
+      '',
+      'Ego',
+      'NPC_1',
+      'NPC_2',
+    ]);
 
     changeCapturedSelect(capturedSelectByLabel(t('scenario.events.triggerTargetRef')), 'NPC_2');
     expect(activeObstacle().events[0]?.trigger).toMatchObject({ targetRef: 'NPC_2' });
@@ -771,4 +794,362 @@ describe('EventsEditor completeness', () => {
     expect(activeObstacle().events[0]?.action).toMatchObject({ kind: 'speed' });
     expect(blockingDiagnostics(activeDoc().raw)).toEqual([]);
   });
+
+  it('hand-authors a 68807-style event: relativeDistance to Ego + relativeTargetSpeed factor', () => {
+    seedOpenObstacle({
+      moving: true,
+      trajectory: [
+        { x: 11, y: 12 },
+        { x: 20, y: 22 },
+      ],
+    });
+    renderObstacleForm();
+    clickCapturedButton(capturedButtonByText(t('scenario.events.add')));
+    expect(activeObstacle().events).toHaveLength(1);
+    expect(activeObstacle().events[0]?.ref).not.toBeNull();
+    renderObstacleForm();
+
+    changeCapturedSelect(
+      capturedSelectByLabel(t('scenario.events.triggerTypeAria')),
+      'relativeDistance',
+    );
+    expect(activeObstacle().events[0]?.trigger).toMatchObject({
+      kind: 'relativeDistance',
+      targetRef: 'Ego',
+      rule: 'greaterOrEqual',
+    });
+    renderObstacleForm();
+    expect(capturedSelectByLabel(t('scenario.events.triggerTargetRef')).props.value).toBe('Ego');
+    expect(capturedSelectOptions(t('scenario.events.triggerTargetRef'))).toEqual([
+      '',
+      'Ego',
+      'NPC_1',
+    ]);
+
+    changeCapturedSelect(capturedSelectByLabel(t('scenario.events.triggerRule')), 'lessOrEqual');
+    renderObstacleForm();
+    changeCapturedInput(capturedInputByLabel(t('scenario.events.triggerValue')), '50');
+    renderObstacleForm();
+    changeCapturedSelect(
+      capturedSelectByLabel(t('scenario.events.relativeDistanceType')),
+      'euclidianDistance',
+    );
+    renderObstacleForm();
+
+    const eventName = '024e627a-85d7-4d01-8847-9957c828c337';
+    changeCapturedInput(capturedInputByLabel(t('scenario.events.name')), eventName);
+    renderObstacleForm();
+
+    changeCapturedSelect(capturedSelectByLabel(t('scenario.events.speedTargetMode')), 'relative');
+    expect(activeObstacle().events[0]?.action).toMatchObject({
+      kind: 'speed',
+      targetSpeed: 0,
+      relativeTargetSpeed: { entityRef: 'Ego', valueType: 'factor', value: 1 },
+    });
+    renderObstacleForm();
+    expect(() => capturedInputByLabel(t('scenario.events.targetSpeed'))).toThrow();
+    expect(capturedSelectByLabel(t('scenario.events.relativeTargetRef')).props.value).toBe('Ego');
+    expect(capturedSelectOptions(t('scenario.events.relativeTargetRef'))).toEqual(['Ego', 'NPC_1']);
+    expect(capturedSelectByLabel(t('scenario.events.speedTargetValueType')).props.value).toBe(
+      'factor',
+    );
+    expect(capturedInputByLabel(t('scenario.events.relativeTargetValue')).props.value).toBe(1);
+
+    changeCapturedSelect(capturedSelectByLabel(t('scenario.events.speedTargetValueType')), 'delta');
+    expect(activeObstacle().events[0]?.action).toMatchObject({
+      relativeTargetSpeed: { entityRef: 'Ego', valueType: 'delta', value: 1 },
+    });
+    renderObstacleForm();
+    changeCapturedSelect(
+      capturedSelectByLabel(t('scenario.events.speedTargetValueType')),
+      'factor',
+    );
+    renderObstacleForm();
+    changeCapturedInput(capturedInputByLabel(t('scenario.events.relativeTargetValue')), '0.5');
+    renderObstacleForm();
+    changeCapturedSelect(capturedSelectByLabel(t('scenario.events.dynamicsDimension')), 'rate');
+    renderObstacleForm();
+    changeCapturedInput(capturedInputByLabel(t('scenario.events.dynamicsValue')), '2');
+    renderObstacleForm();
+
+    const actionName = 'f91d8ffd-eeb8-4858-8491-d88b4e9ad1fc';
+    changeCapturedInput(
+      capturedInputByLabel(t('scenario.events.actionNameAria', { index: 1 })),
+      actionName,
+    );
+    renderObstacleForm();
+    expect(
+      capturedInputByLabel(t('scenario.events.actionNameAria', { index: 1 })).props.value,
+    ).toBe(actionName);
+
+    const rawEv = firstRawEvent(activeDoc().raw);
+    expect(rawEv.name).toBe(eventName);
+    const rawAction = rawEventActions(rawEv)[0]!;
+    expect(rawAction.name).toBe(actionName);
+    const rawSpeed = asRecord(
+      asRecord(asRecord(rawAction.privateAction).longitudinalAction).speedAction,
+    );
+    expect(rawSpeed.speedActionDynamics).toEqual({
+      dynamicsDimension: 'rate',
+      dynamicsShape: 'linear',
+      value: 2,
+    });
+    expect(rawSpeed.speedActionTarget).toEqual({
+      relativeTargetSpeed: {
+        entityRef: { entityRef: 'Ego' },
+        speedTargetValueType: 'factor',
+        value: 0.5,
+      },
+    });
+    const cond = firstRawCondition(rawEv);
+    expect(cond.conditionEdge).toBe('none');
+    const byEntity = asRecord(cond.byEntityCondition);
+    expect(byEntity.triggeringEntities).toEqual({
+      triggeringEntitiesRule: 'any',
+      entityRefs: [{ entityRef: 'NPC_1' }],
+    });
+    expect(byEntity.entityCondition).toEqual({
+      relativeDistanceCondition: {
+        entityRef: { entityRef: 'Ego' },
+        relativeDistanceType: 'euclidianDistance',
+        rule: 'lessOrEqual',
+        value: 50,
+      },
+    });
+    expect(blockingDiagnostics(activeDoc().raw)).toEqual([]);
+  });
+
+  it('edits an existing relativeTargetSpeed event without losing it and can switch back to absolute', () => {
+    seedOpenObstacle(
+      {
+        moving: true,
+        trajectory: [
+          { x: 11, y: 12 },
+          { x: 20, y: 22 },
+        ],
+      },
+      [
+        {
+          uid: 'evt-rel',
+          name: '024e627a-85d7-4d01-8847-9957c828c337',
+          trigger: {
+            kind: 'relativeDistance',
+            rule: 'lessOrEqual',
+            value: 50,
+            targetRef: 'Ego',
+            relativeDistanceType: 'euclidianDistance',
+          },
+          action: {
+            kind: 'speed',
+            targetSpeed: 0,
+            relativeTargetSpeed: { entityRef: 'Ego', valueType: 'factor', value: 0.5 },
+            dynamicsShape: 'linear',
+            dynamicsDimension: 'rate',
+            dynamicsValue: 2,
+          },
+          ref: null,
+        },
+      ],
+    );
+
+    renderObstacleForm();
+    expect(capturedSelectByLabel(t('scenario.events.speedTargetMode')).props.value).toBe(
+      'relative',
+    );
+    expect(capturedSelectByLabel(t('scenario.events.relativeTargetRef')).props.value).toBe('Ego');
+    expect(capturedSelectByLabel(t('scenario.events.speedTargetValueType')).props.value).toBe(
+      'factor',
+    );
+    expect(capturedInputByLabel(t('scenario.events.relativeTargetValue')).props.value).toBe(0.5);
+    expect(() => capturedInputByLabel(t('scenario.events.targetSpeed'))).toThrow();
+
+    changeCapturedInput(capturedInputByLabel(t('scenario.events.dynamicsValue')), '3');
+    expect(activeObstacle().events[0]?.action).toMatchObject({
+      kind: 'speed',
+      relativeTargetSpeed: { entityRef: 'Ego', valueType: 'factor', value: 0.5 },
+      dynamicsValue: 3,
+    });
+    renderObstacleForm();
+
+    changeCapturedSelect(capturedSelectByLabel(t('scenario.events.relativeTargetRef')), 'NPC_1');
+    expect(activeObstacle().events[0]?.action).toMatchObject({
+      relativeTargetSpeed: { entityRef: 'NPC_1', valueType: 'factor', value: 0.5 },
+    });
+    renderObstacleForm();
+    changeCapturedSelect(capturedSelectByLabel(t('scenario.events.speedTargetValueType')), 'delta');
+    renderObstacleForm();
+    changeCapturedInput(capturedInputByLabel(t('scenario.events.relativeTargetValue')), '0.75');
+    renderObstacleForm();
+
+    let rawAction = rawEventActions(firstRawEvent(activeDoc().raw))[0]!;
+    expect(rawSpeedActionTarget(rawAction)).toEqual({
+      relativeTargetSpeed: {
+        entityRef: { entityRef: 'NPC_1' },
+        speedTargetValueType: 'delta',
+        value: 0.75,
+      },
+    });
+
+    changeCapturedSelect(capturedSelectByLabel(t('scenario.events.speedTargetMode')), 'absolute');
+    expect(activeObstacle().events[0]?.action).toMatchObject({ kind: 'speed', targetSpeed: 0 });
+    expect(activeObstacle().events[0]?.action).not.toHaveProperty('relativeTargetSpeed');
+    renderObstacleForm();
+    expect(capturedInputByLabel(t('scenario.events.targetSpeed')).props.value).toBe(0);
+    expect(() => capturedSelectByLabel(t('scenario.events.relativeTargetRef'))).toThrow();
+
+    changeCapturedInput(capturedInputByLabel(t('scenario.events.targetSpeed')), '6');
+    renderObstacleForm();
+    rawAction = rawEventActions(firstRawEvent(activeDoc().raw))[0]!;
+    expect(rawSpeedActionTarget(rawAction)).toEqual({ absoluteTargetSpeed: { value: 6 } });
+    expect(blockingDiagnostics(activeDoc().raw)).toEqual([]);
+  });
+
+  it('offers Ego as a laneChange target reference and writes it into the raw entityRef', () => {
+    seedOpenObstacle(
+      {
+        moving: true,
+        trajectory: [
+          { x: 11, y: 12 },
+          { x: 20, y: 22 },
+        ],
+      },
+      [
+        {
+          uid: 'evt-lane',
+          name: 'lane-change',
+          trigger: { kind: 'simulationTime', rule: 'greaterOrEqual', value: 5 },
+          action: {
+            kind: 'laneChange',
+            relativeTargetLane: 1,
+            targetRef: 'NPC_1',
+            dynamicsDimension: 'distance',
+            dynamicsValue: 4,
+          },
+          ref: null,
+        },
+      ],
+    );
+
+    renderObstacleForm();
+    expect(capturedSelectOptions(t('scenario.events.targetRef'))).toEqual(['', 'Ego', 'NPC_1']);
+
+    changeCapturedSelect(capturedSelectByLabel(t('scenario.events.targetRef')), 'Ego');
+    expect(activeObstacle().events[0]?.action).toMatchObject({
+      kind: 'laneChange',
+      targetRef: 'Ego',
+    });
+    const rawAction = rawEventActions(firstRawEvent(activeDoc().raw))[0]!;
+    const pw = asRecord(rawAction.privateAction);
+    const lc = asRecord(asRecord(pw.lateralAction).laneChangeAction);
+    expect(asRecord(lc.laneChangeTarget).relativeTargetLane).toMatchObject({
+      entityRef: { entityRef: 'Ego' },
+      value: 1,
+    });
+    expect(blockingDiagnostics(activeDoc().raw)).toEqual([]);
+  });
+
+  it('keeps UUID event/action names editable and intact through raw round-trip', () => {
+    seedOpenObstacle(
+      {
+        moving: true,
+        trajectory: [
+          { x: 11, y: 12 },
+          { x: 20, y: 22 },
+        ],
+      },
+      [
+        {
+          uid: 'evt-names',
+          name: '024e627a-85d7-4d01-8847-9957c828c337',
+          trigger: { kind: 'simulationTime', rule: 'greaterOrEqual', value: 5 },
+          action: {
+            kind: 'speed',
+            targetSpeed: 8,
+            dynamicsShape: 'linear',
+            dynamicsDimension: 'time',
+            dynamicsValue: 2,
+          },
+          ref: null,
+        },
+      ],
+    );
+    const seededRaw = structuredClone(activeDoc().raw) as Record<string, unknown>;
+    const seededEvent = firstRawEvent(seededRaw);
+    seededEvent.name = '024e627a-85d7-4d01-8847-9957c828c337';
+    rawEventActions(seededEvent)[0]!.name = 'f91d8ffd-eeb8-4858-8491-d88b4e9ad1fc';
+    seedFromRaw(seededRaw);
+
+    renderObstacleForm();
+    expect(capturedInputByLabel(t('scenario.events.name')).props.value).toBe(
+      '024e627a-85d7-4d01-8847-9957c828c337',
+    );
+    expect(
+      capturedInputByLabel(t('scenario.events.actionNameAria', { index: 1 })).props.value,
+    ).toBe('f91d8ffd-eeb8-4858-8491-d88b4e9ad1fc');
+
+    changeCapturedInput(capturedInputByLabel(t('scenario.events.name')), 'renamed-event');
+    expect(firstRawEvent(activeDoc().raw).name).toBe('renamed-event');
+    expect(rawEventActions(firstRawEvent(activeDoc().raw))[0]!.name).toBe(
+      'f91d8ffd-eeb8-4858-8491-d88b4e9ad1fc',
+    );
+    renderObstacleForm();
+
+    changeCapturedInput(
+      capturedInputByLabel(t('scenario.events.actionNameAria', { index: 1 })),
+      'renamed-action',
+    );
+    expect(firstRawEvent(activeDoc().raw).name).toBe('renamed-event');
+    expect(rawEventActions(firstRawEvent(activeDoc().raw))[0]!.name).toBe('renamed-action');
+    renderObstacleForm();
+
+    changeCapturedInput(capturedInputByLabel(t('scenario.events.triggerValue')), '9');
+    expect(firstRawEvent(activeDoc().raw).name).toBe('renamed-event');
+    expect(rawEventActions(firstRawEvent(activeDoc().raw))[0]!.name).toBe('renamed-action');
+    renderObstacleForm();
+
+    clickCapturedButton(capturedButtonByText(t('scenario.events.addAction')));
+    expect(activeObstacle().events[0]?.actions).toHaveLength(2);
+    renderObstacleForm();
+    expect(rawEventActions(firstRawEvent(activeDoc().raw))[1]!.name).toBeTruthy();
+    changeCapturedInput(
+      capturedInputByLabel(t('scenario.events.actionNameAria', { index: 2 })),
+      'second-action',
+    );
+    const actions = rawEventActions(firstRawEvent(activeDoc().raw));
+    expect(actions[0]!.name).toBe('renamed-action');
+    expect(actions[1]!.name).toBe('second-action');
+    expect(firstRawEvent(activeDoc().raw).name).toBe('renamed-event');
+    expect(blockingDiagnostics(activeDoc().raw)).toEqual([]);
+  });
 });
+
+function firstRawEvent(raw: Record<string, unknown>): Record<string, unknown> {
+  const scenario = asRecord(raw.scenario);
+  const storyboard = asRecord(scenario.storyboard);
+  const stories = storyboard.stories as Array<Record<string, unknown>>;
+  const acts = asRecord(stories[0]).acts as Array<Record<string, unknown>>;
+  const groups = asRecord(acts[0]).maneuverGroups as Array<Record<string, unknown>>;
+  const maneuvers = asRecord(groups[0]).maneuvers as Array<Record<string, unknown>>;
+  const events = asRecord(maneuvers[0]).events as Array<Record<string, unknown>>;
+  return events[0]!;
+}
+
+function rawEventActions(rawEvent: Record<string, unknown>): Array<Record<string, unknown>> {
+  const actions = rawEvent.actions;
+  if (!Array.isArray(actions)) throw new Error('expected raw event actions array');
+  return actions.map(asRecord);
+}
+
+function firstRawCondition(rawEvent: Record<string, unknown>): Record<string, unknown> {
+  const trigger = asRecord(rawEvent.startTrigger);
+  const groups = trigger.conditionGroups as Array<Record<string, unknown>>;
+  const conditions = asRecord(groups[0]).conditions as Array<Record<string, unknown>>;
+  return conditions[0]!;
+}
+
+function rawSpeedActionTarget(rawAction: Record<string, unknown>): Record<string, unknown> {
+  const privateAction = asRecord(rawAction.privateAction);
+  const longitudinal = asRecord(privateAction.longitudinalAction);
+  const speedAction = asRecord(longitudinal.speedAction);
+  return asRecord(speedAction.speedActionTarget);
+}

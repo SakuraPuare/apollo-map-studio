@@ -330,6 +330,78 @@ describe('planEgoLaneRoute', () => {
     const opposite = planEgoLaneRoute(network, { x: 0, y: 5, h: Math.PI }, { x: 20, y: 0 }, []);
     expect(opposite).toBeNull();
   });
+
+  it('uses an adjacent lane transition when the successor graph dead-ends', () => {
+    const network = buildLaneNetwork(
+      makeMap([
+        makeLane(
+          'A',
+          [
+            { x: 0, y: 0 },
+            { x: 100, y: 0 },
+          ],
+          { successorIds: ['dead'], leftNeighborForwardIds: ['B'] },
+        ),
+        makeLane('dead', [
+          { x: 100, y: 0 },
+          { x: 100, y: -20 },
+        ]),
+        makeLane(
+          'B',
+          [
+            { x: 0, y: 4 },
+            { x: 100, y: 4 },
+          ],
+          { rightNeighborForwardIds: ['A'], successorIds: ['C'] },
+        ),
+        makeLane('C', [
+          { x: 100, y: 4 },
+          { x: 200, y: 4 },
+        ]),
+      ]),
+    );
+    const route = planEgoLaneRoute(network, { x: 10, y: 0, h: 0 }, { x: 180, y: 4 }, []);
+    expect(route).not.toBeNull();
+    expect(route!.laneIds).toEqual(['A', 'B', 'C']);
+    expect(route!.length).toBeGreaterThan(170);
+    expect(route!.length).toBeLessThan(190);
+    // The transition happens at the lane end, not by restarting at B's start,
+    // and is blended laterally over the last meters of lane A.
+    for (const point of route!.points) expect(point.x).toBeGreaterThan(9.5);
+    const rampPoints = route!.points.filter((point) => point.x >= 90 && point.x <= 100);
+    expect(rampPoints.length).toBeGreaterThan(5);
+    for (let i = 1; i < rampPoints.length; i += 1) {
+      const prev = rampPoints[i - 1]!;
+      const cur = rampPoints[i]!;
+      expect(Math.hypot(cur.x - prev.x, cur.y - prev.y)).toBeLessThan(2);
+    }
+    for (const point of route!.points) {
+      if (point.x < 90) expect(point.y).toBeCloseTo(0, 6);
+    }
+  });
+
+  it('falls back to start→end when a waypoint makes the ordered chain unroutable', () => {
+    const network = buildLaneNetwork(
+      makeMap([
+        makeLane(
+          'A',
+          [
+            { x: 0, y: 0 },
+            { x: 50, y: 0 },
+          ],
+          { successorIds: ['B'] },
+        ),
+        makeLane('B', [
+          { x: 50, y: 0 },
+          { x: 100, y: 0 },
+        ]),
+      ]),
+    );
+    const route = planEgoLaneRoute(network, { x: 5, y: 0 }, { x: 30, y: 0 }, [{ x: 80, y: 0 }]);
+    expect(route).not.toBeNull();
+    expect(route!.laneIds).toEqual(['A']);
+    expect(route!.length).toBeCloseTo(25);
+  });
 });
 
 describe('sampleLaneRoute', () => {

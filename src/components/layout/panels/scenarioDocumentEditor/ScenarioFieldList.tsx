@@ -13,6 +13,7 @@ import {
   initialValueFor,
   nodeNeedsInitialization,
   SELECT_CLASS,
+  subtreeContainsQuery,
   unknownKeysFor,
 } from './model';
 import type { ScenarioEditorHandlers, ScenarioPath } from './types';
@@ -32,30 +33,6 @@ interface RenderedField {
   node: SchemaNode;
   required: boolean;
   present: boolean;
-}
-
-/** 搜索匹配：按格式化的字段路径（如 `scenario.autoCarInfo.start.x`）与叶子值匹配子树。 */
-function subtreeContainsQuery(value: unknown, pathKey: string, query: string): boolean {
-  if (typeof value === 'string') return value.toLowerCase().includes(query);
-  if (typeof value === 'number' || typeof value === 'boolean') {
-    return String(value).toLowerCase().includes(query);
-  }
-  if (Array.isArray(value)) {
-    return value.some((item, index) => {
-      const itemPath = `${pathKey}[${index}]`;
-      return itemPath.toLowerCase().includes(query) || subtreeContainsQuery(item, itemPath, query);
-    });
-  }
-  if (isRecord(value)) {
-    return Object.keys(value).some((key) => {
-      const childPath = `${pathKey}.${key}`;
-      return (
-        childPath.toLowerCase().includes(query) ||
-        subtreeContainsQuery(value[key], childPath, query)
-      );
-    });
-  }
-  return false;
 }
 
 export function ScenarioFieldList({
@@ -198,11 +175,15 @@ export function ScenarioFieldList({
         </div>
       )}
 
-      {query !== '' && depth === 0 && rendered.length === 0 && unknownKeys.length === 0 && (
-        <div className="py-2 text-center text-[10px] text-zinc-600">
-          {t('scenario.editor.noMatches')}
-        </div>
-      )}
+      {query !== '' &&
+        depth === 0 &&
+        rendered.length === 0 &&
+        unknownKeys.length === 0 &&
+        !handlers.suppressEmptySearchNotice && (
+          <div className="py-2 text-center text-[10px] text-zinc-600">
+            {t('scenario.editor.noMatches')}
+          </div>
+        )}
     </div>
   );
 }

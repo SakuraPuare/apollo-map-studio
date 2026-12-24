@@ -1,5 +1,17 @@
-import type { ScenarioDoc, ScenarioEvent, ScenarioObstacle, WorldPoint } from '@/types/scenario';
+import type {
+  ObstacleKind,
+  ScenarioDoc,
+  ScenarioEvent,
+  ScenarioEventAction,
+  ScenarioObstacle,
+  WorldPoint,
+} from '@/types/scenario';
+import { isRecord } from '@/io/scenario/detect';
 import { setAtPath, unsetAtPath } from '@/io/scenario/schema';
+import {
+  MISC_OBJECT_CATEGORY_VALUES,
+  PEDESTRIAN_CATEGORY_VALUES,
+} from '@/io/scenario/schema/oscEntities';
 import { makeProjection } from '@/io/proto/projection';
 import { reprojectScenarioDoc } from '@/io/scenario/reprojectScenario';
 import type { ScenarioActions, ScenarioStore } from './scenarioStore';
@@ -29,6 +41,82 @@ function syncWaypointCoords(waypoints: WorldPoint[], from: WorldPoint, to: World
   }
 }
 
+/** 重写 raw 中所有 entityRef 字段（字符串或 { entityRef }）里的实体名。 */
+function rewriteEntityRefsInRaw(node: unknown, from: string, to: string): void {
+  if (Array.isArray(node)) {
+    for (const item of node) rewriteEntityRefsInRaw(item, from, to);
+    return;
+  }
+  if (!isRecord(node)) return;
+  if (node.entityRef === from) node.entityRef = to;
+  for (const value of Object.values(node)) rewriteEntityRefsInRaw(value, from, to);
+}
+
+/** 同步归一化模型里的事件引用（触发目标 / 变道参照 / 相对速度实体）。 */
+function rewriteEntityRefsInEvents(
+  obstacles: readonly ScenarioObstacle[],
+  from: string,
+  to: string,
+): void {
+  for (const ev of obstacles.flatMap((ob) => ob.events)) {
+    if (ev.trigger?.targetRef === from) ev.trigger.targetRef = to;
+    if (ev.trigger?.triggeringEntityRefs) {
+      ev.trigger.triggeringEntityRefs = ev.trigger.triggeringEntityRefs.map((name) =>
+        name === from ? to : name,
+      );
+    }
+    const actions = new Set<ScenarioEventAction>(
+      ev.actions ? [ev.action, ...ev.actions] : [ev.action],
+    );
+    for (const action of actions) {
+      if (action.kind === 'laneChange' && action.targetRef === from) {
+        action.targetRef = to;
+      } else if (action.kind === 'speed' && action.relativeTargetSpeed?.entityRef === from) {
+        action.relativeTargetSpeed.entityRef = to;
+      }
+    }
+  }
+}
+
+/**
+ * 移动/旋转障碍物：同步变换轨迹顶点，保持轨迹相对位姿。
+ * 单顶点轨迹（静态障碍物惯例）严格跟随 teleport pose；多顶点按位置增量平移、
+ * 按朝向增量绕旧位置旋转（顶点自带 heading 时同步旋转）。
+ */
+function moveObstaclePose(ob: ScenarioObstacle, next: WorldPoint): void {
+  const prev = ob.position;
+  ob.position = next;
+  if (ob.trajectory.length === 0) return;
+  if (ob.trajectory.length === 1) {
+    const vertex = ob.trajectory[0]!;
+    ob.trajectory = [
+      {
+        ...vertex,
+        x: next.x,
+        y: next.y,
+        ...(typeof next.h === 'number' ? { h: next.h } : {}),
+      },
+    ];
+    return;
+  }
+  const dx = next.x - prev.x;
+  const dy = next.y - prev.y;
+  const dh = (next.h ?? 0) - (prev.h ?? 0);
+  if (dx === 0 && dy === 0 && dh === 0) return;
+  const cos = Math.cos(dh);
+  const sin = Math.sin(dh);
+  ob.trajectory = ob.trajectory.map((vertex) => {
+    const rx = vertex.x - prev.x;
+    const ry = vertex.y - prev.y;
+    return {
+      ...vertex,
+      x: prev.x + rx * cos - ry * sin + dx,
+      y: prev.y + rx * sin + ry * cos + dy,
+      ...(typeof vertex.h === 'number' ? { h: vertex.h + dh } : {}),
+    };
+  });
+}
+
 type SessionActionKey =
   | 'setProjString'
   | 'openScenario'
@@ -42,6 +130,46 @@ type SessionActionKey =
   | 'newScenario';
 
 type EditActionKeys = Exclude<keyof ScenarioActions, SessionActionKey>;
+
+/**
+ * 保持 kind 与 OS category 一致：vehicle↔bicycle 由 vehicleCategory 决定；
+ * 跨 holder 改 kind 时把 category 重置为新 kind 的合法默认值（避免写出非法枚举）；
+ * staticObstacle/unknown 无 category。
+ */
+function categoryForKind(kind: ObstacleKind, category: string | undefined): string | undefined {
+  if (kind === 'bicycle') return 'bicycle';
+  if (kind === 'vehicle') return category && category !== 'bicycle' ? category : 'car';
+  if (kind === 'pedestrian') {
+    return category && (PEDESTRIAN_CATEGORY_VALUES as readonly string[]).includes(category)
+      ? category
+      : 'pedestrian';
+  }
+  if (kind === 'miscObject') {
+    return category && (MISC_OBJECT_CATEGORY_VALUES as readonly string[]).includes(category)
+      ? category
+      : 'none';
+  }
+  return undefined;
+}
+
+function normalizeKindCategory(
+  prevKind: ObstacleKind,
+  prevCategory: string | undefined,
+  patch: { kind?: ObstacleKind; category?: string },
+): { kind: ObstacleKind; category: string | undefined } {
+  let kind = patch.kind ?? prevKind;
+  let category = 'category' in patch ? patch.category : prevCategory;
+  const kindChanged = patch.kind !== undefined && patch.kind !== prevKind;
+  const categoryChanged = 'category' in patch && patch.category !== prevCategory;
+
+  if (categoryChanged && (kind === 'vehicle' || kind === 'bicycle')) {
+    kind = category === 'bicycle' ? 'bicycle' : 'vehicle';
+  }
+  if (kindChanged || (categoryChanged && kind !== 'vehicle' && kind !== 'bicycle')) {
+    category = categoryForKind(kind, category);
+  }
+  return { kind, category };
+}
 
 /** 重派生后若选中实体已不存在（raw 删除/语义删除），清理对应选中态。 */
 function pruneSelection(s: ScenarioStore, doc: ScenarioDoc): void {
@@ -88,7 +216,40 @@ export function createEditActions(set: SetFn): Pick<ScenarioActions, EditActionK
         editDoc(s, (doc) => {
           const ob = doc.obstacles.find((o) => o.uid === uid);
           if (!ob) return false;
-          Object.assign(ob, patch);
+          const { name, apolloId, kind: patchKind, category: patchCategory, ...rest } = patch;
+          let nextName = ob.name;
+          if (name !== undefined && name !== ob.name) {
+            // classic 实体名由 agent.id 派生，不能独立改名；OS 实体名需非空且唯一。
+            if (doc.format !== 'openscenario') return false;
+            if (name.trim() === '') return false;
+            if (doc.obstacles.some((o) => o.uid !== uid && o.name === name)) return false;
+            nextName = name;
+          }
+          let nextId = ob.apolloId;
+          if (apolloId !== undefined && apolloId !== ob.apolloId) {
+            if (!Number.isInteger(apolloId) || apolloId < 0) return false;
+            if (doc.obstacles.some((o) => o.uid !== uid && o.apolloId === apolloId)) return false;
+            nextId = apolloId;
+          }
+          if (doc.format === 'openscenario' && (patchKind !== undefined || 'category' in patch)) {
+            const normalized = normalizeKindCategory(ob.kind, ob.category, {
+              kind: patchKind,
+              ...('category' in patch ? { category: patchCategory } : {}),
+            });
+            ob.kind = normalized.kind;
+            if (normalized.category === undefined) delete ob.category;
+            else ob.category = normalized.category;
+          } else if (patchKind !== undefined) {
+            ob.kind = patchKind;
+          }
+          Object.assign(ob, rest);
+          if (nextName !== ob.name) {
+            const previous = ob.name;
+            rewriteEntityRefsInRaw(doc.raw, previous, nextName);
+            rewriteEntityRefsInEvents(doc.obstacles, previous, nextName);
+            ob.name = nextName;
+          }
+          ob.apolloId = nextId;
           return true;
         });
       });
@@ -98,7 +259,7 @@ export function createEditActions(set: SetFn): Pick<ScenarioActions, EditActionK
         editDoc(s, (doc) => {
           const ob = doc.obstacles.find((o) => o.uid === uid);
           if (!ob) return false;
-          ob.position = position;
+          moveObstaclePose(ob, position);
           return true;
         });
       });

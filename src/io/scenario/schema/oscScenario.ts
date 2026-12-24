@@ -70,6 +70,7 @@ const FileHeader = protoObject({
 const AutoCarPoint = protoObject({
   x: num(),
   y: num(),
+  z: num(),
   heading: num(),
 });
 
