@@ -5,6 +5,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScenarioDiagnosticsList } from '../scenarioDocumentEditor/ScenarioDiagnosticsList';
 import { ScenarioDocumentEditor } from '../scenarioDocumentEditor/ScenarioDocumentEditor';
+import { ScenarioRawJsonEditor } from '../scenarioDocumentEditor/ScenarioRawJsonEditor';
+import { parseRawScenarioDraft } from '../scenarioDocumentEditor/model';
 
 const jsxCapture = vi.hoisted(() => ({
   elements: [] as Array<{ type: unknown; props: Record<string, unknown> }>,
@@ -118,6 +120,12 @@ function clickCapturedButton(button: { props: Record<string, unknown> }) {
   const onClick = button.props.onClick;
   if (typeof onClick !== 'function') throw new Error('expected button click handler');
   onClick();
+}
+
+function blurCapturedInput(input: { props: Record<string, unknown> }, value: string) {
+  const onBlur = input.props.onBlur;
+  if (typeof onBlur !== 'function') throw new Error('expected input blur handler');
+  onBlur({ currentTarget: { value } });
 }
 
 beforeEach(() => {
@@ -266,6 +274,158 @@ describe('ScenarioDocumentEditor SSR rendering', () => {
 
     clickCapturedButton(capturedByTestId('scenario-remove-legacyExtra'));
     expect(onDeleteValue).toHaveBeenLastCalledWith(['legacyExtra']);
+  });
+
+  it('keeps intermediate number drafts and commits them on blur', () => {
+    const onSetValue = vi.fn();
+    renderForCapture(
+      <ScenarioDocumentEditor raw={sampleDoc()} onSetValue={onSetValue} onDeleteValue={vi.fn()} />,
+    );
+
+    const startX = capturedByTestId('scenario-input-scenario.autoCarInfo.start.x');
+
+    changeCapturedInput(startX, '-');
+    expect(onSetValue).not.toHaveBeenCalled();
+
+    changeCapturedInput(startX, '12.');
+    expect(onSetValue).not.toHaveBeenCalled();
+
+    changeCapturedInput(startX, '-5');
+    expect(onSetValue).toHaveBeenLastCalledWith(['scenario', 'autoCarInfo', 'start', 'x'], -5);
+
+    onSetValue.mockClear();
+    blurCapturedInput(startX, '12.');
+    expect(onSetValue).toHaveBeenLastCalledWith(['scenario', 'autoCarInfo', 'start', 'x'], 12);
+
+    onSetValue.mockClear();
+    blurCapturedInput(startX, '');
+    expect(onSetValue).not.toHaveBeenCalled();
+  });
+
+  it('preserves oneOf common fields when switching the variant', () => {
+    const raw = sampleDoc();
+    raw.scenario = {
+      ...(raw.scenario as Record<string, unknown>),
+      storyboard: {
+        stopTrigger: {
+          conditionGroups: [
+            {
+              conditions: [
+                {
+                  name: 'end',
+                  conditionEdge: 'none',
+                  byValueCondition: {
+                    simulationTimeCondition: { rule: 'greaterOrEqual', value: 30 },
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      },
+    };
+    const onSetValue = vi.fn();
+    renderForCapture(
+      <ScenarioDocumentEditor raw={raw} onSetValue={onSetValue} onDeleteValue={vi.fn()} />,
+    );
+
+    const select = capturedByTestId(
+      'scenario-oneof-select-scenario.storyboard.stopTrigger.conditionGroups[0].conditions[0]',
+    );
+    changeCapturedSelect(select, 'byEntityCondition');
+
+    expect(onSetValue).toHaveBeenLastCalledWith(
+      ['scenario', 'storyboard', 'stopTrigger', 'conditionGroups', 0, 'conditions', 0],
+      expect.objectContaining({
+        name: 'end',
+        conditionEdge: 'none',
+        byEntityCondition: expect.anything(),
+      }),
+    );
+  });
+
+  it('filters the form by search query and reports when nothing matches', () => {
+    const matchedHtml = renderToStaticMarkup(
+      <ScenarioDocumentEditor
+        raw={sampleDoc()}
+        onSetValue={vi.fn()}
+        onDeleteValue={vi.fn()}
+        searchQuery="cruiseSpeedMin"
+      />,
+    );
+    expect(matchedHtml).toContain(
+      'data-testid="scenario-input-scenario.intelligentObstacleConfig.cruiseSpeedMin"',
+    );
+    expect(matchedHtml).not.toContain('data-testid="scenario-input-id"');
+
+    const pathMatchedHtml = renderToStaticMarkup(
+      <ScenarioDocumentEditor
+        raw={sampleDoc()}
+        onSetValue={vi.fn()}
+        onDeleteValue={vi.fn()}
+        searchQuery="start.x"
+      />,
+    );
+    expect(pathMatchedHtml).toContain('data-testid="scenario-input-scenario.autoCarInfo.start.x"');
+    expect(pathMatchedHtml).not.toContain('data-testid="scenario-input-id"');
+
+    const emptyHtml = renderToStaticMarkup(
+      <ScenarioDocumentEditor
+        raw={sampleDoc()}
+        onSetValue={vi.fn()}
+        onDeleteValue={vi.fn()}
+        searchQuery="zzz-no-such-field"
+      />,
+    );
+    expect(emptyHtml).toContain('No matching fields');
+    expect(emptyHtml).not.toContain('data-testid="scenario-input-id"');
+  });
+
+  it('collapses objects deeper than defaultExpandDepth', () => {
+    const html = renderToStaticMarkup(
+      <ScenarioDocumentEditor
+        raw={sampleDoc()}
+        onSetValue={vi.fn()}
+        onDeleteValue={vi.fn()}
+        defaultExpandDepth={1}
+      />,
+    );
+
+    expect(html).toMatch(/<details\b[^>]*\bopen=""[^>]*data-testid="scenario-object-scenario"/);
+    expect(html).not.toMatch(
+      /<details\b[^>]*\bopen=""[^>]*data-testid="scenario-object-scenario\.autoCarInfo"/,
+    );
+  });
+});
+
+describe('ScenarioRawJsonEditor', () => {
+  it('renders the formatted raw document and toolbar', () => {
+    const html = renderToStaticMarkup(
+      <ScenarioRawJsonEditor raw={sampleDoc()} onApply={vi.fn()} />,
+    );
+    expect(html).toContain('data-testid="scenario-raw-editor"');
+    expect(html).toContain('data-testid="scenario-raw-input"');
+    expect(html).toContain('&quot;scenario-1&quot;');
+    expect(html).toContain('JSON');
+  });
+
+  it('validates JSON, object shape, and scenario format for raw drafts', () => {
+    expect(parseRawScenarioDraft('{')).toMatchObject({ ok: false, errorKey: 'invalidJson' });
+    expect(parseRawScenarioDraft('[1,2]')).toMatchObject({ ok: false, errorKey: 'mustBeObject' });
+    expect(parseRawScenarioDraft('{"foo":1}')).toMatchObject({
+      ok: false,
+      errorKey: 'unrecognized',
+    });
+
+    const openResult = parseRawScenarioDraft(
+      JSON.stringify({ id: 'raw-1', scenario: { storyboard: {}, autoCarInfo: {} } }),
+    );
+    expect(openResult).toMatchObject({ ok: true, format: 'openscenario' });
+
+    const classicResult = parseRawScenarioDraft(
+      JSON.stringify({ id: 'raw-2', scenario: { start: { x: 0, y: 0 }, agent: [] } }),
+    );
+    expect(classicResult).toMatchObject({ ok: true, format: 'classic' });
   });
 });
 

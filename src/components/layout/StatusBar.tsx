@@ -150,9 +150,7 @@ function StatusLeft({
 
 function ScenarioStatus() {
   const { t } = useTranslation();
-  const loaded = useScenarioStore((s) => s.loaded);
-  const activeKey = useScenarioStore((s) => s.activeKey);
-  const entry = loaded.find((candidate) => candidate.key === activeKey);
+  const entry = useScenarioStore((s) => s.current);
 
   if (!entry) {
     return (

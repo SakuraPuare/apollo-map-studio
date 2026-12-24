@@ -1,5 +1,6 @@
 import { t } from '@/i18n';
-import { isRecord } from '@/io/scenario/detect';
+import { detectScenarioFormat, isRecord } from '@/io/scenario/detect';
+import type { ScenarioFormat } from '@/types/scenario';
 import {
   defaultValueFor,
   resolveSchemaNode,
@@ -111,6 +112,20 @@ export function parseJsonInput(text: string): JsonParseResult {
   }
 }
 
+export type RawScenarioDraftResult =
+  | { ok: true; raw: Record<string, unknown>; format: ScenarioFormat }
+  | { ok: false; errorKey: 'invalidJson' | 'mustBeObject' | 'unrecognized'; detail?: string };
+
+/** 解析整份 JSON 草稿并检测场景格式；与组件解耦以便单测覆盖边界。 */
+export function parseRawScenarioDraft(text: string): RawScenarioDraftResult {
+  const parsed = parseJsonInput(text);
+  if (!parsed.ok) return { ok: false, errorKey: 'invalidJson', detail: parsed.error };
+  if (!isRecord(parsed.value)) return { ok: false, errorKey: 'mustBeObject' };
+  const format = detectScenarioFormat(parsed.value);
+  if (!format) return { ok: false, errorKey: 'unrecognized' };
+  return { ok: true, raw: parsed.value, format };
+}
+
 export function stringifyJsonValue(value: unknown): string {
   if (value === undefined) return 'null';
   try {
@@ -132,9 +147,17 @@ export function oneOfValueForVariant(
   node: SchemaOneOfNode,
   variant: string,
   registry: SchemaRegistry,
+  currentValue?: unknown,
 ): Record<string, unknown> {
   const variantNode = node.variants[variant];
-  return { [variant]: variantNode ? initialValueFor(variantNode, registry) : null };
+  const next: Record<string, unknown> = {};
+  if (node.fields && isRecord(currentValue)) {
+    for (const key of Object.keys(node.fields)) {
+      if (currentValue[key] !== undefined) next[key] = currentValue[key];
+    }
+  }
+  next[variant] = variantNode ? initialValueFor(variantNode, registry) : null;
+  return next;
 }
 
 export function unknownKeysFor(

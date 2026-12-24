@@ -84,7 +84,7 @@ export function useScenarioAuthoring(
 /** 按工具分发单击：放置实体 / 设 ego 点 / 加航点 / 画轨迹顶点。 */
 function handleToolClick(tool: SceneTool, p: WorldPoint): void {
   const store = useScenarioStore.getState();
-  const doc = store.loaded.find((l) => l.key === store.activeKey)?.doc;
+  const doc = store.current?.doc;
   if (!doc) return;
 
   if (isPlaceTool(tool)) {
@@ -123,7 +123,7 @@ function commitTrajectory(): void {
     return;
   }
   const store = useScenarioStore.getState();
-  const doc = store.loaded.find((l) => l.key === store.activeKey)?.doc;
+  const doc = store.current?.doc;
   if (!doc) {
     toolStore.clearDraft();
     return;

@@ -1,4 +1,4 @@
-import { pickFiles, downloadBlob } from '@/io/fileIO';
+import { pickFile, downloadBlob } from '@/io/fileIO';
 import type { RoadNetworkResolver } from '@/io/opendrive/resolver';
 import { tryParseScenario } from './parse';
 import { serializeScenario } from './serialize';
@@ -30,9 +30,9 @@ export interface ScenarioFileLoadSuccess {
 
 type ScenarioFileLoadResult = ScenarioFileLoadSuccess | { failed: ScenarioFileFailure };
 
-/** 打开场景文件选择器（纯文件 IO，不触碰任何 store/UI 状态）。 */
-export async function pickScenarioFiles(): Promise<File[]> {
-  return pickFiles('application/json,.json,application/xml,.xosc,.xml,text/xml');
+/** 打开场景文件选择器（单选；纯文件 IO，不触碰任何 store/UI 状态）。 */
+export function pickScenarioFile(): Promise<File | null> {
+  return pickFile('application/json,.json,application/xml,.xosc,.xml,text/xml');
 }
 
 /**

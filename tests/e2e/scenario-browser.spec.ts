@@ -259,12 +259,10 @@ test.describe('ScenarioBrowser scene E2E', () => {
     await assertViewMenuItem(page, 'view:scenarios', true);
 
     const browser = await openScenarioBrowser(ams);
-    const tabs = browser.getByRole('tablist', { name: 'Scenario view' });
-    await expect(tabs.getByRole('tab', { name: 'List' })).toHaveAttribute('aria-selected', 'true');
-    await expect(tabs.getByRole('tab', { name: 'Document' })).toBeDisabled();
     await expect(
-      browser.getByText('Choose Apollo scenario JSON / OpenSCENARIO .xosc files to load'),
+      browser.getByText('Open an Apollo scenario JSON or OpenSCENARIO .xosc file to start editing'),
     ).toBeVisible();
+    await expect(browser.getByTestId('scenario-summary')).toHaveCount(0);
     await expect(browser.getByRole('button', { name: /^Export$/ })).toBeDisabled();
 
     await switchAppMode(ams, 'drawing');
@@ -284,7 +282,7 @@ test.describe('ScenarioBrowser scene E2E', () => {
     await assertViewMenuItem(page, 'view:scenarios', false);
   });
 
-  test('creates openscenario and classic scenarios and exports the active scenario', async ({
+  test('creates openscenario and classic scenarios replacing the current one and exports', async ({
     ams,
   }) => {
     const browser = await openScenarioBrowser(ams);
@@ -294,7 +292,10 @@ test.describe('ScenarioBrowser scene E2E', () => {
     await browser.getByRole('button', { name: /^New$/ }).click();
     await chooseDefaultProjection(ams.page);
     await expect(browser.getByText('Created empty scenario (openscenario)')).toBeVisible();
-    await expectScenarioRow(browser, 'untitled-openscenario.json', { active: true, counts: '0 0' });
+    await expectScenarioSummary(browser, 'untitled-openscenario.json', {
+      dirty: true,
+      counts: '0 0',
+    });
     await expect(browser.getByRole('button', { name: /^Export$/ })).toBeEnabled();
     await expect(ams.page.getByTestId('scene-tool-placeVehicle')).toBeEnabled();
     await expect(ams.page.getByTestId('scene-tools-empty-hint')).toHaveCount(0);
@@ -306,17 +307,20 @@ test.describe('ScenarioBrowser scene E2E', () => {
       'untitled-openscenario.json',
     ]);
     expectBlankOpenScenarioExport(openScenarioDownloads[0]!.text);
+    await expectScenarioSummary(browser, 'untitled-openscenario.json', {
+      dirty: false,
+      counts: '0 0',
+    });
 
     await format.selectOption('classic');
     await expect(format).toHaveValue('classic');
-    await expectScenarioRow(browser, 'untitled-openscenario.json', { active: true, counts: '0 0' });
     await browser.getByRole('button', { name: /^New$/ }).click();
     await expect(browser.getByText('Created empty scenario (classic)')).toBeVisible();
-    await expectScenarioRow(browser, 'untitled-openscenario.json', {
-      active: false,
+    await expectScenarioSummary(browser, 'untitled-classic.json', {
+      dirty: true,
       counts: '0 0',
     });
-    await expectScenarioRow(browser, 'untitled-classic.json', { active: true, counts: '0 0' });
+    await expect(browser.getByTestId('scenario-title')).toHaveText('untitled-classic.json');
 
     await browser.getByRole('button', { name: /^Export$/ }).click();
     await expect(browser.getByText('Exported current scenario')).toBeVisible();
@@ -342,66 +346,58 @@ test.describe('ScenarioBrowser scene E2E', () => {
 
     const browser = scenarioBrowser(page);
     await expect(browser.getByRole('combobox', { name: 'New scenario format' })).toBeVisible();
-    await expectScenarioRow(browser, 'untitled-openscenario.json', { active: true, counts: '0 0' });
+    await expectScenarioSummary(browser, 'untitled-openscenario.json', {
+      dirty: true,
+      counts: '0 0',
+    });
     await expect(browser.getByText('Created empty scenario (openscenario)')).toBeVisible();
-    const row = scenarioRow(browser, 'untitled-openscenario.json');
-    await expect(row).toHaveAttribute('data-dirty', 'true');
     await expect(page.getByTestId('status-scenario-dirty')).toBeVisible();
 
     await page.keyboard.press('Control+s');
     await expect(browser.getByText('Exported current scenario')).toBeVisible();
     await expectDownloads(ams, ['untitled-openscenario.json']);
-    await expect(row).toHaveAttribute('data-dirty', 'false');
+    await expectScenarioSummary(browser, 'untitled-openscenario.json', {
+      dirty: false,
+      counts: '0 0',
+    });
     await expect(page.getByTestId('status-scenario-dirty')).toHaveCount(0);
   });
 
-  test('loads scenario fixtures, switches active scenario, removes rows, and exports', async ({
+  test('loads scenario fixtures replacing the current one, closes it, and exports', async ({
     ams,
   }) => {
     const browser = await openScenarioBrowser(ams);
+    ams.page.on('dialog', (dialog) => void dialog.accept());
 
     await browser.getByRole('button', { name: /^New$/ }).click();
     await chooseDefaultProjection(ams.page);
-    await expectScenarioRow(browser, 'untitled-openscenario.json', {
-      active: true,
+    await expectScenarioSummary(browser, 'untitled-openscenario.json', {
+      dirty: true,
       counts: '0 0',
     });
 
-    await ams.setNextPickerFiles([
-      scenarioFile('open-fixture.json', OPEN_SCENARIO),
-      scenarioFile('classic-fixture.json', CLASSIC_SCENARIO),
-      { name: 'malformed-fixture.json', mimeType: 'application/json', text: '{' },
-    ]);
+    await ams.setNextPickerFiles([scenarioFile('open-fixture.json', OPEN_SCENARIO)]);
     await browser.getByRole('button', { name: /^Open Scenario$/ }).click();
 
-    await expect(browser.getByText('Loaded 2 scenarios, 1 failed')).toBeVisible();
+    await expect(browser.getByText('Loaded open-fixture.json')).toBeVisible();
     await expectPickerRequests(ams, [
       {
         accept: 'application/json,.json,application/xml,.xosc,.xml,text/xml',
-        multiple: true,
-        names: ['open-fixture.json', 'classic-fixture.json', 'malformed-fixture.json'],
+        multiple: false,
+        names: ['open-fixture.json'],
       },
     ]);
 
-    await expectScenarioRow(browser, 'open-fixture.json', { active: false, counts: '2 1' });
-    await expectScenarioRow(browser, 'classic-fixture.json', { active: true, counts: '1 0' });
-    await expectScenarioRow(browser, 'untitled-openscenario.json', {
-      active: false,
-      counts: '0 0',
+    await expectScenarioSummary(browser, 'open-fixture.json', {
+      dirty: false,
+      counts: '2 1',
     });
-    await expect(browser.getByText('Obstacles (1)', { exact: true })).toBeVisible();
-    await expect(browser.getByRole('button', { name: /^202 · vehicle\s+moving$/ })).toBeVisible();
-    await expect(timelinePanel(ams.page)).toContainText('00:45.00');
-
-    await scenarioRow(browser, 'open-fixture.json').click();
-    await expectScenarioRow(browser, 'open-fixture.json', { active: true, counts: '2 1' });
-    await expectScenarioRow(browser, 'classic-fixture.json', { active: false, counts: '1 0' });
     await expect(browser.getByText('Obstacles (2)', { exact: true })).toBeVisible();
     await expect(
       browser.getByRole('button', { name: /^car_alpha · vehicle\s+moving$/ }),
     ).toBeVisible();
     await expect(browser.getByRole('button', { name: /^person_beta · pedestrian$/ })).toBeVisible();
-    await expect(browser.getByText('signal_main')).toHaveCount(0);
+    await expect(browser.getByText('signal_main')).toBeVisible();
     await expect(timelinePanel(ams.page)).toContainText('00:30.00');
 
     await browser.getByRole('button', { name: /^Export$/ }).click();
@@ -410,16 +406,16 @@ test.describe('ScenarioBrowser scene E2E', () => {
     const [download] = await expectDownloadTexts(ams.page, ['open-fixture.json']);
     expectOpenScenarioExport(download!.text);
 
-    await browser.getByRole('button', { name: /^Remove open-fixture\.json$/ }).click();
-    await expect(scenarioRow(browser, 'open-fixture.json')).toHaveCount(0);
-    await expectScenarioRow(browser, 'untitled-openscenario.json', {
-      active: true,
-      counts: '0 0',
+    await ams.setNextPickerFiles([scenarioFile('classic-fixture.json', CLASSIC_SCENARIO)]);
+    await browser.getByRole('button', { name: /^Open Scenario$/ }).click();
+    await expect(browser.getByText('Loaded classic-fixture.json')).toBeVisible();
+    await expectScenarioSummary(browser, 'classic-fixture.json', {
+      dirty: false,
+      counts: '1 0',
     });
-    await expectScenarioRow(browser, 'classic-fixture.json', { active: false, counts: '1 0' });
-
-    await browser.getByRole('button', { name: /^Remove untitled-openscenario\.json$/ }).click();
-    await expectScenarioRow(browser, 'classic-fixture.json', { active: true, counts: '1 0' });
+    await expect(browser.getByText('Obstacles (1)', { exact: true })).toBeVisible();
+    await expect(browser.getByRole('button', { name: /^202 · vehicle\s+moving$/ })).toBeVisible();
+    await expect(timelinePanel(ams.page)).toContainText('00:45.00');
 
     await browser.getByRole('button', { name: /^Export$/ }).click();
     await expect(browser.getByText('Exported current scenario')).toBeVisible();
@@ -430,10 +426,10 @@ test.describe('ScenarioBrowser scene E2E', () => {
     ]);
     expectLoadedClassicExport(downloads[1]!.text);
 
-    await browser.getByRole('button', { name: /^Remove classic-fixture\.json$/ }).click();
-    await expect(scenarioRow(browser, 'classic-fixture.json')).toHaveCount(0);
+    await browser.getByRole('button', { name: 'Close scenario' }).click();
+    await expect(browser.getByTestId('scenario-summary')).toHaveCount(0);
     await expect(
-      browser.getByText('Choose Apollo scenario JSON / OpenSCENARIO .xosc files to load'),
+      browser.getByText('Open an Apollo scenario JSON or OpenSCENARIO .xosc file to start editing'),
     ).toBeVisible();
     await expect(browser.getByRole('button', { name: /^Export$/ })).toBeDisabled();
   });
@@ -442,50 +438,34 @@ test.describe('ScenarioBrowser scene E2E', () => {
     const browser = await openScenarioBrowser(ams);
     const load = browser.getByRole('button', { name: /^Open Scenario$/ });
     const create = browser.getByRole('button', { name: /^New$/ });
+    ams.page.on('dialog', (dialog) => void dialog.accept());
+    const emptyHint = 'Open an Apollo scenario JSON or OpenSCENARIO .xosc file to start editing';
+    const accept = 'application/json,.json,application/xml,.xosc,.xml,text/xml';
 
     await ams.setNextPickerFiles([]);
     await load.click();
-    await expect(
-      browser.getByText('Choose Apollo scenario JSON / OpenSCENARIO .xosc files to load'),
-    ).toBeVisible();
+    await expect(browser.getByText(emptyHint)).toBeVisible();
     await expect(load).toBeEnabled();
     await expect(load).toHaveText(/Open Scenario/);
     await expect(ams.page.getByRole('dialog', { name: /Choose Coordinate System/ })).toHaveCount(0);
     await expect(browser.getByRole('button', { name: /^Export$/ })).toBeDisabled();
-    await expect(browser.getByRole('button', { name: /json/ })).toHaveCount(0);
-    await expectPickerRequests(ams, [
-      {
-        accept: 'application/json,.json,application/xml,.xosc,.xml,text/xml',
-        multiple: true,
-        names: [],
-      },
-    ]);
+    await expectPickerRequests(ams, [{ accept, multiple: false, names: [] }]);
     await expectDownloads(ams, []);
 
     await create.click();
     await cancelProjection(ams.page);
-    await expect(scenarioRow(browser, 'untitled-openscenario.json')).toHaveCount(0);
+    await expect(browser.getByTestId('scenario-summary')).toHaveCount(0);
     await expect(browser.getByRole('button', { name: /^Export$/ })).toBeDisabled();
 
     await ams.setNextPickerFiles([scenarioFile('cancelled-open-fixture.json', OPEN_SCENARIO)]);
     await load.click();
     await expectPickerRequests(ams, [
-      {
-        accept: 'application/json,.json,application/xml,.xosc,.xml,text/xml',
-        multiple: true,
-        names: [],
-      },
-      {
-        accept: 'application/json,.json,application/xml,.xosc,.xml,text/xml',
-        multiple: true,
-        names: ['cancelled-open-fixture.json'],
-      },
+      { accept, multiple: false, names: [] },
+      { accept, multiple: false, names: ['cancelled-open-fixture.json'] },
     ]);
     await cancelProjection(ams.page);
-    await expect(scenarioRow(browser, 'cancelled-open-fixture.json')).toHaveCount(0);
-    await expect(
-      browser.getByText('Choose Apollo scenario JSON / OpenSCENARIO .xosc files to load'),
-    ).toBeVisible();
+    await expect(browser.getByTestId('scenario-summary')).toHaveCount(0);
+    await expect(browser.getByText(emptyHint)).toBeVisible();
     await expect(browser.getByRole('button', { name: /^Export$/ })).toBeDisabled();
 
     await ams.setNextPickerFiles([
@@ -494,34 +474,44 @@ test.describe('ScenarioBrowser scene E2E', () => {
         mimeType: 'application/json',
         text: '{"scenario":{"nope":true}}',
       },
-      { name: 'bad-json.json', mimeType: 'application/json', text: '{' },
     ]);
     await load.click();
     await chooseDefaultProjection(ams.page);
-    await expect(browser.getByText('Loaded 0 scenarios, 2 failed')).toBeVisible();
     await expect(
-      browser.getByText('Choose Apollo scenario JSON / OpenSCENARIO .xosc files to load'),
+      browser.getByText('Failed to load unknown-scenario.json: not a recognized scenario file'),
     ).toBeVisible();
-    await expect(scenarioRow(browser, 'unknown-scenario.json')).toHaveCount(0);
-    await expect(scenarioRow(browser, 'bad-json.json')).toHaveCount(0);
-    await expect(browser.getByText(/Obstacles \(/)).toHaveCount(0);
+    await expect(browser.getByTestId('scenario-summary')).toHaveCount(0);
+    await expect(browser.getByText(emptyHint)).toBeVisible();
     await expect(browser.getByRole('button', { name: /^Export$/ })).toBeDisabled();
+
+    await ams.setNextPickerFiles([
+      { name: 'bad-json.json', mimeType: 'application/json', text: '{' },
+    ]);
+    await load.click();
+    await expect(browser.getByText(/^Failed to load bad-json\.json:/)).toBeVisible();
+    await expect(browser.getByTestId('scenario-summary')).toHaveCount(0);
+
+    await create.click();
+    await expectScenarioSummary(browser, 'untitled-openscenario.json', {
+      dirty: true,
+      counts: '0 0',
+    });
+    await ams.setNextPickerFiles([
+      { name: 'bad-json.json', mimeType: 'application/json', text: '{' },
+    ]);
+    await load.click();
+    await expect(browser.getByText(/^Failed to load bad-json\.json:/)).toBeVisible();
+    await expectScenarioSummary(browser, 'untitled-openscenario.json', {
+      dirty: true,
+      counts: '0 0',
+    });
+    await expect(browser.getByRole('button', { name: /^Export$/ })).toBeEnabled();
     await expectPickerRequests(ams, [
-      {
-        accept: 'application/json,.json,application/xml,.xosc,.xml,text/xml',
-        multiple: true,
-        names: [],
-      },
-      {
-        accept: 'application/json,.json,application/xml,.xosc,.xml,text/xml',
-        multiple: true,
-        names: ['cancelled-open-fixture.json'],
-      },
-      {
-        accept: 'application/json,.json,application/xml,.xosc,.xml,text/xml',
-        multiple: true,
-        names: ['unknown-scenario.json', 'bad-json.json'],
-      },
+      { accept, multiple: false, names: [] },
+      { accept, multiple: false, names: ['cancelled-open-fixture.json'] },
+      { accept, multiple: false, names: ['unknown-scenario.json'] },
+      { accept, multiple: false, names: ['bad-json.json'] },
+      { accept, multiple: false, names: ['bad-json.json'] },
     ]);
     await expectDownloads(ams, []);
   });
@@ -530,18 +520,23 @@ test.describe('ScenarioBrowser scene E2E', () => {
     ams,
   }) => {
     const browser = await openScenarioBrowser(ams);
-    const docTab = browser.getByRole('tab', { name: 'Document' });
-    await expect(docTab).toBeDisabled();
 
     await ams.setNextPickerFiles([scenarioFile('open-fixture.json', OPEN_SCENARIO)]);
     await browser.getByRole('button', { name: /^Open Scenario$/ }).click();
     await chooseDefaultProjection(ams.page);
-    await expect(browser.getByText('Loaded 1 scenario')).toBeVisible();
-    await expectScenarioRow(browser, 'open-fixture.json', { active: true, counts: '2 1' });
+    await expect(browser.getByText('Loaded open-fixture.json')).toBeVisible();
+    await expectScenarioSummary(browser, 'open-fixture.json', {
+      dirty: false,
+      counts: '2 1',
+    });
 
-    await docTab.click();
-    await expect(docTab).toHaveAttribute('aria-selected', 'true');
-    const editor = browser.getByTestId('scenario-document-editor');
+    await browser.getByTestId('scenario-edit-document').click();
+    const dialog = ams.page.getByTestId('scenario-document-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText('Scenario Document')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Expand all' }).click();
+
+    const editor = dialog.getByTestId('scenario-document-editor');
     await expect(editor).toBeVisible();
     await expect(editor.getByTestId('scenario-object-scenario')).toBeVisible();
     await expect(editor.getByTestId('scenario-object-scenario.autoCarInfo.start')).toBeVisible();
@@ -562,6 +557,9 @@ test.describe('ScenarioBrowser scene E2E', () => {
     await expect(startX).toHaveValue('12.5');
     await expect(editor.getByTestId('scenario-validation')).toContainText('No validation issues');
 
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+
     await browser.getByRole('button', { name: /^Export$/ }).click();
     await expect(browser.getByText('Exported current scenario')).toBeVisible();
     const [download] = await expectDownloadTexts(ams.page, ['open-fixture.json']);
@@ -574,6 +572,58 @@ test.describe('ScenarioBrowser scene E2E', () => {
     });
   });
 
+  test('filters form fields, accepts negative numbers, and applies raw JSON edits', async ({
+    ams,
+  }) => {
+    const browser = await openScenarioBrowser(ams);
+
+    await ams.setNextPickerFiles([scenarioFile('open-fixture.json', OPEN_SCENARIO)]);
+    await browser.getByRole('button', { name: /^Open Scenario$/ }).click();
+    await chooseDefaultProjection(ams.page);
+    await expect(browser.getByText('Loaded open-fixture.json')).toBeVisible();
+
+    await browser.getByTestId('scenario-edit-document').click();
+    const dialog = ams.page.getByTestId('scenario-document-dialog');
+    const editor = dialog.getByTestId('scenario-document-editor');
+    const search = dialog.getByLabel('Search fields');
+
+    await search.fill('start.x');
+    await expect(editor.getByTestId('scenario-input-scenario.autoCarInfo.start.x')).toBeVisible();
+    await expect(editor.getByTestId('scenario-input-id')).toHaveCount(0);
+
+    const startX = editor.getByTestId('scenario-input-scenario.autoCarInfo.start.x');
+    await startX.fill('-5');
+    await expect(startX).toHaveValue('-5');
+    await search.focus();
+    await expect(editor.getByTestId('scenario-validation')).toContainText('No validation issues');
+
+    await dialog.getByRole('button', { name: 'JSON', exact: true }).click();
+    const rawInput = dialog.getByTestId('scenario-raw-input');
+    await expect(rawInput).toHaveValue(/"x": -5/);
+
+    await rawInput.fill('{');
+    await dialog.getByTestId('scenario-raw-apply').click();
+    await expect(dialog.getByTestId('scenario-raw-error')).toBeVisible();
+
+    const parsed = JSON.parse(JSON.stringify(OPEN_SCENARIO)) as {
+      scenario: { autoCarInfo: { start: { x: number } } };
+    };
+    parsed.scenario.autoCarInfo.start.x = 33.5;
+    await rawInput.fill(JSON.stringify(parsed, null, 2));
+    await dialog.getByTestId('scenario-raw-apply').click();
+    await expect(dialog.getByTestId('scenario-raw-error')).toHaveCount(0);
+    await expect(rawInput).toHaveValue(/"x": 33\.5/);
+    await expect(dialog.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled();
+
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await browser.getByRole('button', { name: /^Export$/ }).click();
+    await expect(browser.getByText('Exported current scenario')).toBeVisible();
+    const [download] = await expectDownloadTexts(ams.page, ['open-fixture.json']);
+    const exported = record(JSON.parse(download!.text));
+    const scenario = record(exported.scenario);
+    expect(record(record(scenario.autoCarInfo).start)).toMatchObject({ x: 33.5 });
+  });
+
   test('adds a missing required section and clears validation diagnostics', async ({ ams }) => {
     const browser = await openScenarioBrowser(ams);
     await ams.setNextPickerFiles([
@@ -581,10 +631,11 @@ test.describe('ScenarioBrowser scene E2E', () => {
     ]);
     await browser.getByRole('button', { name: /^Open Scenario$/ }).click();
     await chooseDefaultProjection(ams.page);
-    await expect(browser.getByText('Loaded 1 scenario')).toBeVisible();
+    await expect(browser.getByText('Loaded missing-road-network.json')).toBeVisible();
 
-    await browser.getByRole('tab', { name: 'Document' }).click();
-    const editor = browser.getByTestId('scenario-document-editor');
+    await browser.getByTestId('scenario-edit-document').click();
+    const dialog = ams.page.getByTestId('scenario-document-dialog');
+    const editor = dialog.getByTestId('scenario-document-editor');
     const validation = editor.getByTestId('scenario-validation');
     await expect(validation).toContainText('Validation (1)');
     await expect(validation).toContainText('missing-required');
@@ -597,7 +648,7 @@ test.describe('ScenarioBrowser scene E2E', () => {
     await expect(validation).toContainText('No validation issues');
   });
 
-  test('loads a .xosc file, shows import diagnostics, and renders the document tab', async ({
+  test('loads a .xosc file, shows import diagnostics, and renders the document dialog', async ({
     ams,
   }) => {
     const browser = await openScenarioBrowser(ams);
@@ -611,28 +662,32 @@ test.describe('ScenarioBrowser scene E2E', () => {
     await browser.getByRole('button', { name: /^Open Scenario$/ }).click();
     await chooseDefaultProjection(ams.page);
 
-    await expect(browser.getByText(/^Loaded 1 scenario, [1-9]\d* diagnostics?$/)).toBeVisible();
-    const row = scenarioRow(browser, 'FollowLeadingVehicle.xosc');
-    await expect(row).toBeVisible();
-    await expect(row).toHaveAccessibleName(
-      /^FollowLeadingVehicle\.xosc\s+xosc\s+[1-9]\d*\s+1\s+0$/,
-    );
-    await expect(row).toHaveAttribute('aria-current', 'true');
+    await expect(
+      browser.getByText(/^Loaded FollowLeadingVehicle\.xosc, [1-9]\d* diagnostics?$/),
+    ).toBeVisible();
+    await expectScenarioSummary(browser, 'FollowLeadingVehicle.xosc', {
+      dirty: false,
+      counts: '1 0',
+    });
+    await expect(browser.getByTestId('scenario-summary')).toContainText('xosc');
     await expect(browser.getByText('Obstacles (1)', { exact: true })).toBeVisible();
     await expect(browser.getByRole('button', { name: /^adversary · vehicle/ })).toBeVisible();
-
-    await browser.getByRole('tab', { name: 'Document' }).click();
-    const editor = browser.getByTestId('scenario-document-editor');
-    await expect(editor).toBeVisible();
     await expect(browser.getByText(/^Import diagnostics \(\d+\)$/)).toBeVisible();
     const importDiagnostics = browser.getByTestId('scenario-diagnostics').first();
     await expect(importDiagnostics).toBeVisible();
     await expect(importDiagnostics.getByTestId('scenario-diagnostic-0')).toBeVisible();
+
+    await browser.getByTestId('scenario-edit-document').click();
+    const dialog = ams.page.getByTestId('scenario-document-dialog');
+    await dialog.getByRole('button', { name: 'Expand all' }).click();
+    const editor = dialog.getByTestId('scenario-document-editor');
+    await expect(editor).toBeVisible();
     await expect(
       editor.getByTestId('scenario-input-scenario.roadNetwork.logicFile.filepath'),
     ).toHaveValue('Town01');
     await expect(editor.getByTestId('scenario-object-scenario.storyboard')).toBeVisible();
     await expect(editor.getByTestId('scenario-validation')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
 
     await browser.getByRole('button', { name: /^Export$/ }).click();
     await expect(browser.getByText('Exported current scenario')).toBeVisible();
@@ -677,10 +732,6 @@ async function switchAppMode(ams: AmsE2EApp, mode: 'drawing' | 'scene'): Promise
 
 function scenarioBrowser(page: Page): Locator {
   return page.locator(selectors.workspace.panel('sidebar'));
-}
-
-function scenarioList(browser: Locator): Locator {
-  return browser.locator('ul').first();
 }
 
 function timelinePanel(page: Page): Locator {
@@ -766,24 +817,18 @@ async function assertViewMenuItem(
   await expect(item).toHaveCount(0);
 }
 
-function scenarioRow(browser: Locator, filename: string): Locator {
-  return scenarioList(browser).getByRole('button', {
-    name: new RegExp(`^${escapeRegExp(filename)}\\s+`),
-  });
-}
-
-async function expectScenarioRow(
+async function expectScenarioSummary(
   browser: Locator,
   filename: string,
-  options: { active: boolean; counts: string },
+  options: { dirty: boolean; counts: string },
 ): Promise<void> {
-  const row = scenarioRow(browser, filename);
-  await expect(row).toBeVisible();
-  await expect(row).toHaveAccessibleName(
-    new RegExp(`^${escapeRegExp(filename)}\\s+${options.counts}$`),
-  );
-  if (options.active) await expect(row).toHaveAttribute('aria-current', 'true');
-  else await expect(row).not.toHaveAttribute('aria-current', 'true');
+  const summary = browser.getByTestId('scenario-summary');
+  await expect(summary).toBeVisible();
+  await expect(summary).toHaveAttribute('data-dirty', String(options.dirty));
+  await expect(browser.getByTestId('scenario-filename')).toHaveText(filename);
+  const [obstacles, lights] = options.counts.split(' ');
+  await expect(summary).toContainText(`Obstacles ${obstacles}`);
+  await expect(summary).toContainText(`Traffic lights ${lights}`);
 }
 
 async function expectPickerRequests(
@@ -956,8 +1001,4 @@ function array(value: unknown): unknown[] {
 
 function scenarioFile(name: string, json: unknown) {
   return { name, mimeType: 'application/json', text: JSON.stringify(json) };
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

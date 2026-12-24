@@ -535,10 +535,9 @@ function scenarioTrafficLight(): ScenarioTrafficLight {
 }
 
 function activeScenarioDoc() {
-  const state = useScenarioStore.getState();
-  const entry = state.loaded.find((candidate) => candidate.key === state.activeKey);
-  if (!entry) throw new Error('expected active scenario fixture');
-  return entry.doc;
+  const doc = useScenarioStore.getState().current?.doc;
+  if (!doc) throw new Error('expected active scenario fixture');
+  return doc;
 }
 
 function seedActiveScenarioFixture(
@@ -557,8 +556,7 @@ function seedActiveScenarioFixture(
     raw: {},
   } satisfies ScenarioDoc;
   useScenarioStore.setState({
-    loaded: [{ key: 'scenario-1', filename: 'scenario.json', doc }],
-    activeKey: 'scenario-1',
+    current: { key: 'scenario-1', filename: 'scenario.json', doc },
     selectedObstacleUid: doc.obstacles[0]?.uid ?? null,
     selectedTrafficLightUid: doc.trafficLights[0]?.uid ?? null,
     selectedKind: 'obstacle',
@@ -626,8 +624,7 @@ beforeEach(() => {
   useMapStore.setState({ entities: new Map() });
   useMapStore.temporal.getState().clear();
   useScenarioStore.setState({
-    loaded: [],
-    activeKey: null,
+    current: null,
     projString: null,
     selectedObstacleUid: null,
     selectedTrafficLightUid: null,

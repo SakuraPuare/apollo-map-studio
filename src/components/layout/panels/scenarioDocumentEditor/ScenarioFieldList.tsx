@@ -24,6 +24,7 @@ interface ScenarioFieldListProps {
   depth: number;
   handlers: ScenarioEditorHandlers;
   includeUnknown?: boolean;
+  showAll?: boolean;
 }
 
 interface RenderedField {
@@ -33,6 +34,30 @@ interface RenderedField {
   present: boolean;
 }
 
+/** 搜索匹配：按格式化的字段路径（如 `scenario.autoCarInfo.start.x`）与叶子值匹配子树。 */
+function subtreeContainsQuery(value: unknown, pathKey: string, query: string): boolean {
+  if (typeof value === 'string') return value.toLowerCase().includes(query);
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return String(value).toLowerCase().includes(query);
+  }
+  if (Array.isArray(value)) {
+    return value.some((item, index) => {
+      const itemPath = `${pathKey}[${index}]`;
+      return itemPath.toLowerCase().includes(query) || subtreeContainsQuery(item, itemPath, query);
+    });
+  }
+  if (isRecord(value)) {
+    return Object.keys(value).some((key) => {
+      const childPath = `${pathKey}.${key}`;
+      return (
+        childPath.toLowerCase().includes(query) ||
+        subtreeContainsQuery(value[key], childPath, query)
+      );
+    });
+  }
+  return false;
+}
+
 export function ScenarioFieldList({
   fields,
   value,
@@ -40,16 +65,27 @@ export function ScenarioFieldList({
   depth,
   handlers,
   includeUnknown = true,
+  showAll = false,
 }: ScenarioFieldListProps) {
   const { t } = useTranslation();
   const record = isRecord(value) ? value : {};
   const pathKey = formatPath(path);
+  const query = handlers.searchQuery.trim().toLowerCase();
   const rendered: RenderedField[] = [];
   const missingOptional: string[] = [];
+
+  const matchesQuery = (key: string, fieldPathKey: string, fieldValue: unknown): boolean => {
+    if (query === '' || showAll) return true;
+    if (key.toLowerCase().includes(query) || fieldPathKey.toLowerCase().includes(query)) {
+      return true;
+    }
+    return subtreeContainsQuery(fieldValue, fieldPathKey, query);
+  };
 
   for (const [key, node] of Object.entries(fields)) {
     const required = fieldIsRequired(node, handlers.registry);
     const present = key in record && record[key] !== undefined;
+    if (!matchesQuery(key, formatPath([...path, key]), record[key])) continue;
     if (present || required) {
       rendered.push({ key, node, required, present });
     } else {
@@ -57,7 +93,11 @@ export function ScenarioFieldList({
     }
   }
 
-  const unknownKeys = includeUnknown ? unknownKeysFor(fields, record) : [];
+  const unknownKeys = includeUnknown
+    ? unknownKeysFor(fields, record).filter((key) =>
+        matchesQuery(key, formatPath([...path, key]), record[key]),
+      )
+    : [];
 
   return (
     <div className="space-y-1">
@@ -65,6 +105,10 @@ export function ScenarioFieldList({
         const fieldPath = [...path, key];
         const fieldPathKey = formatPath(fieldPath);
         const initialize = !present && required && nodeNeedsInitialization(node, handlers.registry);
+        const ownMatch =
+          query !== '' &&
+          !showAll &&
+          (key.toLowerCase().includes(query) || fieldPathKey.toLowerCase().includes(query));
         return (
           <ScenarioFieldRow
             key={key}
@@ -93,13 +137,14 @@ export function ScenarioFieldList({
                 path={fieldPath}
                 depth={depth + 1}
                 handlers={handlers}
+                showAll={showAll || ownMatch}
               />
             )}
           </ScenarioFieldRow>
         );
       })}
 
-      {missingOptional.length > 0 && (
+      {query === '' && missingOptional.length > 0 && (
         <select
           aria-label={t('scenario.editor.addFieldAria', { path: pathKey })}
           data-testid={`scenario-add-field-${pathKey}`}
@@ -147,6 +192,12 @@ export function ScenarioFieldList({
               </ScenarioFieldRow>
             );
           })}
+        </div>
+      )}
+
+      {query !== '' && depth === 0 && rendered.length === 0 && unknownKeys.length === 0 && (
+        <div className="py-2 text-center text-[10px] text-zinc-600">
+          {t('scenario.editor.noMatches')}
         </div>
       )}
     </div>

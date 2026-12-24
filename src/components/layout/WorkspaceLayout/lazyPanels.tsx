@@ -118,9 +118,7 @@ function ScenarioInspectorContent() {
   const selectedKind = useScenarioStore((s) => s.selectedKind);
   const selectedObstacleUid = useScenarioStore((s) => s.selectedObstacleUid);
   const selectedTrafficLightUid = useScenarioStore((s) => s.selectedTrafficLightUid);
-  const activeKey = useScenarioStore((s) => s.activeKey);
-  const loaded = useScenarioStore((s) => s.loaded);
-  const doc = loaded.find((l) => l.key === activeKey)?.doc;
+  const doc = useScenarioStore((s) => s.current?.doc);
 
   let body: React.ReactNode = null;
   if (doc && selectedKind === 'obstacle') {

@@ -12,6 +12,7 @@ export function ScenarioOneOfEditor({
   path,
   depth,
   handlers,
+  showAll = false,
 }: ScenarioContainerNodeProps<SchemaOneOfNode>) {
   const { t } = useTranslation();
   const pathKey = formatPath(path);
@@ -31,7 +32,10 @@ export function ScenarioOneOfEditor({
         onChange={(event) => {
           const nextVariant = event.target.value;
           if (nextVariant === '') return;
-          handlers.onSetValue(path, oneOfValueForVariant(node, nextVariant, handlers.registry));
+          handlers.onSetValue(
+            path,
+            oneOfValueForVariant(node, nextVariant, handlers.registry, record),
+          );
         }}
         className={SELECT_CLASS}
       >
@@ -52,6 +56,7 @@ export function ScenarioOneOfEditor({
             depth={depth}
             handlers={handlers}
             includeUnknown={false}
+            showAll={showAll}
           />
         </div>
       )}
@@ -63,6 +68,7 @@ export function ScenarioOneOfEditor({
           path={[...path, variantKey]}
           depth={depth + 1}
           handlers={handlers}
+          showAll={showAll}
         />
       ) : (
         <div className="text-[10px] text-zinc-600">{t('scenario.editor.selectVariant')}</div>

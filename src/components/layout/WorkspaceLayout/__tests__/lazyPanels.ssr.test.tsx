@@ -144,8 +144,7 @@ describe('WorkspaceLayout lazy panel SSR wrappers', () => {
   it('renders the empty scene inspector until a scene object is selected', () => {
     useUIStore.setState({ appMode: 'scene' });
     useScenarioStore.setState({
-      loaded: [],
-      activeKey: null,
+      current: null,
       selectedKind: null,
       selectedObstacleUid: null,
       selectedTrafficLightUid: null,

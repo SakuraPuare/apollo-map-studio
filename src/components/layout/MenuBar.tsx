@@ -176,7 +176,7 @@ function ModeToggle() {
   const mapEntityCount = useMapStore((s) => s.entities.size);
   const mapInfo = useApolloMapStore((s) => s.info);
   const hasMap = mapEntityCount > 0 || Boolean(mapInfo);
-  const hasScenario = useScenarioStore((s) => s.loaded.length > 0);
+  const hasScenario = useScenarioStore((s) => s.current !== null);
   const { t } = useTranslation();
 
   const makeBtnClass = (mode: AppMode) =>

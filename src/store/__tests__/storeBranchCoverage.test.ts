@@ -19,7 +19,7 @@ import {
   useSettingsStore,
 } from '../settingsStore';
 import { useLicenseStore } from '../licenseStore';
-import type { LoadedScenario } from '../scenarioStore';
+import type { ScenarioSession } from '../scenarioStore';
 import { useScenarioStore } from '../scenarioStore';
 import {
   isEntityTypeInteractive,
@@ -38,8 +38,7 @@ const setSettingsStorageOverride = setSettingsStorageForTests as (
 
 function resetScenarioStore() {
   useScenarioStore.setState({
-    loaded: [],
-    activeKey: null,
+    current: null,
     projString: null,
     selectedObstacleUid: null,
     selectedTrafficLightUid: null,
@@ -48,7 +47,7 @@ function resetScenarioStore() {
   useScenarioStore.temporal.getState().clear();
 }
 
-function loadedScenario(key: string): LoadedScenario {
+function loadedScenario(key: string): ScenarioSession {
   return {
     key,
     filename: `${key}.json`,
@@ -261,52 +260,48 @@ describe('licenseStore uncovered branch behavior', () => {
 });
 
 describe('scenarioStore uncovered branch behavior', () => {
-  it('ignores edits when activeKey points at a missing loaded entry', () => {
+  it('ignores edits when no current scenario is open', () => {
     const entry = loadedScenario('a');
-    useScenarioStore.getState().addLoaded(entry);
-    useScenarioStore.getState().setActive('missing');
 
     useScenarioStore
       .getState()
       .addObstacle(makeObstacle('vehicle', { x: 0, y: 0 }, nextApolloId(entry.doc)));
     useScenarioStore.getState().addTrafficLight(makeTrafficLight({ x: 1, y: 1 }, 'Sig_1'));
     useScenarioStore.getState().addEgoWaypoint({ x: 2, y: 2 });
+    useScenarioStore.getState().setDocumentValue(['id'], 'ignored');
+    useScenarioStore.getState().deleteDocumentValue(['id']);
+    useScenarioStore.getState().replaceDocumentRaw(entry.doc.raw, 'openscenario');
 
-    expect(useScenarioStore.getState().loaded[0]!.doc.obstacles).toHaveLength(0);
-    expect(useScenarioStore.getState().loaded[0]!.doc.trafficLights).toHaveLength(0);
-    expect(useScenarioStore.getState().loaded[0]!.doc.ego.waypoints).toHaveLength(0);
+    expect(useScenarioStore.getState().current).toBeNull();
   });
 
-  it('removing an inactive scenario keeps active scenario and selection intact', () => {
+  it('closing the scenario clears selection and later edits are ignored', () => {
     const first = loadedScenario('a');
-    const second = loadedScenario('b');
-    useScenarioStore.getState().addLoaded(first);
-    useScenarioStore.getState().addLoaded(second);
+    useScenarioStore.getState().openScenario(first);
     useScenarioStore.getState().selectTrafficLight('Sig_active');
 
-    useScenarioStore.getState().removeLoaded('a');
+    useScenarioStore.getState().closeScenario();
 
-    expect(useScenarioStore.getState().activeKey).toBe('b');
-    expect(useScenarioStore.getState().loaded.map((entry) => entry.key)).toEqual(['b']);
-    expect(useScenarioStore.getState().selectedTrafficLightUid).toBe('Sig_active');
-    expect(useScenarioStore.getState().selectedKind).toBe('trafficLight');
+    expect(useScenarioStore.getState().current).toBeNull();
+    expect(useScenarioStore.getState().selectedTrafficLightUid).toBeNull();
+    expect(useScenarioStore.getState().selectedKind).toBeNull();
   });
 
   it('ignores missing active obstacle position updates', () => {
     const entry = loadedScenario('a');
     const before = structuredClone(entry.doc);
-    useScenarioStore.getState().addLoaded(entry);
+    useScenarioStore.getState().openScenario(entry);
 
     useScenarioStore.getState().updateObstaclePosition('missing', { x: 5, y: 6, h: 0.5 });
 
-    expect(useScenarioStore.getState().loaded[0]!.doc).toEqual(before);
+    expect(useScenarioStore.getState().current!.doc).toEqual(before);
   });
 
   it('removing a different traffic light does not clear current traffic light selection', () => {
     const entry = loadedScenario('a');
     const selected = makeTrafficLight({ x: 0, y: 0 }, 'Sig_selected');
     const other = makeTrafficLight({ x: 1, y: 1 }, 'Sig_other');
-    useScenarioStore.getState().addLoaded(entry);
+    useScenarioStore.getState().openScenario(entry);
     useScenarioStore.getState().addTrafficLight(selected);
     useScenarioStore.getState().addTrafficLight(other);
     useScenarioStore.getState().selectTrafficLight(selected.uid);
@@ -315,6 +310,6 @@ describe('scenarioStore uncovered branch behavior', () => {
 
     expect(useScenarioStore.getState().selectedTrafficLightUid).toBe(selected.uid);
     expect(useScenarioStore.getState().selectedKind).toBe('trafficLight');
-    expect(useScenarioStore.getState().loaded[0]!.doc.trafficLights).toHaveLength(1);
+    expect(useScenarioStore.getState().current!.doc.trafficLights).toHaveLength(1);
   });
 });

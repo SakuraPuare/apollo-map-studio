@@ -8,10 +8,18 @@ export function ScenarioDocumentEditor({
   raw,
   onSetValue,
   onDeleteValue,
+  searchQuery = '',
+  defaultExpandDepth,
 }: ScenarioDocumentEditorProps) {
   const handlers = useMemo<ScenarioEditorHandlers>(
-    () => ({ registry: APOLLO_SCENARIO_REGISTRY, onSetValue, onDeleteValue }),
-    [onSetValue, onDeleteValue],
+    () => ({
+      registry: APOLLO_SCENARIO_REGISTRY,
+      onSetValue,
+      onDeleteValue,
+      searchQuery,
+      defaultExpandDepth,
+    }),
+    [onSetValue, onDeleteValue, searchQuery, defaultExpandDepth],
   );
 
   return (

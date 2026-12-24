@@ -6,12 +6,18 @@ export interface ScenarioDocumentEditorProps {
   raw: Record<string, unknown>;
   onSetValue: (path: ScenarioPath, value: unknown) => void;
   onDeleteValue: (path: ScenarioPath) => void;
+  /** 搜索过滤（匹配字段 key / 路径 / 值，子串不区分大小写）。 */
+  searchQuery?: string;
+  /** 对象节点默认展开的最大深度；未设置表示全部展开。 */
+  defaultExpandDepth?: number;
 }
 
 export interface ScenarioEditorHandlers {
   registry: SchemaRegistry;
   onSetValue: (path: ScenarioPath, value: unknown) => void;
   onDeleteValue: (path: ScenarioPath) => void;
+  searchQuery: string;
+  defaultExpandDepth?: number;
 }
 
 export interface ScenarioNodeEditorProps {
@@ -20,6 +26,8 @@ export interface ScenarioNodeEditorProps {
   path: ScenarioPath;
   depth: number;
   handlers: ScenarioEditorHandlers;
+  /** 当前字段自身命中搜索时跳过子字段过滤。 */
+  showAll?: boolean;
 }
 
 export interface ScenarioTypedNodeProps<TNode extends SchemaNode> {
@@ -33,4 +41,5 @@ export interface ScenarioContainerNodeProps<
   TNode extends SchemaNode,
 > extends ScenarioTypedNodeProps<TNode> {
   depth: number;
+  showAll?: boolean;
 }

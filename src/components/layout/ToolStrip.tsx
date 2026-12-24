@@ -281,10 +281,8 @@ const SCENE_TOOLS: SceneToolDef[][] = [
 function SceneToolButtons() {
   const tool = useSceneToolStore((s) => s.tool);
   const setTool = useSceneToolStore((s) => s.setTool);
-  const activeKey = useScenarioStore((s) => s.activeKey);
-  const loaded = useScenarioStore((s) => s.loaded);
+  const hasScenario = useScenarioStore((s) => s.current !== null);
   const { t } = useTranslation();
-  const hasScenario = Boolean(activeKey && loaded.some((entry) => entry.key === activeKey));
   const disabledHint = hasScenario ? undefined : t('layout.sceneTool.disabledNoScenario');
   return (
     <>

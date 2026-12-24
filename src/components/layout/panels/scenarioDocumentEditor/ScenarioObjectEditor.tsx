@@ -10,10 +10,17 @@ export function ScenarioObjectEditor({
   path,
   depth,
   handlers,
+  showAll = false,
 }: ScenarioContainerNodeProps<SchemaObjectNode>) {
   const { t } = useTranslation();
   const pathKey = formatPath(path);
   const fieldCount = Object.keys(node.fields).length;
+  const searching = handlers.searchQuery.trim() !== '';
+  const defaultOpen =
+    searching ||
+    showAll ||
+    handlers.defaultExpandDepth === undefined ||
+    depth <= handlers.defaultExpandDepth;
 
   if (depth === 0) {
     return (
@@ -24,6 +31,7 @@ export function ScenarioObjectEditor({
           path={path}
           depth={depth}
           handlers={handlers}
+          showAll={showAll}
         />
       </div>
     );
@@ -31,7 +39,7 @@ export function ScenarioObjectEditor({
 
   return (
     <details
-      open
+      open={defaultOpen}
       data-testid={`scenario-object-${pathKey}`}
       className="rounded border border-white/[0.07] bg-white/[0.02]"
     >
@@ -45,6 +53,7 @@ export function ScenarioObjectEditor({
           path={path}
           depth={depth}
           handlers={handlers}
+          showAll={showAll}
         />
       </div>
     </details>

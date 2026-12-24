@@ -3,27 +3,31 @@ import {
   FaCarSide,
   FaFolderOpen,
   FaFloppyDisk,
-  FaTrash,
   FaTrafficLight,
   FaFileCirclePlus,
+  FaFilePen,
   FaMap,
+  FaXmark,
 } from 'react-icons/fa6';
 import { clsx } from 'clsx';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useTranslation } from '@/i18n';
 import { useApolloMapStore } from '@/store/apolloMapStore';
 import { useOpenDriveStore } from '@/store/openDriveStore';
-import { useScenarioStore } from '@/store/scenarioStore';
+import { useScenarioStore, type ScenarioSession } from '@/store/scenarioStore';
 import { pickAndImportApollo } from '@/application/mapIO';
 import {
-  loadScenariosFromPicker,
-  saveActiveScenario,
+  closeCurrentScenario,
+  formatScenarioLoadMessage,
+  loadScenarioFromPicker,
+  saveCurrentScenario,
   newScenarioFromUI,
 } from '@/io/scenario/scenarioController';
 import { obstacleColor } from '@/io/scenario/scenarioFeatures';
-import { ScenarioDocumentEditor } from './scenarioDocumentEditor/ScenarioDocumentEditor';
+import { scenarioDisplayTitle } from '@/io/scenario/display';
+import { ScenarioDocumentDialog } from './scenarioDocumentEditor/ScenarioDocumentDialog';
 import { ScenarioDiagnosticsList } from './scenarioDocumentEditor/ScenarioDiagnosticsList';
-import type { ScenarioFormat } from '@/types/scenario';
+import type { ScenarioFormat, TrafficLightColor } from '@/types/scenario';
 
 function ReferenceMapBar() {
   const { t } = useTranslation();
@@ -170,56 +174,22 @@ function Toolbar({
 
 export function ScenarioBrowser() {
   const { t } = useTranslation();
-  const loaded = useScenarioStore((s) => s.loaded);
-  const activeKey = useScenarioStore((s) => s.activeKey);
-  const setActive = useScenarioStore((s) => s.setActive);
-  const removeLoaded = useScenarioStore((s) => s.removeLoaded);
+  const current = useScenarioStore((s) => s.current);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [newFormat, setNewFormat] = useState<ScenarioFormat>('openscenario');
-  const [view, setView] = useState<'list' | 'document'>('list');
+  const [documentOpen, setDocumentOpen] = useState(false);
   const notice = useScenarioStore((s) => s.notice);
   const setNotice = useScenarioStore((s) => s.setNotice);
-  const setDocumentValue = useScenarioStore((s) => s.setDocumentValue);
-  const deleteDocumentValue = useScenarioStore((s) => s.deleteDocumentValue);
-  const activeEntry = loaded.find((l) => l.key === activeKey);
 
   const handleLoad = useCallback(async () => {
     setBusy(true);
     setMessage(null);
     setNotice(null);
     try {
-      const result = await loadScenariosFromPicker();
+      const result = await loadScenarioFromPicker();
       if (!result) return;
-      const parts = [
-        t(
-          result.loaded === 1
-            ? 'panels.scenarioBrowser.message.loadedOne'
-            : 'panels.scenarioBrowser.message.loadedMany',
-          { loaded: result.loaded },
-        ),
-      ];
-      if (result.failed.length > 0) {
-        parts.push(
-          t(
-            result.failed.length === 1
-              ? 'panels.scenarioBrowser.message.failedOne'
-              : 'panels.scenarioBrowser.message.failedMany',
-            { failed: result.failed.length },
-          ),
-        );
-      }
-      if (result.diagnostics > 0) {
-        parts.push(
-          t(
-            result.diagnostics === 1
-              ? 'panels.scenarioBrowser.message.diagnosticsOne'
-              : 'panels.scenarioBrowser.message.diagnosticsMany',
-            { diagnostics: result.diagnostics },
-          ),
-        );
-      }
-      setMessage(parts.join(t('panels.scenarioBrowser.message.separator')));
+      setMessage(formatScenarioLoadMessage(result, t));
     } catch (err) {
       setMessage(err instanceof Error ? err.message : t('panels.scenarioBrowser.error.loadFailed'));
     } finally {
@@ -243,9 +213,16 @@ export function ScenarioBrowser() {
 
   const handleSave = useCallback(() => {
     setNotice(null);
-    if (saveActiveScenario()) setMessage(t('panels.scenarioBrowser.message.exported'));
+    if (saveCurrentScenario()) setMessage(t('panels.scenarioBrowser.message.exported'));
     else setMessage(t('panels.scenarioBrowser.message.nothingToExport'));
   }, [setNotice, t]);
+
+  const handleClose = useCallback(() => {
+    if (!closeCurrentScenario()) return;
+    setMessage(null);
+    setNotice(null);
+    setDocumentOpen(false);
+  }, [setNotice]);
 
   const displayedMessage = message ?? notice;
 
@@ -254,7 +231,7 @@ export function ScenarioBrowser() {
       <ReferenceMapBar />
       <Toolbar
         busy={busy}
-        hasActive={!!activeKey}
+        hasActive={!!current}
         newFormat={newFormat}
         onNewFormat={setNewFormat}
         onNew={handleNew}
@@ -273,193 +250,136 @@ export function ScenarioBrowser() {
         </div>
       )}
 
-      <div
-        className="flex border-b border-white/[0.07] text-[10px]"
-        role="tablist"
-        aria-label={t('panels.scenarioBrowser.tabs.aria')}
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={view === 'list'}
-          onClick={() => setView('list')}
-          className={clsx(
-            'flex-1 px-2 py-1.5 text-center',
-            view === 'list'
-              ? 'bg-cyan-500/10 text-cyan-300'
-              : 'text-zinc-400 hover:bg-white/[0.04]',
-          )}
-        >
-          {t('panels.scenarioBrowser.tabs.list')}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={view === 'document'}
-          disabled={!activeEntry}
-          onClick={() => setView('document')}
-          className={clsx(
-            'flex-1 px-2 py-1.5 text-center disabled:opacity-40',
-            view === 'document'
-              ? 'bg-cyan-500/10 text-cyan-300'
-              : 'text-zinc-400 hover:bg-white/[0.04]',
-          )}
-        >
-          {t('panels.scenarioBrowser.tabs.document')}
-        </button>
-      </div>
-
-      {view === 'document' && activeEntry ? (
-        <div className="flex min-h-0 flex-1 flex-col">
-          {activeEntry.diagnostics && activeEntry.diagnostics.length > 0 && (
-            <div className="max-h-40 overflow-auto border-b border-white/[0.07] p-2">
+      {current ? (
+        <ScrollArea className="flex-1">
+          <ScenarioSummary
+            entry={current}
+            onEditDocument={() => setDocumentOpen(true)}
+            onClose={handleClose}
+          />
+          {current.diagnostics && current.diagnostics.length > 0 && (
+            <div className="border-b border-white/[0.07] p-2">
               <div className="mb-1 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
                 {t('panels.scenarioBrowser.diagnostics.heading', {
-                  count: activeEntry.diagnostics.length,
+                  count: current.diagnostics.length,
                 })}
               </div>
-              <ScenarioDiagnosticsList diagnostics={activeEntry.diagnostics} />
+              <ScenarioDiagnosticsList diagnostics={current.diagnostics} />
             </div>
-          )}
-          <div className="min-h-0 flex-1">
-            <ScenarioDocumentEditor
-              raw={activeEntry.doc.raw}
-              onSetValue={setDocumentValue}
-              onDeleteValue={deleteDocumentValue}
-            />
-          </div>
-        </div>
-      ) : (
-        <ScrollArea className="flex-1">
-          {loaded.length === 0 ? (
-            <div className="px-3 py-8 text-center text-[11px] text-zinc-600">
-              <div>{t('panels.scenarioBrowser.emptyHint')}</div>
-              <div className="mt-2 text-[10px] text-zinc-700">
-                {t('panels.scenarioBrowser.emptyHintSecondary')}
-              </div>
-            </div>
-          ) : (
-            <ul className="py-1">
-              {loaded.map((entry) => (
-                <ScenarioRow
-                  key={entry.key}
-                  entryKey={entry.key}
-                  filename={entry.filename}
-                  active={entry.key === activeKey}
-                  obstacleCount={entry.doc.obstacles.length}
-                  trafficLightCount={entry.doc.trafficLights.length}
-                  diagnosticCount={entry.diagnostics?.length ?? 0}
-                  sourceKind={entry.sourceKind}
-                  dirty={entry.dirty}
-                  onSelect={setActive}
-                  onRemove={removeLoaded}
-                />
-              ))}
-            </ul>
           )}
           <ObstacleList />
+          <TrafficLightList />
         </ScrollArea>
+      ) : (
+        <div className="flex-1 px-3 py-8 text-center text-[11px] text-zinc-600">
+          <div>{t('panels.scenarioBrowser.emptyHint')}</div>
+          <div className="mt-2 text-[10px] text-zinc-700">
+            {t('panels.scenarioBrowser.emptyHintSecondary')}
+          </div>
+        </div>
+      )}
+
+      {documentOpen && current && (
+        <ScenarioDocumentDialog open onClose={() => setDocumentOpen(false)} />
       )}
     </div>
   );
 }
 
-interface ScenarioRowProps {
-  entryKey: string;
-  filename: string;
-  active: boolean;
-  obstacleCount: number;
-  trafficLightCount: number;
-  diagnosticCount: number;
-  sourceKind?: 'json' | 'xosc';
-  dirty?: boolean;
-  onSelect: (key: string) => void;
-  onRemove: (key: string) => void;
-}
-
-function ScenarioRow({
-  entryKey,
-  filename,
-  active,
-  obstacleCount,
-  trafficLightCount,
-  diagnosticCount,
-  sourceKind,
-  dirty,
-  onSelect,
-  onRemove,
-}: ScenarioRowProps) {
+function ScenarioSummary({
+  entry,
+  onEditDocument,
+  onClose,
+}: {
+  entry: ScenarioSession;
+  onEditDocument: () => void;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
+  const title = scenarioDisplayTitle(entry.doc.raw, entry.filename);
   return (
-    <li
-      className={clsx(
-        'group flex items-center gap-2 pr-2 hover:bg-white/[0.04]',
-        active && 'bg-cyan-500/10',
-      )}
+    <section
+      data-testid="scenario-summary"
+      data-dirty={entry.dirty ? 'true' : 'false'}
+      className="border-b border-white/[0.07] p-3"
     >
-      <button
-        type="button"
-        aria-current={active}
-        data-dirty={dirty ? 'true' : 'false'}
-        onClick={() => onSelect(entryKey)}
-        className="flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400/60"
-      >
-        {dirty && (
-          <span
-            aria-hidden="true"
-            title={t('panels.scenarioBrowser.dirty.title')}
-            data-testid="scenario-dirty-dot"
-            className="size-1.5 shrink-0 rounded-full bg-amber-400"
-          />
-        )}
-        <span
-          className={clsx('truncate text-[11px]', active ? 'text-cyan-300' : 'text-zinc-300')}
-          title={filename}
-        >
-          {filename}
-        </span>
-        <span className="ml-auto flex items-center gap-1.5 text-[10px] text-zinc-500">
-          {sourceKind === 'xosc' && (
-            <span className="rounded bg-violet-500/20 px-1 text-[9px] text-violet-300">xosc</span>
-          )}
-          {diagnosticCount > 0 && (
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            {entry.dirty && (
+              <span
+                aria-hidden="true"
+                title={t('panels.scenarioBrowser.dirty.title')}
+                data-testid="scenario-dirty-dot"
+                className="size-1.5 shrink-0 rounded-full bg-amber-400"
+              />
+            )}
             <span
-              className="rounded bg-amber-500/20 px-1 text-[9px] text-amber-300"
-              title={t('panels.scenarioBrowser.diagnostics.badgeTitle')}
+              data-testid="scenario-title"
+              className="truncate text-[12px] font-medium text-zinc-100"
+              title={title}
             >
-              {diagnosticCount}
+              {title}
             </span>
-          )}
-          <FaCarSide className="size-2.5" />
-          {obstacleCount}
-          <FaTrafficLight className="size-2.5" />
-          {trafficLightCount}
-        </span>
-      </button>
+            {entry.sourceKind === 'xosc' && (
+              <span className="shrink-0 rounded bg-violet-500/20 px-1 text-[9px] text-violet-300">
+                xosc
+              </span>
+            )}
+          </div>
+          <div
+            data-testid="scenario-filename"
+            className="mt-0.5 truncate text-[10px] text-zinc-500"
+            title={entry.filename}
+          >
+            {entry.filename}
+          </div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-zinc-400">
+            <span className="flex items-center gap-1">
+              <FaCarSide className="size-2.5" aria-hidden="true" />
+              {t('panels.scenarioBrowser.summary.obstacles')} {entry.doc.obstacles.length}
+            </span>
+            <span className="flex items-center gap-1">
+              <FaTrafficLight className="size-2.5" aria-hidden="true" />
+              {t('panels.scenarioBrowser.summary.trafficLights')} {entry.doc.trafficLights.length}
+            </span>
+            {entry.dirty && (
+              <span className="text-amber-300">{t('panels.scenarioBrowser.summary.unsaved')}</span>
+            )}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t('panels.scenarioBrowser.summary.closeScenario')}
+          title={t('panels.scenarioBrowser.summary.closeScenario')}
+          className="shrink-0 rounded p-1 text-zinc-500 hover:bg-red-500/15 hover:text-red-300"
+        >
+          <FaXmark className="size-3" />
+        </button>
+      </div>
       <button
         type="button"
-        onClick={() => onRemove(entryKey)}
-        className="opacity-0 transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-red-400/60 group-hover:opacity-100"
-        title={t('panels.scenarioBrowser.remove.title')}
-        aria-label={t('panels.scenarioBrowser.remove.aria', { filename })}
+        data-testid="scenario-edit-document"
+        onClick={onEditDocument}
+        className="mt-2 flex w-full items-center justify-center gap-1.5 rounded bg-cyan-600/80 px-2 py-1 text-[11px] font-medium text-white hover:bg-cyan-600"
       >
-        <FaTrash className="size-2.5 text-zinc-500 hover:text-red-400" />
+        <FaFilePen className="size-3" aria-hidden="true" />
+        {t('panels.scenarioBrowser.summary.editDocument')}
       </button>
-    </li>
+    </section>
   );
 }
 
 function ObstacleList() {
   const { t } = useTranslation();
-  const activeKey = useScenarioStore((s) => s.activeKey);
-  const loaded = useScenarioStore((s) => s.loaded);
+  const doc = useScenarioStore((s) => s.current?.doc);
   const selectedUid = useScenarioStore((s) => s.selectedObstacleUid);
   const selectObstacle = useScenarioStore((s) => s.selectObstacle);
-  const doc = loaded.find((l) => l.key === activeKey)?.doc;
   if (!doc || doc.obstacles.length === 0) return null;
 
   return (
-    <div className="border-t border-white/[0.07]">
+    <div className="border-b border-white/[0.07]">
       <div className="px-3 py-1.5 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
         {t('panels.scenarioBrowser.obstacles.heading', { count: doc.obstacles.length })}
       </div>
@@ -488,6 +408,56 @@ function ObstacleList() {
                   {t('panels.scenarioBrowser.movingBadge')}
                 </span>
               )}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const LIGHT_COLOR_CLASS: Record<TrafficLightColor, string> = {
+  RED: 'bg-red-500',
+  GREEN: 'bg-emerald-400',
+  YELLOW: 'bg-amber-400',
+};
+
+function TrafficLightList() {
+  const { t } = useTranslation();
+  const doc = useScenarioStore((s) => s.current?.doc);
+  const selectedUid = useScenarioStore((s) => s.selectedTrafficLightUid);
+  const selectTrafficLight = useScenarioStore((s) => s.selectTrafficLight);
+  if (!doc || doc.trafficLights.length === 0) return null;
+
+  return (
+    <div className="border-b border-white/[0.07]">
+      <div className="px-3 py-1.5 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+        {t('panels.scenarioBrowser.trafficLights.heading', {
+          count: doc.trafficLights.length,
+        })}
+      </div>
+      <ul className="pb-2">
+        {doc.trafficLights.map((tl) => (
+          <li key={tl.uid}>
+            <button
+              type="button"
+              aria-current={tl.uid === selectedUid}
+              onClick={() => selectTrafficLight(tl.uid === selectedUid ? null : tl.uid)}
+              className={clsx(
+                'flex w-full items-center gap-2 px-3 py-1 text-left hover:bg-white/[0.04]',
+                'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400/60',
+                tl.uid === selectedUid && 'bg-cyan-500/10',
+              )}
+            >
+              <span
+                className={clsx('size-2 shrink-0 rounded-full', LIGHT_COLOR_CLASS[tl.initialColor])}
+                aria-hidden="true"
+              />
+              <span className="truncate text-[11px]">{tl.signalId || tl.uid}</span>
+              <span className="ml-auto text-[9px] text-zinc-600">
+                {tl.triggerType}
+                {tl.triggerValue !== undefined ? ` ${tl.triggerValue}` : ''}
+              </span>
             </button>
           </li>
         ))}

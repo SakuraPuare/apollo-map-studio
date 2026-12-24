@@ -12,6 +12,7 @@ export function ScenarioArrayEditor({
   path,
   depth,
   handlers,
+  showAll = false,
 }: ScenarioContainerNodeProps<SchemaArrayNode>) {
   const { t } = useTranslation();
   const items = Array.isArray(value) ? value : [];
@@ -50,6 +51,7 @@ export function ScenarioArrayEditor({
               path={itemPath}
               depth={depth + 1}
               handlers={handlers}
+              showAll={showAll}
             />
           </div>
         );

@@ -38,15 +38,10 @@ export function useScenarioLayer(
   mapRef: React.RefObject<maplibregl.Map | null>,
   mapLoadedRef: React.RefObject<boolean>,
 ) {
-  const activeKey = useScenarioStore((s) => s.activeKey);
-  const loaded = useScenarioStore((s) => s.loaded);
+  const scenarioKey = useScenarioStore((s) => s.current?.key ?? null);
+  const doc = useScenarioStore((s) => s.current?.doc ?? null);
   const projString = useScenarioStore((s) => s.projString);
   const selectedUid = useScenarioStore((s) => s.selectedObstacleUid);
-
-  const doc = useMemo(
-    () => loaded.find((l) => l.key === activeKey)?.doc ?? null,
-    [loaded, activeKey],
-  );
 
   const proj = useMemo(() => {
     if (!projString) return null;
@@ -83,7 +78,7 @@ export function useScenarioLayer(
 
   useScenarioRender(mapRef, mapLoadedRef, staticCollections, initialDynamicCollections);
   useScenarioPlayback(mapRef, doc, proj);
-  useScenarioFitBounds(mapRef, mapLoadedRef, activeKey, doc, projString);
+  useScenarioFitBounds(mapRef, mapLoadedRef, scenarioKey, doc, projString);
   useObstacleSelection(mapRef, selectedUid);
   useObstacleClickSelect(mapRef);
   useTrafficLightClickSelect(mapRef);
@@ -211,7 +206,7 @@ function useScenarioRender(
 function useScenarioFitBounds(
   mapRef: React.RefObject<maplibregl.Map | null>,
   mapLoadedRef: React.RefObject<boolean>,
-  activeKey: string | null,
+  scenarioKey: string | null,
   doc: ScenarioDoc | null,
   projString: string | null,
 ) {
@@ -219,7 +214,7 @@ function useScenarioFitBounds(
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapLoadedRef.current || !doc || !projString) return;
-    if (fittedKeyRef.current === activeKey) return;
+    if (fittedKeyRef.current === scenarioKey) return;
     try {
       // Active scenario changes are synchronized to the external MapLibre camera.
       // react-doctor-disable-next-line react-doctor/no-event-handler
@@ -227,12 +222,12 @@ function useScenarioFitBounds(
       if (bounds) {
         // react-doctor-disable-next-line react-doctor/no-event-handler, react-doctor/no-pass-data-to-parent
         map.fitBounds(bounds, { padding: 80, maxZoom: 19, animate: true, duration: 600 });
-        fittedKeyRef.current = activeKey;
+        fittedKeyRef.current = scenarioKey;
       }
     } catch {
       /* projection failure — skip fit */
     }
-  }, [activeKey, doc, projString, mapRef, mapLoadedRef]);
+  }, [scenarioKey, doc, projString, mapRef, mapLoadedRef]);
 }
 
 // Highlight the selected obstacle via MapLibre feature-state — no reprojection

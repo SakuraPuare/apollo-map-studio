@@ -1,5 +1,5 @@
 import { current } from 'immer';
-import type { ScenarioDoc } from '@/types/scenario';
+import type { ScenarioDoc, ScenarioFormat } from '@/types/scenario';
 import { deepClone } from '@/io/scenario/detect';
 import { captureUidSnapshot, rederiveScenarioDoc, syncScenarioDoc } from '@/io/scenario/rawSync';
 
@@ -35,6 +35,24 @@ export function mutateScenarioRaw(
   const plain = deepClone(current(draft));
   if (!run(plain.raw)) return false;
   const snapshot = captureUidSnapshot(plain);
+  rederiveScenarioDoc(plain, snapshot);
+  assignDoc(draft, plain);
+  return true;
+}
+
+/**
+ * 用整份 JSON 替换 raw（原始 JSON 编辑器）：更新格式 → 重派生归一化字段 → uid 重映射。
+ * 调用方保证 raw 已通过格式检测与对象校验。
+ */
+export function replaceScenarioRaw(
+  draft: ScenarioDoc,
+  raw: Record<string, unknown>,
+  format: ScenarioFormat,
+): boolean {
+  const plain = deepClone(current(draft));
+  const snapshot = captureUidSnapshot(plain);
+  plain.raw = deepClone(raw);
+  plain.format = format;
   rederiveScenarioDoc(plain, snapshot);
   assignDoc(draft, plain);
   return true;

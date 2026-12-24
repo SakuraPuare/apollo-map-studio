@@ -1,30 +1,22 @@
 import type { ScenarioDoc, ScenarioEvent, ScenarioObstacle } from '@/types/scenario';
-import type { LoadedScenario } from './scenarioStore';
 import { setAtPath, unsetAtPath } from '@/io/scenario/schema';
 import type { ScenarioActions, ScenarioStore } from './scenarioStore';
-import { mutateScenarioDoc, mutateScenarioRaw } from './scenarioDraftSync';
+import { mutateScenarioDoc, mutateScenarioRaw, replaceScenarioRaw } from './scenarioDraftSync';
 
 type SetFn = (recipe: (state: ScenarioStore) => void) => void;
 
 type SessionActionKey =
   | 'setProjString'
-  | 'addLoaded'
-  | 'setActive'
-  | 'removeLoaded'
-  | 'clear'
+  | 'openScenario'
+  | 'closeScenario'
   | 'selectObstacle'
   | 'selectTrafficLight'
   | 'selectEgo'
-  | 'markActiveSaved'
+  | 'markCurrentSaved'
   | 'setNotice'
   | 'newScenario';
 
 type EditActionKeys = Exclude<keyof ScenarioActions, SessionActionKey>;
-
-function activeEntry(state: ScenarioStore): LoadedScenario | null {
-  if (!state.activeKey) return null;
-  return state.loaded.find((l) => l.key === state.activeKey) ?? null;
-}
 
 /** 重派生后若选中实体已不存在（raw 删除/语义删除），清理对应选中态。 */
 function pruneSelection(s: ScenarioStore, doc: ScenarioDoc): void {
@@ -43,7 +35,7 @@ function pruneSelection(s: ScenarioStore, doc: ScenarioDoc): void {
 
 /** 对 active doc 做语义编辑并写回 raw/重派生；返回是否真的改了东西。 */
 function editDoc(s: ScenarioStore, run: (doc: ScenarioDoc) => boolean): boolean {
-  const entry = activeEntry(s);
+  const entry = s.current;
   if (!entry) return false;
   const changed = mutateScenarioDoc(entry.doc, run);
   if (changed) {
@@ -177,7 +169,7 @@ export function createEditActions(set: SetFn): Pick<ScenarioActions, EditActionK
     ...createEventActions(set),
     setDocumentValue(path, value) {
       set((s) => {
-        const entry = activeEntry(s);
+        const entry = s.current;
         if (!entry) return;
         const changed = mutateScenarioRaw(entry.doc, (raw) => setAtPath(raw, path, value));
         if (changed) {
@@ -188,9 +180,20 @@ export function createEditActions(set: SetFn): Pick<ScenarioActions, EditActionK
     },
     deleteDocumentValue(path) {
       set((s) => {
-        const entry = activeEntry(s);
+        const entry = s.current;
         if (!entry) return;
         const changed = mutateScenarioRaw(entry.doc, (raw) => unsetAtPath(raw, path));
+        if (changed) {
+          entry.dirty = true;
+          pruneSelection(s, entry.doc);
+        }
+      });
+    },
+    replaceDocumentRaw(raw, format) {
+      set((s) => {
+        const entry = s.current;
+        if (!entry) return;
+        const changed = replaceScenarioRaw(entry.doc, raw, format);
         if (changed) {
           entry.dirty = true;
           pruneSelection(s, entry.doc);

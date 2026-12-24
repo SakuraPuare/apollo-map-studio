@@ -4,13 +4,14 @@ import { useProjDialogStore } from '@/store/projDialogStore';
 import { useScenarioStore } from '@/store/scenarioStore';
 import { parseScenario } from '../parse';
 import {
-  loadScenariosFromPicker,
+  closeCurrentScenario,
+  loadScenarioFromPicker,
   newScenarioFromUI,
-  saveActiveScenario,
+  saveCurrentScenario,
 } from '../scenarioController';
 
 const fileIOMock = vi.hoisted(() => ({
-  pickFiles: vi.fn(),
+  pickFile: vi.fn(),
   downloadBlob: vi.fn(),
 }));
 
@@ -43,12 +44,12 @@ function jsonFile(name: string, json: unknown) {
 
 function resetStores() {
   useScenarioStore.setState({
-    loaded: [],
-    activeKey: null,
+    current: null,
     projString: null,
     selectedObstacleUid: null,
     selectedTrafficLightUid: null,
     selectedKind: null,
+    notice: null,
   });
   useScenarioStore.temporal.getState().clear();
   useApolloMapStore.getState().clear();
@@ -62,35 +63,36 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   resetStores();
 });
 
-describe('scenarioLoader: loadScenariosFromPicker', () => {
+describe('scenarioLoader: loadScenarioFromPicker', () => {
   it('returns null without resolving projection when the picker is cancelled', async () => {
     const requestSpy = vi.spyOn(useProjDialogStore.getState(), 'request').mockResolvedValue('proj');
-    fileIOMock.pickFiles.mockResolvedValue([]);
+    fileIOMock.pickFile.mockResolvedValue(null);
 
-    await expect(loadScenariosFromPicker()).resolves.toBeNull();
+    await expect(loadScenarioFromPicker()).resolves.toBeNull();
 
-    expect(fileIOMock.pickFiles).toHaveBeenCalledWith(
+    expect(fileIOMock.pickFile).toHaveBeenCalledWith(
       'application/json,.json,application/xml,.xosc,.xml,text/xml',
     );
     expect(requestSpy).not.toHaveBeenCalled();
-    expect(useScenarioStore.getState().loaded).toHaveLength(0);
+    expect(useScenarioStore.getState().current).toBeNull();
   });
 
-  it('cancels before reading files when projection selection is cancelled', async () => {
+  it('cancels before reading the file when projection selection is cancelled', async () => {
     const picked = jsonFile('valid.json', openRaw('cancelled'));
     vi.spyOn(useProjDialogStore.getState(), 'request').mockResolvedValue(null);
-    fileIOMock.pickFiles.mockResolvedValue([picked.file]);
+    fileIOMock.pickFile.mockResolvedValue(picked.file);
 
-    await expect(loadScenariosFromPicker()).resolves.toBeNull();
+    await expect(loadScenarioFromPicker()).resolves.toBeNull();
 
     expect(picked.textSpy).not.toHaveBeenCalled();
-    expect(useScenarioStore.getState().loaded).toHaveLength(0);
+    expect(useScenarioStore.getState().current).toBeNull();
   });
 
-  it('loads recognized scenarios and reports malformed, unknown, and oversized files', async () => {
+  it('loads a recognized scenario and replaces the current one', async () => {
     useApolloMapStore.getState().setImported(
       {
         filename: 'base_map.bin',
@@ -100,33 +102,57 @@ describe('scenarioLoader: loadScenariosFromPicker', () => {
       },
       null,
     );
+    useScenarioStore.getState().newScenario('openscenario', { mapDir: 'previous' });
+    const previousKey = useScenarioStore.getState().current!.key;
     const valid = jsonFile('valid.json', openRaw('valid-load'));
-    const malformed = textFile('malformed.json', '{');
-    const unknown = jsonFile('unknown.json', { scenario: { nope: true } });
-    const huge = textFile('huge.json', JSON.stringify(openRaw('huge')), 17 * 1024 * 1024);
-    fileIOMock.pickFiles.mockResolvedValue([valid.file, malformed.file, unknown.file, huge.file]);
+    fileIOMock.pickFile.mockResolvedValue(valid.file);
 
-    const result = await loadScenariosFromPicker();
+    const result = await loadScenarioFromPicker();
 
-    expect(result?.loaded).toBe(1);
-    expect(result?.failed.map((f) => f.filename)).toEqual([
-      'malformed.json',
-      'unknown.json',
-      'huge.json',
-    ]);
-    expect(result?.failed[0]!.reason).toEqual(expect.any(String));
-    expect(result?.failed[1]!.reason).toBe('not a recognized scenario file');
-    expect(result?.failed[2]!.reason).toBe('file too large (17.0 MB > 16 MB)');
-    expect(huge.textSpy).not.toHaveBeenCalled();
-
+    expect(result).toMatchObject({ ok: true, filename: 'valid.json', diagnostics: 0 });
     const state = useScenarioStore.getState();
     expect(state.projString).toBe('+proj=utm +zone=50');
-    expect(state.loaded).toHaveLength(1);
-    expect(state.loaded[0]).toMatchObject({
+    expect(state.current).toMatchObject({
       filename: 'valid.json',
       doc: { format: 'openscenario', meta: { id: 'valid-load' } },
+      dirty: false,
     });
-    expect(state.activeKey).toBe(state.loaded[0]!.key);
+    expect(state.current!.key).not.toBe(previousKey);
+  });
+
+  it('reports malformed, unknown, and oversized files without replacing the current scenario', async () => {
+    useApolloMapStore.getState().setImported(
+      {
+        filename: 'base_map.bin',
+        counts: {},
+        projString: '+proj=utm +zone=50',
+        importedAt: 1,
+      },
+      null,
+    );
+    useScenarioStore.getState().newScenario('openscenario', { mapDir: 'keep' });
+    const previousKey = useScenarioStore.getState().current!.key;
+
+    const malformed = textFile('malformed.json', '{');
+    fileIOMock.pickFile.mockResolvedValueOnce(malformed.file);
+    const malformedResult = await loadScenarioFromPicker();
+    expect(malformedResult).toMatchObject({ ok: false, filename: 'malformed.json' });
+    expect(malformedResult?.failure?.reason).toEqual(expect.any(String));
+
+    const unknown = jsonFile('unknown.json', { scenario: { nope: true } });
+    fileIOMock.pickFile.mockResolvedValueOnce(unknown.file);
+    const unknownResult = await loadScenarioFromPicker();
+    expect(unknownResult).toMatchObject({ ok: false, filename: 'unknown.json' });
+    expect(unknownResult?.failure?.reason).toBe('not a recognized scenario file');
+
+    const huge = textFile('huge.json', JSON.stringify(openRaw('huge')), 17 * 1024 * 1024);
+    fileIOMock.pickFile.mockResolvedValueOnce(huge.file);
+    const hugeResult = await loadScenarioFromPicker();
+    expect(hugeResult).toMatchObject({ ok: false, filename: 'huge.json' });
+    expect(hugeResult?.failure?.reason).toBe('file too large (17.0 MB > 16 MB)');
+    expect(huge.textSpy).not.toHaveBeenCalled();
+
+    expect(useScenarioStore.getState().current!.key).toBe(previousKey);
   });
 
   it('imports .xosc through the OpenSCENARIO importer and records source metadata', async () => {
@@ -151,25 +177,46 @@ describe('scenarioLoader: loadScenariosFromPicker', () => {
     <StopTrigger/>
   </Storyboard>
 </OpenSCENARIO>`;
-    fileIOMock.pickFiles.mockResolvedValue([textFile('test.xosc', xml).file]);
+    fileIOMock.pickFile.mockResolvedValue(textFile('test.xosc', xml).file);
 
-    const result = await loadScenariosFromPicker();
+    const result = await loadScenarioFromPicker();
 
-    expect(result).toMatchObject({ loaded: 1, failed: [] });
-    const entry = useScenarioStore.getState().loaded[0]!;
+    expect(result).toMatchObject({ ok: true, filename: 'test.xosc' });
+    expect(result?.diagnostics).toBeGreaterThan(0);
+    const entry = useScenarioStore.getState().current!;
     expect(entry).toMatchObject({ filename: 'test.xosc', sourceKind: 'xosc' });
     expect(entry.doc.format).toBe('openscenario');
     expect(entry.doc.meta.mapDir).toBe('modules/map/data/test_map');
   });
 
-  it('saves xosc-sourced scenarios as .json Apollo scenario files', () => {
-    const doc = parseScenario(openRaw('xosc-save'));
-    useScenarioStore
-      .getState()
-      .addLoaded({ key: 'xosc-key', filename: 'sample.xosc', doc, sourceKind: 'xosc' });
+  it('asks before replacing a dirty scenario and keeps it when declined', async () => {
+    useScenarioStore.getState().newScenario('openscenario', { mapDir: 'dirty' });
+    const dirtyKey = useScenarioStore.getState().current!.key;
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('window', { confirm });
+    const picked = jsonFile('valid.json', openRaw('next'));
+    fileIOMock.pickFile.mockResolvedValue(picked.file);
 
-    expect(saveActiveScenario()).toBe(true);
-    expect(fileIOMock.downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'sample.json');
+    await expect(loadScenarioFromPicker()).resolves.toBeNull();
+
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(picked.textSpy).not.toHaveBeenCalled();
+    expect(useScenarioStore.getState().current!.key).toBe(dirtyKey);
+  });
+
+  it('replaces a dirty scenario after confirmation', async () => {
+    useScenarioStore.getState().newScenario('openscenario', { mapDir: 'dirty' });
+    const confirm = vi.fn(() => true);
+    vi.stubGlobal('window', { confirm });
+    useScenarioStore.getState().setProjString('+proj=utm +zone=50');
+    const picked = jsonFile('valid.json', openRaw('next'));
+    fileIOMock.pickFile.mockResolvedValue(picked.file);
+
+    const result = await loadScenarioFromPicker();
+
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ ok: true, filename: 'valid.json' });
+    expect(useScenarioStore.getState().current!.filename).toBe('valid.json');
   });
 
   it('reuses an existing scenario projection without opening the projection dialog', async () => {
@@ -177,33 +224,45 @@ describe('scenarioLoader: loadScenariosFromPicker', () => {
       .spyOn(useProjDialogStore.getState(), 'request')
       .mockResolvedValue('dialog');
     useScenarioStore.getState().setProjString('stored-proj');
-    fileIOMock.pickFiles.mockResolvedValue([jsonFile('valid.json', openRaw()).file]);
+    fileIOMock.pickFile.mockResolvedValue(jsonFile('valid.json', openRaw()).file);
 
-    await expect(loadScenariosFromPicker()).resolves.toMatchObject({ loaded: 1, failed: [] });
+    await expect(loadScenarioFromPicker()).resolves.toMatchObject({ ok: true });
 
     expect(requestSpy).not.toHaveBeenCalled();
     expect(useScenarioStore.getState().projString).toBe('stored-proj');
   });
 });
 
-describe('scenarioLoader: save/new flows', () => {
-  it('returns false without an active scenario and downloads the active one when present', async () => {
-    expect(saveActiveScenario()).toBe(false);
+describe('scenarioLoader: save/new/close flows', () => {
+  it('returns false without a current scenario and downloads the current one when present', async () => {
+    expect(saveCurrentScenario()).toBe(false);
     expect(fileIOMock.downloadBlob).not.toHaveBeenCalled();
 
     const doc = parseScenario(openRaw('save-me'));
-    useScenarioStore.getState().addLoaded({ key: 'scenario-key', filename: 'save-me.json', doc });
+    useScenarioStore
+      .getState()
+      .openScenario({ key: 'scenario-key', filename: 'save-me.json', doc });
 
-    expect(saveActiveScenario()).toBe(true);
+    expect(saveCurrentScenario()).toBe(true);
     expect(fileIOMock.downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'save-me.json');
     const blob = fileIOMock.downloadBlob.mock.calls[0]![0] as Blob;
     await expect(blob.text().then(JSON.parse)).resolves.toMatchObject({ id: 'save-me' });
   });
 
-  it('creates a new scenario with the resolved projection and cancels cleanly without one', async () => {
+  it('saves xosc-sourced scenarios as .json Apollo scenario files', () => {
+    const doc = parseScenario(openRaw('xosc-save'));
+    useScenarioStore
+      .getState()
+      .openScenario({ key: 'xosc-key', filename: 'sample.xosc', doc, sourceKind: 'xosc' });
+
+    expect(saveCurrentScenario()).toBe(true);
+    expect(fileIOMock.downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'sample.json');
+  });
+
+  it('creates a new scenario replacing the current one and cancels cleanly without projection', async () => {
     vi.spyOn(useProjDialogStore.getState(), 'request').mockResolvedValueOnce(null);
     await expect(newScenarioFromUI('openscenario')).resolves.toBe(false);
-    expect(useScenarioStore.getState().loaded).toHaveLength(0);
+    expect(useScenarioStore.getState().current).toBeNull();
 
     useApolloMapStore.getState().setImported(
       {
@@ -215,15 +274,35 @@ describe('scenarioLoader: save/new flows', () => {
       null,
     );
 
+    useScenarioStore.getState().openScenario({
+      key: 'previous',
+      filename: 'previous.json',
+      doc: parseScenario(openRaw('previous')),
+    });
     await expect(newScenarioFromUI('classic')).resolves.toBe(true);
 
     const state = useScenarioStore.getState();
     expect(state.projString).toBe('+proj=utm +zone=49');
-    expect(state.loaded).toHaveLength(1);
-    expect(state.loaded[0]).toMatchObject({
+    expect(state.current).toMatchObject({
       filename: 'untitled-classic.json',
       doc: { format: 'classic' },
+      dirty: true,
     });
-    expect(state.activeKey).toBe(state.loaded[0]!.key);
+    expect(state.current!.key).not.toBe('previous');
+  });
+
+  it('closes the current scenario and respects the dirty confirmation', () => {
+    expect(closeCurrentScenario()).toBe(false);
+
+    useScenarioStore.getState().newScenario('openscenario', { mapDir: 'dirty' });
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('window', { confirm });
+    expect(closeCurrentScenario()).toBe(false);
+    expect(useScenarioStore.getState().current).not.toBeNull();
+    expect(confirm).toHaveBeenCalledTimes(1);
+
+    confirm.mockReturnValue(true);
+    expect(closeCurrentScenario()).toBe(true);
+    expect(useScenarioStore.getState().current).toBeNull();
   });
 });

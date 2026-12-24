@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { registerBuiltinWorkspaceContributions } from '@/components/layout/workspaceContributions';
 import { _resetIsMacCache } from '@/core/actions/registry/helpers';
 import { makeBlankScenario } from '@/io/scenario/factory';
-import { useScenarioStore, type LoadedScenario } from '@/store/scenarioStore';
+import { useScenarioStore } from '@/store/scenarioStore';
 import { useUIStore } from '@/store/uiStore';
 import type {
   ObstacleKind,
@@ -24,9 +24,13 @@ const jsxCapture = vi.hoisted(() => ({
 }));
 
 const scenarioLoaderMock = vi.hoisted(() => ({
-  loadScenariosFromPicker: vi.fn(),
-  saveActiveScenario: vi.fn(),
+  loadScenarioFromPicker: vi.fn(),
+  saveCurrentScenario: vi.fn(),
   newScenarioFromUI: vi.fn(),
+  closeCurrentScenario: vi.fn(),
+  formatScenarioLoadMessage: vi.fn((result: { ok: boolean; filename: string }) =>
+    result.ok ? `Loaded ${result.filename}` : `Failed ${result.filename}`,
+  ),
 }));
 
 function recordCapturedElement(type: unknown, props: unknown): void {
@@ -67,8 +71,7 @@ const initialUIState = useUIStore.getState();
 
 function resetScenarioStore() {
   useScenarioStore.setState({
-    loaded: [],
-    activeKey: null,
+    current: null,
     projString: null,
     selectedObstacleUid: null,
     selectedTrafficLightUid: null,
@@ -162,14 +165,9 @@ function loadScenarioBrowserFixtures() {
     ],
     trafficLights: [trafficLight('tl-1', 'signal_main')],
   });
-  const loaded: LoadedScenario[] = [
-    { key: 'scene-a', filename: 'scene-a.json', doc: activeDoc },
-    { key: 'scene-b', filename: 'scene-b.json', doc: scenarioDoc() },
-  ];
 
   useScenarioStore.setState({
-    loaded,
-    activeKey: 'scene-a',
+    current: { key: 'scene-a', filename: 'scene-a.json', doc: activeDoc, dirty: true },
     selectedObstacleUid: 'ob-1',
     selectedTrafficLightUid: null,
     selectedKind: 'obstacle',
@@ -223,9 +221,10 @@ beforeEach(() => {
   _resetIsMacCache();
   mockClientStoreSnapshot();
   jsxCapture.elements = [];
-  scenarioLoaderMock.loadScenariosFromPicker.mockReset();
-  scenarioLoaderMock.saveActiveScenario.mockReset();
+  scenarioLoaderMock.loadScenarioFromPicker.mockReset();
+  scenarioLoaderMock.saveCurrentScenario.mockReset();
   scenarioLoaderMock.newScenarioFromUI.mockReset();
+  scenarioLoaderMock.closeCurrentScenario.mockReset();
 });
 
 afterEach(() => {
@@ -281,76 +280,98 @@ describe('CommandPalette SSR integration', () => {
 });
 
 describe('ScenarioBrowser SSR integration', () => {
-  it('renders empty browser state and disabled export without a loaded scenario', () => {
+  it('renders empty browser state and disabled export without a current scenario', () => {
     const html = render(<ScenarioBrowser />);
 
     expect(html).toContain('openscenario');
     expect(html).toContain('classic');
-    expect(html).toContain('Apollo');
+    expect(html).toContain('Open an Apollo scenario JSON or OpenSCENARIO .xosc file');
     expect(html).toContain('disabled=""');
     expect(html).toContain('No reference map');
     expect(html).toContain('Import map');
     expect(html).toContain('Scenarios share the loaded map projection and OpenDRIVE road network.');
   });
 
-  it('renders dirty markers and file-level notices from the store', () => {
+  it('renders dirty markers, file-level notices, and the scenario summary', () => {
     useScenarioStore.setState({
-      loaded: [
-        { key: 'scene-a', filename: 'scene-a.json', doc: scenarioDoc(), dirty: true },
-        { key: 'scene-b', filename: 'scene-b.json', doc: scenarioDoc(), dirty: false },
-      ],
-      activeKey: 'scene-a',
-      notice: 'Loaded 2 scenarios',
+      current: {
+        key: 'scene-a',
+        filename: 'scene-a.json',
+        doc: scenarioDoc(),
+        dirty: true,
+      },
+      notice: 'Loaded scene-a.json',
     });
 
     const html = render(<ScenarioBrowser />);
 
-    expect(html).toContain('Loaded 2 scenarios');
+    expect(html).toContain('Loaded scene-a.json');
     expect(html).toContain('data-dirty="true"');
-    expect(html).toContain('data-dirty="false"');
     expect(html).toContain('scenario-dirty-dot');
+    expect(html).toContain('data-testid="scenario-summary"');
+    expect(html).toContain('Edit document');
   });
 
-  it('renders loaded scenarios and the active scenario obstacle list from the store', () => {
+  it('prefers the scenario description as title and falls back to the filename', () => {
+    const doc = scenarioDoc();
+    doc.raw = { ...doc.raw, id: '6a6c3f21abf06e3f1359083e', descriptionEnTokens: ['红绿灯场景'] };
+    useScenarioStore.setState({
+      current: { key: 'scene-a', filename: '6a6c3f21abf06e3f1359083e.json', doc },
+    });
+
+    const html = render(<ScenarioBrowser />);
+
+    expect(html).toMatch(/data-testid="scenario-title"[^>]*>红绿灯场景</);
+    expect(html).toContain('6a6c3f21abf06e3f1359083e.json');
+  });
+
+  it('renders the current scenario obstacle and traffic light lists from the store', () => {
     loadScenarioBrowserFixtures();
 
     const html = render(<ScenarioBrowser />);
 
     expect(html).toContain('scene-a.json');
-    expect(html).toContain('scene-b.json');
+    expect(html).not.toContain('scene-b.json');
     expect(html).toContain('car_alpha');
     expect(html).toContain('vehicle');
     expect(html).toContain('person_beta');
     expect(html).toContain('pedestrian');
     expect(html).toContain('moving');
-    expect(html.match(/aria-current="true"/g)).toHaveLength(2);
+    expect(html).toContain('signal_main');
+    expect(html.match(/aria-current="true"/g)).toHaveLength(1);
   });
 
-  it('does not render the obstacle sublist when the active scenario has no obstacles', () => {
+  it('does not render the obstacle or traffic light lists when the scenario has none', () => {
     useScenarioStore.setState({
-      loaded: [{ key: 'empty-scene', filename: 'empty-scene.json', doc: scenarioDoc() }],
-      activeKey: 'empty-scene',
+      current: { key: 'empty-scene', filename: 'empty-scene.json', doc: scenarioDoc() },
     });
 
     const html = render(<ScenarioBrowser />);
 
     expect(html).toContain('empty-scene.json');
     expect(html).not.toContain('Obstacles (0)');
+    expect(html).not.toContain('Traffic lights (0)');
     expect(html).not.toContain('car_alpha');
   });
 
-  it('invokes toolbar load, new, save, and format handlers without browser E2E', async () => {
+  it('invokes toolbar load, new, save, format, and close handlers without browser E2E', async () => {
     loadScenarioBrowserFixtures();
-    scenarioLoaderMock.loadScenariosFromPicker
-      .mockResolvedValueOnce({ loaded: 2, failed: [] })
-      .mockResolvedValueOnce({ loaded: 1, failed: [{ filename: 'bad.json' }] })
+    scenarioLoaderMock.loadScenarioFromPicker
+      .mockResolvedValueOnce({ ok: true, filename: 'valid.json', diagnostics: 0 })
+      .mockResolvedValueOnce({
+        ok: false,
+        filename: 'bad.json',
+        diagnostics: 0,
+        failure: { filename: 'bad.json', reason: 'bad' },
+      })
       .mockResolvedValueOnce(null)
       .mockRejectedValueOnce(new Error('picker failed'));
     scenarioLoaderMock.newScenarioFromUI
       .mockResolvedValueOnce(true)
       .mockResolvedValueOnce(false)
       .mockRejectedValueOnce(new Error('new failed'));
-    scenarioLoaderMock.saveActiveScenario.mockReturnValueOnce(true).mockReturnValueOnce(false);
+    scenarioLoaderMock.saveCurrentScenario.mockReturnValueOnce(true).mockReturnValueOnce(false);
+    scenarioLoaderMock.closeCurrentScenario.mockReturnValueOnce(false);
 
     renderForCapture(<ScenarioBrowser />);
 
@@ -365,7 +386,7 @@ describe('ScenarioBrowser SSR integration', () => {
     await clickCapturedButton(loadButton);
     await clickCapturedButton(loadButton);
     await clickCapturedButton(loadButton);
-    expect(scenarioLoaderMock.loadScenariosFromPicker).toHaveBeenCalledTimes(4);
+    expect(scenarioLoaderMock.loadScenarioFromPicker).toHaveBeenCalledTimes(4);
 
     const newButton = capturedButtonByText('New');
     await clickCapturedButton(newButton);
@@ -377,25 +398,24 @@ describe('ScenarioBrowser SSR integration', () => {
     const saveButton = capturedButtonByText('Export');
     await clickCapturedButton(saveButton);
     await clickCapturedButton(saveButton);
-    expect(scenarioLoaderMock.saveActiveScenario).toHaveBeenCalledTimes(2);
+    expect(scenarioLoaderMock.saveCurrentScenario).toHaveBeenCalledTimes(2);
+
+    await clickCapturedButton(capturedButtonByLabel('Close scenario'));
+    expect(scenarioLoaderMock.closeCurrentScenario).toHaveBeenCalledTimes(1);
   });
 
-  it('invokes scenario row remove/select and obstacle selection handlers from captured SSR props', async () => {
+  it('invokes obstacle and traffic light selection handlers from captured SSR props', async () => {
     loadScenarioBrowserFixtures();
     renderForCapture(<ScenarioBrowser />);
-
-    await clickCapturedButton(capturedButtonByText('scene-b.json'));
-    expect(useScenarioStore.getState().activeKey).toBe('scene-b');
-    expect(useScenarioStore.getState().selectedObstacleUid).toBeNull();
-
-    await clickCapturedButton(capturedButtonByLabel('Remove scene-b.json'));
-    expect(useScenarioStore.getState().loaded.map((entry) => entry.key)).toEqual(['scene-a']);
-    expect(useScenarioStore.getState().activeKey).toBe('scene-a');
 
     await clickCapturedButton(capturedButtonByText('person_beta'));
     expect(useScenarioStore.getState().selectedObstacleUid).toBe('ob-2');
 
     await clickCapturedButton(capturedButtonByText('car_alpha'));
-    expect(useScenarioStore.getState().selectedObstacleUid).toBeNull();
+    expect(useScenarioStore.getState().selectedKind).toBeNull();
+
+    await clickCapturedButton(capturedButtonByText('signal_main'));
+    expect(useScenarioStore.getState().selectedKind).toBe('trafficLight');
+    expect(useScenarioStore.getState().selectedTrafficLightUid).toBe('tl-1');
   });
 });

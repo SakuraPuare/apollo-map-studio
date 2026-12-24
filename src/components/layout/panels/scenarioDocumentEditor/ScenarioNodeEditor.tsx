@@ -17,6 +17,7 @@ export function ScenarioNodeEditor({
   path,
   depth,
   handlers,
+  showAll = false,
 }: ScenarioNodeEditorProps) {
   const { t } = useTranslation();
   const resolved = resolveSchemaNode(node, handlers.registry);
@@ -41,6 +42,7 @@ export function ScenarioNodeEditor({
           path={path}
           depth={depth}
           handlers={handlers}
+          showAll={showAll}
         />
       );
     case 'oneOf':
@@ -51,6 +53,7 @@ export function ScenarioNodeEditor({
           path={path}
           depth={depth}
           handlers={handlers}
+          showAll={showAll}
         />
       );
     case 'array':
@@ -61,6 +64,7 @@ export function ScenarioNodeEditor({
           path={path}
           depth={depth}
           handlers={handlers}
+          showAll={showAll}
         />
       );
     case 'string':

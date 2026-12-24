@@ -11,13 +11,12 @@ import {
   makeTrafficLight,
   nextApolloId,
 } from '@/io/scenario/factory';
-import type { LoadedScenario } from '../scenarioStore';
+import type { ScenarioSession } from '../scenarioStore';
 import type { ScenarioDoc } from '@/types/scenario';
 
 function freshDoc() {
   useScenarioStore.setState({
-    loaded: [],
-    activeKey: null,
+    current: null,
     projString: null,
     selectedObstacleUid: null,
     selectedTrafficLightUid: null,
@@ -30,14 +29,14 @@ function freshDoc() {
 
 const active = () => {
   const s = useScenarioStore.getState();
-  return s.loaded.find((l) => l.key === s.activeKey)!.doc;
+  return s.current!.doc;
 };
 
 function doc(format: ScenarioDoc['format'] = 'openscenario', mapDir = 'm/x'): ScenarioDoc {
   return makeBlankScenario(format, { mapDir });
 }
 
-function loadEntry(key: string, filename = `${key}.json`, scenarioDoc = doc()): LoadedScenario {
+function loadEntry(key: string, filename = `${key}.json`, scenarioDoc = doc()): ScenarioSession {
   return { key, filename, doc: scenarioDoc };
 }
 
@@ -128,8 +127,7 @@ describe('scenarioStore: authoring actions', () => {
 describe('scenarioStore: session actions and selection', () => {
   beforeEach(() => {
     useScenarioStore.setState({
-      loaded: [],
-      activeKey: null,
+      current: null,
       projString: null,
       selectedObstacleUid: null,
       selectedTrafficLightUid: null,
@@ -138,56 +136,53 @@ describe('scenarioStore: session actions and selection', () => {
     useScenarioStore.temporal.getState().clear();
   });
 
-  it('loads, replaces, activates, and removes scenario entries', () => {
+  it('replaces the single current scenario on open and closes it cleanly', () => {
     const s = useScenarioStore.getState();
     const first = loadEntry('a', 'a.json');
     const second = loadEntry('b', 'b.json');
 
-    s.addLoaded(first);
-    expect(useScenarioStore.getState().activeKey).toBe('a');
-    expect(useScenarioStore.getState().loaded.map((entry) => entry.key)).toEqual(['a']);
+    s.openScenario({ ...first, dirty: true });
+    expect(useScenarioStore.getState().current).toMatchObject({
+      key: 'a',
+      filename: 'a.json',
+      dirty: false,
+    });
 
-    s.addLoaded(second);
-    expect(useScenarioStore.getState().activeKey).toBe('b');
-    expect(useScenarioStore.getState().loaded.map((entry) => entry.key)).toEqual(['a', 'b']);
+    s.openScenario(second);
+    expect(useScenarioStore.getState().current?.key).toBe('b');
+    expect(useScenarioStore.getState().current?.filename).toBe('b.json');
 
-    s.addLoaded({ ...first, filename: 'a-replaced.json' });
-    expect(useScenarioStore.getState().loaded).toHaveLength(2);
-    expect(useScenarioStore.getState().loaded.find((entry) => entry.key === 'a')?.filename).toBe(
-      'a-replaced.json',
-    );
+    s.openScenario({ ...first, filename: 'a-replaced.json' });
+    expect(useScenarioStore.getState().current).toMatchObject({
+      key: 'a',
+      filename: 'a-replaced.json',
+    });
 
-    s.setActive('a');
-    expect(useScenarioStore.getState().activeKey).toBe('a');
-    s.removeLoaded('a');
-    expect(useScenarioStore.getState().activeKey).toBe('b');
-    s.removeLoaded('b');
-    expect(useScenarioStore.getState().activeKey).toBeNull();
-    expect(useScenarioStore.getState().loaded).toEqual([]);
+    s.closeScenario();
+    expect(useScenarioStore.getState().current).toBeNull();
   });
 
-  it('sets projection independently and clears loaded scenarios without clearing projection', () => {
+  it('sets projection independently and preserves it when closing the scenario', () => {
     const s = useScenarioStore.getState();
     s.setProjString('+proj=utm +zone=50');
-    s.addLoaded(loadEntry('a'));
-    s.clear();
+    s.openScenario(loadEntry('a'));
+    s.closeScenario();
 
-    expect(useScenarioStore.getState().loaded).toEqual([]);
-    expect(useScenarioStore.getState().activeKey).toBeNull();
+    expect(useScenarioStore.getState().current).toBeNull();
     expect(useScenarioStore.getState().projString).toBe('+proj=utm +zone=50');
   });
 
-  it('clears selection when loading or activating a scenario', () => {
+  it('clears selection when opening or closing a scenario', () => {
     const s = useScenarioStore.getState();
-    s.addLoaded(loadEntry('a'));
+    s.openScenario(loadEntry('a'));
     s.selectObstacle('ob-1');
     expect(useScenarioStore.getState().selectedKind).toBe('obstacle');
 
-    s.addLoaded(loadEntry('b'));
+    s.openScenario(loadEntry('b'));
     expect(useScenarioStore.getState().selectedKind).toBeNull();
 
     s.selectTrafficLight('tl-1');
-    s.setActive('a');
+    s.closeScenario();
     expect(useScenarioStore.getState().selectedTrafficLightUid).toBeNull();
     expect(useScenarioStore.getState().selectedKind).toBeNull();
   });
@@ -215,25 +210,26 @@ describe('scenarioStore: session actions and selection', () => {
     expect(useScenarioStore.getState().selectedKind).toBeNull();
   });
 
-  it('creates a named blank scenario and makes it active', () => {
+  it('creates a named blank scenario and replaces the current one', () => {
     const s = useScenarioStore.getState();
+    s.openScenario(loadEntry('previous', 'previous.json'));
 
     s.newScenario('classic', { filename: 'new-classic.json', mapDir: 'maps/demo' });
 
     const state = useScenarioStore.getState();
-    expect(state.loaded).toHaveLength(1);
-    expect(state.loaded[0]!.filename).toBe('new-classic.json');
-    expect(state.loaded[0]!.doc.format).toBe('classic');
-    expect(state.loaded[0]!.doc.meta.mapDir).toBe('maps/demo');
-    expect(state.activeKey).toBe(state.loaded[0]!.key);
+    expect(state.current).not.toBeNull();
+    expect(state.current!.filename).toBe('new-classic.json');
+    expect(state.current!.doc.format).toBe('classic');
+    expect(state.current!.doc.meta.mapDir).toBe('maps/demo');
+    expect(state.current!.key).not.toBe('previous');
+    expect(state.current!.dirty).toBe(true);
   });
 });
 
-describe('scenarioStore: active document routing and edit guards', () => {
+describe('scenarioStore: current document routing and edit guards', () => {
   beforeEach(() => {
     useScenarioStore.setState({
-      loaded: [],
-      activeKey: null,
+      current: null,
       projString: null,
       selectedObstacleUid: null,
       selectedTrafficLightUid: null,
@@ -242,23 +238,20 @@ describe('scenarioStore: active document routing and edit guards', () => {
     useScenarioStore.temporal.getState().clear();
   });
 
-  it('edits only the active scenario when multiple are loaded', () => {
+  it('replaces the current document and routes edits to the new one', () => {
     const first = loadEntry('a');
     const second = loadEntry('b');
-    useScenarioStore.getState().addLoaded(first);
-    useScenarioStore.getState().addLoaded(second);
+    useScenarioStore.getState().openScenario(first);
+    useScenarioStore.getState().openScenario(second);
 
-    const initialSecondDoc = useScenarioStore
-      .getState()
-      .loaded.find((entry) => entry.key === 'b')!.doc;
+    const initialSecondDoc = useScenarioStore.getState().current!.doc;
     const ob = makeObstacle('vehicle', { x: 1, y: 2 }, nextApolloId(initialSecondDoc));
     useScenarioStore.getState().addObstacle(ob);
     useScenarioStore.getState().updateObstaclePosition(ob.uid, { x: 5, y: 6, h: 0.25 });
     useScenarioStore.getState().updateObstacle(ob.uid, { initialSpeed: 7 });
 
-    const firstDoc = useScenarioStore.getState().loaded.find((entry) => entry.key === 'a')!.doc;
-    const secondDoc = useScenarioStore.getState().loaded.find((entry) => entry.key === 'b')!.doc;
-    expect(firstDoc.obstacles).toHaveLength(0);
+    expect(first.doc.obstacles).toHaveLength(0);
+    const secondDoc = useScenarioStore.getState().current!.doc;
     expect(secondDoc.obstacles[0]).toMatchObject({
       uid: ob.uid,
       initialSpeed: 7,
@@ -266,7 +259,7 @@ describe('scenarioStore: active document routing and edit guards', () => {
     });
   });
 
-  it('leaves state unchanged when edit actions run without an active document or invalid ids', () => {
+  it('leaves state unchanged when edit actions run without a current document or with invalid ids', () => {
     const s = useScenarioStore.getState();
     s.addObstacle(makeObstacle('vehicle', { x: 0, y: 0 }, 1));
     s.addTrafficLight(makeTrafficLight({ x: 0, y: 0 }, 'Sig_1'));
@@ -284,9 +277,9 @@ describe('scenarioStore: active document routing and edit guards', () => {
     s.updateEvent('missing', 0, { name: 'x' });
     s.removeEvent('missing', 0);
 
-    expect(useScenarioStore.getState().loaded).toEqual([]);
+    expect(useScenarioStore.getState().current).toBeNull();
 
-    s.addLoaded(loadEntry('a'));
+    s.openScenario(loadEntry('a'));
     const before = structuredClone(active());
     s.updateEgoWaypoint(10, { x: 1, y: 1 });
     s.removeEgoWaypoint(-1);
@@ -294,7 +287,7 @@ describe('scenarioStore: active document routing and edit guards', () => {
   });
 
   it('updates ego fields and traffic light selection clearing', () => {
-    useScenarioStore.getState().addLoaded(loadEntry('a'));
+    useScenarioStore.getState().openScenario(loadEntry('a'));
     const s = useScenarioStore.getState();
     const tl = makeTrafficLight({ x: 5, y: 6 }, 'Sig_1');
 
@@ -313,7 +306,7 @@ describe('scenarioStore: active document routing and edit guards', () => {
   });
 
   it('does not clear obstacle selection when removing a different obstacle', () => {
-    useScenarioStore.getState().addLoaded(loadEntry('a'));
+    useScenarioStore.getState().openScenario(loadEntry('a'));
     const doc = active();
     const selected = makeObstacle('vehicle', { x: 0, y: 0 }, nextApolloId(doc));
     const other = makeObstacle('pedestrian', { x: 1, y: 1 }, nextApolloId(doc));
@@ -560,7 +553,7 @@ describe('scenarioStore: raw document editing and sync', () => {
         customExtension: { nested: true },
       },
     });
-    useScenarioStore.getState().addLoaded({ key: 'ext', filename: 'ext.json', doc: parsed });
+    useScenarioStore.getState().openScenario({ key: 'ext', filename: 'ext.json', doc: parsed });
     const s = useScenarioStore.getState();
     s.setDocumentValue(['scenario', 'autoCarInfo', 'start', 'x'], 55);
     s.updateEgo({ startVelocity: 4 });
@@ -652,13 +645,51 @@ describe('scenarioStore: raw document editing and sync', () => {
     expect(doc.ego.end.x).toBe(77);
     expect(serializeScenario(doc)).toEqual(doc.raw);
   });
+
+  it('replaceDocumentRaw swaps the whole document, re-derives fields, and marks dirty', () => {
+    const ob = addVehicle();
+    const s = useScenarioStore.getState();
+    s.selectObstacle(ob.uid);
+    const replacement = parseScenario({
+      id: 'replaced',
+      type: 'worldsim',
+      scenario: {
+        autoCarInfo: { start: { x: 5, y: 6, heading: 0.5 }, end: { x: 7, y: 8 } },
+        roadNetwork: {
+          trafficLights: [
+            {
+              id: 'Sig_raw',
+              location: { x: 9, y: 10 },
+              triggerType: 'TIME',
+              triggerValue: 2,
+              initialState: { color: 'GREEN' },
+              stateGroup: [{ color: 'GREEN', keepTime: 2 }],
+            },
+          ],
+        },
+        entities: {},
+        storyboard: { init: { actions: {} }, stories: [] },
+      },
+    });
+
+    s.replaceDocumentRaw(replacement.raw, 'openscenario');
+
+    const doc = active();
+    expect(doc.meta.id).toBe('replaced');
+    expect(doc.ego.start).toMatchObject({ x: 5, y: 6, h: 0.5 });
+    expect(doc.obstacles).toHaveLength(0);
+    expect(doc.trafficLights).toHaveLength(1);
+    expect(doc.trafficLights[0]!.signalId).toBe('Sig_raw');
+    expect(doc.raw).toEqual(replacement.raw);
+    expect(useScenarioStore.getState().current!.dirty).toBe(true);
+    expect(useScenarioStore.getState().selectedObstacleUid).toBeNull();
+  });
 });
 
 describe('scenarioStore: dirty state and notices', () => {
   beforeEach(() => {
     useScenarioStore.setState({
-      loaded: [],
-      activeKey: null,
+      current: null,
       projString: null,
       selectedObstacleUid: null,
       selectedTrafficLightUid: null,
@@ -670,30 +701,30 @@ describe('scenarioStore: dirty state and notices', () => {
 
   it('loads clean, marks edits dirty, and clears the flag on save', () => {
     const s = useScenarioStore.getState();
-    s.addLoaded(loadEntry('a'));
-    expect(useScenarioStore.getState().loaded[0]!.dirty).toBe(false);
+    s.openScenario(loadEntry('a'));
+    expect(useScenarioStore.getState().current!.dirty).toBe(false);
 
     s.addObstacle(makeObstacle('vehicle', { x: 1, y: 2 }, nextApolloId(active())));
-    expect(useScenarioStore.getState().loaded[0]!.dirty).toBe(true);
+    expect(useScenarioStore.getState().current!.dirty).toBe(true);
 
-    s.markActiveSaved();
-    expect(useScenarioStore.getState().loaded[0]!.dirty).toBe(false);
+    s.markCurrentSaved();
+    expect(useScenarioStore.getState().current!.dirty).toBe(false);
 
     s.setDocumentValue(['id'], 'renamed');
-    expect(useScenarioStore.getState().loaded[0]!.dirty).toBe(true);
+    expect(useScenarioStore.getState().current!.dirty).toBe(true);
   });
 
   it('marks new scenarios dirty, stores notices, and clears notices on session changes', () => {
     const s = useScenarioStore.getState();
     s.newScenario('openscenario', { mapDir: 'm/x' });
-    expect(useScenarioStore.getState().loaded[0]!.dirty).toBe(true);
-    s.markActiveSaved();
-    expect(useScenarioStore.getState().loaded[0]!.dirty).toBe(false);
+    expect(useScenarioStore.getState().current!.dirty).toBe(true);
+    s.markCurrentSaved();
+    expect(useScenarioStore.getState().current!.dirty).toBe(false);
 
     s.setNotice('ready');
     expect(useScenarioStore.getState().notice).toBe('ready');
 
-    s.addLoaded(loadEntry('a'));
+    s.openScenario(loadEntry('a'));
     expect(useScenarioStore.getState().notice).toBeNull();
   });
 });

@@ -298,12 +298,7 @@ export function TimelinePanel() {
   // 根组件不订阅 currentTime：播放时只有 Playhead / PlaybackTimeLabel 重渲染。
   const duration = usePlaybackStore((s) => s.duration);
 
-  const activeKey = useScenarioStore((s) => s.activeKey);
-  const loaded = useScenarioStore((s) => s.loaded);
-  const doc = useMemo(
-    () => loaded.find((l) => l.key === activeKey)?.doc ?? null,
-    [loaded, activeKey],
-  );
+  const doc = useScenarioStore((s) => s.current?.doc ?? null);
   const tracks = useMemo(
     () => (doc ? buildTimelineTracks(doc, duration) : []),
     // buildTimelineTracks reads localized labels; locale is the re-translation signal.

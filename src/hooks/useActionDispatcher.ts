@@ -39,10 +39,10 @@ import { appBridge } from '@/lib/app-bridge';
 import { assertEditable } from '@/lib/editable-guard';
 import { useScenarioStore } from '@/store/scenarioStore';
 import {
-  formatLoadScenariosMessage,
-  loadScenariosFromPicker,
+  formatScenarioLoadMessage,
+  loadScenarioFromPicker,
   newScenarioFromUI,
-  saveActiveScenario,
+  saveCurrentScenario,
 } from '@/application/scenarioController';
 import { t } from '@/i18n';
 import {
@@ -127,9 +127,9 @@ async function createScenarioFromAction(options: ActionDispatcherOptions) {
 async function openScenarioFromAction(options: ActionDispatcherOptions) {
   enterScenarioStage(options);
   try {
-    const result = await loadScenariosFromPicker();
+    const result = await loadScenarioFromPicker();
     if (!result) return;
-    useScenarioStore.getState().setNotice(formatLoadScenariosMessage(result, t));
+    useScenarioStore.getState().setNotice(formatScenarioLoadMessage(result, t));
   } catch (err) {
     useScenarioStore
       .getState()
@@ -138,7 +138,7 @@ async function openScenarioFromAction(options: ActionDispatcherOptions) {
 }
 
 function exportScenarioFromAction() {
-  const saved = saveActiveScenario();
+  const saved = saveCurrentScenario();
   useScenarioStore
     .getState()
     .setNotice(

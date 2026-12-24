@@ -19,11 +19,11 @@ import { createEditActions } from './scenarioEditActions';
 
 enableMapSet();
 
-/** 一份已加载场景的会话条目（用于浏览面板）。 */
-export interface LoadedScenario {
-  /** 编辑器内部稳定 key。 */
+/** 当前打开的唯一场景会话（一次只编辑一个场景）。 */
+export interface ScenarioSession {
+  /** 编辑器内部稳定 key（换文档时变化，用于地图 fitBounds 复位）。 */
   key: string;
-  /** 来源文件名（展示用）。 */
+  /** 来源文件名（展示/导出用）。 */
   filename: string;
   doc: ScenarioDoc;
   /** 加载/导入阶段产生的诊断（xosc 导入、schema 校验等）。 */
@@ -38,10 +38,8 @@ export interface LoadedScenario {
 export type SelectedKind = 'obstacle' | 'trafficLight' | 'ego' | null;
 
 interface ScenarioState {
-  /** 已加载的场景列表（可同时载入多份用于浏览/对比）。 */
-  loaded: LoadedScenario[];
-  /** 当前激活渲染/编辑的场景 key。 */
-  activeKey: string | null;
+  /** 当前打开的场景；同一时间只允许一个。 */
+  current: ScenarioSession | null;
   /** 渲染所用投影字符串（来自所加载地图，或用户选择）。 */
   projString: string | null;
   /** 当前选中的障碍物 uid（驱动 Inspector）。 */
@@ -56,15 +54,15 @@ interface ScenarioState {
 
 export interface ScenarioActions {
   setProjString(proj: string | null): void;
-  addLoaded(entry: LoadedScenario): void;
-  setActive(key: string | null): void;
-  removeLoaded(key: string): void;
-  clear(): void;
+  /** 打开场景并替换当前场景（新场景恒为未修改状态）。 */
+  openScenario(entry: ScenarioSession): void;
+  /** 关闭当前场景并清空选中态。 */
+  closeScenario(): void;
   selectObstacle(uid: string | null): void;
   selectTrafficLight(uid: string | null): void;
   selectEgo(): void;
-  /** 标记当前激活场景已保存（导出后清除未保存标记）。 */
-  markActiveSaved(): void;
+  /** 标记当前场景已保存（导出后清除未保存标记）。 */
+  markCurrentSaved(): void;
   /** 写入/清除文件级操作提示。 */
   setNotice(message: string | null): void;
   // 新建
@@ -93,6 +91,8 @@ export interface ScenarioActions {
   // raw/schema 路径编辑（相对文档根）
   setDocumentValue(path: readonly (string | number)[], value: unknown): void;
   deleteDocumentValue(path: readonly (string | number)[]): void;
+  /** 用整份 JSON 替换当前文档（原始 JSON 编辑器“应用”）。 */
+  replaceDocumentRaw(raw: Record<string, unknown>, format: ScenarioFormat): void;
 }
 
 export type ScenarioStore = ScenarioState & ScenarioActions;
@@ -105,14 +105,12 @@ function createSessionActions(
 ): Pick<
   ScenarioActions,
   | 'setProjString'
-  | 'addLoaded'
-  | 'setActive'
-  | 'removeLoaded'
-  | 'clear'
+  | 'openScenario'
+  | 'closeScenario'
   | 'selectObstacle'
   | 'selectTrafficLight'
   | 'selectEgo'
-  | 'markActiveSaved'
+  | 'markCurrentSaved'
   | 'setNotice'
   | 'newScenario'
 > {
@@ -122,38 +120,16 @@ function createSessionActions(
         s.projString = proj;
       });
     },
-    addLoaded(entry) {
+    openScenario(entry) {
       set((s) => {
-        const cleanEntry: LoadedScenario = { ...entry, dirty: false };
-        const existing = s.loaded.findIndex((l) => l.key === entry.key);
-        if (existing >= 0) s.loaded[existing] = cleanEntry;
-        else s.loaded.push(cleanEntry);
-        s.activeKey = entry.key;
+        s.current = { ...entry, dirty: false };
         s.notice = null;
         clearSelection(s);
       });
     },
-    setActive(key) {
+    closeScenario() {
       set((s) => {
-        s.activeKey = key;
-        s.notice = null;
-        clearSelection(s);
-      });
-    },
-    removeLoaded(key) {
-      set((s) => {
-        s.loaded = s.loaded.filter((l) => l.key !== key);
-        s.notice = null;
-        if (s.activeKey === key) {
-          s.activeKey = s.loaded[0]?.key ?? null;
-          clearSelection(s);
-        }
-      });
-    },
-    clear() {
-      set((s) => {
-        s.loaded = [];
-        s.activeKey = null;
+        s.current = null;
         s.notice = null;
         clearSelection(s);
       });
@@ -177,10 +153,9 @@ function createSessionActions(
         s.selectedKind = 'ego';
       });
     },
-    markActiveSaved() {
+    markCurrentSaved() {
       set((s) => {
-        const entry = s.loaded.find((l) => l.key === s.activeKey);
-        if (entry) entry.dirty = false;
+        if (s.current) s.current.dirty = false;
       });
     },
     setNotice(message) {
@@ -192,9 +167,8 @@ function createSessionActions(
       set((s) => {
         const doc = makeBlankScenario(format, opts);
         const filename = opts?.filename ?? `untitled-${format}.json`;
-        const entry: LoadedScenario = { key: nanoid(), filename, doc, dirty: true };
-        s.loaded.push(entry);
-        s.activeKey = entry.key;
+        const entry: ScenarioSession = { key: nanoid(), filename, doc, dirty: true };
+        s.current = entry;
         s.notice = null;
         clearSelection(s);
       });
@@ -218,8 +192,7 @@ function selectObstacleIn(s: ScenarioState, uid: string | null): void {
 export const useScenarioStore = create<ScenarioStore>()(
   temporal(
     immer<ScenarioStore>((set) => ({
-      loaded: [],
-      activeKey: null,
+      current: null,
       projString: null,
       selectedObstacleUid: null,
       selectedTrafficLightUid: null,
@@ -229,7 +202,7 @@ export const useScenarioStore = create<ScenarioStore>()(
       ...createEditActions(set),
     })),
     {
-      partialize: (state) => ({ loaded: state.loaded, activeKey: state.activeKey }),
+      partialize: (state) => ({ current: state.current }),
       limit: 100,
     },
   ),
