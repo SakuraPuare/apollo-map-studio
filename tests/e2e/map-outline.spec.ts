@@ -168,6 +168,54 @@ test.describe('MapOutline and MapMetadata', () => {
     await expectMetadataValue(panel, 'Bottom Bounds', '4140670.000000');
   });
 
+  test('edits projection progressively and distinguishes equivalent from reprojecting changes', async ({
+    ams,
+  }) => {
+    await ams.gotoWorkspace();
+    await waitForReadyCanvas(ams.page);
+    await ams.setNextPickerFiles([
+      {
+        name: 'outline-projection-map.txt',
+        mimeType: 'text/plain',
+        text: SMALL_APOLLO_TEXT_MAP,
+      },
+    ]);
+    await ams.openMenu('File');
+    await ams.clickMenuItem('importApollo');
+    await expect(ams.statusField('entity-count')).toHaveText('2', { timeout: 30_000 });
+    await waitForImportIdle(ams.page);
+
+    const panel = await openOutline(ams.page);
+    await panel.getByTestId('metadata-edit-projection').click();
+    const dialog = ams.page.getByRole('dialog', { name: /Switch Map Projection/ });
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog.getByRole('button', { name: 'Transverse Mercator (tmerc)' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(dialog.getByRole('textbox', { name: /Origin latitude/ })).toHaveValue('37.413082');
+    await expect(dialog.getByTestId('projection-impact')).toContainText('Projection unchanged');
+
+    await dialog.getByText('Advanced parameters').click();
+    await dialog.getByRole('textbox', { name: 'Datum (+datum)' }).fill('WGS84');
+    await expect(dialog.getByTestId('projection-impact')).toContainText('Same transform');
+    await expect(dialog.getByTestId('projection-resolved-value')).toContainText('+datum=WGS84');
+
+    await dialog.getByRole('textbox', { name: /Origin latitude/ }).fill('38');
+    await expect(dialog.getByTestId('projection-impact')).toContainText(
+      'Coordinate transform changes',
+    );
+    await dialog.getByRole('button', { name: 'Switch projection' }).click();
+    await expect(dialog).toBeHidden();
+
+    const expected =
+      '+proj=tmerc +lat_0=38 +lon_0=-122.013332 +k=0.9999999996 +ellps=WGS84 +datum=WGS84 +no_defs';
+    await expect(metadataValue(panel, 'Coordinate Projection')).toContainText(expected);
+    await expect(ams.page.getByTestId('status-apollo-map')).toHaveAttribute(
+      'title',
+      `PROJ: ${expected}`,
+    );
+  });
+
   test('updates outline stats after drawing a lane', async ({ page, ams }) => {
     await page.addInitScript(() => {
       localStorage.setItem('apollo-map-studio:mapCenterLng', '116.4');

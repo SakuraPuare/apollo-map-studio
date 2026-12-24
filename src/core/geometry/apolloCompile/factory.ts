@@ -2,12 +2,16 @@ import {
   DEFAULT_LANE_HALF_WIDTH,
   DEFAULT_LANE_SPEED_LIMIT_MPS,
   DEFAULT_LANE_BOUNDARY_TYPE,
-  TURN_INFER_NO_TURN_RAD,
-  TURN_INFER_U_TURN_RAD,
 } from '@/config/mapConstants';
 import { nextEntityId } from '@/lib/idGenerator';
 import type { MapEntity } from '@/types/entities';
 import type { LngLat, BezierAnchor } from '@/core/geometry/interpolate';
+import {
+  DEFAULT_LANE_COUNT,
+  DEFAULT_LANE_DIRECTION,
+  buildLaneSlots,
+  type LaneDirectionMode,
+} from '@/core/geometry/laneTemplates';
 import {
   cubicBezier,
   threePointArc,
@@ -17,7 +21,6 @@ import {
 } from '@/core/geometry/interpolate';
 import { coordsToPoints, toGeoPoint } from '@/core/geometry/coords';
 import type { MapElementType } from '@/core/elements';
-import { polylineLengthMeters } from '@/lib/geo';
 import type {
   ApolloEntity,
   AreaEntity,
@@ -26,7 +29,6 @@ import type {
   CrosswalkEntity,
   JunctionEntity,
   LaneEntity,
-  LaneTurn,
   PNCJunctionEntity,
   ParkingSpaceEntity,
   SignalEntity,
@@ -40,7 +42,7 @@ import type {
 import type { GeoPoint } from '@/types/entities';
 import { anchorToData } from '@/core/geometry/anchorConvert';
 import { pointsToCurve, pointsToPolygon } from './conversions';
-import { projectPoint } from './projection';
+import { createLaneFromCenterPoints, createLaneTemplateEntities } from './laneEntity';
 import { buildSignalTemplate } from './signalTemplate';
 
 interface DrawResult {
@@ -94,62 +96,17 @@ function buildRectInfo(d: DrawResult): SourceRectInfo | undefined {
   return undefined;
 }
 
-export function inferLaneTurn(centerPts: GeoPoint[]): LaneTurn {
-  if (centerPts.length < 2) return 'NO_TURN';
-  const midLat = centerPts.reduce((sum, p) => sum + p.y, 0) / centerPts.length;
-  const cosLat = Math.cos((midLat * Math.PI) / 180);
-  const proj = centerPts.map((p) => projectPoint(p, cosLat));
-
-  const start = proj[0]!;
-  const afterStart = proj[1]!;
-  const end = proj[proj.length - 1]!;
-  const beforeEnd = proj[proj.length - 2]!;
-
-  const startHeading = Math.atan2(afterStart.y - start.y, afterStart.x - start.x);
-  const endHeading = Math.atan2(end.y - beforeEnd.y, end.x - beforeEnd.x);
-
-  let delta = endHeading - startHeading;
-  while (delta > Math.PI) delta -= 2 * Math.PI;
-  while (delta <= -Math.PI) delta += 2 * Math.PI;
-
-  const absDelta = Math.abs(delta);
-  if (absDelta < TURN_INFER_NO_TURN_RAD) return 'NO_TURN';
-  if (absDelta >= TURN_INFER_U_TURN_RAD) return 'U_TURN';
-  return delta > 0 ? 'LEFT_TURN' : 'RIGHT_TURN';
-}
-
 function createLane(id: string, d: DrawResult): LaneEntity {
-  const source = buildSourceInfo(d);
-  const hw = d.laneHalfWidth ?? DEFAULT_LANE_HALF_WIDTH;
-  const centerPts = extractLinePoints(d);
   const boundaryType = d.laneBoundaryType ?? DEFAULT_LANE_BOUNDARY_TYPE;
-  const seedBoundaryType = [{ s: 0, types: [boundaryType] }];
-  return {
+  return createLaneFromCenterPoints({
     id,
-    entityType: 'lane',
-    centralCurve: pointsToCurve(centerPts),
-    leftBoundary: { curve: { segments: [] }, length: 0, boundaryType: seedBoundaryType },
-    rightBoundary: { curve: { segments: [] }, length: 0, boundaryType: seedBoundaryType },
-    length: polylineLengthMeters(centerPts),
-    type: 'CITY_DRIVING',
-    turn: inferLaneTurn(centerPts),
-    direction: 'FORWARD',
+    centerPts: extractLinePoints(d),
+    halfWidth: d.laneHalfWidth ?? DEFAULT_LANE_HALF_WIDTH,
     speedLimit: d.laneSpeedLimit ?? DEFAULT_LANE_SPEED_LIMIT_MPS,
-    predecessorIds: [],
-    successorIds: [],
-    leftNeighborForwardIds: [],
-    rightNeighborForwardIds: [],
-    leftNeighborReverseIds: [],
-    rightNeighborReverseIds: [],
-    selfReverseLaneIds: [],
-    junctionId: null,
-    overlapIds: [],
-    leftSamples: [{ s: 0, width: hw }],
-    rightSamples: [{ s: 0, width: hw }],
-    leftRoadSamples: [],
-    rightRoadSamples: [],
-    ...(source ? { _source: source } : {}),
-  };
+    leftBoundaryType: boundaryType,
+    rightBoundaryType: boundaryType,
+    source: buildSourceInfo(d),
+  });
 }
 
 function createJunction(id: string, d: DrawResult): JunctionEntity {
@@ -314,6 +271,43 @@ const FACTORY_MAP: Record<MapElementType, (id: string, d: DrawResult) => ApolloE
   barrierGate: createBarrierGate,
   area: createArea,
 };
+
+export interface CreateApolloEntityOptions {
+  laneHalfWidth?: number;
+  laneSpeedLimit?: number;
+  laneBoundaryType?: BoundaryLineType;
+  laneDirection?: LaneDirectionMode;
+  laneCount?: number;
+  entities?: ReadonlyMap<string, MapEntity>;
+}
+
+export function createApolloEntities(
+  elementType: MapElementType,
+  drawTool: string,
+  points: LngLat[],
+  anchors: BezierAnchor[],
+  options?: CreateApolloEntityOptions,
+): ApolloEntity[] {
+  const draw: DrawResult = {
+    drawTool,
+    points,
+    anchors,
+    laneHalfWidth: options?.laneHalfWidth,
+    laneSpeedLimit: options?.laneSpeedLimit,
+    laneBoundaryType: options?.laneBoundaryType,
+  };
+  if (elementType === 'lane') {
+    const slots = buildLaneSlots(
+      options?.laneDirection ?? DEFAULT_LANE_DIRECTION,
+      options?.laneCount ?? DEFAULT_LANE_COUNT,
+    );
+    if (slots.length > 1) {
+      return createLaneTemplateEntities(slots, extractLinePoints(draw), draw, options ?? {});
+    }
+  }
+  const id = nextEntityId(elementType, options?.entities);
+  return [FACTORY_MAP[elementType](id, draw)];
+}
 
 export function createApolloEntity(
   elementType: MapElementType,

@@ -7,7 +7,7 @@ import { useMapStore } from '@/store/mapStore';
 import { isEntityTypeInteractive, useUIStore } from '@/store/uiStore';
 import type { MapElementType } from '@/core/elements';
 import { useSettingsStore } from '@/store/settingsStore';
-import { createDrawnEntity, hasDrawableGeometry } from '@/core/mapEditingApi';
+import { createDrawnEntities, hasDrawableGeometry } from '@/core/mapEditingApi';
 
 export function hasGeometryForState(
   state: string,
@@ -23,18 +23,22 @@ export function commitDrawnEntity(
   anchors: BezierAnchor[],
   element: MapElementType | null,
 ): void {
-  const { addEntity, entities } = useMapStore.getState();
+  const { addEntities, entities } = useMapStore.getState();
   const { laneHalfWidth, laneSpeedLimit, laneBoundaryType } = useSettingsStore.getState();
+  const { laneDirection, laneCount, layerStates } = useUIStore.getState();
 
-  const entity = createDrawnEntity(state, points, anchors, element, {
+  const created = createDrawnEntities(state, points, anchors, element, {
     laneHalfWidth,
     laneSpeedLimit,
     laneBoundaryType,
+    laneDirection,
+    laneCount,
     entities,
   });
-  if (entity && isEntityTypeInteractive(useUIStore.getState().layerStates, entity.entityType)) {
-    addEntity(entity);
-  }
+  const interactive = created.filter((entity) =>
+    isEntityTypeInteractive(layerStates, entity.entityType),
+  );
+  if (interactive.length > 0) addEntities(interactive);
 }
 
 export function installDrawCommitSubscription(

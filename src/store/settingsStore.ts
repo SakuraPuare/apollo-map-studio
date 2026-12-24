@@ -166,6 +166,11 @@ function createGeneralSettingsActions(
       set({ historyLimit: v });
       persistSetting(SETTINGS_STORAGE_KEYS.historyLimit, v);
     },
+    setBasemap(value) {
+      const v = coerceBasemap(value);
+      set({ basemap: v });
+      persistSetting(SETTINGS_STORAGE_KEYS.basemap, v);
+    },
     setBasemapOpacity(value) {
       const v = clampSettingNumber(value, MIN_BASEMAP_OPACITY, MAX_BASEMAP_OPACITY);
       set({ basemapOpacity: v });

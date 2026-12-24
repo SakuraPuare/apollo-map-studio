@@ -25,6 +25,10 @@ export interface LaneTopologyIncrementalOptions {
 
 let cachedIndices: TopologyIndices | null = null;
 
+export function resetLaneTopologyCache(): void {
+  cachedIndices = null;
+}
+
 export function reconcileLaneTopology(entities: ReadonlyMap<string, MapEntity>): LaneTopologyDiff {
   const indices = buildTopologyIndices(entities);
   cachedIndices = indices;

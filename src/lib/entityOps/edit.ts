@@ -5,14 +5,15 @@ import { applyDerive } from '@/core/elements/derive';
 import {
   apolloEntityCoords,
   compileApolloFeatures,
-  createApolloEntity,
+  createApolloEntities,
   deleteApolloVertex,
+  type CreateApolloEntityOptions,
   getApolloEditPoints,
   moveApolloEntity,
   setAllApolloEditPoints,
   setApolloEditPoint,
 } from '@/core/geometry/apolloCompile';
-import type { ApolloEntity, BoundaryLineType } from '@/types/apollo';
+import type { ApolloEntity } from '@/types/apollo';
 import type { GeoPoint, MapEntity } from '@/types/entities';
 import { isApolloEntityType } from './typeGuards';
 
@@ -75,20 +76,28 @@ export function compileEntity(entity: MapEntity): GeoJSON.Feature[] {
   return [];
 }
 
+export type CreateEntityOptions = CreateApolloEntityOptions;
+
+export function createEntities(
+  elementType: MapElementType,
+  drawTool: string,
+  points: LngLat[],
+  anchors: BezierAnchor[],
+  options?: CreateEntityOptions,
+): ApolloEntity[] {
+  return createApolloEntities(elementType, drawTool, points, anchors, options).map((raw) =>
+    applyDerive(raw, { cause: 'create' }),
+  );
+}
+
 export function createEntity(
   elementType: MapElementType,
   drawTool: string,
   points: LngLat[],
   anchors: BezierAnchor[],
-  options?: {
-    laneHalfWidth?: number;
-    laneSpeedLimit?: number;
-    laneBoundaryType?: BoundaryLineType;
-    entities?: ReadonlyMap<string, MapEntity>;
-  },
+  options?: CreateEntityOptions,
 ): ApolloEntity {
-  const raw = createApolloEntity(elementType, drawTool, points, anchors, options);
-  return applyDerive(raw, { cause: 'create' });
+  return createEntities(elementType, drawTool, points, anchors, options)[0]!;
 }
 
 export function entityCoords(entity: MapEntity): LngLat[] {

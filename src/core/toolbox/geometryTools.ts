@@ -1,11 +1,20 @@
-import { applyDerive } from '@/core/elements/derive';
-import { projectPoint } from '@/core/geometry/apolloCompile/projection';
+import { applyDerive, hasDeriveRules } from '@/core/elements/derive';
+import { DEG_TO_M, projectPoint } from '@/core/geometry/apolloCompile/projection';
 import { polylineLengthMeters } from '@/lib/geo';
 import type { BoundaryPolygon, Curve, CurveSegment, LaneEntity, RoadEntity } from '@/types/apollo';
 import type { GeoPoint, MapEntity } from '@/types/entities';
 
 export interface SimplifyGeometryOptions {
   toleranceMeters: number;
+}
+
+export interface GeometryToolProgress {
+  processed: number;
+  total: number;
+}
+
+export interface CooperativeGeometryOptions {
+  onProgress?: (progress: GeometryToolProgress) => void;
 }
 
 export interface GeometryToolStats {
@@ -18,6 +27,50 @@ export interface GeometryToolResult {
   changes: Map<string, MapEntity>;
   before: GeometryToolStats;
   after: GeometryToolStats;
+}
+
+const SLICE_BUDGET_MS = 8;
+
+function nowMs(): number {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now();
+}
+
+async function yieldToMain(): Promise<void> {
+  const scheduler = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+  if (scheduler?.yield) {
+    await scheduler.yield();
+    return;
+  }
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+}
+
+async function runCooperativeEntityWork(
+  entities: ReadonlyMap<string, MapEntity>,
+  options: CooperativeGeometryOptions,
+  countEntity: (entity: MapEntity) => boolean,
+  work: (entity: MapEntity, changes: Map<string, MapEntity>) => void,
+): Promise<Map<string, MapEntity>> {
+  let total = 0;
+  for (const entity of entities.values()) {
+    if (countEntity(entity)) total++;
+  }
+  const changes = new Map<string, MapEntity>();
+  options.onProgress?.({ processed: 0, total });
+
+  let processed = 0;
+  let sliceStart = nowMs();
+  for (const entity of entities.values()) {
+    if (!countEntity(entity)) continue;
+    work(entity, changes);
+    processed++;
+    if (nowMs() - sliceStart >= SLICE_BUDGET_MS) {
+      options.onProgress?.({ processed, total });
+      await yieldToMain();
+      sliceStart = nowMs();
+    }
+  }
+  options.onProgress?.({ processed: total, total });
+  return changes;
 }
 
 interface CurveSimplifyResult {
@@ -34,6 +87,10 @@ interface SegmentSimplifyResult {
   changed: boolean;
 }
 
+function isSimplifiableEntity(entity: MapEntity): boolean {
+  return entity.entityType === 'lane' || entity.entityType === 'road';
+}
+
 export function simplifyRoadGeometry(
   entities: ReadonlyMap<string, MapEntity>,
   options: SimplifyGeometryOptions,
@@ -47,12 +104,35 @@ export function simplifyRoadGeometry(
   }
 
   for (const entity of entities.values()) {
+    if (!isSimplifiableEntity(entity)) continue;
     const next = simplifyEntityGeometry(entity, toleranceMeters);
     if (next !== entity) changes.set(entity.id, next);
   }
 
-  const after = collectGeometryStatsFromEntities(entities, changes);
-  return { changes, before, after };
+  return { changes, before, after: statsAfterChanges(before, entities, changes) };
+}
+
+export async function simplifyRoadGeometryAsync(
+  entities: ReadonlyMap<string, MapEntity>,
+  options: SimplifyGeometryOptions & CooperativeGeometryOptions,
+): Promise<GeometryToolResult> {
+  const toleranceMeters = Math.max(0, options.toleranceMeters);
+  const before = collectGeometryStats(entities);
+  if (toleranceMeters <= 0) {
+    options.onProgress?.({ processed: before.entityCount, total: before.entityCount });
+    return { changes: new Map(), before, after: before };
+  }
+
+  const changes = await runCooperativeEntityWork(
+    entities,
+    options,
+    isSimplifiableEntity,
+    (entity, out) => {
+      const next = simplifyEntityGeometry(entity, toleranceMeters);
+      if (next !== entity) out.set(entity.id, next);
+    },
+  );
+  return { changes, before, after: statsAfterChanges(before, entities, changes) };
 }
 
 export function rederiveEditableGeometry(
@@ -62,12 +142,29 @@ export function rederiveEditableGeometry(
   const changes = new Map<string, MapEntity>();
 
   for (const entity of entities.values()) {
+    if (!hasDeriveRules(entity.entityType)) continue;
     const next = rederiveEntity(entity);
     if (next !== entity) changes.set(entity.id, next);
   }
 
-  const after = collectGeometryStatsFromEntities(entities, changes);
-  return { changes, before, after };
+  return { changes, before, after: statsAfterChanges(before, entities, changes) };
+}
+
+export async function rederiveEditableGeometryAsync(
+  entities: ReadonlyMap<string, MapEntity>,
+  options: CooperativeGeometryOptions = {},
+): Promise<GeometryToolResult> {
+  const before = collectGeometryStats(entities);
+  const changes = await runCooperativeEntityWork(
+    entities,
+    options,
+    (entity) => hasDeriveRules(entity.entityType),
+    (entity, out) => {
+      const next = rederiveEntity(entity);
+      if (next !== entity) out.set(entity.id, next);
+    },
+  );
+  return { changes, before, after: statsAfterChanges(before, entities, changes) };
 }
 
 export function collectGeometryStats(entities: ReadonlyMap<string, MapEntity>): GeometryToolStats {
@@ -78,30 +175,36 @@ export function collectGeometryStats(entities: ReadonlyMap<string, MapEntity>): 
   return stats;
 }
 
-function collectGeometryStatsFromEntities(
+function statsAfterChanges(
+  before: GeometryToolStats,
   entities: ReadonlyMap<string, MapEntity>,
   changes: ReadonlyMap<string, MapEntity>,
 ): GeometryToolStats {
-  const merged = new Map(entities);
-  for (const [id, entity] of changes) merged.set(id, entity);
-  return collectGeometryStats(merged);
+  const stats = { ...before };
+  for (const [id, next] of changes) {
+    const previous = entities.get(id);
+    if (previous) addEntityStats(stats, previous, -1);
+    addEntityStats(stats, next, 1);
+  }
+  return stats;
 }
 
-function addEntityStats(stats: GeometryToolStats, entity: MapEntity): void {
+function addEntityStats(stats: GeometryToolStats, entity: MapEntity, sign = 1): void {
   if (entity.entityType === 'lane') {
-    stats.entityCount += 1;
-    stats.curveCount += 3;
+    stats.entityCount += sign;
+    stats.curveCount += 3 * sign;
     stats.pointCount +=
-      countCurvePoints(entity.centralCurve) +
-      countCurvePoints(entity.leftBoundary.curve) +
-      countCurvePoints(entity.rightBoundary.curve);
+      sign *
+      (countCurvePoints(entity.centralCurve) +
+        countCurvePoints(entity.leftBoundary.curve) +
+        countCurvePoints(entity.rightBoundary.curve));
     return;
   }
 
   if (entity.entityType === 'road') {
-    stats.entityCount += 1;
-    stats.curveCount += countRoadCurves(entity);
-    stats.pointCount += countRoadPoints(entity);
+    stats.entityCount += sign;
+    stats.curveCount += sign * countRoadCurves(entity);
+    stats.pointCount += sign * countRoadPoints(entity);
     return;
   }
 }
@@ -240,7 +343,7 @@ function simplifySegment(
   }
 
   return {
-    segment: segmentWithSimplifiedPoints(segment, simplifiedPoints, cumulativeS),
+    segment: segmentWithSimplifiedPoints(segment, simplifiedPoints, cumulativeS, lengthMeters),
     pointCount: simplifiedPoints.length,
     lengthMeters,
     changed: true,
@@ -267,10 +370,11 @@ function segmentWithSimplifiedPoints(
   segment: CurveSegment,
   points: GeoPoint[],
   cumulativeS: number,
+  lengthMeters: number,
 ): CurveSegment {
   const next: CurveSegment = { ...segment, lineSegment: { points } };
   if (segment.startPosition !== undefined) next.startPosition = points[0] ?? segment.startPosition;
-  if (segment.length !== undefined) next.length = polylineLengthMeters(points);
+  if (segment.length !== undefined) next.length = lengthMeters;
   if (segment.heading !== undefined) next.heading = headingFromPoints(points, segment.heading);
   if (segment.s !== undefined) next.s = cumulativeS;
   return next;
@@ -280,9 +384,22 @@ function simplifyPoints(points: readonly GeoPoint[], toleranceMeters: number): G
   if (points.length <= 2 || toleranceMeters <= 0) return points as GeoPoint[];
 
   const cosLat = Math.cos((averageLat(points) * Math.PI) / 180);
-  const projected = points.map((point) => projectPoint(point, cosLat));
-  const keep = rdpKeep(projected, toleranceMeters);
-  if (keep.every(Boolean)) return points as GeoPoint[];
+  const xs = new Float64Array(points.length);
+  const ys = new Float64Array(points.length);
+  for (let i = 0; i < points.length; i++) {
+    const point = points[i]!;
+    xs[i] = point.x * cosLat * DEG_TO_M;
+    ys[i] = point.y * DEG_TO_M;
+  }
+  const keep = rdpKeep(xs, ys, toleranceMeters);
+  let hasDropped = false;
+  for (let i = 0; i < keep.length; i++) {
+    if (!keep[i]) {
+      hasDropped = true;
+      break;
+    }
+  }
+  if (!hasDropped) return points as GeoPoint[];
 
   const simplified: GeoPoint[] = [];
   for (let i = 0; i < points.length; i++) {
@@ -291,12 +408,12 @@ function simplifyPoints(points: readonly GeoPoint[], toleranceMeters: number): G
   return simplified;
 }
 
-function rdpKeep(points: readonly { x: number; y: number }[], toleranceMeters: number): boolean[] {
-  const keep = Array(points.length).fill(false);
-  if (points.length === 0) return keep;
-  keep[0] = true;
-  keep[points.length - 1] = true;
-  const stack: Array<[number, number]> = [[0, points.length - 1]];
+function rdpKeep(xs: Float64Array, ys: Float64Array, toleranceMeters: number): Uint8Array {
+  const keep = new Uint8Array(xs.length);
+  if (xs.length === 0) return keep;
+  keep[0] = 1;
+  keep[xs.length - 1] = 1;
+  const stack: Array<[number, number]> = [[0, xs.length - 1]];
   const toleranceSq = toleranceMeters * toleranceMeters;
 
   while (stack.length > 0) {
@@ -305,11 +422,12 @@ function rdpKeep(points: readonly { x: number; y: number }[], toleranceMeters: n
 
     let furthestIndex = -1;
     let furthestDistSq = toleranceSq;
-
-    const a = points[start]!;
-    const b = points[end]!;
+    const ax = xs[start]!;
+    const ay = ys[start]!;
+    const bx = xs[end]!;
+    const by = ys[end]!;
     for (let i = start + 1; i < end; i++) {
-      const distSq = pointToSegmentDistSq(points[i]!, a, b);
+      const distSq = pointToSegmentDistSq(xs[i]!, ys[i]!, ax, ay, bx, by);
       if (distSq > furthestDistSq) {
         furthestDistSq = distSq;
         furthestIndex = i;
@@ -317,7 +435,7 @@ function rdpKeep(points: readonly { x: number; y: number }[], toleranceMeters: n
     }
 
     if (furthestIndex >= 0) {
-      keep[furthestIndex] = true;
+      keep[furthestIndex] = 1;
       stack.push([start, furthestIndex], [furthestIndex, end]);
     }
   }
@@ -326,28 +444,33 @@ function rdpKeep(points: readonly { x: number; y: number }[], toleranceMeters: n
 }
 
 function pointToSegmentDistSq(
-  p: { x: number; y: number },
-  a: { x: number; y: number },
-  b: { x: number; y: number },
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
 ): number {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
+  const dx = bx - ax;
+  const dy = by - ay;
   if (dx === 0 && dy === 0) {
-    const px = p.x - a.x;
-    const py = p.y - a.y;
-    return px * px + py * py;
+    const ex = px - ax;
+    const ey = py - ay;
+    return ex * ex + ey * ey;
   }
-  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy)));
-  const cx = a.x + t * dx;
-  const cy = a.y + t * dy;
-  const ex = p.x - cx;
-  const ey = p.y - cy;
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
+  const cx = ax + t * dx;
+  const cy = ay + t * dy;
+  const ex = px - cx;
+  const ey = py - cy;
   return ex * ex + ey * ey;
 }
 
 function averageLat(points: readonly GeoPoint[]): number {
   if (points.length === 0) return 0;
-  return points.reduce((sum, point) => sum + point.y, 0) / points.length;
+  let sum = 0;
+  for (let i = 0; i < points.length; i++) sum += points[i]!.y;
+  return sum / points.length;
 }
 
 function headingFromPoints(points: readonly GeoPoint[], fallback: number): number {

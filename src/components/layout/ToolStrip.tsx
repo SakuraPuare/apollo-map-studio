@@ -19,6 +19,15 @@ import type { BoundaryLineType } from '@/types/apollo';
 import { useUIStore } from '@/store/uiStore';
 import { useSceneToolStore, type SceneTool } from '@/store/sceneToolStore';
 import { useScenarioStore } from '@/store/scenarioStore';
+import { useSettingsStore } from '@/store/settingsStore';
+import {
+  LANE_COUNT_OPTIONS,
+  LANE_WIDTH_PRESETS_METERS,
+  coerceLaneCount,
+  coerceLaneDirection,
+  formatLaneWidthMeters,
+  laneWidthOptionValue,
+} from '@/core/geometry/laneTemplates';
 import { boundaryTypeOptions } from '@/lib/schemas';
 import { getEnumLabel } from '@/lib/enumLabels';
 import { useTranslation, type TranslationKey } from '@/i18n';
@@ -143,6 +152,104 @@ function BoundaryBrushPalette() {
           </button>
         );
       })}
+    </div>
+  );
+}
+
+// ─── Lane Road Options (direction / lane count / width) ────
+
+const TOOLBAR_SELECT_CLASS =
+  'h-7 max-w-[11.5rem] rounded border border-ams-border-strong bg-ams-bg-base px-1.5 ' +
+  'text-[11px] text-ams-text-primary cursor-pointer ' +
+  'hover:border-ams-text-disabled focus:border-ams-accent focus:outline-none';
+
+function LaneWidthSelect() {
+  const { t } = useTranslation();
+  const laneHalfWidth = useSettingsStore((s) => s.laneHalfWidth);
+  const setLaneHalfWidth = useSettingsStore((s) => s.setLaneHalfWidth);
+
+  const widthMeters = Math.round(laneHalfWidth * 200) / 100;
+  const widthOptions = LANE_WIDTH_PRESETS_METERS.some(
+    (preset) => Math.abs(preset - widthMeters) < 0.005,
+  )
+    ? LANE_WIDTH_PRESETS_METERS
+    : [...LANE_WIDTH_PRESETS_METERS, widthMeters];
+
+  return (
+    <label className="flex items-center gap-1">
+      <span className="text-[10px] text-ams-text-disabled">{t('layout.toolbar.laneWidth')}</span>
+      <select
+        value={laneWidthOptionValue(widthMeters)}
+        onChange={(e) => setLaneHalfWidth(Number(e.target.value) / 2)}
+        aria-label={t('layout.toolbar.laneWidth')}
+        title={t('layout.toolbar.laneWidthTooltip')}
+        data-testid="lane-width-select"
+        className={TOOLBAR_SELECT_CLASS}
+      >
+        {widthOptions.map((meters) => (
+          <option key={meters} value={laneWidthOptionValue(meters)}>
+            {formatLaneWidthMeters(meters)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function LaneOptionControls() {
+  const { t } = useTranslation();
+  const laneDirection = useUIStore((s) => s.laneDirection);
+  const setLaneDirection = useUIStore((s) => s.setLaneDirection);
+  const laneCount = useUIStore((s) => s.laneCount);
+  const setLaneCount = useUIStore((s) => s.setLaneCount);
+  const effectiveCount = coerceLaneCount(laneCount, laneDirection);
+  const countOptions = LANE_COUNT_OPTIONS.filter(
+    (count) => laneDirection === 'oneWay' || count >= 2,
+  );
+
+  return (
+    <div className="flex items-center gap-2 shrink-0" data-testid="lane-option-controls">
+      <Divider />
+      <label className="flex items-center gap-1">
+        <span className="text-[10px] text-ams-text-disabled">
+          {t('layout.toolbar.laneDirection')}
+        </span>
+        <select
+          value={laneDirection}
+          onChange={(e) => setLaneDirection(coerceLaneDirection(e.target.value))}
+          aria-label={t('layout.toolbar.laneDirection')}
+          title={t('layout.toolbar.laneDirectionTooltip')}
+          data-testid="lane-direction-select"
+          className={TOOLBAR_SELECT_CLASS}
+        >
+          <option value="oneWay">{t('elements.laneDirection.oneWay')}</option>
+          <option value="twoWay">{t('elements.laneDirection.twoWay')}</option>
+        </select>
+      </label>
+      <label className="flex items-center gap-1">
+        <span className="text-[10px] text-ams-text-disabled">{t('layout.toolbar.laneCount')}</span>
+        <select
+          value={String(effectiveCount)}
+          onChange={(e) => setLaneCount(Number(e.target.value))}
+          aria-label={t('layout.toolbar.laneCount')}
+          title={t('layout.toolbar.laneCountTooltip')}
+          data-testid="lane-count-select"
+          className={TOOLBAR_SELECT_CLASS}
+        >
+          {countOptions.map((count) => {
+            const forward = Math.ceil(count / 2);
+            const reverse = count - forward;
+            const label =
+              laneDirection === 'twoWay' ? `${count} (${forward}+${reverse})` : String(count);
+            return (
+              <option key={count} value={count}>
+                {label}
+              </option>
+            );
+          })}
+        </select>
+      </label>
+      <LaneWidthSelect />
     </div>
   );
 }
@@ -372,6 +479,8 @@ function MapElementSubtools({
         tools={tools}
         onSelectTool={onSelectTool}
       />
+
+      {currentElement === 'lane' && <LaneOptionControls />}
     </>
   );
 }

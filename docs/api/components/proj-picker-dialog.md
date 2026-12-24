@@ -1,6 +1,6 @@
 ---
 title: ProjPickerDialog
-description: 导入无 Header.projection.proj 的 Apollo 地图时弹出的投影选择 modal——三种模式：region preset / UTM zone / custom PROJ.4。
+description: 导入无 Header.projection.proj 的 Apollo 地图，或在属性面板切换投影时弹出的渐进式 CRS 编辑器——投影方法 → 核心参数 → 高级参数。
 ---
 
 # ProjPickerDialog
@@ -9,13 +9,16 @@ description: 导入无 Header.projection.proj 的 Apollo 地图时弹出的投�
 
 ## 用途与 UX 角色
 
-`ProjPickerDialog` 是 Apollo `.bin/.txt` 导入流水线的**最后一道护栏**。Apollo 的 `Map.header.projection.proj` 是 PROJ.4 字符串，承载所有 lane corridor / road / signal 几何的本地坐标→WGS84 转换。如果文件缺失这个字段，编辑器无法决定如何把本地米坐标变成经纬度——这时 dialog 弹出，让用户选：
+`ProjPickerDialog` 是 Apollo `.bin/.txt` 导入流水线的**最后一道护栏**。Apollo 的 `Map.header.projection.proj` 是 PROJ.4 字符串，承载所有 lane corridor / road / signal 几何的本地坐标→WGS84 转换。如果文件缺失这个字段，编辑器无法决定如何把本地米坐标变成经纬度——这时 dialog 弹出。
 
-1. **Region preset**：4 个预设（Sunnyvale / Beijing / Shanghai / Shenzhen，对应常见的 Apollo borregas + 中国车队）。
-2. **UTM zone**：手动输入 UTM 区号（1–60）+ 半球（N/S）。
-3. **Custom PROJ**：粘贴任意 PROJ.4 字符串；自动 sanitize（去除 Apollo 模板括号 `+lat_0={37.4}`）。
+界面采用渐进式结构，只要求决定坐标变换的参数：
 
-底部预览框实时显示**最终生效的 PROJ 字符串**，方便对照。
+1. **投影方法**：UTM / 横轴墨卡托（tmerc）/ 自定义 PROJ。
+2. **核心参数**：UTM 只要求区号 + 半球；tmerc 要求原点纬度、中央经线，可选比例因子。
+3. **高级参数**（默认折叠）：tmerc 的 `+x_0` / `+y_0`，以及通用的 `+ellps` / `+datum` / `+units`，默认 `WGS84 / WGS84 / m`。
+4. **Resolver 预览**：实时显示最终 PROJ 字符串；切换已有地图时还会显示改动影响（未改变 / 仅更新字符串 / 将重投影整张地图）。
+
+地区预设已从对话框移除；其余 header 元数据（version、vendor 等）在导入后的「地图属性」里编辑。
 
 ## 组件接口
 
@@ -25,116 +28,71 @@ description: 导入无 Header.projection.proj 的 Apollo 地图时弹出的投�
 export function ProjPickerDialog(): JSX.Element | null;
 
 // 外部调用方：
-const { resolve } = useProjDialogStore.getState();
 useProjDialogStore.getState().request(); // 返回 Promise<string | null>
+useProjDialogStore.getState().request({
+  purpose: 'switch',
+  initialValue: currentProjString,
+});
 ```
 
-| Store 字段           | 说明                                              |
-| -------------------- | ------------------------------------------------- |
-| `pending: boolean`   | 是否有正在等待的请求                              |
-| `resolve(s \| null)` | 用户提交时调用——返回 PROJ.4 字符串或 null（取消） |
+| Store 字段           | 说明                                                          |
+| -------------------- | ------------------------------------------------------------- |
+| `pending: boolean`   | 是否有正在等待的请求                                          |
+| `purpose`            | `'import'`（缺失投影）或 `'switch'`（地图属性中编辑已有投影） |
+| `initialValue`       | 切换模式下的当前 PROJ 字符串，用于回填表单和判断改动影响      |
+| `resolve(s \| null)` | 用户提交时调用——返回 PROJ.4 字符串或 null（取消）             |
 
 `resolve(null)` 后导入流水线 abort，文件不会进入 mapStore。
 
 ## 内部状态
 
 ```ts
-type Mode = 'preset' | 'utm' | 'custom';
+type Mode = 'utm' | 'tmerc' | 'custom';
 ```
 
-| `useState`                  | 初值        | 说明            |
-| --------------------------- | ----------- | --------------- |
-| `mode: Mode`                | `'preset'`  | tab 切换        |
-| `preset: PresetEntry['id']` | `'beijing'` | 当前选中预设    |
-| `zone: number`              | `50`        | UTM 区号        |
-| `hemisphere: 'N' \| 'S'`    | `'N'`       | 半球            |
-| `custom: string`            | `''`        | 用户粘贴的 PROJ |
+| 字段                        | 初值                    | 说明                           |
+| --------------------------- | ----------------------- | ------------------------------ |
+| `mode: Mode`                | `'utm'`                 | 投影方法                       |
+| `zone` / `hemisphere`       | `50` / `'N'`            | UTM 参数                       |
+| `lat0` / `lon0` / `k`       | `''`                    | tmerc 核心参数（`k` 缺省省略） |
+| `x0` / `y0`                 | `''`                    | tmerc 高级偏移（折叠区）       |
+| `ellps` / `datum` / `units` | `WGS84` / `WGS84` / `m` | 通用高级参数（折叠区）         |
+| `custom`                    | `''`                    | 自定义 PROJ.4 字符串           |
 
-每次 dialog 打开（`pending` 由 false → true），通过 `useEffect([pending])` 重置以上 5 个 state（`ProjPickerDialog.tsx:38-46`），避免上次操作残留。
+每次 dialog 打开（`pending` 由 false → true），用 `initialStateForProj(initialValue)` 重置全部状态：
+UTM/tmerc 字符串会被解析回填到对应字段，其余 `+proj` 进入自定义模式。
 
-## 副作用
+## 字符串合成
 
-| 时机                                | 行为                                         |
-| ----------------------------------- | -------------------------------------------- |
-| `useEffect([pending])` reset        | 打开时重置全部状态                           |
-| `useEffect([pending, resolve])` Esc | 挂全局 `keydown` 监听，Esc → `resolve(null)` |
-| `submit()` 按钮 / Enter             | `canSubmit` 为 true 时 `resolve(computed)`   |
-| backdrop click                      | `resolve(null)`                              |
+`composeProj(state)` 只拼接当前方法可见的字段：
 
-`computed` 派生（`ProjPickerDialog.tsx:63-67`）：
+- **UTM**：`+proj=utm +zone=N [+south] [+ellps=…] [+datum=…] [+units=…] +no_defs`
+- **tmerc**：`+proj=tmerc +lat_0=… +lon_0=… [+k=…] [+x_0=…] [+y_0=…] [+ellps=…] [+datum=…] [+units=…] +no_defs`
+- **自定义**：`sanitizeProjString(custom)`
 
-```ts
-const computed =
-  mode === 'preset'
-    ? UTM_PRESETS[preset]
-    : mode === 'utm'
-      ? utmProjString(zone, hemisphere)
-      : sanitizeProjString(custom);
-```
+tmerc 必须填写有限数值的 `lat_0` / `lon_0` 才能提交；可选数值非法时同样禁用提交。
 
-## 渲染骨架
+## 改动影响（切换模式）
 
-```jsx
-<div className="fixed inset-0 z-50 flex items-center justify-center">
-  <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => resolve(null)} />
-  <div className="relative w-full max-w-lg bg-zinc-900 border border-white/10 rounded-xl shadow-2xl overflow-hidden">
-    <Header title="Choose Coordinate System" hint="imported map has no Header.projection.proj" onClose={() => resolve(null)} />
-    <div className="px-5 py-4 space-y-4">
-      <ModeTabs mode={mode} setMode={setMode} />
-      {mode === 'preset' && <PresetList … />}
-      {mode === 'utm' && <UTMInputs … />}
-      {mode === 'custom' && <CustomTextarea … />}
-      <ResolvedPreview computed={computed} />
-    </div>
-    <Footer cancel={() => resolve(null)} submit={submit} canSubmit={canSubmit} />
-  </div>
-</div>
-```
+切换已有地图时，预览下方显示 `data-testid="projection-impact"`：
 
-## 工具函数
+- `Projection unchanged`：字符串未变。
+- `Same transform — only the PROJ string is updated`：`areProjectionsEquivalent` 判定新旧字符串描述同一 2D 变换（参数顺序、`+no_defs`、`+ellps=WGS84` vs `+datum=WGS84`、`+units=m` vs `+to_meter=1` 等），只更新存储字符串，不重投影。
+- `Coordinate transform changes`：会重新投影场景坐标、OpenDRIVE 解析器与 bounds。
 
-来自 `@/io/proto/projection`：
+## 相关工具函数（`src/io/proto/projection.ts`）
 
-- `UTM_PRESETS: Record<id, projString>` — 预设字典
-- `utmProjString(zone, hemisphere)` — `+proj=utm +zone={n} +ellps=WGS84 +datum=WGS84 +units=m +no_defs`（北半球省略 `+south`）
-- `sanitizeProjString(custom)` — 去除 `{...}` 模板，trim 空白，验证基本结构
+- `sanitizeProjString(s)` — 去除 Apollo 模板 `{}`，trim
+- `parseProjParams(s)` / `getProjParam(params, key)` / `formatProjParams(params)` — PROJ 参数解析与回写
+- `utmProjString(zone, hemisphere)` / `tmercProjString(options)` — 常用投影字符串构造
+- `areProjectionsEquivalent(a, b)` — 2D 坐标变换等价判断（忽略非计算项与等价默认值）
+- `makeProjection(projString)` — proj4 双向投影器
 
-## 性能注释
+## 键盘与交互
 
-- 单 modal，几乎不存在性能问题。
-- Esc 监听仅在 `pending=true` 时挂载，关闭时立即解绑。
-- preset 列表是常量数组（4 项），无虚拟化需求。
-
-## 已知缺口
-
-- **没有 EPSG 代码输入**：如 `EPSG:32650`。要完整支持需调用 proj4 库做 lookup。
-- 没有"测试投影"——预览仅是字符串拼接，不做 forward/inverse 试算。
-- preset 列表硬编码，未来可加上"最近使用"或"项目级保存"。
-
-## 源码索引
-
-| 关注点               | 文件位置                       |
-| -------------------- | ------------------------------ |
-| 主组件               | `ProjPickerDialog.tsx:27-230`  |
-| `PRESETS` 常量       | `ProjPickerDialog.tsx:14-19`   |
-| `useEffect` reset    | `ProjPickerDialog.tsx:38-46`   |
-| Esc 监听             | `ProjPickerDialog.tsx:48-59`   |
-| `computed` 派生      | `ProjPickerDialog.tsx:63-67`   |
-| Mode tabs            | `ProjPickerDialog.tsx:103-117` |
-| 预设列表             | `ProjPickerDialog.tsx:119-144` |
-| UTM 输入             | `ProjPickerDialog.tsx:146-179` |
-| Custom textarea      | `ProjPickerDialog.tsx:181-196` |
-| Resolved preview     | `ProjPickerDialog.tsx:198-204` |
-| Footer cancel/submit | `ProjPickerDialog.tsx:206-227` |
-| Projection helpers   | `src/io/proto/projection.ts`   |
-
-## 跨页参考
-
-- [WorkspaceLayout](./workspace-layout.md) — `LazyProjPickerDialog` 在此挂载
-- [`projDialogStore`](/api/store/) — request/resolve API
-- Apollo import → `src/io/mapIO.ts` → `src/io/apolloIO.worker.ts`（消息契约见 `src/io/apolloIOProtocol.ts`）
-- 投影 helpers → `src/io/proto/projection.ts`
-
-## 英文镜像
-
-[/en/api/components/proj-picker-dialog](/en/api/components/proj-picker-dialog)
+| 操作         | 方式                                                 |
+| ------------ | ---------------------------------------------------- |
+| 切换投影方法 | 点击 `UTM zone` / `tmerc` / `Custom PROJ`            |
+| 展开高级参数 | 点击 `Advanced parameters`                           |
+| 提交         | 点击 `Use this projection` / `切换投影` 或表单内回车 |
+| 取消         | `Esc` / `Cancel` / 点击遮罩                          |

@@ -46,28 +46,28 @@ Apollo 内部某些 demo（borregas, garage）的 PROJ 字符串带 `{}`，例�
 
 ## ProjPickerDialog 解析
 
-只有 `header.projection.proj` 缺失或留空时才会弹出。三种 fallback 模式：
+只有 `header.projection.proj` 缺失或留空时才会弹出。渐进式结构只问决定坐标变换的核心参数：
 
 ```mermaid
 flowchart LR
   Worker -- NEEDS_PROJECTION --> Main
-  Main --> Dialog{选择模式}
-  Dialog -- preset --> Preset[UTM_PRESETS]
-  Dialog -- utm zone --> UTM[utmProjString]
+  Main --> Dialog{选择投影方法}
+  Dialog -- utm zone --> UTM[UTM 分带 + 半球]
+  Dialog -- tmerc --> TM[原点纬度 + 中央经线 + k]
   Dialog -- custom --> Custom[sanitizeProjString]
-  Preset --> Resolved
   UTM --> Resolved
+  TM --> Resolved
   Custom --> Resolved
   Resolved --> WorkerCont[continueImport]
 ```
 
-`ProjPickerDialog.tsx:1-231` 的核心：
+| 模式        | 核心参数                           | 高级参数（默认折叠）                             |
+| ----------- | ---------------------------------- | ------------------------------------------------ |
+| UTM zone    | `+zone` (1–60) + 半球 (`+south`)   | `+ellps` / `+datum` / `+units`                   |
+| tmerc       | `+lat_0` / `+lon_0` / `+k`（可选） | `+x_0` / `+y_0` / `+ellps` / `+datum` / `+units` |
+| Custom PROJ | 任意 PROJ.4 字符串                 | —                                                |
 
-| 模式          | 对应函数                 | 说明                                                                           |
-| ------------- | ------------------------ | ------------------------------------------------------------------------------ |
-| Region preset | `UTM_PRESETS[id]`        | sunnyvale (UTM 10N)、beijing (UTM 50N)、shanghai (UTM 51N)、shenzhen (UTM 50N) |
-| UTM zone      | `utmProjString(zone, h)` | 1–60 + N/S；不接受越界                                                         |
-| Custom PROJ   | `sanitizeProjString(s)`  | 任意 PROJ.4，自动剥模板大括号                                                  |
+默认高级参数为 `ellps=WGS84`、`datum=WGS84`、`units=m`；最终字符串始终带 `+no_defs`。`tmerc` 需要填写有限的 `lat_0` / `lon_0` 才能提交。`areProjectionsEquivalent`（`projection.ts`）用于区分“仅写法不同”和“真正改变 2D 变换”。
 
 ```ts
 export function utmProjString(zone: number, hemisphere: 'N' | 'S' = 'N'): string {
@@ -93,7 +93,7 @@ export function utmZoneFromLon(lonDeg: number): number {
 （`projection.ts:60-66`）
 
 ::: warning 不能从 (x, y) 反推 zone
-UTM 是分 zone 的本地坐标，每个 zone 都有 (500_000, 4_500_000) 这样的点。**必须**通过 region preset、用户输入、或外部已知的经度来确定 zone。
+UTM 是分 zone 的本地坐标，每个 zone 都有 (500_000, 4_500_000) 这样的点。**必须**通过 UTM 分带输入、tmerc 参数、或外部已知的经度来确定 zone。
 :::
 
 ## 操作步骤 / Steps
@@ -101,7 +101,8 @@ UTM 是分 zone 的本地坐标，每个 zone 都有 (500_000, 4_500_000) 这样
 ### 1. 选投影
 
 - 导入触发 `NEEDS_PROJECTION` → ProjPickerDialog；
-- 选 region preset / UTM zone / custom；
+- 选方法（UTM / tmerc / custom）→ 只填核心参数（UTM 分带 + 半球，或 tmerc 原点纬度 / 中央经线 / 比例因子）；
+- 需要改椭球、基准面、单位或 `x_0` / `y_0` 时展开「高级参数」；其余元数据导入后在地图属性里改；
 - 点 `Use this projection` 提交，回到 worker `continueImport(projString)`；
 - 选定后写入 `apolloMapStore.header.projection.proj`，导出时回写。
 
@@ -120,9 +121,10 @@ flowchart TD
 
 ### 3. 修正
 
-- 重导入时换一个 zone；
-- 在 inspector 的 Map 元数据面板可看到当前 PROJ；
-- 通过 `MapMetadataForm` 改 PROJ.4（如已实现）。
+- 在 inspector 的 Map 元数据面板可看到当前 PROJ，点击 `编辑` 打开同一渐进式编辑器；
+- 参数改变 2D 变换时，场景坐标、OpenDRIVE resolver 与 bounds 会一起重投影；
+- 仅改写法（参数顺序、`+no_defs`、`+ellps=WGS84` vs `+datum=WGS84` 等）只更新字符串，不重投影；
+- 若导入时 CRS 就选错，转换后的经纬度已经错误，切换投影无法还原原始 ENU 坐标——请用正确 CRS 重新导入原始文件。
 
 ## 选项与参数表 / Options Table
 
@@ -132,18 +134,18 @@ flowchart TD
 | 磁盘坐标系    | Apollo PointENU (UTM 米) | 与 `Header.projection.proj` 关联    |
 | Mercator 渲染 | EPSG:3857                | maplibre 内部                       |
 | sanitize 规则 | 移除 `{...}` 模板花括号  | `sanitizeProjString`                |
-| 默认 preset   | beijing (UTM 50N)        | `ProjPickerDialog.tsx:14-19`        |
+| 默认方法      | UTM 50N (WGS84 / m)      | `ProjPickerDialog.tsx`              |
 | 半球          | N / S                    | `utmProjString(zone, hemisphere)`   |
 | 椭球          | WGS84                    | 大部分 Apollo 图都用 WGS84          |
 
 ## 键盘鼠标速查表 / Shortcut Cheatsheet
 
-| 操作                       | 快捷键                    | 说明                  |
-| -------------------------- | ------------------------- | --------------------- |
-| 切换 ProjPickerDialog 模式 | 鼠标点击 tab              | preset / UTM / custom |
-| 提交 PROJ                  | `Enter` / `Use this proj` | 等价 OK               |
-| 取消                       | `Esc`                     | 终止导入              |
-| 复制 PROJ 到剪贴板         | （在 Resolved 区域选择）  | 浏览器原生复制        |
+| 操作                       | 快捷键                    | 说明                 |
+| -------------------------- | ------------------------- | -------------------- |
+| 切换 ProjPickerDialog 模式 | 鼠标点击 tab              | UTM / tmerc / custom |
+| 提交 PROJ                  | `Enter` / `Use this proj` | 等价 OK              |
+| 取消                       | `Esc`                     | 终止导入             |
+| 复制 PROJ 到剪贴板         | （在 Resolved 区域选择）  | 浏览器原生复制       |
 
 ## 常见问题 / Troubleshooting
 

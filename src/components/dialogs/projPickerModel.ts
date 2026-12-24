@@ -1,0 +1,164 @@
+import {
+  areProjectionsEquivalent,
+  formatProjParams,
+  getProjParam,
+  parseProjParams,
+  sanitizeProjString,
+  type ProjParam,
+} from '@/io/proto/projection';
+
+export type ProjMode = 'utm' | 'tmerc' | 'custom';
+
+export type ProjTextField =
+  'lat0' | 'lon0' | 'k' | 'x0' | 'y0' | 'ellps' | 'datum' | 'units' | 'custom';
+
+export interface ProjDraft {
+  mode: ProjMode;
+  zone: number;
+  hemisphere: 'N' | 'S';
+  lat0: string;
+  lon0: string;
+  k: string;
+  x0: string;
+  y0: string;
+  ellps: string;
+  datum: string;
+  units: string;
+  custom: string;
+}
+
+export type ProjDraftAction =
+  | { type: 'replace'; state: ProjDraft }
+  | { type: 'setMode'; mode: ProjMode }
+  | { type: 'setField'; field: ProjTextField; value: string }
+  | { type: 'setZone'; zone: number }
+  | { type: 'setHemisphere'; hemisphere: 'N' | 'S' };
+
+export type ProjectionImpact = 'none' | 'metadata' | 'reproject';
+
+export const initialProjDraft: ProjDraft = {
+  mode: 'utm',
+  zone: 50,
+  hemisphere: 'N',
+  lat0: '',
+  lon0: '',
+  k: '',
+  x0: '',
+  y0: '',
+  ellps: 'WGS84',
+  datum: 'WGS84',
+  units: 'm',
+  custom: '',
+};
+
+function utmDraftFromParams(base: ProjDraft, params: readonly ProjParam[]): ProjDraft {
+  const zoneParam = getProjParam(params, 'zone');
+  const zoneNumber = zoneParam === null ? Number.NaN : Number(zoneParam);
+  const zone =
+    Number.isInteger(zoneNumber) && zoneNumber >= 1 && zoneNumber <= 60 ? zoneNumber : 50;
+  const south = params.some(
+    (p) =>
+      p.key === 'south' &&
+      (p.value === null || p.value.trim() === '' || p.value.trim().toLowerCase() === 'true'),
+  );
+  return { ...base, mode: 'utm', zone, hemisphere: south ? 'S' : 'N' };
+}
+
+function tmercDraftFromParams(base: ProjDraft, params: readonly ProjParam[]): ProjDraft {
+  return {
+    ...base,
+    mode: 'tmerc',
+    lat0: getProjParam(params, 'lat_0') ?? '',
+    lon0: getProjParam(params, 'lon_0') ?? '',
+    k: getProjParam(params, 'k') ?? getProjParam(params, 'k_0') ?? '',
+    x0: getProjParam(params, 'x_0') ?? '',
+    y0: getProjParam(params, 'y_0') ?? '',
+  };
+}
+
+export function draftFromProj(projString: string | null): ProjDraft {
+  if (!projString) return initialProjDraft;
+  const clean = sanitizeProjString(projString);
+  const params = parseProjParams(clean);
+  const proj = (getProjParam(params, 'proj') ?? '').toLowerCase();
+  const base: ProjDraft = {
+    ...initialProjDraft,
+    ellps: getProjParam(params, 'ellps') ?? '',
+    datum: getProjParam(params, 'datum') ?? '',
+    units: getProjParam(params, 'units') ?? '',
+    custom: clean,
+  };
+  if (proj === 'utm') return utmDraftFromParams(base, params);
+  if (proj === 'tmerc') return tmercDraftFromParams(base, params);
+  return { ...base, mode: 'custom' };
+}
+
+export function reduceProjDraft(state: ProjDraft, action: ProjDraftAction): ProjDraft {
+  switch (action.type) {
+    case 'replace':
+      return action.state;
+    case 'setMode':
+      return { ...state, mode: action.mode };
+    case 'setField':
+      return { ...state, [action.field]: action.value };
+    case 'setZone':
+      return { ...state, zone: action.zone };
+    case 'setHemisphere':
+      return { ...state, hemisphere: action.hemisphere };
+  }
+}
+
+function pushCommonParams(params: ProjParam[], draft: ProjDraft): void {
+  const ellps = sanitizeProjString(draft.ellps).trim();
+  if (ellps) params.push({ key: 'ellps', value: ellps });
+  const datum = sanitizeProjString(draft.datum).trim();
+  if (datum) params.push({ key: 'datum', value: datum });
+  const units = sanitizeProjString(draft.units).trim();
+  if (units) params.push({ key: 'units', value: units });
+}
+
+/** Build the resolved PROJ string from only the fields visible for the active method. */
+export function composeProjString(draft: ProjDraft): { value: string; valid: boolean } {
+  if (draft.mode === 'custom') {
+    const value = sanitizeProjString(draft.custom);
+    return { value, valid: value.length > 0 };
+  }
+  const params: ProjParam[] = [];
+  if (draft.mode === 'utm') {
+    const zoneValid = Number.isInteger(draft.zone) && draft.zone >= 1 && draft.zone <= 60;
+    params.push({ key: 'proj', value: 'utm' });
+    params.push({ key: 'zone', value: String(draft.zone) });
+    if (draft.hemisphere === 'S') params.push({ key: 'south', value: null });
+    pushCommonParams(params, draft);
+    params.push({ key: 'no_defs', value: null });
+    return { value: formatProjParams(params), valid: zoneValid };
+  }
+  const lat0 = sanitizeProjString(draft.lat0).trim();
+  const lon0 = sanitizeProjString(draft.lon0).trim();
+  const k = sanitizeProjString(draft.k).trim();
+  const x0 = sanitizeProjString(draft.x0).trim();
+  const y0 = sanitizeProjString(draft.y0).trim();
+  const latValid = lat0.length > 0 && Number.isFinite(Number(lat0));
+  const lonValid = lon0.length > 0 && Number.isFinite(Number(lon0));
+  const optionalValid = [k, x0, y0].every((v) => v.length === 0 || Number.isFinite(Number(v)));
+  params.push({ key: 'proj', value: 'tmerc' });
+  if (lat0) params.push({ key: 'lat_0', value: lat0 });
+  if (lon0) params.push({ key: 'lon_0', value: lon0 });
+  if (k) params.push({ key: 'k', value: k });
+  if (x0) params.push({ key: 'x_0', value: x0 });
+  if (y0) params.push({ key: 'y_0', value: y0 });
+  pushCommonParams(params, draft);
+  params.push({ key: 'no_defs', value: null });
+  return { value: formatProjParams(params), valid: latValid && lonValid && optionalValid };
+}
+
+export function projImpact(
+  purpose: 'import' | 'switch',
+  initialValue: string | null,
+  computed: { value: string; valid: boolean },
+): ProjectionImpact | null {
+  if (purpose !== 'switch' || !initialValue || !computed.valid) return null;
+  const initial = sanitizeProjString(initialValue);
+  if (computed.value === initial) return 'none';
+  return areProjectionsEquivalent(initial, computed.value) ? 'metadata' : 'reproject';
+}

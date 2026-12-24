@@ -1,7 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import {
-  sanitizeProjString,
+  areProjectionsEquivalent,
+  formatProjParams,
+  getProjParam,
   makeProjection,
+  parseProjParams,
+  sanitizeProjString,
+  tmercProjString,
   utmProjString,
   utmZoneFromLon,
   UTM_PRESETS,
@@ -126,5 +131,95 @@ describe('utmProjString', () => {
   it('rejects out-of-range zones', () => {
     expect(() => utmProjString(0)).toThrow();
     expect(() => utmProjString(61)).toThrow();
+  });
+});
+
+describe('parseProjParams / formatProjParams', () => {
+  it('parses key/value params and flags, last duplicate wins on lookup', () => {
+    const params = parseProjParams('+proj=utm +zone={10} +south +ellps=WGS84 +zone=11 +no_defs');
+    expect(params[0]).toEqual({ key: 'proj', value: 'utm' });
+    expect(params[2]).toEqual({ key: 'south', value: null });
+    expect(getProjParam(params, 'zone')).toBe('11');
+    expect(getProjParam(params, 'south')).toBeNull();
+    expect(getProjParam(params, 'missing')).toBeNull();
+  });
+
+  it('round-trips flags and sanitized values', () => {
+    const params = parseProjParams(
+      '+proj=tmerc +lat_0={37.413082} +lon_0=-122.013332 +k=1 +no_defs',
+    );
+    expect(formatProjParams(params)).toBe(
+      '+proj=tmerc +lat_0=37.413082 +lon_0=-122.013332 +k=1 +no_defs',
+    );
+    expect(
+      formatProjParams([
+        { key: 'proj', value: 'utm' },
+        { key: 'south', value: null },
+      ]),
+    ).toBe('+proj=utm +south');
+  });
+});
+
+describe('tmercProjString', () => {
+  it('builds a transverse-Mercator string and anchors (0,0) at lat_0/lon_0', () => {
+    const projString = tmercProjString({
+      lat0: 37.413082,
+      lon0: -122.013332,
+      k: 0.9999999996,
+    });
+    expect(projString).toBe(
+      '+proj=tmerc +lat_0=37.413082 +lon_0=-122.013332 +k=0.9999999996 +ellps=WGS84 +datum=WGS84 +units=m +no_defs',
+    );
+    const ll = makeProjection(projString).toLonLat({ x: 0, y: 0 });
+    expect(ll.x).toBeCloseTo(-122.013332, 6);
+    expect(ll.y).toBeCloseTo(37.413082, 6);
+  });
+
+  it('includes optional false origin offsets only when provided', () => {
+    expect(tmercProjString({ lat0: 0, lon0: 0, x0: 100, y0: 200 })).toContain('+x_0=100 +y_0=200');
+    expect(tmercProjString({ lat0: 0, lon0: 0 })).not.toContain('+x_0=');
+  });
+});
+
+describe('areProjectionsEquivalent', () => {
+  const utm10 = '+proj=utm +zone=10 +ellps=WGS84 +datum=WGS84 +units=m +no_defs';
+
+  it('ignores parameter order, braces, +no_defs and +type=crs', () => {
+    expect(areProjectionsEquivalent(utm10, utm10)).toBe(true);
+    expect(
+      areProjectionsEquivalent(
+        utm10,
+        '+type=crs +units=m +datum=WGS84 +ellps=WGS84 +zone={10} +proj=utm',
+      ),
+    ).toBe(true);
+  });
+
+  it('treats equivalent defaults as the same transform', () => {
+    expect(areProjectionsEquivalent(utm10, '+proj=utm +zone=10')).toBe(true);
+    expect(areProjectionsEquivalent(utm10, '+proj=utm +zone=10 +datum=WGS84 +units=m')).toBe(true);
+    expect(areProjectionsEquivalent(utm10, '+proj=utm +zone=10 +ellps=WGS84 +to_meter=1')).toBe(
+      true,
+    );
+    expect(
+      areProjectionsEquivalent(
+        '+proj=tmerc +lat_0=37 +lon_0=-122 +x_0=0 +y_0=0 +k=1',
+        '+proj=tmerc +lat_0=37 +lon_0=-122',
+      ),
+    ).toBe(true);
+  });
+
+  it('detects real transform changes', () => {
+    expect(areProjectionsEquivalent(utm10, '+proj=utm +zone=50 +ellps=WGS84 +units=m')).toBe(false);
+    expect(areProjectionsEquivalent(utm10, '+proj=utm +zone=10 +south +ellps=WGS84 +units=m')).toBe(
+      false,
+    );
+    expect(areProjectionsEquivalent(utm10, '+proj=utm +zone=10 +ellps=GRS80 +units=m')).toBe(false);
+    expect(
+      areProjectionsEquivalent(
+        '+proj=tmerc +lat_0=37 +lon_0=-122',
+        '+proj=tmerc +lat_0=38 +lon_0=-122',
+      ),
+    ).toBe(false);
+    expect(areProjectionsEquivalent(utm10, '+proj=tmerc +lat_0=37 +lon_0=-122')).toBe(false);
   });
 });

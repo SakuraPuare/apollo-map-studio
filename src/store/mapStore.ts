@@ -8,17 +8,22 @@ import {
   type ParentTarget,
   type ReparentResult,
 } from '@/lib/entityOps';
-import { reconcileLaneTopology } from '@/core/geometry/laneTopology';
+import { reconcileLaneTopology, resetLaneTopologyCache } from '@/core/geometry/laneTopology';
 import {
   reconcileOverlaps,
   resetSharedSpatialIndex,
   bboxForEntity,
   getSharedSpatialIndex,
 } from '@/core/elements/overlap';
-import { OverlapWorkerBridge } from '@/core/workers/overlapBridge';
+import { OverlapWorkerBridge, type OverlapProgress } from '@/core/workers/overlapBridge';
+import { clearLaneArcLengthCache } from '@/core/elements/overlap/computeLaneS';
 import { findRoadIdsContainingLane } from '@/core/elements/roadBoundary';
 import { readHistoryLimit } from './settingsStore';
-import { applyMapMutation, topologyAffectingType } from './mapMutationPipeline';
+import {
+  applyMapMutation,
+  applyMapMutationAsync,
+  topologyAffectingType,
+} from './mapMutationPipeline';
 
 interface MapState {
   entities: Map<string, MapEntity>;
@@ -26,12 +31,23 @@ interface MapState {
 
 interface MapActions {
   addEntity(entity: MapEntity): void;
+  /** 批量新增（单次 zundo 事务 + 一次增量拓扑/overlap 重算）。 */
+  addEntities(entities: Iterable<MapEntity>): void;
   updateEntity(id: string, entity: MapEntity): void;
   /**
    * Batch update existing entities in a single store transaction. Intended for
    * toolbox-style operations that touch many lanes/roads at once.
    */
   updateEntities(changes: Iterable<readonly [string, MapEntity]>): number;
+  /**
+   * Cooperative batch update for toolbox operations: yields between
+   * reconciliation stages and reports progress. Returns `'stale'` when the map
+   * changed while the operation was awaiting, or `'blocked'` when read-only.
+   */
+  applyEntitiesAsync(
+    changes: Iterable<readonly [string, MapEntity]>,
+    options?: { onProgress?: (fraction: number) => void },
+  ): Promise<number | 'stale' | 'blocked'>;
   removeEntity(id: string): void;
   /**
    * Move a child entity under a new parent by updating the appropriate
@@ -52,7 +68,10 @@ interface MapActions {
    * 用法：导入完成 / 用户手动 "Recompute overlaps" / 导出前。
    * Returns stats for telemetry; resolves after patch applied.
    */
-  recomputeOverlapsAsync(): Promise<{
+  recomputeOverlapsAsync(options?: {
+    timeoutMs?: number;
+    onProgress?: (progress: OverlapProgress) => void;
+  }): Promise<{
     pairsTested: number;
     pairsMatched: number;
     overlapsCreated: number;
@@ -97,13 +116,16 @@ function applyFullImport(
   return next;
 }
 
-function updateEntitiesBatch(
-  set: MapSet,
-  get: MapGet,
+interface PreparedEntityBatch {
+  upserts: Map<string, MapEntity>;
+  previousEntities: Map<string, MapEntity>;
+  changedCount: number;
+}
+
+function prepareEntityBatch(
+  current: ReadonlyMap<string, MapEntity>,
   changes: Iterable<readonly [string, MapEntity]>,
-): number {
-  if (!assertEditable('updateEntities')) return 0;
-  const current = get().entities;
+): PreparedEntityBatch {
   const upserts = new Map<string, MapEntity>();
   const previousEntities = new Map<string, MapEntity>();
   let changedCount = 0;
@@ -117,7 +139,17 @@ function updateEntitiesBatch(
       previousEntities.set(id, previous);
     }
   }
+  return { upserts, previousEntities, changedCount };
+}
 
+function updateEntitiesBatch(
+  set: MapSet,
+  get: MapGet,
+  changes: Iterable<readonly [string, MapEntity]>,
+): number {
+  if (!assertEditable('updateEntities')) return 0;
+  const current = get().entities;
+  const { upserts, previousEntities, changedCount } = prepareEntityBatch(current, changes);
   if (changedCount === 0) return 0;
   const { entities } = applyMapMutation(current, {
     upserts,
@@ -130,8 +162,25 @@ function updateEntitiesBatch(
 function createEntityActions(
   set: MapSet,
   get: MapGet,
-): Pick<MapActions, 'addEntity' | 'updateEntity' | 'updateEntities' | 'removeEntity'> {
+): Pick<
+  MapActions,
+  | 'addEntity'
+  | 'addEntities'
+  | 'removeEntity'
+  | 'updateEntities'
+  | 'applyEntitiesAsync'
+  | 'updateEntity'
+> {
   return {
+    addEntities(entities) {
+      if (!assertEditable('addEntities')) return;
+      const upserts: [string, MapEntity][] = [];
+      for (const entity of entities) upserts.push([entity.id, entity]);
+      if (upserts.length === 0) return;
+      const { entities: next } = applyMapMutation(get().entities, { upserts });
+      set({ entities: next });
+    },
+
     addEntity(entity) {
       if (!assertEditable('addEntity')) return;
       const { entities } = applyMapMutation(get().entities, {
@@ -157,6 +206,29 @@ function createEntityActions(
 
     updateEntities(changes) {
       return updateEntitiesBatch(set, get, changes);
+    },
+
+    async applyEntitiesAsync(changes, options) {
+      if (!assertEditable('updateEntities')) return 'blocked';
+      const current = get().entities;
+      const { upserts, previousEntities, changedCount } = prepareEntityBatch(current, changes);
+      if (changedCount === 0) {
+        options?.onProgress?.(1);
+        return 0;
+      }
+      const mutation = await applyMapMutationAsync(
+        current,
+        { upserts, previousEntities },
+        { onProgress: options?.onProgress },
+      );
+      if (get().entities !== current) {
+        resetSharedSpatialIndex();
+        clearLaneArcLengthCache();
+        resetLaneTopologyCache();
+        return 'stale';
+      }
+      set({ entities: mutation.entities });
+      return changedCount;
     },
 
     removeEntity(id) {
@@ -243,13 +315,17 @@ function createReparentAction(set: MapSet, get: MapGet): Pick<MapActions, 'repar
 
 function createWorkerActions(set: MapSet, get: MapGet): Pick<MapActions, 'recomputeOverlapsAsync'> {
   return {
-    async recomputeOverlapsAsync() {
+    async recomputeOverlapsAsync(options) {
       if (!assertEditable('recomputeOverlapsAsync')) return null;
       const entities = get().entities;
       if (entities.size === 0) return null;
       const bridge = new OverlapWorkerBridge();
-      return bridge
-        .reconcileFull(entities)
+      const request = options?.onProgress
+        ? bridge.reconcileFull(entities, options.timeoutMs, options.onProgress)
+        : options?.timeoutMs !== undefined
+          ? bridge.reconcileFull(entities, options.timeoutMs)
+          : bridge.reconcileFull(entities);
+      return request
         .then((patch) => {
           if (get().entities !== entities) return null;
           const next = new Map(entities);

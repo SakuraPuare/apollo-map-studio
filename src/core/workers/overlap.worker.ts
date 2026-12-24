@@ -18,9 +18,17 @@ interface OverlapRequest {
   type: 'RECONCILE_FULL';
   requestId: string;
   entities: MapEntity[];
+  progress?: boolean;
 }
 
-interface OverlapResponse {
+interface OverlapProgressResponse {
+  type: 'OVERLAP_PROGRESS';
+  requestId: string;
+  processed: number;
+  total: number;
+}
+
+interface OverlapResultResponse {
   type: 'RECONCILE_RESULT';
   requestId: string;
   changes: Array<[string, MapEntity]>;
@@ -33,6 +41,8 @@ interface OverlapResponse {
     durationMs: number;
   };
 }
+
+type OverlapResponse = OverlapResultResponse | OverlapProgressResponse;
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -47,8 +57,24 @@ self.onmessage = (e: MessageEvent<OverlapRequest>) => {
   const map = new Map<string, MapEntity>();
   for (const entity of req.entities) map.set(entity.id, entity);
 
-  const patch = reconcileOverlaps(map, { mode: 'full' });
-  const response: OverlapResponse = {
+  let lastProgressAt = 0;
+  const onProgress = req.progress
+    ? (processed: number, total: number) => {
+        const now = performance.now();
+        if (processed < total && now - lastProgressAt < 100) return;
+        lastProgressAt = now;
+        const progressResponse: OverlapProgressResponse = {
+          type: 'OVERLAP_PROGRESS',
+          requestId: req.requestId,
+          processed,
+          total,
+        };
+        self.postMessage(progressResponse);
+      }
+    : undefined;
+
+  const patch = reconcileOverlaps(map, { mode: 'full' }, undefined, onProgress);
+  const response: OverlapResultResponse = {
     type: 'RECONCILE_RESULT',
     requestId: req.requestId,
     changes: Array.from(patch.changes.entries()),

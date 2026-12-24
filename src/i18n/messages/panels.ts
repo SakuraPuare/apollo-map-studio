@@ -38,7 +38,9 @@ export const panelsMessages = defineMessages(
     'panels.metadata.field.file': 'File',
     'panels.metadata.field.importedAt': 'Imported At',
     'panels.metadata.field.coordinateProjection': 'Coordinate Projection',
-    'panels.metadata.switchProjection': 'Switch',
+    'panels.metadata.editProjection': 'Edit',
+    'panels.metadata.reimportHint':
+      'If the coordinate system was wrong at import time, switching projection cannot recover the original ENU coordinates — re-import the source file with the correct CRS.',
     'panels.metadata.noMetadata':
       'Import an Apollo map to see the source file and map header metadata here.',
 
@@ -119,6 +121,11 @@ export const panelsMessages = defineMessages(
     'panels.toolbox.result.deriveTitle': 'Derived field recompute',
     'panels.toolbox.result.overlapTitle': 'Overlap recompute',
     'panels.toolbox.result.errorTitle': 'Tool execution failed',
+    'panels.toolbox.result.lockedTitle': 'Editing temporarily unavailable',
+    'panels.toolbox.result.staleTitle': 'Map changed',
+    'panels.toolbox.result.staleDetail': 'The map was edited during the operation; please retry.',
+    'panels.toolbox.notice.rendering': 'Map rendering in progress · editing is temporarily locked',
+    'panels.toolbox.notice.readOnly': 'Read-only mode · activate a license to edit',
     'panels.toolbox.result.noPointsToSimplify': 'No road or lane points to simplify',
     'panels.toolbox.result.simplifyUpdated':
       'Updated {entities} entities, points {before} → {after}',
@@ -165,7 +172,9 @@ export const panelsMessages = defineMessages(
     'panels.metadata.field.file': '文件',
     'panels.metadata.field.importedAt': '导入时间',
     'panels.metadata.field.coordinateProjection': '坐标投影',
-    'panels.metadata.switchProjection': '切换',
+    'panels.metadata.editProjection': '编辑',
+    'panels.metadata.reimportHint':
+      '如果导入时坐标系选错，切换投影无法还原原始 ENU 坐标，请用正确的 CRS 重新导入原始文件。',
     'panels.metadata.noMetadata': '导入 Apollo 地图后，这里会显示源文件和地图头部信息。',
 
     'panels.scenarioBrowser.toolbar.newTitle': '新建空场景',
@@ -243,6 +252,11 @@ export const panelsMessages = defineMessages(
     'panels.toolbox.result.deriveTitle': '派生字段重算',
     'panels.toolbox.result.overlapTitle': 'Overlap 重算',
     'panels.toolbox.result.errorTitle': '工具执行失败',
+    'panels.toolbox.result.lockedTitle': '暂时无法编辑',
+    'panels.toolbox.result.staleTitle': '地图已变更',
+    'panels.toolbox.result.staleDetail': '操作期间地图被修改，请重试。',
+    'panels.toolbox.notice.rendering': '地图渲染中 · 编辑已暂时锁定',
+    'panels.toolbox.notice.readOnly': '只读模式 · 激活许可后可编辑',
     'panels.toolbox.result.noPointsToSimplify': '没有可下采样的道路或车道点',
     'panels.toolbox.result.simplifyUpdated': '已更新 {entities} 个实体，点数 {before} → {after}',
     'panels.toolbox.result.deriveUpdated': '已更新 {entities} 个实体',

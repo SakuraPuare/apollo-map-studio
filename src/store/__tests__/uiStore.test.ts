@@ -127,6 +127,28 @@ describe('uiStore — toggle actions', () => {
     expect(useUIStore.getState().appMode).toBe('drawing');
   });
 
+  it('lane direction and count keep two-way roads at >= 2 lanes and clamp to 1..6', () => {
+    const s = useUIStore.getState();
+    expect(s.laneDirection).toBe('oneWay');
+    expect(s.laneCount).toBe(1);
+
+    s.setLaneDirection('twoWay');
+    expect(useUIStore.getState().laneDirection).toBe('twoWay');
+    expect(useUIStore.getState().laneCount).toBe(2);
+
+    useUIStore.getState().setLaneCount(1);
+    expect(useUIStore.getState().laneCount).toBe(2);
+
+    useUIStore.getState().setLaneCount(99);
+    expect(useUIStore.getState().laneCount).toBe(6);
+
+    useUIStore.getState().setLaneDirection('oneWay');
+    expect(useUIStore.getState().laneCount).toBe(6);
+
+    useUIStore.getState().setLaneCount(0);
+    expect(useUIStore.getState().laneCount).toBe(1);
+  });
+
   it('boundary brush stores selected boundary type and excludes connect mode', () => {
     const s = useUIStore.getState();
     expect(s.boundaryBrush).toEqual({ active: false, type: 'SOLID_WHITE' });

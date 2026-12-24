@@ -10,10 +10,11 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { formatNumber, t, useTranslation } from '@/i18n';
 import {
   collectGeometryStats,
-  rederiveEditableGeometry,
-  simplifyRoadGeometry,
+  rederiveEditableGeometryAsync,
+  simplifyRoadGeometryAsync,
   type GeometryToolResult,
 } from '@/core/toolbox';
+import { useLicenseStore } from '@/store/licenseStore';
 import { useMapStore } from '@/store/mapStore';
 import { useTaskProgressStore } from '@/store/taskProgressStore';
 
@@ -28,11 +29,14 @@ export interface ToolResultMessage {
 
 const DEFAULT_TOLERANCE_METERS = '0.25';
 
+type EditLock = 'rendering' | 'readOnly' | null;
+
 interface ToolboxPanelViewProps {
   stats: ReturnType<typeof collectGeometryStats>;
   toleranceMeters: string;
   busyTool: BusyTool | null;
   result: ToolResultMessage | null;
+  editLock?: EditLock;
   onToleranceMetersChange: (value: string) => void;
   onSimplify: (toleranceMeters: number) => void;
   onRederive: () => void;
@@ -45,6 +49,14 @@ export function ToolboxPanel() {
   const [toleranceMeters, setToleranceMeters] = useState(DEFAULT_TOLERANCE_METERS);
   const [busyTool, setBusyTool] = useState<BusyTool | null>(null);
   const [result, setResult] = useState<ToolResultMessage | null>(null);
+  const editBlocked = useTaskProgressStore((s) => s.activeTask?.blocksEditing === true);
+  const licenseInitialized = useLicenseStore((s) => s.initialized);
+  const canEdit = useLicenseStore((s) => s.state.canEdit);
+  const editLock: EditLock = editBlocked
+    ? 'rendering'
+    : licenseInitialized && !canEdit
+      ? 'readOnly'
+      : null;
 
   return (
     <ToolboxPanelView
@@ -52,6 +64,7 @@ export function ToolboxPanel() {
       toleranceMeters={toleranceMeters}
       busyTool={busyTool}
       result={result}
+      editLock={editLock}
       onToleranceMetersChange={setToleranceMeters}
       onSimplify={(tolerance) => void runSimplify(tolerance, setBusyTool, setResult)}
       onRederive={() => void runRederive(setBusyTool, setResult)}
@@ -65,6 +78,7 @@ export function ToolboxPanelView({
   toleranceMeters,
   busyTool,
   result,
+  editLock = null,
   onToleranceMetersChange,
   onSimplify,
   onRederive,
@@ -73,11 +87,12 @@ export function ToolboxPanelView({
   const { t } = useTranslation();
   const parsedTolerance = Number(toleranceMeters);
   const toleranceValid = Number.isFinite(parsedTolerance) && parsedTolerance > 0;
-  const disabled = busyTool !== null;
+  const disabled = busyTool !== null || editLock !== null;
 
   return (
     <ScrollArea className="h-full bg-zinc-950/60 text-xs text-zinc-300">
       <ToolboxStatsHeader stats={stats} />
+      {editLock && <ToolboxEditLockNotice editLock={editLock} />}
 
       <ToolSection title={t('panels.toolbox.section.simplify')}>
         <div className="grid grid-cols-[minmax(0,1fr)_5.5rem] items-end gap-2">
@@ -151,6 +166,19 @@ export function ToolboxPanelView({
         </div>
       )}
     </ScrollArea>
+  );
+}
+
+function ToolboxEditLockNotice({ editLock }: { editLock: Exclude<EditLock, null> }) {
+  const { t } = useTranslation();
+  return (
+    <div className="mx-3 mb-2 rounded border border-amber-400/20 bg-amber-400/10 px-2.5 py-1.5 text-[10px] leading-4 text-amber-200/90">
+      {t(
+        editLock === 'rendering'
+          ? 'panels.toolbox.notice.rendering'
+          : 'panels.toolbox.notice.readOnly',
+      )}
+    </div>
   );
 }
 
@@ -244,16 +272,73 @@ function ResultStrip({ message }: { message: ToolResultMessage }) {
   );
 }
 
+interface ToolProgressUpdate {
+  progress: number;
+  processed?: number;
+  total?: number;
+}
+
+type ToolProgressReporter = (update: ToolProgressUpdate) => void;
+
+function reportPhaseProgress(
+  start: number,
+  span: number,
+  processed: number,
+  total: number,
+  report: ToolProgressReporter,
+): void {
+  const ratio = total > 0 ? processed / total : 1;
+  report({ progress: start + span * ratio, processed, total });
+}
+
+function lockedResult(lock: 'rendering' | 'readOnly'): ToolResultMessage {
+  return {
+    tone: 'warn',
+    title: t('panels.toolbox.result.lockedTitle'),
+    detail: t(
+      lock === 'rendering' ? 'panels.toolbox.notice.rendering' : 'panels.toolbox.notice.readOnly',
+    ),
+  };
+}
+
+function staleResult(): ToolResultMessage {
+  return {
+    tone: 'warn',
+    title: t('panels.toolbox.result.staleTitle'),
+    detail: t('panels.toolbox.result.staleDetail'),
+  };
+}
+
 async function runSimplify(
   toleranceMeters: number,
   setBusyTool: (tool: BusyTool | null) => void,
   setResult: (message: ToolResultMessage) => void,
 ) {
-  await runTool('simplify', setBusyTool, setResult, async () => {
+  await runTool('simplify', setBusyTool, setResult, async (report) => {
+    const title = t('panels.toolbox.result.simplifyTitle');
     const entities = useMapStore.getState().entities;
-    const result = simplifyRoadGeometry(entities, { toleranceMeters });
-    const changed = useMapStore.getState().updateEntities(result.changes);
-    return formatGeometryResult(t('panels.toolbox.result.simplifyTitle'), result, changed);
+    const result = await simplifyRoadGeometryAsync(entities, {
+      toleranceMeters,
+      onProgress: ({ processed, total }) =>
+        reportPhaseProgress(0.05, 0.55, processed, total, report),
+    });
+    const totalEntities = result.before.entityCount;
+    if (result.changes.size === 0) {
+      report({ progress: 1, processed: totalEntities, total: totalEntities });
+      return formatGeometryResult(title, result, 0);
+    }
+    const changed = await useMapStore.getState().applyEntitiesAsync(result.changes, {
+      onProgress: (fraction) =>
+        report({
+          progress: 0.6 + 0.4 * fraction,
+          processed: Math.round(totalEntities * fraction),
+          total: totalEntities,
+        }),
+    });
+    report({ progress: 1, processed: totalEntities, total: totalEntities });
+    if (changed === 'stale') return staleResult();
+    if (changed === 'blocked') return lockedResult('readOnly');
+    return formatGeometryResult(title, result, changed);
   });
 }
 
@@ -261,10 +346,34 @@ async function runRederive(
   setBusyTool: (tool: BusyTool | null) => void,
   setResult: (message: ToolResultMessage) => void,
 ) {
-  await runTool('derive', setBusyTool, setResult, async () => {
+  await runTool('derive', setBusyTool, setResult, async (report) => {
     const entities = useMapStore.getState().entities;
-    const result = rederiveEditableGeometry(entities);
-    const changed = useMapStore.getState().updateEntities(result.changes);
+    let totalEntities = 0;
+    const result = await rederiveEditableGeometryAsync(entities, {
+      onProgress: ({ processed, total }) => {
+        totalEntities = total;
+        reportPhaseProgress(0.05, 0.5, processed, total, report);
+      },
+    });
+    if (result.changes.size === 0) {
+      report({ progress: 1, processed: totalEntities, total: totalEntities });
+      return {
+        tone: 'warn',
+        title: t('panels.toolbox.result.deriveTitle'),
+        detail: t('panels.toolbox.result.deriveNoChanges'),
+      };
+    }
+    const changed = await useMapStore.getState().applyEntitiesAsync(result.changes, {
+      onProgress: (fraction) =>
+        report({
+          progress: 0.55 + 0.45 * fraction,
+          processed: Math.round(totalEntities * fraction),
+          total: totalEntities,
+        }),
+    });
+    report({ progress: 1, processed: totalEntities, total: totalEntities });
+    if (changed === 'stale') return staleResult();
+    if (changed === 'blocked') return lockedResult('readOnly');
     return {
       tone: changed > 0 ? 'ok' : 'warn',
       title: t('panels.toolbox.result.deriveTitle'),
@@ -280,15 +389,22 @@ async function runOverlap(
   setBusyTool: (tool: BusyTool | null) => void,
   setResult: (message: ToolResultMessage) => void,
 ) {
-  await runTool('overlap', setBusyTool, setResult, async () => {
-    const stats = await useMapStore.getState().recomputeOverlapsAsync();
-    if (!stats) {
+  await runTool('overlap', setBusyTool, setResult, async (report) => {
+    const entities = useMapStore.getState().entities;
+    if (entities.size === 0) {
+      report({ progress: 1 });
       return {
         tone: 'warn',
         title: t('panels.toolbox.result.overlapTitle'),
         detail: t('panels.toolbox.result.overlapNoEntities'),
       };
     }
+    const stats = await useMapStore.getState().recomputeOverlapsAsync({
+      onProgress: ({ processed, total }) =>
+        reportPhaseProgress(0.05, 0.9, processed, total, report),
+    });
+    report({ progress: 1 });
+    if (!stats) return staleResult();
     return {
       tone: 'ok',
       title: t('panels.toolbox.result.overlapTitle'),
@@ -306,20 +422,38 @@ async function runTool(
   tool: BusyTool,
   setBusyTool: (tool: BusyTool | null) => void,
   setResult: (message: ToolResultMessage) => void,
-  operation: () => Promise<ToolResultMessage> | ToolResultMessage,
+  operation: (report: ToolProgressReporter) => Promise<ToolResultMessage> | ToolResultMessage,
 ) {
+  const lock = currentEditLock();
+  if (lock) {
+    setResult(lockedResult(lock));
+    return;
+  }
   const taskId = `toolbox:${tool}`;
   setBusyTool(tool);
   useTaskProgressStore.getState().beginTask({
     id: taskId,
     label: t('panels.toolbox.task.progressLabel'),
-    progress: null,
+    progress: 0,
     visibleAfterMs: 300,
-    blocksEditing: true,
   });
+  let lastReportAt = 0;
+  const report: ToolProgressReporter = (update) => {
+    const now = performance.now();
+    if (update.progress < 1 && now - lastReportAt < 50) return;
+    lastReportAt = now;
+    useTaskProgressStore.getState().updateTask(taskId, {
+      progress: update.progress,
+      ...(update.processed !== undefined ? { processed: update.processed } : {}),
+      ...(update.total !== undefined ? { total: update.total } : {}),
+      ...(update.processed !== undefined && update.total !== undefined
+        ? { unit: 'entities' as const }
+        : {}),
+    });
+  };
   await nextFrame();
   try {
-    setResult(await operation());
+    setResult(await operation(report));
   } catch (error) {
     setResult({
       tone: 'error',
@@ -330,6 +464,13 @@ async function runTool(
     useTaskProgressStore.getState().endTask(taskId);
     setBusyTool(null);
   }
+}
+
+function currentEditLock(): EditLock {
+  if (useTaskProgressStore.getState().activeTask?.blocksEditing) return 'rendering';
+  const license = useLicenseStore.getState();
+  if (license.initialized && !license.state.canEdit) return 'readOnly';
+  return null;
 }
 
 function formatGeometryResult(

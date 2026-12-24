@@ -270,28 +270,40 @@ test.describe('Settings, About, and projection picker dialogs', () => {
     });
   });
 
-  test('accepts projection preset, UTM, and custom PROJ inputs', async ({ page }) => {
-    const presetFilename = 'projection-preset.pb.txt';
+  test('accepts UTM, transverse Mercator, and custom PROJ inputs', async ({ page }) => {
     const utmFilename = 'projection-utm.pb.txt';
+    const tmercFilename = 'projection-tmerc.pb.txt';
     const customFilename = 'projection-custom.pb.txt';
 
-    let dialog = await openProjectionPicker(page, presetFilename);
-    await expect(dialog.getByRole('radio', { name: /Beijing/ })).toBeChecked();
-    await dialog.getByRole('radio', { name: /Sunnyvale, CA/ }).check();
-    await expect(resolvedProjection(dialog)).toContainText(/\+zone=10/);
-    await dialog.getByRole('button', { name: 'Use this projection' }).click();
-    await expect(dialog).toBeHidden();
-    await expectImportedMap(page, presetFilename, /PROJ: .*\+zone=10/);
-
-    dialog = await openProjectionPicker(page, utmFilename);
-    await dialog.getByRole('button', { name: 'UTM zone' }).click();
+    let dialog = await openProjectionPicker(page, utmFilename);
+    await expect(dialog.getByRole('button', { name: 'UTM zone' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(dialog.getByRole('spinbutton', { name: /UTM zone/ })).toHaveValue('50');
     await dialog.getByRole('spinbutton', { name: /UTM zone/ }).fill('33');
     await dialog.getByRole('button', { name: 'Southern (S)' }).click();
+    await dialog.getByText('Advanced parameters').click();
+    await expect(dialog.getByRole('textbox', { name: 'Datum (+datum)' })).toHaveValue('WGS84');
     await expect(resolvedProjection(dialog)).toContainText(/\+zone=33/);
     await expect(resolvedProjection(dialog)).toContainText(/\+south/);
     await dialog.getByRole('button', { name: 'Use this projection' }).click();
     await expect(dialog).toBeHidden();
     await expectImportedMap(page, utmFilename, /PROJ: .*\+zone=33.*\+south/);
+
+    dialog = await openProjectionPicker(page, tmercFilename);
+    await dialog.getByRole('button', { name: 'Transverse Mercator (tmerc)' }).click();
+    const tmercSubmit = dialog.getByRole('button', { name: 'Use this projection' });
+    await expect(tmercSubmit).toBeDisabled();
+    await dialog.getByRole('textbox', { name: /Origin latitude/ }).fill('37.413082');
+    await dialog.getByRole('textbox', { name: /Central meridian/ }).fill('-122.13');
+    await dialog.getByRole('textbox', { name: /Scale factor/ }).fill('0.9999999996');
+    await expect(resolvedProjection(dialog)).toContainText(
+      /\+proj=tmerc \+lat_0=37\.413082 \+lon_0=-122\.13 \+k=0\.9999999996/,
+    );
+    await tmercSubmit.click();
+    await expect(dialog).toBeHidden();
+    await expectImportedMap(page, tmercFilename, /PROJ: .*\+lat_0=37\.413082.*\+lon_0=-122\.13/);
 
     dialog = await openProjectionPicker(page, customFilename);
     await dialog.getByRole('button', { name: 'Custom PROJ' }).click();

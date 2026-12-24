@@ -99,6 +99,38 @@ describe('overlap.worker', () => {
     expect(worker.responses).toEqual([]);
   });
 
+  it('streams progress updates when requested', async () => {
+    const worker = await loadWorker();
+    const overlap = { id: 'overlap_progress', entityType: 'overlap' } as MapEntity;
+    mocks.reconcileOverlaps.mockImplementation(
+      (
+        _map: Map<string, MapEntity>,
+        _mode: unknown,
+        _index: unknown,
+        onProgress?: (processed: number, total: number) => void,
+      ) => {
+        onProgress?.(1, 2);
+        onProgress?.(2, 2);
+        return patchFor(overlap);
+      },
+    );
+
+    worker.send({
+      type: 'RECONCILE_FULL',
+      requestId: 'r_progress',
+      entities: [lane('lane_1')],
+      progress: true,
+    });
+
+    expect(worker.responses).toContainEqual({
+      type: 'OVERLAP_PROGRESS',
+      requestId: 'r_progress',
+      processed: 2,
+      total: 2,
+    });
+    expect(worker.responses.at(-1)).toMatchObject({ type: 'RECONCILE_RESULT' });
+  });
+
   it('runs full reconcile with per-message cache resets and isolated entity maps', async () => {
     const worker = await loadWorker();
     const firstLane = lane('lane_1');

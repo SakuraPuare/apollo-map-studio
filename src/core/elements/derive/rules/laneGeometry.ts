@@ -16,9 +16,18 @@ function cumulativeS(points: readonly GeoPoint[]): number[] {
   return out;
 }
 
-function sampleWidthAt(samples: readonly LaneSampleAssociation[], s: number, fallback: number) {
-  if (samples.length === 0) return fallback;
-  const sorted = samples.length > 1 ? samples.toSorted((a, b) => a.s - b.s) : samples;
+function sortedSamples(
+  samples: readonly LaneSampleAssociation[],
+): readonly LaneSampleAssociation[] {
+  return samples.length > 1 ? samples.toSorted((a, b) => a.s - b.s) : samples;
+}
+
+function widthAtSortedSamples(
+  sorted: readonly LaneSampleAssociation[],
+  s: number,
+  fallback: number,
+): number {
+  if (sorted.length === 0) return fallback;
   const first = sorted[0]!;
   const last = sorted[sorted.length - 1]!;
   if (s <= first.s) return first.width;
@@ -44,7 +53,30 @@ function widthsAtPoints(
   if (samples.length === 0) return sValues.map(() => fallback);
   if (samples.length === 1) return sValues.map(() => samples[0]!.width);
   if (samples.length === sValues.length) return samples.map((sample) => sample.width);
-  return sValues.map((s) => sampleWidthAt(samples, s, fallback));
+
+  const sorted = sortedSamples(samples);
+  const first = sorted[0]!;
+  const last = sorted[sorted.length - 1]!;
+  const widths = new Array<number>(sValues.length);
+  let cursor = 1;
+  for (let i = 0; i < sValues.length; i++) {
+    const s = sValues[i]!;
+    if (s <= first.s) {
+      widths[i] = first.width;
+      continue;
+    }
+    if (s >= last.s) {
+      widths[i] = last.width;
+      continue;
+    }
+    while (cursor < sorted.length && s > sorted[cursor]!.s) cursor++;
+    const prev = sorted[cursor - 1]!;
+    const next = sorted[cursor]!;
+    const span = next.s - prev.s;
+    widths[i] =
+      span <= 1e-9 ? next.width : prev.width + ((next.width - prev.width) * (s - prev.s)) / span;
+  }
+  return widths;
 }
 
 function scaleBoundaryTypes(
@@ -71,9 +103,10 @@ function roadSamples(
   fallbackWidth: number,
 ): LaneSampleAssociation[] {
   if (existing.length === 0) return [];
+  const width = widthAtSortedSamples(sortedSamples(existing), 0, fallbackWidth);
   return samplesFromWidths(
     sValues,
-    sValues.map(() => sampleWidthAt(existing, 0, fallbackWidth)),
+    sValues.map(() => width),
   );
 }
 

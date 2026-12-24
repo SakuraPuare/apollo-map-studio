@@ -3,98 +3,29 @@ import { FaXmark } from 'react-icons/fa6';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { useProjDialogStore } from '@/store/projDialogStore';
 import {
-  UTM_PRESETS,
-  matchUtmProj,
-  utmProjString,
-  sanitizeProjString,
-} from '@/io/proto/projection';
+  composeProjString,
+  draftFromProj,
+  initialProjDraft,
+  projImpact,
+  reduceProjDraft,
+  type ProjectionImpact,
+  type ProjDraft,
+  type ProjDraftAction,
+  type ProjMode,
+  type ProjTextField,
+} from './projPickerModel';
 
-type Mode = 'preset' | 'utm' | 'custom';
-
-interface PresetEntry {
-  id: keyof typeof UTM_PRESETS;
-  labelKey: TranslationKey;
-  hintKey?: TranslationKey;
-}
-
-const PRESETS: PresetEntry[] = [
-  {
-    id: 'sunnyvale',
-    labelKey: 'dialogs.proj.preset.sunnyvale.label',
-    hintKey: 'dialogs.proj.preset.sunnyvale.hint',
+const IMPACT_META: Record<ProjectionImpact, { key: TranslationKey; className: string }> = {
+  none: { key: 'dialogs.proj.impactNone', className: 'text-zinc-500' },
+  metadata: {
+    key: 'dialogs.proj.impactMetadataOnly',
+    className: 'text-cyan-400/80',
   },
-  {
-    id: 'beijing',
-    labelKey: 'dialogs.proj.preset.beijing.label',
-    hintKey: 'dialogs.proj.preset.beijing.hint',
+  reproject: {
+    key: 'dialogs.proj.impactReproject',
+    className: 'text-amber-400/90',
   },
-  { id: 'shanghai', labelKey: 'dialogs.proj.preset.shanghai.label' },
-  { id: 'shenzhen', labelKey: 'dialogs.proj.preset.shenzhen.label' },
-];
-
-/**
- * Modal that opens whenever a map needs a `Header.projection.proj` value.
- * The user picks a region preset, a UTM
- * zone number, or pastes a custom PROJ.4 string. Resolves the pending
- * promise in projDialogStore on OK or Cancel.
- */
-interface State {
-  mode: Mode;
-  preset: PresetEntry['id'];
-  zone: number;
-  hemisphere: 'N' | 'S';
-  custom: string;
-}
-
-type Action =
-  | { type: 'reset' }
-  | { type: 'replace'; state: State }
-  | { type: 'setMode'; mode: Mode }
-  | { type: 'setPreset'; preset: PresetEntry['id'] }
-  | { type: 'setZone'; zone: number }
-  | { type: 'setHemisphere'; hemisphere: 'N' | 'S' }
-  | { type: 'setCustom'; custom: string };
-
-const initialState: State = {
-  mode: 'preset',
-  preset: 'beijing',
-  zone: 50,
-  hemisphere: 'N',
-  custom: '',
 };
-
-function initialStateForProj(projString: string | null): State {
-  if (!projString) return initialState;
-  const clean = sanitizeProjString(projString);
-  for (const preset of PRESETS) {
-    if (UTM_PRESETS[preset.id] === clean)
-      return { ...initialState, mode: 'preset', preset: preset.id };
-  }
-  const utm = matchUtmProj(clean);
-  if (utm) {
-    return { ...initialState, mode: 'utm', zone: utm.zone, hemisphere: utm.hemisphere };
-  }
-  return { ...initialState, mode: 'custom', custom: clean };
-}
-
-function reducer(state: State, action: Action): State {
-  switch (action.type) {
-    case 'reset':
-      return initialState;
-    case 'replace':
-      return action.state;
-    case 'setMode':
-      return { ...state, mode: action.mode };
-    case 'setPreset':
-      return { ...state, preset: action.preset };
-    case 'setZone':
-      return { ...state, zone: action.zone };
-    case 'setHemisphere':
-      return { ...state, hemisphere: action.hemisphere };
-    case 'setCustom':
-      return { ...state, custom: action.custom };
-  }
-}
 
 export function ProjPickerDialog() {
   const pending = useProjDialogStore((s) => s.pending);
@@ -102,50 +33,37 @@ export function ProjPickerDialog() {
   const purpose = useProjDialogStore((s) => s.purpose);
   const initialValue = useProjDialogStore((s) => s.initialValue);
 
-  const [state, dispatch] = useReducer(reducer, initialState);
+  const [state, dispatch] = useReducer(reduceProjDraft, initialProjDraft);
   const prevPendingRef = useRef(false);
 
-  // Seed the picker with the current projection when switching an existing map.
+  // Seed the editor with the current projection when switching an existing map.
   if (pending && !prevPendingRef.current) {
-    dispatch({ type: 'replace', state: initialStateForProj(initialValue) });
+    dispatch({ type: 'replace', state: draftFromProj(initialValue) });
   }
   prevPendingRef.current = pending;
 
   if (!pending) return null;
 
-  const { mode, preset, zone, hemisphere, custom } = state;
-
-  const computed = (() => {
-    if (mode === 'preset') return UTM_PRESETS[preset];
-    if (mode === 'utm') return utmProjString(zone, hemisphere);
-    return sanitizeProjString(custom);
-  })();
-
-  const canSubmit = computed.length > 0;
+  const computed = composeProjString(state);
+  const impact = projImpact(purpose, initialValue, computed);
 
   const submit = () => {
-    if (!canSubmit) return;
-    resolve(computed);
+    if (!computed.valid) return;
+    resolve(computed.value);
   };
 
   return (
     <DialogShell onCancel={() => resolve(null)}>
       <ProjectionHeader purpose={purpose} onCancel={() => resolve(null)} />
       <ProjectionBody
-        mode={mode}
-        preset={preset}
-        zone={zone}
-        hemisphere={hemisphere}
-        custom={custom}
+        state={state}
         computed={computed}
-        onModeChange={(m) => dispatch({ type: 'setMode', mode: m })}
-        onPresetChange={(p) => dispatch({ type: 'setPreset', preset: p })}
-        onZoneChange={(z) => dispatch({ type: 'setZone', zone: z })}
-        onHemisphereChange={(h) => dispatch({ type: 'setHemisphere', hemisphere: h })}
-        onCustomChange={(c) => dispatch({ type: 'setCustom', custom: c })}
+        impact={impact}
+        dispatch={dispatch}
+        onSubmit={submit}
       />
       <ProjectionFooter
-        canSubmit={canSubmit}
+        canSubmit={computed.valid}
         submitLabelKey={purpose === 'switch' ? 'dialogs.proj.switch' : 'dialogs.proj.use'}
         onCancel={() => resolve(null)}
         onSubmit={submit}
@@ -219,99 +137,90 @@ function ProjectionHeader({
 }
 
 interface ProjectionBodyProps {
-  mode: Mode;
-  preset: PresetEntry['id'];
-  zone: number;
-  hemisphere: 'N' | 'S';
-  custom: string;
-  computed: string;
-  onModeChange: (mode: Mode) => void;
-  onPresetChange: (preset: PresetEntry['id']) => void;
-  onZoneChange: (zone: number) => void;
-  onHemisphereChange: (hemisphere: 'N' | 'S') => void;
-  onCustomChange: (custom: string) => void;
+  state: ProjDraft;
+  computed: { value: string; valid: boolean };
+  impact: ProjectionImpact | null;
+  dispatch: React.Dispatch<ProjDraftAction>;
+  onSubmit: () => void;
 }
 
-function ProjectionBody(props: ProjectionBodyProps) {
+function ProjectionBody({ state, computed, impact, dispatch, onSubmit }: ProjectionBodyProps) {
   return (
-    <div className="px-5 py-4 space-y-4">
-      <ModeTabs mode={props.mode} onModeChange={props.onModeChange} />
-      {props.mode === 'preset' && (
-        <PresetPicker preset={props.preset} onPresetChange={props.onPresetChange} />
-      )}
-      {props.mode === 'utm' && (
+    <form
+      className="px-5 py-4 space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit();
+      }}
+    >
+      <MethodTabs mode={state.mode} onModeChange={(mode) => dispatch({ type: 'setMode', mode })} />
+      {state.mode === 'utm' && (
         <UtmPicker
-          zone={props.zone}
-          hemisphere={props.hemisphere}
-          onZoneChange={props.onZoneChange}
-          onHemisphereChange={props.onHemisphereChange}
+          zone={state.zone}
+          hemisphere={state.hemisphere}
+          onZoneChange={(zone) => dispatch({ type: 'setZone', zone })}
+          onHemisphereChange={(hemisphere) => dispatch({ type: 'setHemisphere', hemisphere })}
         />
       )}
-      {props.mode === 'custom' && (
-        <CustomProjInput value={props.custom} onChange={props.onCustomChange} />
+      {state.mode === 'tmerc' && (
+        <TmercPicker
+          lat0={state.lat0}
+          lon0={state.lon0}
+          k={state.k}
+          onFieldChange={(field, value) => dispatch({ type: 'setField', field, value })}
+        />
       )}
-      <ResolvedProjection value={props.computed} />
-    </div>
+      {state.mode === 'custom' && (
+        <CustomProjInput
+          value={state.custom}
+          onChange={(value) => dispatch({ type: 'setField', field: 'custom', value })}
+        />
+      )}
+      {state.mode !== 'custom' && (
+        <AdvancedParams
+          mode={state.mode}
+          x0={state.x0}
+          y0={state.y0}
+          ellps={state.ellps}
+          datum={state.datum}
+          units={state.units}
+          onFieldChange={(field, value) => dispatch({ type: 'setField', field, value })}
+        />
+      )}
+      <ResolvedProjection value={computed.value} impact={impact} />
+    </form>
   );
 }
 
-function ModeTabs({ mode, onModeChange }: { mode: Mode; onModeChange: (mode: Mode) => void }) {
+function MethodTabs({
+  mode,
+  onModeChange,
+}: {
+  mode: ProjMode;
+  onModeChange: (mode: ProjMode) => void;
+}) {
   const { t } = useTranslation();
+  const methods: readonly { mode: ProjMode; labelKey: TranslationKey }[] = [
+    { mode: 'utm', labelKey: 'dialogs.proj.mode.utm' },
+    { mode: 'tmerc', labelKey: 'dialogs.proj.mode.tmerc' },
+    { mode: 'custom', labelKey: 'dialogs.proj.mode.custom' },
+  ];
   return (
     <div className="flex items-center gap-2">
-      {(['preset', 'utm', 'custom'] as const).map((m) => (
+      {methods.map((method) => (
         <button
-          key={m}
+          key={method.mode}
           type="button"
-          onClick={() => onModeChange(m)}
+          aria-pressed={mode === method.mode}
+          onClick={() => onModeChange(method.mode)}
           className={`px-3 py-1 text-xs rounded ${
-            mode === m
+            mode === method.mode
               ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30'
               : 'text-zinc-500 border border-white/10 hover:text-zinc-300 hover:border-white/20'
           }`}
         >
-          {m === 'preset'
-            ? t('dialogs.proj.mode.preset')
-            : m === 'utm'
-              ? t('dialogs.proj.mode.utm')
-              : t('dialogs.proj.mode.custom')}
+          {t(method.labelKey)}
         </button>
-      ))}
-    </div>
-  );
-}
-
-function PresetPicker({
-  preset,
-  onPresetChange,
-}: {
-  preset: PresetEntry['id'];
-  onPresetChange: (preset: PresetEntry['id']) => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <div className="space-y-1">
-      {PRESETS.map((p) => (
-        <label
-          key={p.id}
-          className={`flex items-center gap-2 px-3 py-2 rounded cursor-pointer ${
-            preset === p.id
-              ? 'bg-cyan-500/10 border border-cyan-500/30'
-              : 'border border-white/5 hover:border-white/10'
-          }`}
-        >
-          <input
-            type="radio"
-            name="preset"
-            checked={preset === p.id}
-            onChange={() => onPresetChange(p.id)}
-            className="accent-cyan-500"
-          />
-          <div className="flex-1">
-            <div className="text-xs text-zinc-200">{t(p.labelKey)}</div>
-            {p.hintKey && <div className="text-[10px] text-zinc-500">{t(p.hintKey)}</div>}
-          </div>
-        </label>
       ))}
     </div>
   );
@@ -368,6 +277,147 @@ function UtmPicker({
   );
 }
 
+function TmercPicker({
+  lat0,
+  lon0,
+  k,
+  onFieldChange,
+}: {
+  lat0: string;
+  lon0: string;
+  k: string;
+  onFieldChange: (field: ProjTextField, value: string) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      <ProjInput
+        id="tmerc-lat0"
+        label={t('dialogs.proj.lat0')}
+        value={lat0}
+        placeholder="37.413082"
+        onChange={(value) => onFieldChange('lat0', value)}
+      />
+      <ProjInput
+        id="tmerc-lon0"
+        label={t('dialogs.proj.lon0')}
+        value={lon0}
+        placeholder="-122.013332"
+        onChange={(value) => onFieldChange('lon0', value)}
+      />
+      <ProjInput
+        id="tmerc-k"
+        label={t('dialogs.proj.k')}
+        value={k}
+        placeholder="1"
+        onChange={(value) => onFieldChange('k', value)}
+      />
+    </div>
+  );
+}
+
+function AdvancedParams({
+  mode,
+  x0,
+  y0,
+  ellps,
+  datum,
+  units,
+  onFieldChange,
+}: {
+  mode: Exclude<ProjMode, 'custom'>;
+  x0: string;
+  y0: string;
+  ellps: string;
+  datum: string;
+  units: string;
+  onFieldChange: (field: ProjTextField, value: string) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <details className="rounded border border-white/10 bg-zinc-900/40 px-3 py-2">
+      <summary className="cursor-pointer select-none text-xs text-zinc-400">
+        {t('dialogs.proj.advanced')}
+      </summary>
+      <div className="mt-3 space-y-3">
+        {mode === 'tmerc' && (
+          <div className="grid grid-cols-2 gap-3">
+            <ProjInput
+              id="tmerc-x0"
+              label={t('dialogs.proj.x0')}
+              value={x0}
+              placeholder="0"
+              onChange={(value) => onFieldChange('x0', value)}
+            />
+            <ProjInput
+              id="tmerc-y0"
+              label={t('dialogs.proj.y0')}
+              value={y0}
+              placeholder="0"
+              onChange={(value) => onFieldChange('y0', value)}
+            />
+          </div>
+        )}
+        <div className="grid grid-cols-3 gap-2">
+          <ProjInput
+            id="proj-ellps"
+            label={t('dialogs.proj.ellps')}
+            value={ellps}
+            placeholder="WGS84"
+            onChange={(value) => onFieldChange('ellps', value)}
+          />
+          <ProjInput
+            id="proj-datum"
+            label={t('dialogs.proj.datum')}
+            value={datum}
+            placeholder="WGS84"
+            onChange={(value) => onFieldChange('datum', value)}
+          />
+          <ProjInput
+            id="proj-units"
+            label={t('dialogs.proj.units')}
+            value={units}
+            placeholder="m"
+            onChange={(value) => onFieldChange('units', value)}
+          />
+        </div>
+        <p className="text-[10px] text-zinc-600">{t('dialogs.proj.advancedHint')}</p>
+      </div>
+    </details>
+  );
+}
+
+function ProjInput({
+  id,
+  label,
+  value,
+  placeholder,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  placeholder?: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div>
+      <label htmlFor={id} className="block text-zinc-400 text-xs mb-1">
+        {label}
+      </label>
+      <input
+        id={id}
+        type="text"
+        inputMode="decimal"
+        value={value}
+        placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full px-2 py-1 rounded bg-zinc-800/50 border border-white/10 text-zinc-200 text-xs outline-none focus:border-cyan-500/50"
+      />
+    </div>
+  );
+}
+
 function CustomProjInput({
   value,
   onChange,
@@ -397,8 +447,9 @@ function CustomProjInput({
   );
 }
 
-function ResolvedProjection({ value }: { value: string }) {
+function ResolvedProjection({ value, impact }: { value: string; impact: ProjectionImpact | null }) {
   const { t } = useTranslation();
+  const impactMeta = impact ? IMPACT_META[impact] : null;
   return (
     <div className="pt-2 border-t border-white/5">
       <div className="text-zinc-500 text-[10px] uppercase tracking-widest mb-1">
@@ -410,6 +461,11 @@ function ResolvedProjection({ value }: { value: string }) {
       >
         {value || t('dialogs.proj.empty')}
       </div>
+      {impactMeta && (
+        <p className={`mt-1.5 text-[10px] ${impactMeta.className}`} data-testid="projection-impact">
+          {t(impactMeta.key)}
+        </p>
+      )}
     </div>
   );
 }

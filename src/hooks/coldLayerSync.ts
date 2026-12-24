@@ -178,30 +178,73 @@ export async function syncAllColdFeatures(
   requestVersion: number,
 ) {
   const renderTaskId = 'cold-layer-sync';
-  if (entities.size > 0) {
+  const totalEntities = entities.size;
+  if (totalEntities > 0) {
     useTaskProgressStore.getState().beginTask({
       id: renderTaskId,
       label: t('editor.coldSync.rendering'),
-      detail: t('editor.coldSync.entityCount', { count: formatNumber(entities.size) }),
-      progress: null,
+      detail: t('editor.coldSync.entityCount', { count: formatNumber(totalEntities) }),
+      progress: 0,
+      stage: 'render',
+      processed: 0,
+      total: totalEntities,
+      unit: 'entities',
       visibleAfterMs: 1000,
+      blocksEditing: true,
     });
   }
+  const reportRender = (
+    progress: number,
+    processed: number,
+    total: number,
+    unit: 'entities' | 'features' = 'entities',
+  ) => {
+    if (totalEntities === 0) return;
+    useTaskProgressStore.getState().updateTask(renderTaskId, {
+      progress: Math.min(0.99, Math.max(0, progress)),
+      stage: 'render',
+      processed: Math.max(0, Math.min(processed, total)),
+      total,
+      unit,
+    });
+  };
   try {
     const style = currentColdFeatureStyle();
+    const request = {
+      type: 'SYNC' as const,
+      entities: [...entities.values()],
+      ...(style ? { style } : {}),
+    };
+    const onSyncProgress = (update: {
+      phase: 'send' | 'compile' | 'stitch';
+      processed: number;
+      total: number;
+    }) => {
+      const ratio = update.total > 0 ? update.processed / update.total : 1;
+      const total = update.total || totalEntities;
+      if (update.phase === 'send') {
+        reportRender(0.05 * ratio, update.processed, total);
+      } else if (update.phase === 'compile') {
+        reportRender(0.05 + 0.55 * ratio, update.processed, total);
+      } else {
+        reportRender(0.6 + 0.2 * ratio, update.processed, total);
+      }
+    };
     // The await must precede the cancellation/version guards below — they
     // exist to detect staleness that occurs *during* the worker round-trip.
     // Deferring the await past them would defeat the race protection.
     // react-doctor-disable-next-line react-doctor/async-defer-await
-    const result = await context.bridge.send({
-      type: 'SYNC',
-      entities: [...entities.values()],
-      ...(style ? { style } : {}),
-    });
+    const result =
+      typeof context.bridge.sendWithProgress === 'function'
+        ? await context.bridge.sendWithProgress(request, onSyncProgress)
+        : await context.bridge.send(request);
     if (context.isCancelled() || requestVersion !== context.refs.syncVersionRef.current) return;
     if (result.type !== 'COLD_READY') return;
     context.refs.entityFeatureCacheRef.current = groupsToFeatureMap(result.groups);
-    await rebuildColdSourceFromCache(src, context.refs.entityFeatureCacheRef.current);
+    await rebuildColdSourceFromCache(src, context.refs.entityFeatureCacheRef.current, (upload) => {
+      const ratio = upload.total > 0 ? upload.processed / upload.total : 1;
+      reportRender(0.8 + 0.2 * ratio, upload.processed, upload.total, 'features');
+    });
   } catch {
     /* Worker unavailable - cold layer stays stale */
   } finally {

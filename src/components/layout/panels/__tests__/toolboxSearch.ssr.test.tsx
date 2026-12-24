@@ -400,6 +400,26 @@ describe('ToolboxPanel SSR rendering', () => {
     }
   });
 
+  it('disables toolbox actions and explains why when rendering locks editing', () => {
+    useTaskProgressStore.setState({
+      activeTask: {
+        id: 'cold-layer-sync',
+        label: 'Rendering',
+        progress: null,
+        startedAt: Date.now(),
+        visibleAfterMs: 0,
+        blocksEditing: true,
+      },
+    });
+
+    const html = render(<ToolboxPanel />);
+
+    expect(html).toContain('Map rendering in progress · editing is temporarily locked');
+    expect(capturedButton('Apply simplification').disabled).toBe(true);
+    expect(capturedButton('Recompute derived fields').disabled).toBe(true);
+    expect(capturedButton('Recompute Overlap').disabled).toBe(true);
+  });
+
   it('renders ok, warn, and error result strips from geometry actions', () => {
     const ok = render(
       toolboxView({
@@ -498,6 +518,8 @@ describe('ToolboxPanel SSR rendering', () => {
 
     expect(useLicenseStore.getState().state.canEdit).toBe(false);
     expectToolboxActions(html);
+    expect(html).toContain('Read-only mode · activate a license to edit');
+    expect(capturedButton('Apply simplification').disabled).toBe(true);
     expectMetric(html, 'Entities', '2');
     expect(simplifyResult.changes.size).toBeGreaterThan(0);
     expect(deriveResult.changes.size).toBeGreaterThan(0);

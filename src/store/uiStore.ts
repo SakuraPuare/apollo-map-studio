@@ -1,6 +1,13 @@
 import { create, type StateCreator } from 'zustand';
 import type { SnapTarget } from '@/core/geometry/snap';
 import type { BoundaryLineType } from '@/types/apollo';
+import {
+  DEFAULT_LANE_COUNT,
+  DEFAULT_LANE_DIRECTION,
+  coerceLaneCount,
+  coerceLaneDirection,
+  type LaneDirectionMode,
+} from '@/core/geometry/laneTemplates';
 import { readGridEnabled, readSnapEnabled, useSettingsStore } from './settingsStore';
 
 // ─── Entity type visibility / lock state ────────────────────
@@ -88,6 +95,10 @@ interface UIState {
     active: boolean;
     type: BoundaryLineType;
   };
+
+  // 多车道绘制选项：方向（单向/双向）+ 总车道数（双向按顺向+对向拆分）。
+  laneDirection: LaneDirectionMode;
+  laneCount: number;
 }
 
 interface UIActions {
@@ -123,6 +134,9 @@ interface UIActions {
   toggleBoundaryBrush(): void;
   setBoundaryBrushType(type: BoundaryLineType): void;
   exitBoundaryBrush(): void;
+
+  setLaneDirection(direction: LaneDirectionMode): void;
+  setLaneCount(count: number): void;
 }
 
 type UIStore = UIState & UIActions;
@@ -158,6 +172,8 @@ const initialUIState: UIState = {
   currentSnapTarget: null,
   connectMode: { active: false, firstLaneId: null },
   boundaryBrush: { active: false, type: 'SOLID_WHITE' },
+  laneDirection: DEFAULT_LANE_DIRECTION,
+  laneCount: DEFAULT_LANE_COUNT,
 };
 
 function sameSnapTarget(prev: SnapTarget | null, target: SnapTarget | null): boolean {
@@ -242,6 +258,16 @@ function createUIActions(set: UISet, get: UIGet): CoreUIActions {
     },
     setConnectFirstLane(id) {
       set((s) => ({ connectMode: { ...s.connectMode, firstLaneId: id } }));
+    },
+    setLaneDirection(direction) {
+      const next = coerceLaneDirection(direction);
+      set((s) => ({
+        laneDirection: next,
+        laneCount: coerceLaneCount(s.laneCount, next),
+      }));
+    },
+    setLaneCount(count) {
+      set((s) => ({ laneCount: coerceLaneCount(count, s.laneDirection) }));
     },
     ...viewportActions,
   };

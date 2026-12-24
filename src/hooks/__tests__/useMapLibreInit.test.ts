@@ -36,13 +36,17 @@ const mapLibreWorkerMock = vi.hoisted(() => ({
 
 const settingsStoreMock = vi.hoisted(() => {
   const settings = {
+    basemap: 'blank' as 'blank' | 'osm',
     laneArrowSpacing: 32,
     laneArrowSize: 24,
     laneArrowOpacity: 0.75,
   };
   return {
     settings,
-    useSettingsStore: vi.fn((selector: (state: typeof settings) => unknown) => selector(settings)),
+    useSettingsStore: Object.assign(
+      vi.fn((selector: (state: typeof settings) => unknown) => selector(settings)),
+      { getState: () => settings },
+    ),
     readMapCenter: vi.fn(() => [120, 30]),
     readMapZoom: vi.fn(() => 15),
   };
@@ -99,6 +103,12 @@ function makeMap() {
     remove: vi.fn(),
     setLayoutProperty: vi.fn(),
     setPaintProperty: vi.fn(),
+    getLayer: vi.fn(),
+    getSource: vi.fn(),
+    addSource: vi.fn(),
+    addLayer: vi.fn(),
+    removeLayer: vi.fn(),
+    removeSource: vi.fn(),
   };
 }
 
@@ -107,6 +117,7 @@ beforeEach(() => {
   reactMocks.cleanups.length = 0;
   mapLibreMock.state.map = makeMap();
   mapLibreMock.state.options = null;
+  settingsStoreMock.settings.basemap = 'blank';
   settingsStoreMock.settings.laneArrowSpacing = 32;
   settingsStoreMock.settings.laneArrowSize = 24;
   settingsStoreMock.settings.laneArrowOpacity = 0.75;
@@ -189,6 +200,32 @@ describe('useMapLibreInit', () => {
     expect(result.mapLoadedRef.current).toBe(true);
     expect(addEditorLayers).toHaveBeenCalledTimes(1);
     expect(map.canvas.dataset.mapReady).toBe('true');
+  });
+
+  it('adds the OpenStreetMap raster basemap beneath editor layers when selected', () => {
+    settingsStoreMock.settings.basemap = 'osm';
+    const map = makeMap();
+    map.getLayer.mockImplementation((id: string) => (id === 'grid-line' ? { id } : undefined));
+    map.on.mockImplementation((event: string, handler: () => void) => {
+      if (event === 'load') handler();
+      return map;
+    });
+    mapLibreMock.state.map = map;
+
+    useMapLibreInit({ current: { nodeName: 'DIV' } } as never);
+
+    expect(map.addSource).toHaveBeenCalledWith(
+      'basemap-osm-source',
+      expect.objectContaining({
+        type: 'raster',
+        tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+        attribution: '© OpenStreetMap contributors',
+      }),
+    );
+    expect(map.addLayer).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'basemap-osm', type: 'raster', source: 'basemap-osm-source' }),
+      'grid-line',
+    );
   });
 
   it('does not create a map when the container ref is empty', () => {

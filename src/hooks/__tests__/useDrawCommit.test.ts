@@ -19,6 +19,7 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import type { LngLat, BezierAnchor } from '@/core/geometry/interpolate';
 import { isDrawingState } from '@/core/fsm/editorMachine';
+import type { LaneEntity } from '@/types/apollo';
 import { useMapStore } from '@/store/mapStore';
 import { useUIStore } from '@/store/uiStore';
 import {
@@ -167,6 +168,34 @@ describe('commitDrawnEntity', () => {
 
     commitDrawnEntity('drawPolyline', [P, P1], [], null);
 
+    expect(useMapStore.getState().entities.size).toBe(0);
+  });
+
+  it('commits every lane of the selected template as one undoable batch with topology links', () => {
+    const start: BezierAnchor = {
+      point: [116.4, 39.9],
+      handleIn: null,
+      handleOut: null,
+    };
+    const end: BezierAnchor = {
+      point: [116.401, 39.9],
+      handleIn: null,
+      handleOut: null,
+    };
+    useUIStore.getState().setLaneDirection('twoWay');
+    useUIStore.getState().setLaneCount(2);
+
+    commitDrawnEntity('drawBezier', [], [start, end], 'lane');
+
+    const lanes = Array.from(useMapStore.getState().entities.values()).filter(
+      (entity): entity is LaneEntity => entity.entityType === 'lane',
+    );
+    expect(lanes).toHaveLength(2);
+    const [left, right] = lanes as [LaneEntity, LaneEntity];
+    expect(left.leftNeighborReverseIds).toContain(right.id);
+    expect(right.leftNeighborReverseIds).toContain(left.id);
+
+    useMapStore.temporal.getState().undo();
     expect(useMapStore.getState().entities.size).toBe(0);
   });
 });

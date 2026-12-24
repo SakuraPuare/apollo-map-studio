@@ -51,6 +51,7 @@ function fakeSettings(overrides: Partial<SettingsStoreSnapshot> = {}): SettingsS
   return {
     ...useSettingsStore.getState(),
     setHistoryLimit: vi.fn(),
+    setBasemap: vi.fn(),
     setMapCenter: vi.fn(),
     setMapZoom: vi.fn(),
     setGridEnabled: vi.fn(),

@@ -67,6 +67,18 @@ vi.mock('react/jsx-dev-runtime', async () => {
 });
 
 const DEG_PER_M = 1 / 111_320;
+
+async function waitForTimer(ms: number): Promise<void> {
+  await new Promise<void>((resolve) => setTimeout(resolve, ms));
+}
+
+function createDeferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
 const initialUIState = useUIStore.getState();
 
 const editableLicenseState: LicenseState = {
@@ -462,7 +474,7 @@ describe('Toolbox E2E', () => {
     expect(useTaskProgressStore.getState().activeTask).toMatchObject({
       id: 'toolbox:simplify',
       label: 'Running toolbox operation',
-      progress: null,
+      progress: 0,
       visibleAfterMs: 300,
     });
 
@@ -491,7 +503,7 @@ describe('Toolbox E2E', () => {
     expect(useTaskProgressStore.getState().activeTask).toMatchObject({
       id: 'toolbox:derive',
       label: 'Running toolbox operation',
-      progress: null,
+      progress: 0,
       visibleAfterMs: 300,
     });
 
@@ -513,7 +525,7 @@ describe('Toolbox E2E', () => {
     expect(useTaskProgressStore.getState().activeTask).toMatchObject({
       id: 'toolbox:overlap',
       label: 'Running toolbox operation',
-      progress: null,
+      progress: 0,
       visibleAfterMs: 300,
     });
 
@@ -523,6 +535,39 @@ describe('Toolbox E2E', () => {
       expect(entities().size).toBe(overlapBeforeSize + 1);
       expect(useTaskProgressStore.getState().activeTask).toBeNull();
     });
+  });
+
+  it('reports fractional progress, counts, and ETA while a toolbox operation runs', async () => {
+    installImmediateRaf();
+    const { lane, road } = highPointMap();
+    seedEntities(lane, road);
+    const deferred = createDeferred<number>();
+    const applySpy = vi
+      .spyOn(useMapStore.getState(), 'applyEntitiesAsync')
+      .mockImplementation(async (_changes, options) => {
+        await waitForTimer(80);
+        options?.onProgress?.(0.5);
+        await waitForTimer(80);
+        options?.onProgress?.(0.9);
+        return deferred.promise;
+      });
+    renderToolboxForCapture();
+
+    clickCapturedButton('Apply simplification');
+    await vi.waitFor(() => {
+      const task = useTaskProgressStore.getState().activeTask;
+      expect(task?.id).toBe('toolbox:simplify');
+      expect(task?.progress).toBeGreaterThan(0.7);
+      expect(task?.processed).toBeGreaterThan(0);
+      expect(task?.total).toBeGreaterThan(0);
+      expect(task?.etaSeconds).toEqual(expect.any(Number));
+    });
+
+    deferred.resolve(2);
+    await vi.waitFor(() => {
+      expect(useTaskProgressStore.getState().activeTask).toBeNull();
+    });
+    applySpy.mockRestore();
   });
 
   it('applies downsampling through the core/store batch path and keeps entity count stable', () => {

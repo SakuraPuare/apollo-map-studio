@@ -135,28 +135,34 @@ function scanDerivedOverlaps(
   entities: ReadonlyMap<string, MapEntity>,
   dirtyLanes: readonly LaneEntity[],
   idx: SpatialIndex,
+  onProgress?: (processed: number, total: number) => void,
 ): DerivedScanResult {
   const derived = new Map<string, DerivedOverlap>();
   let pairsTested = 0;
   let pairsMatched = 0;
+  const total = dirtyLanes.length;
+  onProgress?.(0, total);
 
-  for (const lane of dirtyLanes) {
+  for (let i = 0; i < dirtyLanes.length; i++) {
+    const lane = dirtyLanes[i]!;
     const track = getLaneArcTrack(lane);
-    if (!track) continue;
-    const bbox = bboxOfPoints(track.centerline);
-    if (!bbox) continue;
-
-    for (const n of idx.queryBBox(bbox)) {
-      if (n.id === lane.id) continue;
-      const other = entities.get(n.id);
-      if (!other) continue;
-      pairsTested++;
-      const matched =
-        other.entityType === 'lane'
-          ? addLanePairOverlap(lane, other, derived)
-          : addRulePairOverlap(lane, other, derived);
-      if (matched) pairsMatched++;
+    if (track) {
+      const bbox = bboxOfPoints(track.centerline);
+      if (bbox) {
+        for (const n of idx.queryBBox(bbox)) {
+          if (n.id === lane.id) continue;
+          const other = entities.get(n.id);
+          if (!other) continue;
+          pairsTested++;
+          const matched =
+            other.entityType === 'lane'
+              ? addLanePairOverlap(lane, other, derived)
+              : addRulePairOverlap(lane, other, derived);
+          if (matched) pairsMatched++;
+        }
+      }
     }
+    onProgress?.(i + 1, total);
   }
 
   return { derived, pairsTested, pairsMatched };
@@ -167,6 +173,7 @@ export function reconcileOverlaps(
   entities: ReadonlyMap<string, MapEntity>,
   mode: ReconcileMode,
   index?: SpatialIndex,
+  onProgress?: (processed: number, total: number) => void,
 ): ReconcilePatch {
   const startTime = performance.now();
 
@@ -180,7 +187,12 @@ export function reconcileOverlaps(
   // 不再走全图均值（跨纬度多度地图全局均值会产生米空间偏差）。
 
   const dirtyLanes = collectDirtyLanes(entities, mode, idx);
-  const { derived, pairsTested, pairsMatched } = scanDerivedOverlaps(entities, dirtyLanes, idx);
+  const { derived, pairsTested, pairsMatched } = scanDerivedOverlaps(
+    entities,
+    dirtyLanes,
+    idx,
+    onProgress,
+  );
 
   const result = diffWithExisting(entities, derived, mode);
   const durationMs = performance.now() - startTime;

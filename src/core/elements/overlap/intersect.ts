@@ -205,11 +205,32 @@ export function polylinePolylineCrossingPairs(
 ): PolylineCrossing[] {
   const out: PolylineCrossing[] = [];
   if (a.length < 2 || b.length < 2) return out;
+  const bSegments = b.length - 1;
+  const bMinX = new Float64Array(bSegments);
+  const bMaxX = new Float64Array(bSegments);
+  const bMinY = new Float64Array(bSegments);
+  const bMaxY = new Float64Array(bSegments);
+  for (let j = 0; j < bSegments; j++) {
+    const p = b[j]!;
+    const q = b[j + 1]!;
+    bMinX[j] = Math.min(p.x, q.x);
+    bMaxX[j] = Math.max(p.x, q.x);
+    bMinY[j] = Math.min(p.y, q.y);
+    bMaxY[j] = Math.max(p.y, q.y);
+  }
+
   const params: SegmentIntersectionParams = { t: 0, u: 0 };
   for (let i = 0; i < a.length - 1; i++) {
     const a1 = a[i]!;
     const a2 = a[i + 1]!;
-    for (let j = 0; j < b.length - 1; j++) {
+    const aMinX = Math.min(a1.x, a2.x);
+    const aMaxX = Math.max(a1.x, a2.x);
+    const aMinY = Math.min(a1.y, a2.y);
+    const aMaxY = Math.max(a1.y, a2.y);
+    for (let j = 0; j < bSegments; j++) {
+      if (aMaxX < bMinX[j]! || aMinX > bMaxX[j]! || aMaxY < bMinY[j]! || aMinY > bMaxY[j]!) {
+        continue;
+      }
       if (!segmentParams(a1, a2, b[j]!, b[j + 1]!, params)) continue;
       if (params.t < 0 || params.t > 1 || params.u < 0 || params.u > 1) continue;
       out.push({ a: { segmentIndex: i, t: params.t }, b: { segmentIndex: j, t: params.u } });

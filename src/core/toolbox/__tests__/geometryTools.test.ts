@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   collectGeometryStats,
   rederiveEditableGeometry,
+  rederiveEditableGeometryAsync,
   simplifyRoadGeometry,
+  simplifyRoadGeometryAsync,
 } from '../geometryTools';
 import {
   collectGeometryStats as collectGeometryStatsFromToolbox,
@@ -327,5 +329,41 @@ describe('toolbox geometry tools', () => {
     expect(result.changes.size).toBe(0);
     expect(result.before).toEqual({ entityCount: 1, curveCount: 0, pointCount: 0 });
     expect(result.after).toEqual(result.before);
+  });
+
+  it('matches sync simplification and reports progress through the async path', async () => {
+    const lane = makeLane('lane_1', [point(0, 0), point(10, 0.02), point(20, 0)]);
+    const road = makeRoad('road_1', [point(0, 0), point(5, 0.01), point(10, 0)]);
+    const entities = mapOf(lane, road);
+    const sync = simplifyRoadGeometry(entities, { toleranceMeters: 0.1 });
+    const progress: Array<{ processed: number; total: number }> = [];
+
+    const asyncResult = await simplifyRoadGeometryAsync(entities, {
+      toleranceMeters: 0.1,
+      onProgress: (value) => progress.push(value),
+    });
+
+    expect(asyncResult.changes.size).toBe(sync.changes.size);
+    expect(asyncResult.before).toEqual(sync.before);
+    expect(asyncResult.after).toEqual(sync.after);
+    expect(progress[0]).toEqual({ processed: 0, total: 2 });
+    expect(progress.at(-1)).toEqual({ processed: 2, total: 2 });
+  });
+
+  it('matches sync rederive and reports progress through the async path', async () => {
+    const lane = makeLane('lane_1', [point(0, 0), point(10, 0), point(20, 0)], 999);
+    const entities = mapOf(lane);
+    const sync = rederiveEditableGeometry(entities);
+    const progress: Array<{ processed: number; total: number }> = [];
+
+    const asyncResult = await rederiveEditableGeometryAsync(entities, {
+      onProgress: (value) => progress.push(value),
+    });
+
+    expect(asyncResult.changes.size).toBe(sync.changes.size);
+    expect(asyncResult.before).toEqual(sync.before);
+    expect(asyncResult.after).toEqual(sync.after);
+    expect(progress[0]).toEqual({ processed: 0, total: 1 });
+    expect(progress.at(-1)).toEqual({ processed: 1, total: 1 });
   });
 });

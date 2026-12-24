@@ -1,10 +1,7 @@
 import type { MapEntity } from '@/types/entities';
 import { reconcileLaneTopologyIncremental } from '@/core/geometry/laneTopology';
 import { reconcileOverlaps, invalidateLaneCaches } from '@/core/elements/overlap';
-import {
-  reconcileRoadBoundariesForLane,
-  reconcileRoadBoundariesForRoadIds,
-} from '@/core/elements/roadBoundary';
+import { reconcileRoadBoundariesForRoadIds } from '@/core/elements/roadBoundary';
 
 /** lane / junction 几何变化才需要触发拓扑重算（pred/succ/junctionId） */
 export function topologyAffectingType(t: MapEntity['entityType']): boolean {
@@ -104,17 +101,94 @@ function applyIncrementalOverlapPatch(
   for (const [id, entity] of patch.changes) entities.set(id, entity);
 }
 
+function collectRoadIdsForLanes(
+  entities: ReadonlyMap<string, MapEntity>,
+  laneIds: ReadonlySet<string>,
+): Set<string> {
+  const roadIds = new Set<string>();
+  if (laneIds.size === 0) return roadIds;
+  for (const entity of entities.values()) {
+    if (entity.entityType !== 'road') continue;
+    for (const section of entity.sections) {
+      if (section.laneIds.some((laneId) => laneIds.has(laneId))) {
+        roadIds.add(entity.id);
+        break;
+      }
+    }
+  }
+  return roadIds;
+}
+
 function applyRoadBoundaryReconcile(
   entities: Map<string, MapEntity>,
   meta: MutationMetadata,
   affectedRoadIds: Set<string>,
 ): void {
-  for (const laneId of meta.changedLaneGeometryIds) {
-    reconcileRoadBoundariesForLane(entities, laneId);
+  const roadIds = new Set(affectedRoadIds);
+  for (const roadId of collectRoadIdsForLanes(entities, meta.changedLaneGeometryIds)) {
+    roadIds.add(roadId);
   }
-  if (affectedRoadIds.size > 0) {
-    reconcileRoadBoundariesForRoadIds(entities, affectedRoadIds);
+  if (roadIds.size > 0) reconcileRoadBoundariesForRoadIds(entities, roadIds);
+}
+
+interface MutationState {
+  entities: Map<string, MapEntity>;
+  dirtyIds: Set<string>;
+  meta: MutationMetadata;
+  affectedRoadIds: Set<string>;
+  topologyReconciled: boolean;
+}
+
+function createMutationState(
+  base: ReadonlyMap<string, MapEntity>,
+  batch: MapMutationBatch,
+): MutationState {
+  const entities = new Map(base);
+  const dirtyIds = new Set<string>();
+  const meta: MutationMetadata = {
+    changedLaneIds: new Set<string>(),
+    changedLaneGeometryIds: new Set<string>(),
+    topologyDirty: false,
+  };
+  const affectedRoadIds = new Set<string>(batch.affectedRoadIds ?? []);
+  applyEntityChanges(base, entities, dirtyIds, batch, meta);
+  return { entities, dirtyIds, meta, affectedRoadIds, topologyReconciled: false };
+}
+
+function applyTopologyStage(state: MutationState, batch: MapMutationBatch): void {
+  const shouldReconcileTopology =
+    batch.reconcileTopology === undefined ? state.meta.topologyDirty : batch.reconcileTopology;
+  if (!shouldReconcileTopology) return;
+  state.topologyReconciled = true;
+  const { changes } = reconcileLaneTopologyIncremental(state.entities, {
+    dirtyIds: state.dirtyIds,
+    previousEntities: batch.previousEntities,
+  });
+  for (const [id, entity] of changes) {
+    state.entities.set(id, entity);
+    state.dirtyIds.add(id);
   }
+}
+
+function applyOverlapStage(state: MutationState): void {
+  applyIncrementalOverlapPatch(state.entities, state.dirtyIds);
+}
+
+function applyRoadBoundaryStage(state: MutationState): void {
+  applyRoadBoundaryReconcile(state.entities, state.meta, state.affectedRoadIds);
+}
+
+function finishMutation(state: MutationState): MapMutationResult {
+  const { entities, meta, affectedRoadIds } = state;
+  if (meta.changedLaneIds.size > 0) invalidateLaneCaches(meta.changedLaneIds);
+  return {
+    entities,
+    dirtyIds: state.dirtyIds,
+    changedLaneIds: meta.changedLaneIds,
+    changedLaneGeometryIds: meta.changedLaneGeometryIds,
+    affectedRoadIds,
+    topologyReconciled: state.topologyReconciled,
+  };
 }
 
 /**
@@ -126,43 +200,51 @@ export function applyMapMutation(
   base: ReadonlyMap<string, MapEntity>,
   batch: MapMutationBatch,
 ): MapMutationResult {
-  const entities = new Map(base);
-  const dirtyIds = new Set<string>();
-  const meta: MutationMetadata = {
-    changedLaneIds: new Set<string>(),
-    changedLaneGeometryIds: new Set<string>(),
-    topologyDirty: false,
-  };
-  const affectedRoadIds = new Set<string>(batch.affectedRoadIds ?? []);
+  const state = createMutationState(base, batch);
+  applyTopologyStage(state, batch);
+  applyOverlapStage(state);
+  applyRoadBoundaryStage(state);
+  return finishMutation(state);
+}
 
-  applyEntityChanges(base, entities, dirtyIds, batch, meta);
+export interface AsyncMapMutationOptions {
+  onProgress?: (fraction: number) => void;
+  yieldFn?: () => Promise<void>;
+}
 
-  const shouldReconcileTopology =
-    batch.reconcileTopology === undefined ? meta.topologyDirty : batch.reconcileTopology;
-  let topologyReconciled = false;
-  if (shouldReconcileTopology) {
-    topologyReconciled = true;
-    const { changes } = reconcileLaneTopologyIncremental(entities, {
-      dirtyIds,
-      previousEntities: batch.previousEntities,
-    });
-    for (const [id, entity] of changes) {
-      entities.set(id, entity);
-      dirtyIds.add(id);
-    }
+async function defaultYieldToMain(): Promise<void> {
+  const scheduler = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+  if (scheduler?.yield) {
+    await scheduler.yield();
+    return;
   }
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+}
 
-  applyIncrementalOverlapPatch(entities, dirtyIds);
-  applyRoadBoundaryReconcile(entities, meta, affectedRoadIds);
+export async function applyMapMutationAsync(
+  base: ReadonlyMap<string, MapEntity>,
+  batch: MapMutationBatch,
+  options: AsyncMapMutationOptions = {},
+): Promise<MapMutationResult> {
+  const yieldFn = options.yieldFn ?? defaultYieldToMain;
+  const report = options.onProgress ?? (() => undefined);
+  const state = createMutationState(base, batch);
+  report(0.02);
+  await yieldFn();
 
-  if (meta.changedLaneIds.size > 0) invalidateLaneCaches(meta.changedLaneIds);
+  applyTopologyStage(state, batch);
+  report(0.4);
+  await yieldFn();
 
-  return {
-    entities,
-    dirtyIds,
-    changedLaneIds: meta.changedLaneIds,
-    changedLaneGeometryIds: meta.changedLaneGeometryIds,
-    affectedRoadIds,
-    topologyReconciled,
-  };
+  applyOverlapStage(state);
+  report(0.78);
+  await yieldFn();
+
+  applyRoadBoundaryStage(state);
+  report(0.96);
+  await yieldFn();
+
+  const result = finishMutation(state);
+  report(1);
+  return result;
 }

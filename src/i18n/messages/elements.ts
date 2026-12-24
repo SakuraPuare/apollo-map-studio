@@ -53,6 +53,9 @@ export const elementsMessages = defineMessages(
     'elements.drawTool.drawArc': 'Arc',
     'elements.drawTool.drawRotatedRect': 'Rectangle',
     'elements.drawTool.drawPolygon': 'Polygon',
+
+    'elements.laneDirection.oneWay': 'One-way',
+    'elements.laneDirection.twoWay': 'Two-way',
   },
   {
     'elements.road.label': '道路',
@@ -106,5 +109,8 @@ export const elementsMessages = defineMessages(
     'elements.drawTool.drawArc': '圆弧',
     'elements.drawTool.drawRotatedRect': '矩形',
     'elements.drawTool.drawPolygon': '多边形',
+
+    'elements.laneDirection.oneWay': '单向',
+    'elements.laneDirection.twoWay': '双向',
   },
 );

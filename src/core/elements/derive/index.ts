@@ -37,6 +37,11 @@ const EMPTY_SET: ReadonlySet<string> = new Set();
  * Run the registered derive rules for `entity.entityType` and return
  * the folded entity. No-op if no rules are registered.
  */
+export function hasDeriveRules(entityType: MapEntity['entityType']): boolean {
+  const rules = REGISTRY[entityType];
+  return Boolean(rules && rules.length > 0);
+}
+
 export function applyDerive<E extends MapEntity>(entity: E, ctx: DeriveContext<E>): E {
   const rules = REGISTRY[entity.entityType];
   if (!rules || rules.length === 0) return entity;
@@ -45,8 +50,11 @@ export function applyDerive<E extends MapEntity>(entity: E, ctx: DeriveContext<E
   let next: MapEntity = entity;
 
   for (const rule of rules) {
-    const triggers: ReadonlySet<DeriveCause> = rule.on ? new Set(rule.on) : DEFAULT_TRIGGERS;
-    if (!triggers.has(ctx.cause)) continue;
+    if (rule.on) {
+      if (!rule.on.includes(ctx.cause)) continue;
+    } else if (!DEFAULT_TRIGGERS.has(ctx.cause)) {
+      continue;
+    }
     if (rule.owns.some((path) => overrides.has(path))) continue;
     next = rule.apply(next, ctx);
   }

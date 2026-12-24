@@ -208,14 +208,17 @@ export function MapMetadataForm() {
               <button
                 type="button"
                 onClick={() => void switchMapProjection()}
-                data-testid="metadata-switch-projection"
+                data-testid="metadata-edit-projection"
                 className="shrink-0 rounded border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 font-sans text-[10px] text-cyan-300 hover:bg-cyan-500/20"
               >
-                {t('panels.metadata.switchProjection')}
+                {t('panels.metadata.editProjection')}
               </button>
             </span>
           }
         />
+        <p className="mt-1 text-[10px] leading-snug text-zinc-600">
+          {t('panels.metadata.reimportHint')}
+        </p>
       </Section>
       <MetadataSection title={t('panels.metadata.section.header')} rows={headerRows(header)} />
       <HeaderEditSection header={header} onUpdate={updateHeaderField} />

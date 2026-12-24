@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import type { JunctionEntity, LaneEntity, RoadEntity } from '@/types/apollo';
 import type { MapEntity, PolylineEntity } from '@/types/entities';
 import { resetSharedSpatialIndex } from '@/core/elements/overlap';
-import { applyMapMutation } from '../mapMutationPipeline';
+import { applyMapMutation, applyMapMutationAsync } from '../mapMutationPipeline';
 
 afterEach(() => {
   resetSharedSpatialIndex();
@@ -177,6 +177,32 @@ describe('mapMutationPipeline — applyMapMutation', () => {
     const points = outer!.edges[0]!.curve.segments[0]!.lineSegment.points;
     expect(Math.max(...points.map((point) => point.x))).toBeGreaterThan(1);
     expect(result.changedLaneGeometryIds).toEqual(new Set(['lane1']));
+  });
+
+  it('runs the async pipeline with progress and matches the sync result', async () => {
+    const laneA = makeLane('laneA', [0, 0], [1, 0]);
+    const laneB = makeLane('laneB', [1, 0], [2, 0]);
+    const road = makeRoad('road1', ['laneA', 'laneB']);
+    const base = mapOf(laneA, laneB, road);
+    const movedA = makeLane('laneA', [0, 0.5], [1, 0.5]);
+    const batch = {
+      upserts: [['laneA', movedA]] as Array<[string, MapEntity]>,
+      previousEntities: new Map<string, MapEntity>([['laneA', laneA]]),
+    };
+    const sync = applyMapMutation(base, batch);
+    const progress: number[] = [];
+
+    const asyncResult = await applyMapMutationAsync(base, batch, {
+      onProgress: (fraction) => progress.push(fraction),
+      yieldFn: async () => undefined,
+    });
+
+    expect(asyncResult.dirtyIds).toEqual(sync.dirtyIds);
+    expect(asyncResult.entities.get('laneA')).toEqual(sync.entities.get('laneA'));
+    expect(asyncResult.entities.get('road1')).toEqual(sync.entities.get('road1'));
+    expect(progress[0]).toBe(0.02);
+    expect(progress.at(-1)).toBe(1);
+    expect(progress.length).toBeGreaterThan(3);
   });
 
   it('recomputes boundaries for explicitly affected roads', () => {

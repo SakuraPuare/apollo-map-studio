@@ -8,6 +8,7 @@
 export { cascadeDeleteRefsFull } from './entityOps/cascadeDeleteRefs';
 export {
   compileEntity,
+  createEntities,
   createEntity,
   deleteVertex,
   entityCoords,
@@ -15,6 +16,7 @@ export {
   moveEntity,
   setAllEditPoints,
   setEditPoint,
+  type CreateEntityOptions,
 } from './entityOps/edit';
 export {
   canReparent,

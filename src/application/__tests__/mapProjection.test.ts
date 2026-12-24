@@ -136,6 +136,31 @@ describe('switchMapProjection', () => {
     expect(useApolloMapStore.getState().header).toBe(headerBefore);
   });
 
+  it('updates only stored strings when the chosen projection is transform-equivalent', async () => {
+    seedMap();
+    seedScenario();
+    useScenarioStore.getState().markCurrentSaved();
+    const equivalent = '+proj=utm +zone=10 +ellps=WGS84 +units=m';
+    const docBefore = useScenarioStore.getState().current!.doc;
+    const startBefore = { ...docBefore.ego.start };
+
+    const result = await switchMapProjection({
+      requestProjection: async () => equivalent,
+    });
+
+    expect(result).toBe(equivalent);
+    const apollo = useApolloMapStore.getState();
+    expect(apollo.info?.projString).toBe(equivalent);
+    expect(apollo.header?.projection).toEqual({ proj: equivalent });
+    expect(apollo.header?.left).toBe(1);
+
+    const scenario = useScenarioStore.getState();
+    expect(scenario.projString).toBe(equivalent);
+    expect(scenario.current?.doc).toBe(docBefore);
+    expect(scenario.current?.doc.ego.start).toEqual(startBefore);
+    expect(scenario.current?.dirty).toBe(false);
+  });
+
   it('refuses to switch while a view-only task is running', async () => {
     seedMap();
     useTaskProgressStore.setState({
@@ -185,5 +210,30 @@ describe('applyMapProjection', () => {
     });
     expect(ll.x).toBeCloseTo(expected.x, 4);
     expect(ll.y).toBeCloseTo(expected.y, 4);
+  });
+
+  it('keeps the OpenDRIVE resolver instance for equivalent text changes', () => {
+    seedMap();
+    const resolver = {
+      hasRoad: () => true,
+      hasLane: () => true,
+      roadLength: () => 10,
+      resolveRoadPosition: () => ({ x: 586392.84003, y: 4140673.01232, h: 0 }),
+      resolveLanePosition: () => ({ x: 586392.84003, y: 4140673.01232, h: 0 }),
+      worldToRoad: () => ({ roadId: 'r', s: 1, t: 0, heading: 0 }),
+      worldToLane: () => ({ roadId: 'r', laneId: 1, s: 1, offset: 0, heading: 0 }),
+    };
+    useOpenDriveStore.getState().setLoaded({
+      document: null,
+      filename: 'road.xodr',
+      projString: UTM_PRESETS.sunnyvale,
+      diagnostics: [],
+      resolver,
+    });
+    const equivalent = '+proj=utm +zone=10 +ellps=WGS84 +units=m';
+    applyMapProjection(UTM_PRESETS.sunnyvale, equivalent);
+    const openDrive = useOpenDriveStore.getState();
+    expect(openDrive.projString).toBe(equivalent);
+    expect(openDrive.resolver).toBe(resolver);
   });
 });

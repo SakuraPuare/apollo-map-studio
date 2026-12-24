@@ -15,7 +15,7 @@ import {
   normalizePolylineDrawPoints,
 } from '@/core/geometry/drawPoints';
 import { DEFAULT_LANE_HALF_WIDTH } from '@/config/mapConstants';
-import { createEntity as createApolloEntity } from '@/lib/entityOps';
+import { createEntities as createApolloEntities, type CreateEntityOptions } from '@/lib/entityOps';
 import { nextEntityId } from '@/lib/idGenerator';
 import type {
   ArcEntity,
@@ -28,7 +28,6 @@ import type {
 } from '@/types/entities';
 import { ELEMENT_MAP, type MapElementType } from '@/core/elements';
 import type { DrawTool } from '@/core/fsm/editorMachine';
-import type { BoundaryLineType } from '@/types/apollo';
 
 export interface MapEditingSession {
   readonly entities: ReadonlyMap<string, MapEntity>;
@@ -39,12 +38,7 @@ export interface MapEditingSession {
   exportApolloRawElement(entity: MapEntity): unknown | null;
 }
 
-interface CreateDrawnEntityOptions {
-  laneHalfWidth?: number;
-  laneSpeedLimit?: number;
-  laneBoundaryType?: BoundaryLineType;
-  entities?: ReadonlyMap<string, MapEntity>;
-}
+type CreateDrawnEntityOptions = CreateEntityOptions;
 
 const MIN_POLYGON_AREA_DEGREES = 1e-18;
 
@@ -189,6 +183,27 @@ function createPrimitiveDrawnEntity(
   return null;
 }
 
+export function createDrawnEntities(
+  state: string,
+  points: LngLat[],
+  anchors: BezierAnchor[],
+  element: MapElementType | null,
+  options?: CreateDrawnEntityOptions,
+): MapEntity[] {
+  const drawPoints = normalizePolylineDrawPoints(state, points, {
+    finishClusterMeters: finishClusterMetersForElement(element, options),
+  });
+  if (!hasDrawableNormalizedGeometry(state, drawPoints, anchors)) return [];
+
+  if (element) {
+    if (!isDrawToolCompatibleWithElement(element, state)) return [];
+    return createApolloEntities(element, state, drawPoints, anchors, options);
+  }
+
+  const primitive = createPrimitiveDrawnEntity(state, drawPoints, anchors, options?.entities);
+  return primitive ? [primitive] : [];
+}
+
 export function createDrawnEntity(
   state: string,
   points: LngLat[],
@@ -196,22 +211,7 @@ export function createDrawnEntity(
   element: MapElementType | null,
   options?: CreateDrawnEntityOptions,
 ): MapEntity | null {
-  const drawPoints = normalizePolylineDrawPoints(state, points, {
-    finishClusterMeters: finishClusterMetersForElement(element, options),
-  });
-  if (!hasDrawableNormalizedGeometry(state, drawPoints, anchors)) return null;
-
-  if (element) {
-    if (!isDrawToolCompatibleWithElement(element, state)) return null;
-    return createApolloEntity(element, state, drawPoints, anchors, {
-      laneHalfWidth: options?.laneHalfWidth,
-      laneSpeedLimit: options?.laneSpeedLimit,
-      laneBoundaryType: options?.laneBoundaryType,
-      entities: options?.entities,
-    });
-  }
-
-  return createPrimitiveDrawnEntity(state, drawPoints, anchors, options?.entities);
+  return createDrawnEntities(state, points, anchors, element, options)[0] ?? null;
 }
 
 export function createMapEditingSession(seed?: Iterable<MapEntity>): MapEditingSession {

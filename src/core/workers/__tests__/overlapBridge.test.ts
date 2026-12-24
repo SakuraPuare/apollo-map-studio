@@ -97,6 +97,35 @@ describe('OverlapWorkerBridge', () => {
     expect(patch.stats).toEqual(stats);
   });
 
+  it('requests and forwards overlap progress updates', async () => {
+    const bridge = new OverlapWorkerBridge();
+    const onProgress = vi.fn();
+    const promise = bridge.reconcileFull(new Map(), undefined, onProgress);
+
+    expect(worker().posted[0]).toMatchObject({
+      type: 'RECONCILE_FULL',
+      requestId: 'overlap_1',
+      progress: true,
+    });
+
+    worker().respond({
+      type: 'OVERLAP_PROGRESS',
+      requestId: 'overlap_1',
+      processed: 2,
+      total: 4,
+    });
+    expect(onProgress).toHaveBeenCalledWith({ processed: 2, total: 4 });
+
+    worker().respond({
+      type: 'RECONCILE_RESULT',
+      requestId: 'overlap_1',
+      changes: [],
+      removedOverlapIds: [],
+      stats,
+    });
+    await expect(promise).resolves.toMatchObject({ stats });
+  });
+
   it('rejects all pending reconciles when the worker reports an error', async () => {
     const bridge = new OverlapWorkerBridge();
     const first = bridge.reconcileFull(new Map());

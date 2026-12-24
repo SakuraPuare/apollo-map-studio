@@ -1,5 +1,5 @@
 import { t } from '@/i18n';
-import { makeProjection } from '@/io/proto/projection';
+import { areProjectionsEquivalent, makeProjection } from '@/io/proto/projection';
 import { useApolloMapStore, type ApolloMapHeaderBounds } from '@/store/apolloMapStore';
 import { useProjDialogStore } from '@/store/projDialogStore';
 import { useScenarioStore } from '@/store/scenarioStore';
@@ -51,16 +51,22 @@ function sanitizeProjOrFallback(projString: string | null, fallback: string): st
  * and the OpenDRIVE resolver are re-projected, and map metadata/bounds are
  * updated for the new CRS. Export then projects the cached base map and all
  * entities into the new CRS (with a matching Header.projection).
+ *
+ * Text-only or default-equivalent changes (`+no_defs`, parameter order,
+ * `+ellps=WGS84` vs `+datum=WGS84`, …) only rewrite the stored PROJ strings;
+ * they do not touch scenario coordinates or bounds.
  */
 export function applyMapProjection(fromProjString: string, toProjString: string): void {
   const from = makeProjection(fromProjString).projString;
   const target = makeProjection(toProjString).projString;
   if (target === from) return;
 
+  const mapTransformUnchanged = areProjectionsEquivalent(from, target);
+
   const scenario = useScenarioStore.getState();
-  const scenarioFrom = sanitizeProjOrFallback(scenario.projString, from);
   if (scenario.projString !== target) {
-    if (scenario.current && scenarioFrom !== target) {
+    const scenarioFrom = sanitizeProjOrFallback(scenario.projString, from);
+    if (scenario.current && !areProjectionsEquivalent(scenarioFrom, target)) {
       scenario.reprojectCurrentScenario(scenarioFrom, target);
     }
     scenario.setProjString(target);
@@ -68,21 +74,22 @@ export function applyMapProjection(fromProjString: string, toProjString: string)
 
   const openDrive = useOpenDriveStore.getState();
   if (openDrive.resolver && openDrive.projString !== target) {
+    const openDriveFrom = sanitizeProjOrFallback(openDrive.projString, from);
+    const resolverUnchanged = areProjectionsEquivalent(openDriveFrom, target);
     openDrive.setLoaded({
       document: openDrive.document,
       filename: openDrive.filename,
       diagnostics: openDrive.diagnostics,
       projString: target,
-      resolver: reprojectResolver(
-        openDrive.resolver,
-        sanitizeProjOrFallback(openDrive.projString, from),
-        target,
-      ),
+      resolver: resolverUnchanged
+        ? openDrive.resolver
+        : reprojectResolver(openDrive.resolver, openDriveFrom, target),
     });
   }
 
   const apollo = useApolloMapStore.getState();
-  const bounds = apollo.bounds ? projectBounds(apollo.bounds, target) : null;
+  const bounds =
+    apollo.bounds && !mapTransformUnchanged ? projectBounds(apollo.bounds, target) : null;
   apollo.updateProjection(target, bounds);
 }
 

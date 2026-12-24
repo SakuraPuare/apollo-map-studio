@@ -14,6 +14,14 @@ export const layoutMessages = defineMessages(
 
     'layout.toolbar.commandPalette': 'Command Palette',
     'layout.toolbar.commandPaletteTooltip': 'Command Palette (⌘K)',
+    'layout.toolbar.laneDirection': 'Direction',
+    'layout.toolbar.laneDirectionTooltip':
+      'One-way: all lanes follow the drawn centerline. Two-way: right-hand traffic — right side runs forward, left side runs opposite.',
+    'layout.toolbar.laneCount': 'Lanes',
+    'layout.toolbar.laneCountTooltip':
+      'Total lanes generated from one centerline. Two-way splits them into forward+reverse, e.g. 4 → 2+2.',
+    'layout.toolbar.laneWidth': 'Lane width',
+    'layout.toolbar.laneWidthTooltip': 'Full width of each generated lane, in meters',
 
     'layout.sceneTool.select': 'Select',
     'layout.sceneTool.placeVehicle': 'Place Vehicle',
@@ -105,6 +113,14 @@ export const layoutMessages = defineMessages(
 
     'layout.toolbar.commandPalette': '命令面板',
     'layout.toolbar.commandPaletteTooltip': '命令面板 (⌘K)',
+    'layout.toolbar.laneDirection': '方向',
+    'layout.toolbar.laneDirectionTooltip':
+      '单向：所有车道与绘制方向一致；双向：右侧通行——顺绘制方向在右，对向在左。',
+    'layout.toolbar.laneCount': '车道数',
+    'layout.toolbar.laneCountTooltip':
+      '沿一条中心线生成的总车道数；双向会拆成（顺向+对向），如 4 → 2+2。',
+    'layout.toolbar.laneWidth': '车道宽度',
+    'layout.toolbar.laneWidthTooltip': '单条生成车道的全宽（米）',
 
     'layout.sceneTool.select': '选择',
     'layout.sceneTool.placeVehicle': '放置车辆',

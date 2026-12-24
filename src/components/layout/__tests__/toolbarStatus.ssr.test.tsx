@@ -152,11 +152,34 @@ describe('toolbar/status SSR interaction coverage', () => {
     expect(html).toMatch(buttonPattern('Lane', true));
     expect(html).toMatch(buttonPattern('Lane · Draw Bezier', true));
     expect(html).toMatch(buttonPattern('Lane · Draw Arc', false));
+    expect(html).toContain('data-testid="lane-direction-select"');
+    expect(html).toContain('data-testid="lane-count-select"');
+    expect(html).toContain('data-testid="lane-width-select"');
+    expect(html).toContain('One-way');
+    expect(html).toContain('Two-way');
+    expect(html).toContain('3.5 m');
     expect(html).toMatch(buttonPattern('Toggle Grid', true));
     expect(html).toMatch(buttonPattern('Toggle Snap', false));
     expect(html).toMatch(buttonPattern('Command Palette'));
     expect(html).toContain('aria-haspopup="dialog"');
     expect(html).toContain('aria-keyshortcuts="Meta+K Control+K"');
+  });
+
+  it('shows lane direction, count, and width dropdowns only when the lane element is active', () => {
+    useUIStore.setState({ appMode: 'drawing' });
+
+    const junction = renderToolStrip({ currentTool: 'drawPolygon', currentElement: 'junction' });
+    expect(junction).not.toContain('lane-direction-select');
+    expect(junction).not.toContain('lane-count-select');
+    expect(junction).not.toContain('lane-width-select');
+
+    useUIStore.getState().setLaneDirection('twoWay');
+    useUIStore.getState().setLaneCount(4);
+    const lane = renderToolStrip({ currentTool: 'drawBezier', currentElement: 'lane' });
+    expect(lane).toContain('data-testid="lane-direction-select"');
+    expect(lane).toContain('data-testid="lane-count-select"');
+    expect(lane).toContain('data-testid="lane-width-select"');
+    expect(lane).toContain('4 (2+2)');
   });
 
   it('switches ToolStrip from drawing tools to scene tools and preserves scene active state', () => {
