@@ -6,6 +6,7 @@ import type { DrawTool } from '@/core/fsm/editorMachine';
 import type { MapElementType } from '@/core/elements';
 import type { ActionId } from '@/core/actions/registry';
 import { buildActionHandlers, createActionExecutor } from '@/hooks/useActionDispatcher';
+import { useApolloMapStore } from '@/store/apolloMapStore';
 import { useSceneToolStore } from '@/store/sceneToolStore';
 import { useScenarioStore } from '@/store/scenarioStore';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -93,12 +94,14 @@ beforeEach(() => {
   useSettingsStore.setState(initialSettingsState, true);
   useUIStore.setState(initialUIState, true);
   useSceneToolStore.setState(initialSceneToolState, true);
+  useApolloMapStore.setState({ header: null, bounds: null, info: null, lastError: null });
   useScenarioStore.setState({ current: null });
   mockClientStoreSnapshot();
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
+  useApolloMapStore.setState({ header: null, bounds: null, info: null, lastError: null });
   useSceneToolStore.setState(initialSceneToolState, true);
   useUIStore.setState(initialUIState, true);
   useSettingsStore.setState(initialSettingsState, true);
@@ -293,5 +296,40 @@ describe('toolbar/status SSR interaction coverage', () => {
     const afterStatus = render(<StatusBar mode="idle" entityCount={0} />);
     expect(afterStatus).toMatch(statusTogglePattern('Grid', false));
     expect(afterStatus).toMatch(statusTogglePattern('Snap', true));
+  });
+
+  it('surfaces Apollo map errors in the status bar and clears them on dismiss or next import', () => {
+    expect(render(<StatusBar mode="idle" entityCount={0} />)).not.toContain(
+      'data-testid="status-last-error"',
+    );
+
+    useApolloMapStore.getState().setError('Import failed: boom');
+    const errorHtml = render(<StatusBar mode="idle" entityCount={0} />);
+    expect(errorHtml).toContain('role="alert"');
+    expect(errorHtml).toContain('data-testid="status-last-error"');
+    expect(errorHtml).toContain('Import failed: boom');
+    expect(errorHtml).toContain('data-testid="status-last-error-dismiss"');
+    expect(errorHtml).toContain('aria-label="Dismiss error"');
+
+    useApolloMapStore.getState().setError(null);
+    expect(render(<StatusBar mode="idle" entityCount={0} />)).not.toContain(
+      'data-testid="status-last-error"',
+    );
+
+    useApolloMapStore.getState().setError('Import failed: boom');
+    useApolloMapStore.getState().setImported(
+      {
+        source: 'imported',
+        filename: 'base_map.bin',
+        counts: { lane: 41, road: 41 },
+        projString: '+proj=utm +zone=50 +ellps=WGS84 +datum=WGS84 +units=m +no_defs',
+        importedAt: 1,
+      },
+      null,
+    );
+    expect(useApolloMapStore.getState().lastError).toBeNull();
+    expect(render(<StatusBar mode="idle" entityCount={0} />)).not.toContain(
+      'data-testid="status-last-error"',
+    );
   });
 });

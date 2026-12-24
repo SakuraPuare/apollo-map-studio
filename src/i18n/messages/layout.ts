@@ -58,6 +58,7 @@ export const layoutMessages = defineMessages(
     'layout.status.enabled': 'enabled',
     'layout.status.disabled': 'disabled',
     'layout.status.toggleAria': '{label} {state}',
+    'layout.status.dismissError': 'Dismiss error',
 
     'layout.titlebar.minimize': 'Minimize',
     'layout.titlebar.maximize': 'Maximize',
@@ -156,6 +157,7 @@ export const layoutMessages = defineMessages(
     'layout.status.enabled': '已启用',
     'layout.status.disabled': '已禁用',
     'layout.status.toggleAria': '{label}{state}',
+    'layout.status.dismissError': '忽略错误',
 
     'layout.titlebar.minimize': '最小化',
     'layout.titlebar.maximize': '最大化',

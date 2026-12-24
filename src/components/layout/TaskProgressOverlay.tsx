@@ -31,13 +31,18 @@ export function TaskProgressOverlay() {
   const projectionDialogPending = useProjDialogStore((s) => s.pending);
   const { t } = useTranslation();
   const [now, setNow] = useState(() => Date.now());
+  // Progress ticks replace `activeTask` on every worker update; restarting the
+  // clock effect on each identity change turns each tick into a passive
+  // update, which piles up into React's nested-update limit (#185). Only the
+  // task boundary (`startedAt`) should reset the timer.
+  const taskStartedAt = activeTask?.startedAt ?? null;
 
   useEffect(() => {
-    if (!activeTask) return;
+    if (taskStartedAt === null) return;
     setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 100);
     return () => window.clearInterval(timer);
-  }, [activeTask]);
+  }, [taskStartedAt]);
 
   if (!activeTask || projectionDialogPending) return null;
 

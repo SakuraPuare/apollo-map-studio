@@ -9,6 +9,7 @@ import {
   FaTriangleExclamation,
   FaDesktop,
   FaCarTunnel,
+  FaXmark,
 } from 'react-icons/fa6';
 import { useDesktopWindowState } from '@/hooks/useDesktopWindowState';
 import { isDesktopRuntime } from '@/lib/app-bridge';
@@ -147,6 +148,35 @@ function StatusLeft({
       {appMode === 'scene' && <ScenarioStatus />}
 
       <LicenseStatusPill state={licenseState} />
+      <ApolloErrorNotice />
+    </div>
+  );
+}
+
+function ApolloErrorNotice() {
+  const { t } = useTranslation();
+  const lastError = useApolloMapStore((s) => s.lastError);
+  const setError = useApolloMapStore((s) => s.setError);
+  if (!lastError) return null;
+
+  return (
+    <div
+      role="alert"
+      data-testid="status-last-error"
+      title={lastError}
+      className="flex min-w-0 shrink items-center gap-1 rounded border border-red-500/40 bg-red-500/10 px-1.5 py-0.5 text-[10px] text-red-200"
+    >
+      <FaTriangleExclamation className="size-3 shrink-0" />
+      <span className="max-w-[160px] truncate sm:max-w-[320px]">{lastError}</span>
+      <button
+        type="button"
+        onClick={() => setError(null)}
+        aria-label={t('layout.status.dismissError')}
+        data-testid="status-last-error-dismiss"
+        className="shrink-0 rounded p-0.5 text-red-200/80 hover:bg-white/10 hover:text-red-100"
+      >
+        <FaXmark className="size-2.5" />
+      </button>
     </div>
   );
 }
