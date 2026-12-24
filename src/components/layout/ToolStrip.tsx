@@ -367,25 +367,54 @@ interface SceneToolDef {
 const SCENE_TOOLS: SceneToolDef[][] = [
   [{ tool: 'select', icon: FaArrowPointer, labelKey: 'layout.sceneTool.select', shortcut: 'v' }],
   [
-    { tool: 'placeVehicle', icon: FaCar, labelKey: 'layout.sceneTool.placeVehicle' },
+    { tool: 'placeVehicle', icon: FaCar, labelKey: 'layout.sceneTool.placeVehicle', shortcut: '1' },
     {
       tool: 'placePedestrian',
       icon: FaPersonWalking,
       labelKey: 'layout.sceneTool.placePedestrian',
+      shortcut: '2',
     },
-    { tool: 'placeBicycle', icon: FaBicycle, labelKey: 'layout.sceneTool.placeBicycle' },
-    { tool: 'placeStatic', icon: FaCube, labelKey: 'layout.sceneTool.placeStatic' },
+    {
+      tool: 'placeBicycle',
+      icon: FaBicycle,
+      labelKey: 'layout.sceneTool.placeBicycle',
+      shortcut: '3',
+    },
+    { tool: 'placeStatic', icon: FaCube, labelKey: 'layout.sceneTool.placeStatic', shortcut: '4' },
     {
       tool: 'placeTrafficLight',
       icon: FaTrafficLight,
       labelKey: 'layout.sceneTool.placeTrafficLight',
+      shortcut: '5',
     },
   ],
-  [{ tool: 'drawTrajectory', icon: FaRoute, labelKey: 'layout.sceneTool.drawTrajectory' }],
   [
-    { tool: 'setEgoStart', icon: FaFlag, labelKey: 'layout.sceneTool.setEgoStart' },
-    { tool: 'setEgoEnd', icon: FaFlagCheckered, labelKey: 'layout.sceneTool.setEgoEnd' },
-    { tool: 'addWaypoint', icon: FaLocationDot, labelKey: 'layout.sceneTool.addWaypoint' },
+    {
+      tool: 'drawTrajectory',
+      icon: FaRoute,
+      labelKey: 'layout.sceneTool.drawTrajectory',
+      shortcut: 't',
+    },
+  ],
+  [
+    {
+      tool: 'setEgoStart',
+      icon: FaFlag,
+      labelKey: 'layout.sceneTool.setEgoStart',
+      shortcut: 's',
+    },
+    {
+      tool: 'setEgoEnd',
+      icon: FaFlagCheckered,
+      labelKey: 'layout.sceneTool.setEgoEnd',
+      shortcut: 'e',
+    },
+    {
+      tool: 'addWaypoint',
+      icon: FaLocationDot,
+      labelKey: 'layout.sceneTool.addWaypoint',
+      shortcut: 'w',
+    },
   ],
 ];
 

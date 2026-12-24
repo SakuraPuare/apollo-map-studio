@@ -24,6 +24,8 @@ import { SETTINGS_STORAGE_KEYS, useSettingsStore } from '@/store/settingsStore';
 import { useLicenseStore } from '@/store/licenseStore';
 import { useScenarioStore } from '@/store/scenarioStore';
 import { useNewScenarioDialogStore } from '@/store/newScenarioDialogStore';
+import { usePlaybackStore } from '@/store/playbackStore';
+import { useSceneToolStore } from '@/store/sceneToolStore';
 import { clearSelectionClipboard, copySelectionToClipboard } from '@/lib/selectionClipboard';
 import { appBridge } from '@/lib/app-bridge';
 import { registerBuiltinWorkspaceContributions } from '@/components/layout/workspaceContributions';
@@ -524,6 +526,32 @@ describe('execute() unknown action graceful degradation', () => {
 });
 
 describe('effect installers', () => {
+  it('maps Space to playback in scene mode but not on focused controls', () => {
+    const previousMode = useUIStore.getState().appMode;
+    useUIStore.setState({ appMode: 'scene' });
+    const execute = vi.fn();
+    const target = eventTargetStub();
+    const cleanup = installKeyboardShortcuts(execute, target as never);
+
+    target.dispatch('keydown', fakeKeyboardEvent({ key: ' ', ctrlKey: false, metaKey: false }));
+    expect(execute).toHaveBeenCalledWith('togglePlayback');
+
+    execute.mockClear();
+    target.dispatch(
+      'keydown',
+      fakeKeyboardEvent({
+        key: ' ',
+        ctrlKey: false,
+        metaKey: false,
+        target: { tagName: 'BUTTON' } as never,
+      }),
+    );
+    expect(execute).not.toHaveBeenCalled();
+
+    cleanup();
+    useUIStore.setState({ appMode: previousMode });
+  });
+
   it('installs keyboard shortcuts, executes the matching action, and removes the listener', () => {
     const execute = vi.fn();
     const target = eventTargetStub();
@@ -748,6 +776,35 @@ describe('real action dispatcher handler map', () => {
     for (const action of getActionDefs()) {
       expect(handlers.has(action.id), action.id).toBe(true);
     }
+  });
+
+  it('handles playback shortcuts and scene tool shortcuts', () => {
+    useScenarioStore.getState().newScenario('openscenario', { mapDir: 'm/x' });
+    useUIStore.setState({ appMode: 'scene' });
+    usePlaybackStore.setState({ currentTime: 5, duration: 10, isPlaying: false });
+    const execute = createActionExecutor(buildActionHandlers(dispatcherOptions()));
+
+    execute('togglePlayback');
+    expect(usePlaybackStore.getState().isPlaying).toBe(true);
+    execute('playbackStepForward');
+    expect(usePlaybackStore.getState()).toMatchObject({ isPlaying: false, currentTime: 6 });
+    execute('playbackStepForwardFine');
+    expect(usePlaybackStore.getState().currentTime).toBeCloseTo(6.1, 6);
+    execute('playbackStepBack');
+    expect(usePlaybackStore.getState().currentTime).toBeCloseTo(5.1, 6);
+    execute('playbackStepBackFine');
+    expect(usePlaybackStore.getState().currentTime).toBeCloseTo(5, 6);
+    execute('playbackToEnd');
+    expect(usePlaybackStore.getState().currentTime).toBe(10);
+    execute('playbackToStart');
+    expect(usePlaybackStore.getState().currentTime).toBe(0);
+
+    execute('sceneTool:placeVehicle');
+    expect(useSceneToolStore.getState().tool).toBe('placeVehicle');
+    execute('sceneTool:drawTrajectory');
+    expect(useSceneToolStore.getState().tool).toBe('drawTrajectory');
+    execute('sceneTool:select');
+    expect(useSceneToolStore.getState().tool).toBe('select');
   });
 
   it('classifies mutating actions behind the edit guard', () => {

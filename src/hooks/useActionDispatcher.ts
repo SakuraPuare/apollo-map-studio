@@ -42,6 +42,8 @@ import { appBridge } from '@/lib/app-bridge';
 import { assertEditable } from '@/lib/editable-guard';
 import { useScenarioStore } from '@/store/scenarioStore';
 import { useNewScenarioDialogStore } from '@/store/newScenarioDialogStore';
+import { usePlaybackStore } from '@/store/playbackStore';
+import { useSceneToolStore, type SceneTool } from '@/store/sceneToolStore';
 import {
   formatScenarioLoadMessage,
   loadScenarioFromPicker,
@@ -293,6 +295,58 @@ function registerModeHandlers(map: Map<ActionId, () => void>, options: ActionDis
   });
 }
 
+function registerPlaybackHandlers(map: Map<ActionId, () => void>) {
+  const hasScenario = () => useScenarioStore.getState().current !== null;
+  const step = (delta: number) => {
+    if (!hasScenario()) return;
+    const playback = usePlaybackStore.getState();
+    playback.pause();
+    playback.setCurrentTime(playback.currentTime + delta);
+  };
+
+  map.set('togglePlayback', () => {
+    if (!hasScenario()) return;
+    const playback = usePlaybackStore.getState();
+    if (!playback.isPlaying && playback.currentTime >= playback.duration - 1e-3) {
+      playback.setCurrentTime(0);
+    }
+    playback.toggle();
+  });
+  map.set('playbackStepBack', () => step(-1));
+  map.set('playbackStepForward', () => step(1));
+  map.set('playbackStepBackFine', () => step(-0.1));
+  map.set('playbackStepForwardFine', () => step(0.1));
+  map.set('playbackToStart', () => {
+    if (!hasScenario()) return;
+    const playback = usePlaybackStore.getState();
+    playback.pause();
+    playback.setCurrentTime(0);
+  });
+  map.set('playbackToEnd', () => {
+    if (!hasScenario()) return;
+    const playback = usePlaybackStore.getState();
+    playback.pause();
+    playback.setCurrentTime(playback.duration);
+  });
+}
+
+function registerSceneToolHandlers(map: Map<ActionId, () => void>) {
+  const setTool = (tool: SceneTool) => () => {
+    if (useUIStore.getState().appMode !== 'scene') return;
+    useSceneToolStore.getState().setTool(tool);
+  };
+  map.set('sceneTool:select', setTool('select'));
+  map.set('sceneTool:placeVehicle', setTool('placeVehicle'));
+  map.set('sceneTool:placePedestrian', setTool('placePedestrian'));
+  map.set('sceneTool:placeBicycle', setTool('placeBicycle'));
+  map.set('sceneTool:placeStatic', setTool('placeStatic'));
+  map.set('sceneTool:placeTrafficLight', setTool('placeTrafficLight'));
+  map.set('sceneTool:drawTrajectory', setTool('drawTrajectory'));
+  map.set('sceneTool:setEgoStart', setTool('setEgoStart'));
+  map.set('sceneTool:setEgoEnd', setTool('setEgoEnd'));
+  map.set('sceneTool:addWaypoint', setTool('addWaypoint'));
+}
+
 function registerToolHandlers(map: Map<ActionId, () => void>, options: ActionDispatcherOptions) {
   for (const action of getActionDefs()) {
     if (!action.drawTool) continue;
@@ -312,6 +366,8 @@ export function buildActionHandlers(options: ActionDispatcherOptions): Map<Actio
   registerViewHandlers(map, options);
   registerHelpHandlers(map, options);
   registerModeHandlers(map, options);
+  registerPlaybackHandlers(map);
+  registerSceneToolHandlers(map);
   registerToolHandlers(map, options);
   return map;
 }
@@ -355,11 +411,25 @@ export function installKeyboardShortcuts(
   getMode: () => WorkspaceMode = () => useUIStore.getState().appMode,
 ): () => void {
   const handler = (e: KeyboardEvent) => {
+    if (e.defaultPrevented) return;
     const inInput = isTextEditingTarget(e.target);
+    const target = e.target as {
+      tagName?: string;
+      closest?: (selector: string) => unknown;
+    } | null;
+    const tag = (target?.tagName ?? '').toUpperCase();
+    const onControl =
+      tag === 'BUTTON' ||
+      tag === 'SELECT' ||
+      tag === 'A' ||
+      tag === 'SUMMARY' ||
+      (typeof target?.closest === 'function' && Boolean(target.closest('[role="button"]')));
 
     for (const action of getKeyBindingActionsForMode(getMode())) {
       if (!action.keybinding) continue;
       if (inInput && !action.keybinding.global) continue;
+      // Space on a focused control activates that control instead of playback.
+      if (onControl && action.keybinding.key === ' ' && !action.keybinding.global) continue;
       if (!matchesKeybinding(e, action.keybinding)) continue;
       e.preventDefault();
       execute(action.id);
@@ -461,8 +531,12 @@ function executeActionWithHandlers(handlers: Map<ActionId, () => void>, actionId
   if (actionRequiresEdit(actionId)) {
     if (!assertEditable(actionId)) return;
     const appMode = useUIStore.getState().appMode;
-    const sceneHistoryAction = actionId === 'undo' || actionId === 'redo' || actionId === 'delete';
-    if (appMode !== 'drawing' && !(appMode === 'scene' && sceneHistoryAction)) return;
+    const sceneAllowedAction =
+      actionId === 'undo' ||
+      actionId === 'redo' ||
+      actionId === 'delete' ||
+      actionId.startsWith('sceneTool:');
+    if (appMode !== 'drawing' && !(appMode === 'scene' && sceneAllowedAction)) return;
   }
   const handler = handlers.get(actionId);
   if (handler) handler();

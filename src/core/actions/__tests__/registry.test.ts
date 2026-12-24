@@ -251,6 +251,39 @@ describe('Action Registry', () => {
     expect(sceneIds).not.toContain('exportApolloSimMap');
   });
 
+  it('binds scene playback and scene-tool shortcuts by stage', () => {
+    const scene = getKeyBindingActionsForMode('scene');
+    const sceneByKey = (key: string, shift = false) =>
+      scene.find(
+        (action) =>
+          action.keybinding?.key === key &&
+          Boolean(action.keybinding.shift) === shift &&
+          !action.keybinding.ctrl &&
+          !action.keybinding.alt,
+      );
+    expect(sceneByKey(' ')?.id).toBe('togglePlayback');
+    expect(sceneByKey('ArrowLeft')?.id).toBe('playbackStepBack');
+    expect(sceneByKey('ArrowRight')?.id).toBe('playbackStepForward');
+    expect(sceneByKey('ArrowLeft', true)?.id).toBe('playbackStepBackFine');
+    expect(sceneByKey('ArrowRight', true)?.id).toBe('playbackStepForwardFine');
+    expect(sceneByKey('Home')?.id).toBe('playbackToStart');
+    expect(sceneByKey('End')?.id).toBe('playbackToEnd');
+    expect(sceneByKey('v')?.id).toBe('sceneTool:select');
+    expect(sceneByKey('1')?.id).toBe('sceneTool:placeVehicle');
+    expect(sceneByKey('5')?.id).toBe('sceneTool:placeTrafficLight');
+    expect(sceneByKey('t')?.id).toBe('sceneTool:drawTrajectory');
+    expect(sceneByKey('s')?.id).toBe('sceneTool:setEgoStart');
+    expect(sceneByKey('e')?.id).toBe('sceneTool:setEgoEnd');
+    expect(sceneByKey('w')?.id).toBe('sceneTool:addWaypoint');
+
+    const drawing = getKeyBindingActionsForMode('drawing');
+    expect(drawing.some((action) => action.id.startsWith('sceneTool:'))).toBe(false);
+    expect(drawing.some((action) => action.id === 'togglePlayback')).toBe(false);
+    expect(
+      drawing.find((action) => action.keybinding?.key === 'v' && !action.keybinding.ctrl)?.id,
+    ).toBe('boundaryBrush');
+  });
+
   it('resolves ⌘S to the export action of the active stage', () => {
     const drawingCtrlS = getKeyBindingActionsForMode('drawing')
       .filter(

@@ -3,6 +3,7 @@ import type * as maplibregl from 'maplibre-gl';
 import { useScenarioStore } from '@/store/scenarioStore';
 import { usePlaybackStore } from '@/store/playbackStore';
 import { useMapStore } from '@/store/mapStore';
+import { useUIStore } from '@/store/uiStore';
 import { useScenarioSelection } from './useScenarioSelection';
 import { makeProjection } from '@/io/proto/projection';
 import {
@@ -44,6 +45,16 @@ export function useScenarioLayer(
   const projString = useScenarioStore((s) => s.projString);
   const selectedUid = useScenarioStore((s) => s.selectedObstacleUid);
   const entities = useMapStore((s) => s.entities);
+  const appMode = useUIStore((s) => s.appMode);
+
+  // Scene mode uses arrows/Home/End for timeline scrubbing; stop MapLibre's
+  // keyboard pan handler from consuming the same keys.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (appMode === 'scene') map.keyboard.disable();
+    else map.keyboard.enable();
+  }, [mapRef, appMode]);
 
   const proj = useMemo(() => {
     if (!projString) return null;
