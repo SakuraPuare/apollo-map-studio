@@ -309,7 +309,8 @@ describe('ScenarioBrowser SSR integration', () => {
     expect(html).toContain('data-dirty="true"');
     expect(html).toContain('scenario-dirty-dot');
     expect(html).toContain('data-testid="scenario-summary"');
-    expect(html).toContain('Edit document');
+    expect(html).toContain('data-testid="scenario-properties"');
+    expect(html).toContain('Scenario Properties');
   });
 
   it('prefers the scenario description as title and falls back to the filename', () => {

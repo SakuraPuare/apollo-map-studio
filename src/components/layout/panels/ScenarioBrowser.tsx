@@ -5,7 +5,6 @@ import {
   FaFloppyDisk,
   FaTrafficLight,
   FaFileCirclePlus,
-  FaFilePen,
   FaMap,
   FaXmark,
 } from 'react-icons/fa6';
@@ -25,7 +24,7 @@ import {
 } from '@/io/scenario/scenarioController';
 import { obstacleColor } from '@/io/scenario/scenarioFeatures';
 import { scenarioDisplayTitle } from '@/io/scenario/display';
-import { ScenarioDocumentDialog } from './scenarioDocumentEditor/ScenarioDocumentDialog';
+import { ScenarioPropertiesEditor } from './scenarioDocumentEditor/ScenarioPropertiesEditor';
 import { ScenarioDiagnosticsList } from './scenarioDocumentEditor/ScenarioDiagnosticsList';
 import type { ScenarioFormat, TrafficLightColor } from '@/types/scenario';
 
@@ -178,7 +177,6 @@ export function ScenarioBrowser() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [newFormat, setNewFormat] = useState<ScenarioFormat>('openscenario');
-  const [documentOpen, setDocumentOpen] = useState(false);
   const notice = useScenarioStore((s) => s.notice);
   const setNotice = useScenarioStore((s) => s.setNotice);
 
@@ -221,7 +219,6 @@ export function ScenarioBrowser() {
     if (!closeCurrentScenario()) return;
     setMessage(null);
     setNotice(null);
-    setDocumentOpen(false);
   }, [setNotice]);
 
   const displayedMessage = message ?? notice;
@@ -252,11 +249,7 @@ export function ScenarioBrowser() {
 
       {current ? (
         <ScrollArea className="flex-1">
-          <ScenarioSummary
-            entry={current}
-            onEditDocument={() => setDocumentOpen(true)}
-            onClose={handleClose}
-          />
+          <ScenarioSummary entry={current} onClose={handleClose} />
           {current.diagnostics && current.diagnostics.length > 0 && (
             <div className="border-b border-white/[0.07] p-2">
               <div className="mb-1 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
@@ -267,6 +260,7 @@ export function ScenarioBrowser() {
               <ScenarioDiagnosticsList diagnostics={current.diagnostics} />
             </div>
           )}
+          <ScenarioPropertiesEditor />
           <ObstacleList />
           <TrafficLightList />
         </ScrollArea>
@@ -278,23 +272,11 @@ export function ScenarioBrowser() {
           </div>
         </div>
       )}
-
-      {documentOpen && current && (
-        <ScenarioDocumentDialog open onClose={() => setDocumentOpen(false)} />
-      )}
     </div>
   );
 }
 
-function ScenarioSummary({
-  entry,
-  onEditDocument,
-  onClose,
-}: {
-  entry: ScenarioSession;
-  onEditDocument: () => void;
-  onClose: () => void;
-}) {
+function ScenarioSummary({ entry, onClose }: { entry: ScenarioSession; onClose: () => void }) {
   const { t } = useTranslation();
   const title = scenarioDisplayTitle(entry.doc.raw, entry.filename);
   return (
@@ -358,15 +340,6 @@ function ScenarioSummary({
           <FaXmark className="size-3" />
         </button>
       </div>
-      <button
-        type="button"
-        data-testid="scenario-edit-document"
-        onClick={onEditDocument}
-        className="mt-2 flex w-full items-center justify-center gap-1.5 rounded bg-cyan-600/80 px-2 py-1 text-[11px] font-medium text-white hover:bg-cyan-600"
-      >
-        <FaFilePen className="size-3" aria-hidden="true" />
-        {t('panels.scenarioBrowser.summary.editDocument')}
-      </button>
     </section>
   );
 }

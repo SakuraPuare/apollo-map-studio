@@ -18,6 +18,8 @@ export interface ScenarioEditorHandlers {
   onDeleteValue: (path: ScenarioPath) => void;
   searchQuery: string;
   defaultExpandDepth?: number;
+  /** Field paths hidden from the form; values stay intact in raw. */
+  hiddenPaths?: readonly string[];
 }
 
 export interface ScenarioNodeEditorProps {

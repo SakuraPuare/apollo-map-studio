@@ -71,6 +71,7 @@ export function ScenarioFieldList({
   const record = isRecord(value) ? value : {};
   const pathKey = formatPath(path);
   const query = handlers.searchQuery.trim().toLowerCase();
+  const hiddenPaths = new Set(handlers.hiddenPaths ?? []);
   const rendered: RenderedField[] = [];
   const missingOptional: string[] = [];
 
@@ -85,7 +86,9 @@ export function ScenarioFieldList({
   for (const [key, node] of Object.entries(fields)) {
     const required = fieldIsRequired(node, handlers.registry);
     const present = key in record && record[key] !== undefined;
-    if (!matchesQuery(key, formatPath([...path, key]), record[key])) continue;
+    const fieldPathKey = formatPath([...path, key]);
+    if (hiddenPaths.has(fieldPathKey)) continue;
+    if (!matchesQuery(key, fieldPathKey, record[key])) continue;
     if (present || required) {
       rendered.push({ key, node, required, present });
     } else {
