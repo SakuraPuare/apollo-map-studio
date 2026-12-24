@@ -41,6 +41,203 @@ export function buildTree(entities: ReadonlyMap<string, MapEntity>): TreeNode[] 
   return orderedGroups(ctx.groupChildren);
 }
 
+interface LayerTreeDataSource {
+  junctions: ReadonlyMap<string, MapEntity>;
+  rootsByGroup: ReadonlyMap<string, MapEntity[]>;
+  junctionChildren: ReadonlyMap<string, MapEntity[]>;
+  sectionLanes: ReadonlyMap<string, LaneEntity[]>;
+  groupOrder: readonly string[];
+}
+
+const dataSourceCache = new WeakMap<object, LayerTreeDataSource>();
+
+function sectionKey(roadId: string, sectionId: string): string {
+  return `${roadId}\0${sectionId}`;
+}
+
+/**
+ * Build adjacency lists once per entities map reference. Unlike `buildTree`,
+ * this never allocates TreeNode objects for collapsed children, which keeps
+ * large maps (tens of thousands of lanes/overlaps) responsive.
+ */
+export function getLayerTreeDataSource(
+  entities: ReadonlyMap<string, MapEntity>,
+): LayerTreeDataSource {
+  const cached = dataSourceCache.get(entities);
+  if (cached) return cached;
+
+  const junctions = new Map<string, MapEntity>();
+  const roads: RoadEntity[] = [];
+  for (const entity of entities.values()) {
+    if (entity.entityType === 'road') roads.push(entity);
+    else if (entity.entityType === 'junction') junctions.set(entity.id, entity);
+  }
+  const laneSection = collectLaneSections(roads);
+  const rootsByGroup = new Map<string, MapEntity[]>();
+  const junctionChildren = new Map<string, MapEntity[]>();
+  const sectionLanes = new Map<string, LaneEntity[]>();
+  const groupOrder: string[] = [...TOP_LEVEL_ENTITY_TYPES];
+  const knownGroups = new Set(groupOrder);
+
+  const pushGroup = (type: string, entity: MapEntity) => {
+    let list = rootsByGroup.get(type);
+    if (!list) {
+      list = [];
+      rootsByGroup.set(type, list);
+    }
+    list.push(entity);
+  };
+  const pushJunction = (junctionId: string, entity: MapEntity) => {
+    let list = junctionChildren.get(junctionId);
+    if (!list) {
+      list = [];
+      junctionChildren.set(junctionId, list);
+    }
+    list.push(entity);
+  };
+  const pushSectionLane = (key: string, lane: LaneEntity) => {
+    let list = sectionLanes.get(key);
+    if (!list) {
+      list = [];
+      sectionLanes.set(key, list);
+    }
+    list.push(lane);
+  };
+
+  for (const entity of entities.values()) {
+    switch (entity.entityType) {
+      case 'lane': {
+        if (entity.junctionId && junctions.has(entity.junctionId)) {
+          pushJunction(entity.junctionId, entity);
+          break;
+        }
+        const section = laneSection.get(entity.id);
+        if (section) {
+          pushSectionLane(sectionKey(section.roadId, section.sectionId), entity);
+          break;
+        }
+        pushGroup('lane', entity);
+        break;
+      }
+      case 'road':
+        if (entity.junctionId && junctions.has(entity.junctionId)) {
+          pushJunction(entity.junctionId, entity);
+        } else {
+          pushGroup('road', entity);
+        }
+        break;
+      case 'junction':
+        pushGroup('junction', entity);
+        break;
+      case 'rsu':
+        if (entity.junctionId && junctions.has(entity.junctionId)) {
+          pushJunction(entity.junctionId, entity);
+        } else {
+          pushGroup('rsu', entity);
+        }
+        break;
+      default:
+        if (!knownGroups.has(entity.entityType)) {
+          knownGroups.add(entity.entityType);
+          groupOrder.push(entity.entityType);
+        }
+        pushGroup(entity.entityType, entity);
+    }
+  }
+
+  const source: LayerTreeDataSource = {
+    junctions,
+    rootsByGroup,
+    junctionChildren,
+    sectionLanes,
+    groupOrder,
+  };
+  dataSourceCache.set(entities, source);
+  return source;
+}
+
+function lazySectionNode(
+  source: LayerTreeDataSource,
+  road: RoadEntity,
+  sectionId: string,
+  expandedIds: ReadonlySet<string>,
+): TreeNode {
+  const id = `section:${road.id}:${sectionId}`;
+  const lanes = source.sectionLanes.get(sectionKey(road.id, sectionId)) ?? [];
+  return {
+    id,
+    name: t('tree.section', { id: sectionId }),
+    kind: 'section',
+    dropKind: 'roadSection',
+    parentTarget: { kind: 'roadSection', roadId: road.id, sectionId },
+    childCount: lanes.length,
+    children: expandedIds.has(id) ? lanes.map((lane) => baseEntityNode(lane, {})) : [],
+  };
+}
+
+function lazyEntityNode(
+  source: LayerTreeDataSource,
+  entity: MapEntity,
+  expandedIds: ReadonlySet<string>,
+): TreeNode {
+  const node = baseEntityNode(entity, {});
+  const expanded = expandedIds.has(node.id);
+  if (entity.entityType === 'road') {
+    return {
+      ...node,
+      dropKind: 'road',
+      parentTarget: { kind: 'road', id: entity.id },
+      childCount: entity.sections.length,
+      children: expanded
+        ? entity.sections.map((section) => lazySectionNode(source, entity, section.id, expandedIds))
+        : [],
+    };
+  }
+  if (entity.entityType === 'junction') {
+    const children = source.junctionChildren.get(entity.id) ?? [];
+    return {
+      ...node,
+      dropKind: 'junction',
+      parentTarget: { kind: 'junction', id: entity.id },
+      childCount: children.length,
+      children: expanded ? children.map((child) => lazyEntityNode(source, child, expandedIds)) : [],
+    };
+  }
+  return node;
+}
+
+/**
+ * Lazy counterpart of `buildTree` for the virtualized LayerTree: collapsed
+ * nodes only carry their child count, and children are materialized when the
+ * node's id is present in `expandedIds`. This keeps initial tree-data build
+ * O(visible/expanded) instead of allocating every entity up front.
+ */
+export function buildLazyTree(
+  entities: ReadonlyMap<string, MapEntity>,
+  expandedIds: ReadonlySet<string> = new Set(),
+): TreeNode[] {
+  const source = getLayerTreeDataSource(entities);
+  const groups: TreeNode[] = [];
+  for (const key of source.groupOrder) {
+    const roots = source.rootsByGroup.get(key);
+    if (!roots || roots.length === 0) continue;
+    const id = `group:${key}`;
+    groups.push({
+      id,
+      name: getEntityPluralLabel(key),
+      kind: 'group',
+      entityType: key,
+      dropKind: dropKindForGroup(key),
+      parentTarget: parentTargetForGroup(key),
+      childCount: roots.length,
+      children: expandedIds.has(id)
+        ? roots.map((entity) => lazyEntityNode(source, entity, expandedIds))
+        : [],
+    });
+  }
+  return groups;
+}
+
 interface BuildContext {
   junctions: ReadonlyMap<string, MapEntity>;
   laneSection: ReadonlyMap<string, { roadId: string; sectionId: string }>;

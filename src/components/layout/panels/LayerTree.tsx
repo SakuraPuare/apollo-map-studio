@@ -15,7 +15,7 @@ import {
   moveLayerTreeEntity,
   selectLayerTreeNode,
 } from './LayerTree/model';
-import { buildTree } from './LayerTree/treeBuilder';
+import { buildLazyTree } from './LayerTree/treeBuilder';
 import type { TreeNode } from './LayerTree/types';
 import { useTranslation } from '@/i18n';
 
@@ -31,10 +31,25 @@ export function LayerTree({ onSelect, selectedId }: LayerTreeProps) {
   const addEntity = useMapStore((s) => s.addEntity);
   const layerStates = useUIStore((s) => s.layerStates);
   const treeRef = useRef<TreeApi<TreeNode>>(null);
+  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(() => new Set());
 
-  // buildTree reads localized group/section labels; locale forces re-translation.
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- locale is the re-translation signal
-  const treeData = useMemo(() => buildTree(entities), [entities, locale]);
+  // buildLazyTree reads localized group/section labels; locale forces re-translation.
+  // Only expanded nodes materialize children, so large maps don't rebuild every row.
+  const treeData = useMemo(() => {
+    void locale;
+    return buildLazyTree(entities, expandedIds);
+  }, [entities, expandedIds, locale]);
+
+  const handleToggle = useCallback((id: string) => {
+    const open = treeRef.current?.isOpen(id) ?? false;
+    setExpandedIds((prev) => {
+      if (open === prev.has(id)) return prev;
+      const next = new Set(prev);
+      if (open) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
 
   const createRoad = useCallback(() => {
     createLayerTreeRoad(entities, layerStates, addEntity, onSelect);
@@ -88,6 +103,7 @@ export function LayerTree({ onSelect, selectedId }: LayerTreeProps) {
           treeData={treeData}
           selectedId={selectedId}
           onSelect={handleSelect}
+          onToggle={handleToggle}
           onMove={handleMove}
           disableDrag={handleDisableDrag}
           disableDrop={checkDisableDrop}
@@ -156,6 +172,7 @@ interface LayerTreeViewProps {
   treeData: TreeNode[];
   selectedId?: string | null;
   onSelect: (nodes: NodeApi<TreeNode>[]) => void;
+  onToggle: (id: string) => void;
   onMove: (args: {
     dragIds: string[];
     dragNodes: NodeApi<TreeNode>[];
@@ -174,6 +191,7 @@ const LayerTreeView = memo(function LayerTreeView({
   treeData,
   selectedId,
   onSelect,
+  onToggle,
   onMove,
   disableDrag,
   disableDrop,
@@ -196,6 +214,7 @@ const LayerTreeView = memo(function LayerTreeView({
           overscanCount={10}
           selection={selectedId ? `entity:${selectedId}` : undefined}
           onSelect={onSelect}
+          onToggle={onToggle}
           onMove={onMove}
           disableDrag={disableDrag}
           disableDrop={disableDrop}

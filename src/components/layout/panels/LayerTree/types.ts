@@ -10,5 +10,7 @@ export interface TreeNode {
   entityId?: string;
   parentTarget?: ParentTarget;
   dropKind: DropKind;
+  /** Number of children when `children` is lazily not materialized yet. */
+  childCount?: number;
   children?: TreeNode[];
 }
