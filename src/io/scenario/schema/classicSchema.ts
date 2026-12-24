@@ -74,6 +74,7 @@ export const CLASSIC_SCENARIO_FIELDS: Readonly<Record<string, SchemaNode>> = {
     description: 'Map directory (classic equivalent of roadNetwork.logicFile.filepath)',
   }),
   simulatorTime: num({ description: 'Simulation duration in seconds' }),
+  trafficFlow: bool({ protoName: 'traffic_flow', description: 'Enable traffic flow simulation' }),
   baseGradeConfigFile: str({ description: 'Base grading metric config path' }),
   selectDefaultMetric: arr(str(), { description: 'Legacy top-level metric selection' }),
   deselectDefaultMetric: arr(str(), { description: 'Legacy top-level metric selection' }),
