@@ -164,6 +164,29 @@ describe('adapter — apolloMapToLonLat / fromLonLat', () => {
     expect(projectedPoint.x).not.toBe(rawPoint.x);
   });
 
+  it('projects in place when the caller marks the decoded tree disposable', async () => {
+    const rawPoint = { x: 588_000, y: 4_137_000, z: 0 };
+    const rawMap = {
+      header: { projection: { proj: UTM_PRESETS.sunnyvale } },
+      lane: [
+        {
+          id: { id: 'lane-a' },
+          central_curve: { segment: [{ line_segment: { point: [rawPoint] } }] },
+        },
+      ],
+    };
+    const headerRef = rawMap.header;
+
+    const { map } = await apolloMapToLonLat(rawMap, UTM_PRESETS.sunnyvale, { inPlace: true });
+
+    expect(map).toBe(rawMap);
+    expect(map.header).toBe(headerRef);
+    expect(rawPoint.x).toBeGreaterThan(-122.5);
+    expect(rawPoint.x).toBeLessThan(-121.5);
+    expect(rawPoint.y).toBeGreaterThan(37);
+    expect(rawPoint.y).toBeLessThan(38);
+  });
+
   it('projects editor_meta geometry_source points through lon/lat and back', async () => {
     const rawMap: Record<string, unknown> = {
       header: {

@@ -152,6 +152,65 @@ function transformMapPoints(
   }) as Record<string, unknown>;
 }
 
+function transformFieldValueInPlace(
+  child: protobuf.Type,
+  field: protobuf.Field,
+  fieldValue: unknown,
+  project: (p: PointXY) => void,
+): void {
+  if (field.map) {
+    if (fieldValue !== null && typeof fieldValue === 'object' && !Array.isArray(fieldValue)) {
+      for (const item of Object.values(fieldValue)) {
+        transformPointsInPlace(child, item, project);
+      }
+    }
+    return;
+  }
+  if (field.repeated && Array.isArray(fieldValue)) {
+    for (let i = 0; i < fieldValue.length; i++) {
+      transformPointsInPlace(child, fieldValue[i], project);
+    }
+    return;
+  }
+  transformPointsInPlace(child, fieldValue, project);
+}
+
+/**
+ * Mutate PointENU coordinates in place without rebuilding the message tree.
+ * Imported worker payloads are disposable, so skipping the deep clone and
+ * non-point subtree copies leads to a large reduction in import latency and
+ * peak memory. Shared references are fine here: each PointENU is transformed
+ * independently and points have no cycles.
+ */
+function transformPointsInPlace(
+  type: protobuf.Type,
+  value: unknown,
+  project: (p: PointXY) => void,
+): unknown {
+  if (value === null || typeof value !== 'object') return value;
+  if (type.fullName === POINT_ENU_NAME) {
+    const point = value as PointXY;
+    if (typeof point.x !== 'number' || typeof point.y !== 'number') return value;
+    project(point);
+    return point;
+  }
+
+  const record = value as Record<string, unknown>;
+  for (const field of fieldsForType(type)) {
+    const child = field.resolvedType;
+    if (!(child instanceof protobuf.Type) || !typeContainsPoint(child)) continue;
+    const fieldValue = record[field.name];
+    if (fieldValue === undefined || fieldValue === null) continue;
+    transformFieldValueInPlace(child, field, fieldValue, project);
+  }
+  return value;
+}
+
+export interface ApolloMapProjectionOptions {
+  /** Mutate the input map instead of returning a deep-cloned tree. */
+  inPlace?: boolean;
+}
+
 export interface ApolloMapInLonLat {
   /** Decoded Map message; every PointENU is in WGS84 lon/lat (x=lon, y=lat). */
   map: Record<string, unknown>;
@@ -168,10 +227,13 @@ export interface ApolloMapInLonLat {
 export async function apolloMapToLonLat(
   map: Record<string, unknown>,
   projString: string,
+  options: ApolloMapProjectionOptions = {},
 ): Promise<ApolloMapInLonLat> {
   const Map = await getMapType();
   const projection = makeProjection(projString);
-  const transformed = transformMapPoints(Map, map, (p) => projection.toLonLat(p));
+  const transformed = options.inPlace
+    ? transformPointsInPlace(Map, map, (p) => projection.toLonLatInto(p))
+    : transformMapPoints(Map, map, (p) => projection.toLonLat(p));
   return {
     map: transformed as Record<string, unknown>,
     projString: projection.projString,

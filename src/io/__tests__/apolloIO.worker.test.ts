@@ -270,7 +270,9 @@ describe('apolloIO.worker protocol state', () => {
     });
 
     await waitForResponse(worker, 'IMPORT_RESULT', 'import_projection');
-    expect(mocks.apolloMapToLonLat).toHaveBeenCalledWith(decodedMap, 'EPSG:MANUAL');
+    expect(mocks.apolloMapToLonLat).toHaveBeenCalledWith(decodedMap, 'EPSG:MANUAL', {
+      inPlace: true,
+    });
   });
 
   it('cancels an import after projection was supplied but before conversion completes', async () => {

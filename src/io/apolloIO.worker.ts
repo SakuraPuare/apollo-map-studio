@@ -275,6 +275,7 @@ async function runImport(
     const { map: lonLatMap, projString: usedProj } = await apolloMapToLonLat(
       decodedEnu,
       projString,
+      { inPlace: true },
     );
     throwIfImportCancelled(requestId);
     const projectMs = elapsed(projectStart);

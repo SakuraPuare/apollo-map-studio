@@ -185,14 +185,14 @@ flowchart LR
 
 ## 十一、决策日志
 
-| 决策                         | 时间    | 取舍                                                                        |
-| ---------------------------- | ------- | --------------------------------------------------------------------------- |
-| 选 GeoJSON 而非 vector tiles | 2025-11 | 实体规模在万级，主线程可承受 GeoJSON；vector tiles 需要服务端切片，复杂度高 |
-| cold/hot 物理 source 分离    | 2025-12 | 替代方案是 cold-fill filter "排除选中实体"；试验后发现选中瞬间会闪          |
-| RAF 合并 setData             | 2026-01 | 避免 mousemove 风暴打满主线程；同时让多次 store push 收敛到一帧             |
-| Worker 走 postMessage clone  | 2026-02 | SharedArrayBuffer 需要 COOP/COEP 头，Electron 打包成本高                    |
-| Phase E 增量装饰             | 2026-04 | decoration 占 95% 时间；增量化是必选项                                      |
-| `promoteId: featureId`       | 2026-04 | 让 MapLibre 在 delta 更新时稳定追踪 feature id                              |
+| 决策                          | 时间    | 取舍                                                                             |
+| ----------------------------- | ------- | -------------------------------------------------------------------------------- |
+| 选 GeoJSON 而非 vector tiles  | 2025-11 | 实体规模在万级，主线程可承受 GeoJSON；vector tiles 需要服务端切片，复杂度高      |
+| cold/hot 物理 source 分离     | 2025-12 | 替代方案是 cold-fill filter "排除选中实体"；试验后发现选中瞬间会闪               |
+| RAF 合并 setData              | 2026-01 | 避免 mousemove 风暴打满主线程；同时让多次 store push 收敛到一帧                  |
+| Worker 走 postMessage clone   | 2026-02 | SharedArrayBuffer 需要 COOP/COEP 头，Electron 打包成本高                         |
+| Phase E 增量装饰              | 2026-04 | decoration 占 95% 时间；增量化是必选项                                           |
+| `feature.id` + 单次 `setData` | 2026-12 | 去掉 promoteId 复制；全量重建改为单次 setData，避免逐批 updateData 反复重载 tile |
 
 ## 十二、调试技巧
 

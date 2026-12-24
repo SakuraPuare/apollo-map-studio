@@ -350,6 +350,10 @@ const RENDERERS: { [K in ApolloEntity['entityType']]?: EntityRenderer } = {
   road: renderRoad as EntityRenderer,
 };
 
+export function hasApolloFeatureRenderer(entityType: ApolloEntity['entityType']): boolean {
+  return RENDERERS[entityType] !== undefined;
+}
+
 export function compileApolloFeatures(
   entity: ApolloEntity,
   style: ColdFeatureStyle = DEFAULT_COLD_FEATURE_STYLE,

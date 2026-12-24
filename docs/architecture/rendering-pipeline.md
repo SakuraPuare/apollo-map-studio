@@ -130,30 +130,20 @@ flowchart TB
 `useColdLayer` 收到响应后：
 
 - `COLD_READY`：`groupsToFeatureMap(groups)` 写回 `entityFeatureCacheRef`，
-  然后清空 source 并按 4 000 一批 `updateData({ add })`。
+  过滤未绘制的 feature 后单次 `setData` 重建 source。
 - `COLD_DELTA`：从缓存计算 `previousFeatures`（待删除），合并 `changed`
-  到缓存，调用 `applyColdDeltaToSource`：先 `updateData({ remove })`
-  再分批 `updateData({ add })`。
+  到缓存，把 remove/add 合成单次 `updateData` diff。
 
 ```ts
-// src/hooks/useColdLayer.ts:96-115
-const remove = previousFeatures.map(featureId).filter(...);
-if (remove.length > 0) await updateColdSourceChunk(src, { remove });
-let add: GeoJSON.Feature[] = [];
-for (const group of changed) {
-  for (const feature of group.features) {
-    add.push(withPromotedFeatureId(feature));
-    if (add.length >= SOURCE_UPDATE_CHUNK_SIZE) {
-      await updateColdSourceChunk(src, { add });
-      add = [];
-    }
-  }
-}
-if (add.length > 0) await updateColdSourceChunk(src, { add });
+// src/hooks/coldLayerSync.ts
+const remove = previousFeatures.filter(isColdRenderableFeature).map(featureId).filter(...);
+const add = changed.flatMap((group) => group.features.filter(isColdRenderableFeature));
+await updateColdSource(src, { ...(remove.length ? { remove } : {}), ...(add.length ? { add } : {}) });
 ```
 
-`promoteId` 配合 `withPromotedFeatureId` 保证 MapLibre 在 delta
-更新时能稳定追踪每个 feature。
+cold source 不再配置 `promoteId`；每个 feature 直接带唯一 GeoJSON `id`，
+MapLibre 用它追踪增量更新。全量重建用单次 `setData` 而不是逐批
+`updateData`，避免每次 diff 都触发 tile reload。
 
 ### 2.6 版本号防回包错乱
 
@@ -312,8 +302,8 @@ const OVERLAY_BUILDERS: Record<string, OverlayBuilder> = {
 - **Worker 死锁**：`SpatialWorkerBridge` 的 timeout 默认 120s；如果
   请求挂起，bridge 会 reject 并清空 pending 表。chrome devtools 的
   workers 子页签能看每个 in-flight message。
-- **`COLD_DELTA` add 出现重复 feature id**：`withPromotedFeatureId`
-  必须保证每个 feature 有 unique id；旧版未调时会出现幽灵。
+- **`COLD_DELTA` add 出现重复 feature id**：worker 的 `withUniqueFeatureIds`
+  必须保证每个 feature 有 unique id；MapLibre 直接以 `feature.id` 作为主键。
 
 ## 十一、See also
 

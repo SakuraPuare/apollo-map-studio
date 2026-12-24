@@ -127,7 +127,16 @@ interface LaneContext {
 function identityProjection(): Projection {
   const copy = (point: PointXY): PointXY =>
     point.z === undefined ? { x: point.x, y: point.y } : { x: point.x, y: point.y, z: point.z };
-  return { projString: WGS84_IDENTITY_PROJ, toLonLat: copy, fromLonLat: copy };
+  return {
+    projString: WGS84_IDENTITY_PROJ,
+    toLonLat: copy,
+    toLonLatInto: (point) => {
+      const next = copy(point);
+      point.x = next.x;
+      point.y = next.y;
+    },
+    fromLonLat: copy,
+  };
 }
 
 function resolveProjection(

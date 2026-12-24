@@ -27,7 +27,7 @@ function addGridLayer(map: maplibregl.Map) {
 }
 
 function addColdLayers(map: maplibregl.Map) {
-  map.addSource('cold', { type: 'geojson', data: EMPTY_FC, promoteId: 'featureId' });
+  map.addSource('cold', { type: 'geojson', data: EMPTY_FC });
   addColdFillLayers(map);
   addColdLineLayers(map);
   addColdSymbolLayers(map);

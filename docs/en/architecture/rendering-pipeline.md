@@ -139,32 +139,23 @@ Key files:
 After receiving a response, `useColdLayer` does:
 
 - `COLD_READY`: `groupsToFeatureMap(groups)` writes back into
-  `entityFeatureCacheRef`, then it clears the source and calls
-  `updateData({ add })` in batches of 4 000.
+  `entityFeatureCacheRef`, then filters unpainted features and rebuilds
+  the source with a single `setData`.
 - `COLD_DELTA`: derive `previousFeatures` (to remove) from the cache,
-  merge `changed` into the cache, then call `applyColdDeltaToSource`:
-  one `updateData({ remove })` followed by chunked
-  `updateData({ add })`.
+  merge `changed` into the cache, then call `applyColdDeltaToSource`,
+  which combines remove and add into one `updateData` diff.
 
 ```ts
-// src/hooks/useColdLayer.ts:96-115
-const remove = previousFeatures.map(featureId).filter(...);
-if (remove.length > 0) await updateColdSourceChunk(src, { remove });
-let add: GeoJSON.Feature[] = [];
-for (const group of changed) {
-  for (const feature of group.features) {
-    add.push(withPromotedFeatureId(feature));
-    if (add.length >= SOURCE_UPDATE_CHUNK_SIZE) {
-      await updateColdSourceChunk(src, { add });
-      add = [];
-    }
-  }
-}
-if (add.length > 0) await updateColdSourceChunk(src, { add });
+// src/hooks/coldLayerSync.ts
+const remove = previousFeatures.filter(isColdRenderableFeature).map(featureId).filter(...);
+const add = changed.flatMap((group) => group.features.filter(isColdRenderableFeature));
+await updateColdSource(src, { ...(remove.length ? { remove } : {}), ...(add.length ? { add } : {}) });
 ```
 
-`promoteId` together with `withPromotedFeatureId` lets MapLibre track
-each feature deterministically across delta updates.
+The cold source no longer configures `promoteId`; each feature has a unique
+GeoJSON `id`, which MapLibre uses to track incremental updates. Full
+rebuilds use one `setData` instead of batched `updateData` calls, avoiding
+tile reloads for every diff.
 
 ### 2.6 Versioning to defeat out-of-order responses
 
@@ -338,8 +329,8 @@ CPU-bound and called repeatedly by the overlap pipeline.
   table. Chrome devtools' Workers panel shows every in-flight
   message.
 - **Duplicate feature ids in `COLD_DELTA` add**:
-  `withPromotedFeatureId` must produce a unique id per feature;
-  earlier code paths that skipped it produced ghost features.
+  the worker's `withUniqueFeatureIds` must produce a unique id per feature;
+  MapLibre uses `feature.id` as the key directly.
 
 ## 11. See also
 

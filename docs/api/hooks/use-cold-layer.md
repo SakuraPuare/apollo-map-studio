@@ -154,44 +154,35 @@ function applyColdSelectionFilter(map: maplibregl.Map, selectedEntityId: string 
 
 ## 不变量
 
-### 顺序：先 setData(空) 再 updateData(add)
+### 全量重建用单次 setData
 
 ```ts
-// useColdLayer.ts:78-94
+// coldLayerSync.ts
 async function rebuildColdSourceFromCache(...) {
-  await setColdSourceData(src, []);                    // 清空
-  let chunk: GeoJSON.Feature[] = [];
+  const features: GeoJSON.Feature[] = [];
   for (const bucket of cache.values()) {
     for (const feature of bucket) {
-      chunk.push(withPromotedFeatureId(feature));
-      if (chunk.length >= SOURCE_UPDATE_CHUNK_SIZE) {
-        await updateColdSourceChunk(src, { add: chunk });
-        chunk = [];
-      }
+      if (isColdRenderableFeature(feature)) features.push(feature);
     }
   }
-  if (chunk.length > 0) await updateColdSourceChunk(src, { add: chunk });
+  await setColdSourceData(src, features);
 }
 ```
 
-`updateData` 是增量协议，必须先有"基线"。先发空 setData 把基线置零，
-再分块 add，等价于无中间帧的全量替换。
+MapLibre 的每次 `updateData` / `loadData` 都会清空已加载 tile。对 Sunnyvale
+（15.6 万 features）逐批 `await updateData` 会触发约 39 次全量重载与瓦片失效；
+全量重建因此改为单次 `setData`，只做一次索引与瓦片化。
 
-### featureId 必须 promote
+主线程只上传 MapLibre 实际会画的 feature：`isColdRenderableFeature` 会过滤
+掉 `noStroke` 的 lane 基础边线（它们只用于 worker 内部拼接和边界装饰），
+减少约四分之一 GeoJSON 负载。增量编辑仍走 `updateData`，但 remove/add 合并
+为单次 diff。
 
-```ts
-// useColdLayer.ts:47-51
-function withPromotedFeatureId(feature: GeoJSON.Feature): GeoJSON.Feature {
-  const id = featureId(feature);
-  if (id == null || feature.properties?.featureId === id) return feature;
-  return { ...feature, properties: { ...feature.properties, featureId: id } };
-}
-```
+### feature id 直接用 GeoJSON feature.id
 
-cold source 用了 `promoteId: 'featureId'`（见
-`mapLibreInit/layers.ts:28`），所以 worker 输出每个 feature 必须带
-`properties.featureId`。这一步把 `feature.id` 复制到 `properties.featureId`
-（如果还没有）。
+cold source 不再设置 `promoteId`；worker 的 `withUniqueFeatureIds` 保证每个
+feature 带唯一 `id`。全量 `setData` 和增量 `updateData` 都直接使用
+`feature.id`，不再构造 `properties.featureId` 副本。
 
 ## INCREMENTAL 协议
 
@@ -250,9 +241,9 @@ hook 卸载与 bridge dispose 都依靠 `MapCanvas` 的 effect。
 
 | 关注点                        | 行号                      |
 | ----------------------------- | ------------------------- |
-| `groupFeaturesByEntity`       | `useColdLayer.ts:20-32`   |
-| `withPromotedFeatureId`       | `useColdLayer.ts:47-51`   |
-| `rebuildColdSourceFromCache`  | `useColdLayer.ts:78-94`   |
+| `groupFeaturesByEntity`       | `spatialFeatures.ts`      |
+| `isColdRenderableFeature`     | `coldLayerSource.ts`      |
+| `rebuildColdSourceFromCache`  | `coldLayerSync.ts`        |
 | `applyColdDeltaToSource`      | `useColdLayer.ts:96-115`  |
 | `diffEntities`                | `useColdLayer.ts:121-144` |
 | `applyColdSelectionFilter`    | `useColdLayer.ts:154-159` |

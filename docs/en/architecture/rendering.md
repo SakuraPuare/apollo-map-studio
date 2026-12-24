@@ -187,12 +187,14 @@ pipeline.
   `useOverlayLayer` all gate their work behind `requestAnimationFrame`
   so multiple store pushes within one frame coalesce into a single
   paint. In practice, mousemove storms still hold 60fps.
-- **Chunked updateData**: cold-layer delta application chunks add lists
-  in batches of `SOURCE_UPDATE_CHUNK_SIZE = 4_000`. Single oversized
-  `add` payloads can stall MapLibre's internal layout step.
-- **promoteId**: cold source has `promoteId: 'featureId'`, so MapLibre
-  can identify each feature deterministically; hover/highlight filters
-  do not require re-ordering features.
+- **Single setData rebuild**: full cold sync uses one `setData`. Awaiting
+  batched `updateData` calls made MapLibre clear loaded tiles and re-index
+  each time; measured Sunnyvale dropped from ~50s to ~5s.
+- **Filter unpainted features**: lane base edges (`noStroke` LineStrings)
+  only feed worker stitching and match no cold-layer filter; dropping them
+  before upload cuts about a quarter of the payload.
+- **feature.id**: cold source uses GeoJSON `feature.id` directly instead of
+  promoting `properties.featureId`; delta remove/add also share one diff.
 
 ## 9. Pitfalls
 

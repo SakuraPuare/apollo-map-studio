@@ -22,6 +22,8 @@ export interface Projection {
   readonly projString: string;
   /** Convert source CRS (Apollo `PointENU` UTM meters) → WGS84 lon/lat degrees. */
   toLonLat(p: PointXY): PointXY;
+  /** Convert source CRS → WGS84 lon/lat in place, avoiding an allocation per point. */
+  toLonLatInto(p: PointXY): void;
   /** Convert WGS84 lon/lat degrees → source CRS (Apollo UTM meters). */
   fromLonLat(p: PointXY): PointXY;
 }
@@ -39,6 +41,11 @@ export function makeProjection(projString: string): Projection {
   return {
     projString: clean,
     toLonLat: (p) => convertPoint(toWgs84, p),
+    toLonLatInto: (p) => {
+      const projected = convertPoint(toWgs84, p);
+      p.x = projected.x;
+      p.y = projected.y;
+    },
     fromLonLat: (p) => convertPoint(fromWgs84, p),
   };
 }

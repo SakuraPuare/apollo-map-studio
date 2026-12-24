@@ -26,6 +26,7 @@ import { useTaskProgressStore } from '@/store/taskProgressStore';
 function makeFeature(id: string, idx = 0): GeoJSON.Feature {
   return {
     type: 'Feature',
+    id: `${id}:feature:${idx}`,
     properties: { id },
     geometry: { type: 'Point', coordinates: [idx, 0] },
   };
@@ -143,7 +144,7 @@ describe('groupsToFeatureMap', () => {
 });
 
 describe('cold source update helpers', () => {
-  it('rebuildColdSourceFromCache clears source, promotes feature ids, and chunks large adds', async () => {
+  it('rebuildColdSourceFromCache replaces the source in one setData call', async () => {
     const source = new FakeGeoJSONSource();
     const features = Array.from({ length: 4001 }, (_, i) => ({
       type: 'Feature' as const,
@@ -155,36 +156,64 @@ describe('cold source update helpers', () => {
 
     await rebuildColdSourceFromCache(source as never, cache);
 
-    expect(source.setDataCalls).toHaveLength(1);
-    expect(source.setDataCalls[0]![0]).toEqual({ type: 'FeatureCollection', features: [] });
-    expect(source.updateDataCalls).toHaveLength(2);
-    expect((source.updateDataCalls[0]![0] as { add: GeoJSON.Feature[] }).add).toHaveLength(4000);
-    expect((source.updateDataCalls[1]![0] as { add: GeoJSON.Feature[] }).add).toHaveLength(1);
-    expect(
-      (source.updateDataCalls[0]![0] as { add: GeoJSON.Feature[] }).add[0]!.properties,
-    ).toMatchObject({ id: 'entity-1', featureId: 'feature-0' });
+    expect(source.setDataCalls).toEqual([[{ type: 'FeatureCollection', features }]]);
+    expect(source.updateDataCalls).toEqual([]);
   });
 
-  it('rebuildColdSourceFromCache does not emit an empty trailing chunk', async () => {
+  it('rebuildColdSourceFromCache reports feature progress', async () => {
     const source = new FakeGeoJSONSource();
-    const features = Array.from({ length: 4000 }, (_, i) => ({
-      type: 'Feature' as const,
-      id: `feature-${i}`,
-      properties: { id: 'entity-1' },
-      geometry: { type: 'Point' as const, coordinates: [i, 0] },
-    }));
+    const features = Array.from({ length: 3 }, (_, i) => makeFeature('entity-1', i));
+    const progress = vi.fn();
 
     await rebuildColdSourceFromCache(
       source as never,
       new Map<string, GeoJSON.Feature[]>([['entity-1', features]]),
+      progress,
     );
 
-    expect(source.setDataCalls).toHaveLength(1);
-    expect(source.updateDataCalls).toHaveLength(1);
-    expect((source.updateDataCalls[0]![0] as { add: GeoJSON.Feature[] }).add).toHaveLength(4000);
+    expect(progress.mock.calls).toEqual([
+      [{ processed: 0, total: 3 }],
+      [{ processed: 3, total: 3 }],
+    ]);
   });
 
-  it('applyColdDeltaToSource removes previous promoted ids and adds changed features', async () => {
+  it('rebuildColdSourceFromCache drops unpainted noStroke line features', async () => {
+    const source = new FakeGeoJSONSource();
+    const baseEdge: GeoJSON.Feature = {
+      type: 'Feature',
+      id: 'lane-1:laneEdgeLeft:noStroke:left',
+      properties: { id: 'lane-1', noStroke: true },
+      geometry: {
+        type: 'LineString',
+        coordinates: [
+          [0, 0],
+          [1, 1],
+        ],
+      },
+    };
+    const fill: GeoJSON.Feature = {
+      type: 'Feature',
+      id: 'lane-1:shape:noStroke',
+      properties: { id: 'lane-1', noStroke: true },
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [0, 0],
+            [1, 0],
+            [1, 1],
+            [0, 0],
+          ],
+        ],
+      },
+    };
+
+    await rebuildColdSourceFromCache(source as never, new Map([['lane-1', [baseEdge, fill]]]));
+
+    expect(source.setDataCalls).toEqual([[{ type: 'FeatureCollection', features: [fill] }]]);
+  });
+
+  it('applyColdDeltaToSource removes previous ids and adds changed features in one diff', async () => {
     const source = new FakeGeoJSONSource();
     const previous: GeoJSON.Feature[] = [
       {
@@ -195,13 +224,8 @@ describe('cold source update helpers', () => {
       },
       {
         type: 'Feature',
-        properties: { id: 'entity-1', featureId: 'promoted-old' },
-        geometry: { type: 'Point', coordinates: [1, 0] },
-      },
-      {
-        type: 'Feature',
         properties: { id: 'entity-1' },
-        geometry: { type: 'Point', coordinates: [2, 0] },
+        geometry: { type: 'Point', coordinates: [1, 0] },
       },
     ];
     const next: GeoJSON.Feature = {
@@ -213,11 +237,7 @@ describe('cold source update helpers', () => {
 
     await applyColdDeltaToSource(source as never, previous, [{ id: 'entity-1', features: [next] }]);
 
-    expect(source.updateDataCalls).toHaveLength(2);
-    expect(source.updateDataCalls[0]).toEqual([{ remove: ['old-shape', 'promoted-old'] }]);
-    expect((source.updateDataCalls[1]![0] as { add: GeoJSON.Feature[] }).add).toEqual([
-      { ...next, properties: { id: 'entity-1', featureId: 'new-shape' } },
-    ]);
+    expect(source.updateDataCalls).toEqual([[{ remove: ['old-shape'], add: [next] }]]);
   });
 
   it('applyColdDeltaToSource only adds when previous features have no removable ids', async () => {
@@ -235,7 +255,7 @@ describe('cold source update helpers', () => {
     expect(source.updateDataCalls).toEqual([]);
   });
 
-  it('applyColdDeltaToSource chunks large changed feature adds', async () => {
+  it('applyColdDeltaToSource sends large changed feature adds in one diff', async () => {
     const source = new FakeGeoJSONSource();
     const features = Array.from({ length: 4001 }, (_, i) => ({
       type: 'Feature' as const,
@@ -246,9 +266,7 @@ describe('cold source update helpers', () => {
 
     await applyColdDeltaToSource(source as never, [], [{ id: 'entity-1', features }]);
 
-    expect(source.updateDataCalls).toHaveLength(2);
-    expect((source.updateDataCalls[0]![0] as { add: GeoJSON.Feature[] }).add).toHaveLength(4000);
-    expect((source.updateDataCalls[1]![0] as { add: GeoJSON.Feature[] }).add).toHaveLength(1);
+    expect(source.updateDataCalls).toEqual([[{ add: features }]]);
   });
 });
 
@@ -271,8 +289,8 @@ describe('cold layer sync internals', () => {
 
     expect(bridgeSend).toHaveBeenCalledWith({ type: 'SYNC', entities: [entity] });
     expect(ctx.refs.entityFeatureCacheRef.current.get('lane-1')).toEqual([feature]);
-    expect(source.setDataCalls).toEqual([[{ type: 'FeatureCollection', features: [] }]]);
-    expect(source.updateDataCalls).toEqual([[{ add: [feature] }]]);
+    expect(source.setDataCalls).toEqual([[{ type: 'FeatureCollection', features: [feature] }]]);
+    expect(source.updateDataCalls).toEqual([]);
     expect(useTaskProgressStore.getState().activeTask).toBeNull();
   });
 
@@ -388,10 +406,7 @@ describe('cold layer sync internals', () => {
     });
 
     expect(ctx.refs.entityFeatureCacheRef.current.get('lane-1')).toEqual([next]);
-    expect(source.updateDataCalls[0]).toEqual([{ remove: ['old-feature'] }]);
-    expect((source.updateDataCalls[1]![0] as { add: GeoJSON.Feature[] }).add[0]).toMatchObject({
-      properties: { id: 'lane-1', featureId: 'new-feature' },
-    });
+    expect(source.updateDataCalls).toEqual([[{ remove: ['old-feature'], add: [next] }]]);
   });
 
   it('applyColdReadyResult rebuilds the source from worker groups', async () => {
@@ -411,14 +426,8 @@ describe('cold layer sync internals', () => {
     });
 
     expect([...ctx.refs.entityFeatureCacheRef.current.keys()]).toEqual(['lane-2']);
-    expect(source.setDataCalls).toEqual([[{ type: 'FeatureCollection', features: [] }]]);
-    expect(source.updateDataCalls).toEqual([
-      [
-        {
-          add: [{ ...feature, properties: { id: 'lane-2', featureId: 'ready-feature' } }],
-        },
-      ],
-    ]);
+    expect(source.setDataCalls).toEqual([[{ type: 'FeatureCollection', features: [feature] }]]);
+    expect(source.updateDataCalls).toEqual([]);
   });
 
   it('applyIncrementalColdSync applies delta responses and ignores stale, unknown, or failed responses', async () => {
@@ -453,7 +462,9 @@ describe('cold layer sync internals', () => {
     expect(deltaCase.context.refs.entityFeatureCacheRef.current.get('lane-1')).toEqual([
       nextFeature,
     ]);
-    expect(deltaCase.source.updateDataCalls).toHaveLength(2);
+    expect(deltaCase.source.updateDataCalls).toEqual([
+      [{ remove: ['old-feature'], add: [nextFeature] }],
+    ]);
 
     const staleCase = context({
       bridgeSend: vi.fn().mockResolvedValue({
@@ -541,8 +552,8 @@ describe('cold layer sync internals', () => {
       removed: [],
     });
     expect(ctx.refs.entityFeatureCacheRef.current.get('lane-2')).toEqual([feature]);
-    expect(source.setDataCalls[0]).toEqual([{ type: 'FeatureCollection', features: [] }]);
-    expect(source.updateDataCalls[0]).toEqual([{ add: [feature] }]);
+    expect(source.setDataCalls[0]).toEqual([{ type: 'FeatureCollection', features: [feature] }]);
+    expect(source.updateDataCalls).toEqual([]);
   });
 
   it('syncColdLayer returns early when unloaded, source is missing, or entities are unchanged', async () => {
@@ -629,6 +640,28 @@ describe('cold layer sync internals', () => {
 
     expect(bridgeSend).toHaveBeenCalledWith({ type: 'SYNC', entities: [signal] });
     expect([...ctx.refs.prevEntitiesRef.current!.keys()]).toEqual([signal.id]);
+  });
+
+  it('syncColdLayer snapshot skips geometry-less records but keeps hit-test-only entities', async () => {
+    const lane = makeEntity('lane-1', 'lane');
+    const overlap = makeEntity('overlap-1', 'overlap');
+    const parkingLot = makeEntity('parking-lot-1', 'parkingLot');
+    useMapStore.setState({
+      entities: new Map([
+        [lane.id, lane],
+        [overlap.id, overlap],
+        [parkingLot.id, parkingLot],
+      ]),
+    });
+    const { context: ctx, bridgeSend } = context({
+      bridgeSend: vi.fn().mockResolvedValue({ type: 'COLD_READY', groups: [] }),
+    });
+
+    syncColdLayer(ctx as never);
+    await Promise.resolve();
+
+    expect(bridgeSend).toHaveBeenCalledWith({ type: 'SYNC', entities: [lane, parkingLot] });
+    expect([...ctx.refs.prevEntitiesRef.current!.keys()]).toEqual([lane.id, parkingLot.id]);
   });
 
   it('syncColdLayer falls back to full sync when the diff is too large', async () => {

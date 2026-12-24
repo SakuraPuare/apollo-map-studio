@@ -2,34 +2,26 @@ import type * as maplibregl from 'maplibre-gl';
 import type { GeoJSONFeatureId, GeoJSONSourceDiff } from 'maplibre-gl';
 
 export function featureId(feature: GeoJSON.Feature): GeoJSONFeatureId | null {
-  if (typeof feature.id === 'string' || typeof feature.id === 'number') return feature.id;
-  const promoted = feature.properties?.featureId;
-  if (typeof promoted === 'string' || typeof promoted === 'number') return promoted;
-  return null;
+  return typeof feature.id === 'string' || typeof feature.id === 'number' ? feature.id : null;
 }
 
-export function withPromotedFeatureId(feature: GeoJSON.Feature): GeoJSON.Feature {
-  const id = featureId(feature);
-  if (id == null || feature.properties?.featureId === id) return feature;
-  return { ...feature, properties: { ...feature.properties, featureId: id } };
-}
-
-export function bucketNeedsPromotedFeatureIds(features: GeoJSON.Feature[]): boolean {
-  for (const feature of features) {
-    const id = featureId(feature);
-    if (id != null && feature.properties?.featureId !== id) return true;
-  }
-  return false;
+/**
+ * Cold line layers exclude `noStroke` LineStrings; lane base edges exist only
+ * as stitch/decoration input and are never painted. Dropping them at the
+ * MapLibre boundary cuts the GeoJSON payload by roughly a quarter.
+ */
+export function isColdRenderableFeature(feature: GeoJSON.Feature): boolean {
+  return !(feature.geometry.type === 'LineString' && feature.properties?.noStroke === true);
 }
 
 export function setColdSourceData(
   src: maplibregl.GeoJSONSource,
   features: GeoJSON.Feature[],
 ): Promise<unknown> | maplibregl.GeoJSONSource {
-  return src.setData({ type: 'FeatureCollection', features: features.map(withPromotedFeatureId) });
+  return src.setData({ type: 'FeatureCollection', features });
 }
 
-export function updateColdSourceChunk(
+export function updateColdSource(
   src: maplibregl.GeoJSONSource,
   diff: GeoJSONSourceDiff,
 ): Promise<unknown> | maplibregl.GeoJSONSource {

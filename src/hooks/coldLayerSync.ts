@@ -8,16 +8,16 @@ import { useUIStore } from '@/store/uiStore';
 import { filterVisibleEntities } from '@/lib/layerState';
 import type { SpatialWorkerBridge } from '@/core/workers/spatialBridge';
 import type { EntityFeatureGroup, SerializedEntity } from '@/core/workers/protocol';
+import { isColdSyncEntity } from '@/core/geometry/compile';
 import {
   DEFAULT_COLD_FEATURE_STYLE,
   type ColdFeatureStyle,
 } from '@/core/geometry/apolloCompile/featureStyle';
 import {
-  bucketNeedsPromotedFeatureIds,
   featureId,
+  isColdRenderableFeature,
   setColdSourceData,
-  updateColdSourceChunk,
-  withPromotedFeatureId,
+  updateColdSource,
 } from './coldLayerSource';
 
 type EntitySnapshot = Map<string, SerializedEntity>;
@@ -28,7 +28,6 @@ export interface EntityDiff {
   removed: string[];
 }
 
-const SOURCE_UPDATE_CHUNK_SIZE = 4_000;
 const FULL_SYNC_ENTITY_CHANGE_THRESHOLD = 5_000;
 const COLD_RENDER_SETTING_KEYS: readonly (keyof SettingsState)[] = [
   'laneFillOpacity',
@@ -44,32 +43,27 @@ export function groupsToFeatureMap(groups: EntityFeatureGroup[]): Map<string, Ge
   return out;
 }
 
+export interface ColdSourceUploadProgress {
+  processed: number;
+  total: number;
+}
+
 export async function rebuildColdSourceFromCache(
   src: maplibregl.GeoJSONSource,
   cache: Map<string, GeoJSON.Feature[]>,
+  onProgress?: (progress: ColdSourceUploadProgress) => void,
 ) {
-  await setColdSourceData(src, []);
-  let chunk: GeoJSON.Feature[] = [];
+  const features: GeoJSON.Feature[] = [];
   for (const bucket of cache.values()) {
-    if (bucketNeedsPromotedFeatureIds(bucket)) {
-      for (const feature of bucket) {
-        chunk.push(withPromotedFeatureId(feature));
-        if (chunk.length >= SOURCE_UPDATE_CHUNK_SIZE) {
-          await updateColdSourceChunk(src, { add: chunk });
-          chunk = [];
-        }
-      }
-    } else {
-      for (let i = 0; i < bucket.length; i++) {
-        chunk.push(bucket[i]!);
-        if (chunk.length >= SOURCE_UPDATE_CHUNK_SIZE) {
-          await updateColdSourceChunk(src, { add: chunk });
-          chunk = [];
-        }
-      }
+    for (let i = 0; i < bucket.length; i++) {
+      const feature = bucket[i]!;
+      if (isColdRenderableFeature(feature)) features.push(feature);
     }
   }
-  if (chunk.length > 0) await updateColdSourceChunk(src, { add: chunk });
+  const total = features.length;
+  onProgress?.({ processed: 0, total });
+  await setColdSourceData(src, features);
+  onProgress?.({ processed: total, total });
 }
 
 export async function applyColdDeltaToSource(
@@ -79,22 +73,21 @@ export async function applyColdDeltaToSource(
 ) {
   const remove: GeoJSONFeatureId[] = [];
   for (const f of previousFeatures) {
+    if (!isColdRenderableFeature(f)) continue;
     const id = featureId(f);
     if (id != null) remove.push(id);
   }
-  if (remove.length > 0) await updateColdSourceChunk(src, { remove });
-
-  let add: GeoJSON.Feature[] = [];
+  const add: GeoJSON.Feature[] = [];
   for (const group of changed) {
     for (const feature of group.features) {
-      add.push(withPromotedFeatureId(feature));
-      if (add.length >= SOURCE_UPDATE_CHUNK_SIZE) {
-        await updateColdSourceChunk(src, { add });
-        add = [];
-      }
+      if (isColdRenderableFeature(feature)) add.push(feature);
     }
   }
-  if (add.length > 0) await updateColdSourceChunk(src, { add });
+  if (remove.length === 0 && add.length === 0) return;
+  await updateColdSource(src, {
+    ...(remove.length > 0 ? { remove } : {}),
+    ...(add.length > 0 ? { add } : {}),
+  });
 }
 
 export function diffEntities(prev: EntitySnapshot, next: EntitySnapshot): EntityDiff {
@@ -279,6 +272,7 @@ export function syncColdLayer(context: ColdLayerSyncContext) {
   const entities = filterVisibleEntities(
     useMapStore.getState().entities,
     useUIStore.getState().layerStates,
+    isColdSyncEntity,
   );
   const previousSnapshot = refs.prevEntitiesRef.current;
   const requestVersion = ++refs.syncVersionRef.current;

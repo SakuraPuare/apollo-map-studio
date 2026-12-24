@@ -10,7 +10,12 @@ import { anchorToRuntime } from '@/core/geometry/anchorConvert';
 import { pointsToCoords, toLngLat } from '@/core/geometry/coords';
 import { polygonGeometry } from '@/core/geometry/polygonGeometry';
 import { boundsTupleOfCoords } from '@/core/geometry/primitives';
-import { compileApolloFeatures, apolloEntityCoords, isApolloAreaEntity } from './apolloCompile';
+import {
+  compileApolloFeatures,
+  apolloEntityCoords,
+  hasApolloFeatureRenderer,
+  isApolloAreaEntity,
+} from './apolloCompile';
 import { DEFAULT_COLD_FEATURE_STYLE, type ColdFeatureStyle } from './apolloCompile/featureStyle';
 
 export type { ColdFeatureStyle };
@@ -62,6 +67,21 @@ function isDrawingEntity(entity: MapEntity): entity is DrawingEntity {
     entity.entityType === 'rect' ||
     entity.entityType === 'polygon'
   );
+}
+
+/**
+ * Entities that must participate in the cold spatial worker. This includes
+ * rendered entities and geometry-backed entities that only support hit testing
+ * (parkingLot / speedControl). Geometry-less records like overlap are skipped.
+ */
+export function isColdSyncEntity(entity: MapEntity): boolean {
+  if (
+    isDrawingEntity(entity) ||
+    hasApolloFeatureRenderer(entity.entityType as ApolloEntity['entityType'])
+  ) {
+    return true;
+  }
+  return entity.entityType === 'parkingLot' || entity.entityType === 'speedControl';
 }
 
 /** 将实体编译为冷层 GeoJSON features */

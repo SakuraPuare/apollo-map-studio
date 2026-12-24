@@ -17,5 +17,5 @@ export {
   setApolloEditPoint,
 } from './apolloCompile/editPoints';
 export { createApolloEntity, inferLaneTurn } from './apolloCompile/factory';
-export { compileApolloFeatures } from './apolloCompile/features';
+export { compileApolloFeatures, hasApolloFeatureRenderer } from './apolloCompile/features';
 export { DEFAULT_COLD_FEATURE_STYLE, type ColdFeatureStyle } from './apolloCompile/featureStyle';

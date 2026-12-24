@@ -57,10 +57,11 @@ export function featureGroupsForState(
   for (const [id, features] of state.featureCache) {
     if (id === excludeId) continue;
     const decoration = state.decorationCache.get(id);
-    groups.push({
-      id,
-      features: withUniqueFeatureIds(decoration ? [...features, ...decoration] : features),
-    });
+    if (decoration?.length) {
+      groups.push({ id, features: withUniqueFeatureIds([...features, ...decoration]) });
+    } else if (features.length > 0) {
+      groups.push({ id, features: withUniqueFeatureIds(features) });
+    }
   }
   return groups;
 }
@@ -150,7 +151,7 @@ export function buildIncrementalFeatureGroups(
 
 /**
  * Group a stitched feature collection into per-entity groups, preserving cached
- * entity order and emitting empty groups for entities that render no features.
+ * entity order and omitting entities that render no features.
  */
 export function featureGroupsFromFeatures(
   state: SpatialState,
@@ -159,7 +160,7 @@ export function featureGroupsFromFeatures(
 ): EntityFeatureGroup[] {
   const grouped = new Map<string, EntityFeatureGroup>();
   for (const group of groupFeaturesByEntity(features)) {
-    if (group.id !== excludeId) grouped.set(group.id, group);
+    if (group.id !== excludeId && group.features.length > 0) grouped.set(group.id, group);
   }
 
   const groups: EntityFeatureGroup[] = [];
@@ -169,11 +170,11 @@ export function featureGroupsFromFeatures(
     if (group) {
       groups.push(group);
       grouped.delete(id);
-    } else {
-      groups.push({ id, features: [] });
     }
   }
-  for (const group of grouped.values()) groups.push(group);
+  for (const group of grouped.values()) {
+    if (group.features.length > 0) groups.push(group);
+  }
   return groups;
 }
 

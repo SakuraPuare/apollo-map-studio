@@ -162,45 +162,38 @@ the worker.
 
 ## Invariants
 
-### Order: setData(empty) before updateData(add)
+### Full rebuilds use a single setData
 
 ```ts
-// useColdLayer.ts:78-94
+// coldLayerSync.ts
 async function rebuildColdSourceFromCache(...) {
-  await setColdSourceData(src, []);                    // baseline
-  let chunk: GeoJSON.Feature[] = [];
+  const features: GeoJSON.Feature[] = [];
   for (const bucket of cache.values()) {
     for (const feature of bucket) {
-      chunk.push(withPromotedFeatureId(feature));
-      if (chunk.length >= SOURCE_UPDATE_CHUNK_SIZE) {
-        await updateColdSourceChunk(src, { add: chunk });
-        chunk = [];
-      }
+      if (isColdRenderableFeature(feature)) features.push(feature);
     }
   }
-  if (chunk.length > 0) await updateColdSourceChunk(src, { add: chunk });
+  await setColdSourceData(src, features);
 }
 ```
 
-`updateData` is incremental — it requires a baseline. Sending an empty
-setData first establishes the baseline; chunked add then rebuilds.
-Equivalent to a full replace without flicker.
+Every MapLibre `updateData` / `loadData` clears loaded tiles. Awaiting
+batched `updateData` calls for Sunnyvale (156k features) caused roughly
+39 full reloads/tile invalidations. Full rebuilds now issue one
+`setData`, so indexing and tiling happen once.
 
-### featureId promotion is mandatory
+Only features MapLibre actually paints are uploaded: `isColdRenderableFeature`
+drops `noStroke` lane base edges (they exist only as worker inputs for
+stitching and boundary decoration), cutting about a quarter of the GeoJSON
+payload. Incremental edits still use `updateData`, with remove/add merged
+into one diff.
 
-```ts
-// useColdLayer.ts:47-51
-function withPromotedFeatureId(feature: GeoJSON.Feature): GeoJSON.Feature {
-  const id = featureId(feature);
-  if (id == null || feature.properties?.featureId === id) return feature;
-  return { ...feature, properties: { ...feature.properties, featureId: id } };
-}
-```
+### Feature IDs use GeoJSON `feature.id`
 
-The cold source uses `promoteId: 'featureId'` (see
-`mapLibreInit/layers.ts:28`), so every feature emitted by the worker
-must carry `properties.featureId`. This helper copies `feature.id` into
-`properties.featureId` when missing.
+The cold source no longer sets `promoteId`; the worker's
+`withUniqueFeatureIds` guarantees a unique `id` on every feature. Both
+full `setData` and incremental `updateData` use `feature.id` directly,
+without building `properties.featureId` copies.
 
 ## INCREMENTAL protocol
 
@@ -260,9 +253,9 @@ the `MapCanvas` effect.
 
 | Concern                                | Lines                     |
 | -------------------------------------- | ------------------------- |
-| `groupFeaturesByEntity`                | `useColdLayer.ts:20-32`   |
-| `withPromotedFeatureId`                | `useColdLayer.ts:47-51`   |
-| `rebuildColdSourceFromCache`           | `useColdLayer.ts:78-94`   |
+| `groupFeaturesByEntity`                | `spatialFeatures.ts`      |
+| `isColdRenderableFeature`              | `coldLayerSource.ts`      |
+| `rebuildColdSourceFromCache`           | `coldLayerSync.ts`        |
 | `applyColdDeltaToSource`               | `useColdLayer.ts:96-115`  |
 | `diffEntities`                         | `useColdLayer.ts:121-144` |
 | `applyColdSelectionFilter`             | `useColdLayer.ts:154-159` |

@@ -211,7 +211,7 @@ real actor, not a mock.
 | RAF coalesced setData                            | 2026-01 | Prevents mousemove storms from saturating the main thread and collapses multiple store pushes per frame            |
 | postMessage clone for the worker                 | 2026-02 | SharedArrayBuffer requires COOP/COEP headers, expensive in Electron packaging                                      |
 | Phase E incremental decoration                   | 2026-04 | Decoration accounted for 95% of latency; incrementalisation was non-negotiable                                     |
-| `promoteId: featureId`                           | 2026-04 | Lets MapLibre track feature ids stably across delta updates                                                        |
+| `feature.id` + single `setData`                  | 2026-12 | Drops promoteId copies; full rebuilds use one setData instead of batched updateData tile reloads                   |
 
 ## 12. Debugging tips
 

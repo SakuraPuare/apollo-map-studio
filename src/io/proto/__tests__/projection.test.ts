@@ -67,6 +67,18 @@ describe('makeProjection (Apollo borregas — UTM 10N)', () => {
     const ll = proj.toLonLat({ x: 586392.84003, y: 4140673.01232, z: 12.5 });
     expect(ll.z).toBe(12.5);
   });
+
+  it('projects coordinates in place without dropping z', () => {
+    const proj = makeProjection(projString);
+    const expected = proj.toLonLat({ x: 586392.84003, y: 4140673.01232, z: 12.5 });
+    const point = { x: 586392.84003, y: 4140673.01232, z: 12.5 };
+
+    proj.toLonLatInto(point);
+
+    expect(point.x).toBeCloseTo(expected.x, 12);
+    expect(point.y).toBeCloseTo(expected.y, 12);
+    expect(point.z).toBe(12.5);
+  });
 });
 
 describe('makeProjection (sanitizes Apollo demo PROJ string with braces)', () => {

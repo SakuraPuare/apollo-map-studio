@@ -170,10 +170,13 @@ map.addLayer({
 - **RAF coalescing**：`useColdLayer` / `useHotLayer` / `useOverlayLayer`
   都用 `requestAnimationFrame` 合并同一帧内的多次 store 推送，确保每
   帧最多一次渲染（实测 mousemove 风暴时 hot layer 帧率稳定 60fps）。
-- **chunked updateData**：cold layer apply delta 时分块（`SOURCE_UPDATE_CHUNK_SIZE = 4_000`）
-  调用 `updateData`，避免单次 `add` 太大被 MapLibre 内部 layout 卡住。
-- **promoteId**：cold source 启用 `promoteId: 'featureId'`，让 MapLibre
-  能稳定对应每个 feature 的 ID（hover / 高亮过滤无需重排）。
+- **单次 setData 重建**：全量 cold sync 合并为一次 `setData`。逐批 await
+  `updateData` 会让 MapLibre 每次清空已加载 tile 并重新索引，实测 Sunnyvale
+  从约 50s 降到约 5s。
+- **过滤未绘制 feature**：lane 基础边线（`noStroke` LineString）只用于 worker
+  拼接，不参与任何冷层 filter；上传 MapLibre 前过滤掉，减少约四分之一负载。
+- **feature.id**：cold source 直接用 GeoJSON `feature.id`，不再用 `promoteId`
+  复制 `properties.featureId`；增量 diff 的 remove/add 也合并为单次更新。
 
 ## 九、Pitfalls
 
@@ -297,7 +300,7 @@ sequenceDiagram
 启用一组渲染层时按此清单审查：
 
 - [ ] 是否走 RAF coalesce？避免每个 store push 直接 setData。
-- [ ] 是否使用 promoteId？delta 更新依赖 stable feature id。
+- [ ] 是否确保每个 feature 有稳定唯一的 GeoJSON `id`？delta 更新依赖它。
 - [ ] 是否避免在主线程做曲线重采样（贝塞尔 / Catmull-Rom）？
       超过 200 实体的层应放 worker。
 - [ ] paint 表达式是否走 `['get', 'color']` 而非硬编码？
@@ -322,8 +325,9 @@ map.on('mouseenter', 'cold-line', (e) => {
 });
 ```
 
-注意：`feature-state` 依赖 `promoteId`，本仓库已默认开启
-（`promoteId: 'featureId'`），所以可以直接用。
+注意：`feature-state` 依赖稳定的 feature id；cold source 直接使用
+GeoJSON `feature.id`（worker 的 `withUniqueFeatureIds` 保证唯一），
+不需要额外 `promoteId` 复制属性。
 
 ## 十六、See also
 
