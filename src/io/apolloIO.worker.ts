@@ -11,6 +11,7 @@ import {
 import { apolloMapToEntities, entitiesToApolloMap } from './proto/entityBridge';
 import { computeApolloMapBounds } from './proto/apolloGeoJson';
 import { createBlankApolloMap, setApolloMapBounds } from './proto/blankApolloMap';
+import { sanitizeProjString } from './proto/projection';
 import { buildSimMap } from './proto/simMap';
 import { buildRoutingGraph, encodeRoutingGraphBin } from './proto/routingMap';
 import { applyHeaderPatch } from './proto/headerPatch';
@@ -428,6 +429,19 @@ async function exportBaseMap(job: BaseMapExportJob): Promise<void> {
   postWithTransfer({ type: 'EXPORT_TEXT_RESULT', requestId, bytes }, [bytes.buffer]);
 }
 
+function writeExportedProjectionHeader(map: Record<string, unknown>, projString: string): void {
+  const header =
+    map.header && typeof map.header === 'object' && !Array.isArray(map.header)
+      ? (map.header as Record<string, unknown>)
+      : {};
+  map.header = header;
+  const existing =
+    header.projection && typeof header.projection === 'object' && !Array.isArray(header.projection)
+      ? (header.projection as Record<string, unknown>)
+      : {};
+  header.projection = { ...existing, proj: projString };
+}
+
 async function runExport(job: ExportJob): Promise<void> {
   const { requestId, entities, projString, format, baseMapSource, variant, header } = job;
   activeExportRequests.add(requestId);
@@ -448,6 +462,10 @@ async function runExport(job: ExportJob): Promise<void> {
     applyHeaderPatch(merged, header);
     writeEntitySourcesToEditorMeta(merged, entities);
 
+    const previousProj = readHeaderProjString(merged);
+    const projectionChanged =
+      previousProj === null || sanitizeProjString(previousProj) !== projString;
+
     throwIfExportCancelled(requestId);
     progress(requestId, {
       label: 'Exporting Apollo map',
@@ -456,6 +474,13 @@ async function runExport(job: ExportJob): Promise<void> {
     });
     const { map: enuMap } = await apolloMapFromLonLat(merged, projString);
     throwIfExportCancelled(requestId);
+    if (projectionChanged) {
+      writeExportedProjectionHeader(enuMap, projString);
+      const bounds = computeApolloMapBounds(
+        enuMap as Parameters<typeof computeApolloMapBounds>[0],
+      ) as ApolloMapBounds | null;
+      setApolloMapBounds(enuMap, bounds);
+    }
     if (shouldCacheBlankMap) {
       const bounds = computeApolloMapBounds(
         enuMap as Parameters<typeof computeApolloMapBounds>[0],

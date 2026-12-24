@@ -28,6 +28,7 @@ import {
   isWorkspaceViewActionId,
   type WorkspaceMode,
 } from '@/core/workspaceViews';
+import { switchMapProjection } from '@/application/mapProjection';
 import {
   pickAndImportApollo,
   exportApolloBin,
@@ -150,6 +151,7 @@ function exportScenarioFromAction() {
 
 function registerFileHandlers(map: Map<ActionId, () => void>, options: ActionDispatcherOptions) {
   map.set('importApollo', importApollo);
+  map.set('switchMapProjection', () => void switchMapProjection());
   map.set('newScenario', () => void createScenarioFromAction(options));
   map.set('openScenario', () => void openScenarioFromAction(options));
   map.set('exportScenario', exportScenarioFromAction);

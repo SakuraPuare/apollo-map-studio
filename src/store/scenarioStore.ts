@@ -65,6 +65,8 @@ export interface ScenarioActions {
   markCurrentSaved(): void;
   /** 写入/清除文件级操作提示。 */
   setNotice(message: string | null): void;
+  /** Re-project the current scenario's world coordinates from one CRS to another. */
+  reprojectCurrentScenario(fromProjString: string, toProjString: string): boolean;
   // 新建
   newScenario(format: ScenarioFormat, opts?: BlankScenarioOptions & { filename?: string }): void;
   // editing — all operate on the active doc

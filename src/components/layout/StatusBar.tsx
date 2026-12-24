@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   FaMapPin,
   FaMagnifyingGlassPlus,
@@ -20,6 +21,8 @@ import type { LicenseState } from '@/lib/license-bridge';
 import { getLicenseStatusLabel } from '@/lib/licenseDisplay';
 import type { LngLat } from '@/core/geometry/interpolate';
 import { useTranslation, type TranslationKey } from '@/i18n';
+import { describeProjection } from '@/io/proto/projection';
+import { switchMapProjection } from '@/application/mapProjection';
 
 interface StatusBarProps {
   mode?: string;
@@ -201,16 +204,28 @@ function ScenarioStatus() {
 
 function ApolloMapStatus({ info }: { info: ApolloMapImportInfo }) {
   const { t } = useTranslation();
+  const [switching, setSwitching] = useState(false);
+
+  const handleSwitch = async () => {
+    if (switching) return;
+    setSwitching(true);
+    try {
+      await switchMapProjection();
+    } finally {
+      setSwitching(false);
+    }
+  };
+
   return (
     <>
       <div className="w-px h-3 bg-ams-border-strong" />
       <div
-        className="flex items-center gap-1.5"
+        className="flex min-w-0 items-center gap-1.5"
         data-testid="status-apollo-map"
         title={t('layout.status.projTooltip', { proj: info.projString })}
       >
-        <FaMap className="size-3 text-ams-accent" />
-        <span className="text-ams-text-secondary" data-testid="status-apollo-filename">
+        <FaMap className="size-3 shrink-0 text-ams-accent" />
+        <span className="truncate text-ams-text-secondary" data-testid="status-apollo-filename">
           {info.filename}
         </span>
         <span className="text-ams-text-disabled font-mono">
@@ -219,6 +234,16 @@ function ApolloMapStatus({ info }: { info: ApolloMapImportInfo }) {
             road: info.counts.road ?? 0,
           })}
         </span>
+        <button
+          type="button"
+          onClick={() => void handleSwitch()}
+          disabled={switching}
+          title={t('layout.status.projSwitch', { proj: info.projString })}
+          data-testid="status-switch-projection"
+          className="shrink-0 rounded border border-white/10 px-1 py-0 font-mono text-[9px] text-cyan-300 hover:bg-white/10 disabled:opacity-40"
+        >
+          {describeProjection(info.projString)}
+        </button>
       </div>
     </>
   );

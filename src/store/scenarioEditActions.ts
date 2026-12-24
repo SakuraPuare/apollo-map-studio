@@ -1,5 +1,7 @@
 import type { ScenarioDoc, ScenarioEvent, ScenarioObstacle } from '@/types/scenario';
 import { setAtPath, unsetAtPath } from '@/io/scenario/schema';
+import { makeProjection } from '@/io/proto/projection';
+import { reprojectScenarioDoc } from '@/io/scenario/reprojectScenario';
 import type { ScenarioActions, ScenarioStore } from './scenarioStore';
 import { mutateScenarioDoc, mutateScenarioRaw, replaceScenarioRaw } from './scenarioDraftSync';
 
@@ -48,6 +50,16 @@ function editDoc(s: ScenarioStore, run: (doc: ScenarioDoc) => boolean): boolean 
 /** 编辑级动作：均作用于当前激活文档，并保持 raw 与归一化投影同步。 */
 export function createEditActions(set: SetFn): Pick<ScenarioActions, EditActionKeys> {
   return {
+    reprojectCurrentScenario(fromProjString, toProjString) {
+      if (fromProjString === toProjString) return false;
+      let changed = false;
+      set((s) => {
+        const from = makeProjection(fromProjString);
+        const to = makeProjection(toProjString);
+        changed = editDoc(s, (doc) => reprojectScenarioDoc(doc, from, to));
+      });
+      return changed;
+    },
     updateObstacle(uid, patch) {
       set((s) => {
         editDoc(s, (doc) => {

@@ -1,3 +1,4 @@
+import { makeProjection } from '@/io/proto/projection';
 import type {
   LaneLocation,
   OpenDriveDocument,
@@ -61,6 +62,49 @@ function laneLocationAt(
     s: location.s,
     offset: location.t - nearest.centerT,
     heading: location.heading,
+  };
+}
+
+/**
+ * Wrap a resolver so its world poses/inputs are transformed from one map
+ * projection to another. Road-local (roadId/s/t) inputs stay untouched;
+ * headings are preserved because UTM/tmerc projections are conformal.
+ */
+export function reprojectResolver(
+  resolver: RoadNetworkResolver,
+  fromProjString: string,
+  toProjString: string,
+): RoadNetworkResolver {
+  const from = makeProjection(fromProjString);
+  const to = makeProjection(toProjString);
+  const forward = (x: number, y: number) => {
+    const lonLat = from.toLonLat({ x, y });
+    return to.fromLonLat(lonLat);
+  };
+  const inverse = (x: number, y: number) => {
+    const lonLat = to.toLonLat({ x, y });
+    return from.fromLonLat(lonLat);
+  };
+  const mapPose = (pose: RoadPose | null): RoadPose | null => {
+    if (!pose) return pose;
+    const next = forward(pose.x, pose.y);
+    return { ...pose, x: next.x, y: next.y };
+  };
+  return {
+    hasRoad: (roadId) => resolver.hasRoad(roadId),
+    hasLane: (roadId, laneId) => resolver.hasLane(roadId, laneId),
+    roadLength: (roadId) => resolver.roadLength(roadId),
+    resolveRoadPosition: (roadId, s, t) => mapPose(resolver.resolveRoadPosition(roadId, s, t)),
+    resolveLanePosition: (roadId, laneId, s, offset) =>
+      mapPose(resolver.resolveLanePosition(roadId, laneId, s, offset)),
+    worldToRoad: (x, y, roadId) => {
+      const local = inverse(x, y);
+      return resolver.worldToRoad(local.x, local.y, roadId);
+    },
+    worldToLane: (x, y, roadId, laneId) => {
+      const local = inverse(x, y);
+      return resolver.worldToLane(local.x, local.y, roadId, laneId);
+    },
   };
 }
 

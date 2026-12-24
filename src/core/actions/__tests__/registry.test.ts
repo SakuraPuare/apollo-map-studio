@@ -152,6 +152,7 @@ describe('Action Registry', () => {
       'importApollo',
       'newScenario',
       'openScenario',
+      'switchMapProjection',
       'exportApolloBin',
       'exportApolloText',
       'exportApolloSimMap',
@@ -163,6 +164,7 @@ describe('Action Registry', () => {
       'newScenario',
       'openScenario',
       'exportScenario',
+      'switchMapProjection',
       'settings',
     ]);
   });
@@ -176,6 +178,7 @@ describe('Action Registry', () => {
       'importApollo',
       'newScenario',
       'openScenario',
+      'switchMapProjection',
       'exportApolloBin',
       'exportApolloText',
       'exportApolloSimMap',
@@ -187,6 +190,7 @@ describe('Action Registry', () => {
       'newScenario',
       'openScenario',
       'exportScenario',
+      'switchMapProjection',
       'settings',
     ]);
     expect(getMenuActionsForMode('edit', 'drawing').map((a) => a.id)).toEqual([

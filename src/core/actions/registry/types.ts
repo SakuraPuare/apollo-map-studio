@@ -9,6 +9,7 @@ export type ActionMenuId = 'file' | 'edit' | 'view' | 'about';
 
 export type ActionId =
   | 'importApollo'
+  | 'switchMapProjection'
   | 'exportApolloBin'
   | 'exportApolloText'
   | 'exportApolloSimMap'

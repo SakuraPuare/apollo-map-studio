@@ -77,3 +77,29 @@ export const UTM_PRESETS = {
   shanghai: utmProjString(51, 'N'),
   shenzhen: utmProjString(50, 'N'),
 } as const;
+
+export interface UtmProjMatch {
+  zone: number;
+  hemisphere: 'N' | 'S';
+}
+
+/** Parse a UTM PROJ.4 string into its zone/hemisphere, or null if not UTM. */
+export function matchUtmProj(projString: string): UtmProjMatch | null {
+  const clean = sanitizeProjString(projString);
+  if (!/(?:^|\s)\+proj=utm(?:\s|$)/i.test(clean)) return null;
+  const zoneMatch = /(?:^|\s)\+zone=(\d+)(?:\s|$)/i.exec(clean);
+  if (!zoneMatch) return null;
+  const zone = Number(zoneMatch[1]);
+  if (!Number.isInteger(zone) || zone < 1 || zone > 60) return null;
+  const hemisphere: 'N' | 'S' = /(?:^|\s)\+south(?:\s|$)/i.test(clean) ? 'S' : 'N';
+  return { zone, hemisphere };
+}
+
+/** Compact label for status-bar/projection chips (full PROJ stays in title). */
+export function describeProjection(projString: string): string {
+  const clean = sanitizeProjString(projString);
+  const utm = matchUtmProj(clean);
+  if (utm) return `UTM ${utm.zone}${utm.hemisphere}`;
+  const match = /(?:^|\s)\+proj=([^\s]+)/i.exec(clean);
+  return match ? match[1]!.toUpperCase() : 'PROJ';
+}

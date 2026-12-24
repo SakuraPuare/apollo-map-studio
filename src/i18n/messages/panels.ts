@@ -38,6 +38,7 @@ export const panelsMessages = defineMessages(
     'panels.metadata.field.file': 'File',
     'panels.metadata.field.importedAt': 'Imported At',
     'panels.metadata.field.coordinateProjection': 'Coordinate Projection',
+    'panels.metadata.switchProjection': 'Switch',
     'panels.metadata.noMetadata':
       'Import an Apollo map to see the source file and map header metadata here.',
 
@@ -164,6 +165,7 @@ export const panelsMessages = defineMessages(
     'panels.metadata.field.file': '文件',
     'panels.metadata.field.importedAt': '导入时间',
     'panels.metadata.field.coordinateProjection': '坐标投影',
+    'panels.metadata.switchProjection': '切换',
     'panels.metadata.noMetadata': '导入 Apollo 地图后，这里会显示源文件和地图头部信息。',
 
     'panels.scenarioBrowser.toolbar.newTitle': '新建空场景',

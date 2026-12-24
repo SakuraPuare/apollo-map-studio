@@ -15,6 +15,7 @@ export const actionsMessages = defineMessages(
     'actions.category.help': 'Help',
 
     'actions.importApollo': 'Import Apollo Map...',
+    'actions.switchMapProjection': 'Switch Map Projection...',
     'actions.newScenario': 'New Scenario...',
     'actions.openScenario': 'Open Scenario...',
     'actions.exportScenario': 'Export Scenario',
@@ -59,6 +60,7 @@ export const actionsMessages = defineMessages(
     'actions.category.help': '帮助',
 
     'actions.importApollo': '导入 Apollo 地图...',
+    'actions.switchMapProjection': '切换地图投影...',
     'actions.newScenario': '新建场景...',
     'actions.openScenario': '打开场景...',
     'actions.exportScenario': '导出场景',

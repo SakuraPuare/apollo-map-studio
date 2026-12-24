@@ -32,6 +32,9 @@ export const dialogsMessages = defineMessages(
 
     'dialogs.proj.title': 'Choose Coordinate System',
     'dialogs.proj.subtitle': 'current map has no Header.projection.proj',
+    'dialogs.proj.titleSwitch': 'Switch Map Projection',
+    'dialogs.proj.subtitleSwitch':
+      'the whole map (layers, metadata, scenarios) will be re-projected together',
     'dialogs.proj.close': 'Close projection picker',
     'dialogs.proj.closeDialog': 'Close dialog',
     'dialogs.proj.mode.preset': 'Region preset',
@@ -53,6 +56,7 @@ export const dialogsMessages = defineMessages(
     'dialogs.proj.resolved': 'Resolved',
     'dialogs.proj.empty': '— enter a PROJ string above —',
     'dialogs.proj.use': 'Use this projection',
+    'dialogs.proj.switch': 'Switch projection',
   },
   {
     'dialogs.about.subtitle': '版本、许可与设备信息',
@@ -85,6 +89,8 @@ export const dialogsMessages = defineMessages(
 
     'dialogs.proj.title': '选择坐标系',
     'dialogs.proj.subtitle': '当前地图缺少 Header.projection.proj',
+    'dialogs.proj.titleSwitch': '切换地图投影',
+    'dialogs.proj.subtitleSwitch': '整张地图（图层、元数据、场景）将一起重新投影',
     'dialogs.proj.close': '关闭投影选择器',
     'dialogs.proj.closeDialog': '关闭对话框',
     'dialogs.proj.mode.preset': '地区预设',
@@ -106,5 +112,6 @@ export const dialogsMessages = defineMessages(
     'dialogs.proj.resolved': '解析结果',
     'dialogs.proj.empty': '— 请在上方输入 PROJ 字符串 —',
     'dialogs.proj.use': '使用此投影',
+    'dialogs.proj.switch': '切换投影',
   },
 );

@@ -25,6 +25,13 @@ interface ApolloMapState {
 export type ApolloMapHeaderField =
   'version' | 'date' | 'district' | 'generation' | 'rev_major' | 'rev_minor' | 'vendor';
 
+export interface ApolloMapHeaderBounds {
+  left: number;
+  bottom: number;
+  right: number;
+  top: number;
+}
+
 interface ApolloMapActions {
   setImported(
     info: ApolloMapImportInfo,
@@ -32,6 +39,8 @@ interface ApolloMapActions {
     header?: ApolloMapHeader | null,
   ): void;
   updateHeaderField(field: ApolloMapHeaderField, value: string): void;
+  /** Switch the map CRS and keep the header projection/bounds in sync. */
+  updateProjection(projString: string, bounds?: ApolloMapHeaderBounds | null): void;
   clear(): void;
   setError(message: string | null): void;
 }
@@ -52,6 +61,27 @@ export const useApolloMapStore = create<ApolloMapState & ApolloMapActions>((set)
       if (value.trim() === '') delete next[field];
       else next[field] = value;
       return { header: next };
+    });
+  },
+
+  updateProjection(projString, bounds) {
+    set((state) => {
+      if (!state.info) return state;
+      const header: Record<string, unknown> = { ...(state.header ?? {}) };
+      const current =
+        header.projection &&
+        typeof header.projection === 'object' &&
+        !Array.isArray(header.projection)
+          ? (header.projection as Record<string, unknown>)
+          : {};
+      header.projection = { ...current, proj: projString };
+      if (bounds) {
+        header.left = bounds.left;
+        header.bottom = bounds.bottom;
+        header.right = bounds.right;
+        header.top = bounds.top;
+      }
+      return { info: { ...state.info, projString }, header };
     });
   },
 

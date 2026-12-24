@@ -13,6 +13,7 @@ import {
   FaGear,
   FaLink,
   FaMagnet,
+  FaMap,
   FaPencil,
   FaPaintbrush,
   FaPaste,
@@ -37,6 +38,15 @@ const BASE_ACTION_DEFS: ActionDef[] = [
     inCommandPalette: true,
     menu: 'file',
     menuOrder: 1,
+  },
+  {
+    id: 'switchMapProjection',
+    labelKey: 'actions.switchMapProjection',
+    category: 'file',
+    icon: FaMap,
+    inCommandPalette: true,
+    menu: 'file',
+    menuOrder: 5,
   },
   {
     id: 'newScenario',

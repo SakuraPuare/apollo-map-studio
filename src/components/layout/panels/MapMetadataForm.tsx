@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Section, Value } from '@/components/ui/form-fields';
 import { formatDateTime, t, useTranslation, type TranslationKey } from '@/i18n';
 import { useApolloMapStore, type ApolloMapHeaderField } from '@/store/apolloMapStore';
+import { switchMapProjection } from '@/application/mapProjection';
 
 // Displays the imported `apollo.hdmap.Map.header` and lets users edit the
 // textual metadata fields that are safe to change without re-projecting geometry.
@@ -199,7 +200,22 @@ export function MapMetadataForm() {
           label={t('panels.metadata.field.importedAt')}
           value={<span suppressHydrationWarning>{formatDateTime(new Date(info.importedAt))}</span>}
         />
-        <Value label={t('panels.metadata.field.coordinateProjection')} value={info.projString} />
+        <Value
+          label={t('panels.metadata.field.coordinateProjection')}
+          value={
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className="break-all">{info.projString}</span>
+              <button
+                type="button"
+                onClick={() => void switchMapProjection()}
+                data-testid="metadata-switch-projection"
+                className="shrink-0 rounded border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 font-sans text-[10px] text-cyan-300 hover:bg-cyan-500/20"
+              >
+                {t('panels.metadata.switchProjection')}
+              </button>
+            </span>
+          }
+        />
       </Section>
       <MetadataSection title={t('panels.metadata.section.header')} rows={headerRows(header)} />
       <HeaderEditSection header={header} onUpdate={updateHeaderField} />

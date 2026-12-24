@@ -2,7 +2,12 @@ import { useEffect, useReducer, useRef } from 'react';
 import { FaXmark } from 'react-icons/fa6';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { useProjDialogStore } from '@/store/projDialogStore';
-import { UTM_PRESETS, utmProjString, sanitizeProjString } from '@/io/proto/projection';
+import {
+  UTM_PRESETS,
+  matchUtmProj,
+  utmProjString,
+  sanitizeProjString,
+} from '@/io/proto/projection';
 
 type Mode = 'preset' | 'utm' | 'custom';
 
@@ -43,6 +48,7 @@ interface State {
 
 type Action =
   | { type: 'reset' }
+  | { type: 'replace'; state: State }
   | { type: 'setMode'; mode: Mode }
   | { type: 'setPreset'; preset: PresetEntry['id'] }
   | { type: 'setZone'; zone: number }
@@ -57,10 +63,26 @@ const initialState: State = {
   custom: '',
 };
 
+function initialStateForProj(projString: string | null): State {
+  if (!projString) return initialState;
+  const clean = sanitizeProjString(projString);
+  for (const preset of PRESETS) {
+    if (UTM_PRESETS[preset.id] === clean)
+      return { ...initialState, mode: 'preset', preset: preset.id };
+  }
+  const utm = matchUtmProj(clean);
+  if (utm) {
+    return { ...initialState, mode: 'utm', zone: utm.zone, hemisphere: utm.hemisphere };
+  }
+  return { ...initialState, mode: 'custom', custom: clean };
+}
+
 function reducer(state: State, action: Action): State {
   switch (action.type) {
     case 'reset':
       return initialState;
+    case 'replace':
+      return action.state;
     case 'setMode':
       return { ...state, mode: action.mode };
     case 'setPreset':
@@ -77,13 +99,15 @@ function reducer(state: State, action: Action): State {
 export function ProjPickerDialog() {
   const pending = useProjDialogStore((s) => s.pending);
   const resolve = useProjDialogStore((s) => s.resolve);
+  const purpose = useProjDialogStore((s) => s.purpose);
+  const initialValue = useProjDialogStore((s) => s.initialValue);
 
   const [state, dispatch] = useReducer(reducer, initialState);
   const prevPendingRef = useRef(false);
 
-  // Reset state when dialog opens (pending transitions false -> true)
+  // Seed the picker with the current projection when switching an existing map.
   if (pending && !prevPendingRef.current) {
-    dispatch({ type: 'reset' });
+    dispatch({ type: 'replace', state: initialStateForProj(initialValue) });
   }
   prevPendingRef.current = pending;
 
@@ -106,7 +130,7 @@ export function ProjPickerDialog() {
 
   return (
     <DialogShell onCancel={() => resolve(null)}>
-      <ProjectionHeader onCancel={() => resolve(null)} />
+      <ProjectionHeader purpose={purpose} onCancel={() => resolve(null)} />
       <ProjectionBody
         mode={mode}
         preset={preset}
@@ -120,7 +144,12 @@ export function ProjPickerDialog() {
         onHemisphereChange={(h) => dispatch({ type: 'setHemisphere', hemisphere: h })}
         onCustomChange={(c) => dispatch({ type: 'setCustom', custom: c })}
       />
-      <ProjectionFooter canSubmit={canSubmit} onCancel={() => resolve(null)} onSubmit={submit} />
+      <ProjectionFooter
+        canSubmit={canSubmit}
+        submitLabelKey={purpose === 'switch' ? 'dialogs.proj.switch' : 'dialogs.proj.use'}
+        onCancel={() => resolve(null)}
+        onSubmit={submit}
+      />
     </DialogShell>
   );
 }
@@ -161,14 +190,20 @@ function DialogShell({ children, onCancel }: { children: React.ReactNode; onCanc
   );
 }
 
-function ProjectionHeader({ onCancel }: { onCancel: () => void }) {
+function ProjectionHeader({
+  purpose,
+  onCancel,
+}: {
+  purpose: 'import' | 'switch';
+  onCancel: () => void;
+}) {
   const { t } = useTranslation();
   return (
     <div className="flex items-center justify-between px-5 py-3 border-b border-white/10">
       <h2 id="projection-dialog-title" className="text-sm font-medium text-zinc-200">
-        {t('dialogs.proj.title')}
+        {t(purpose === 'switch' ? 'dialogs.proj.titleSwitch' : 'dialogs.proj.title')}
         <span className="ml-2 text-zinc-500 text-[11px] font-normal">
-          {t('dialogs.proj.subtitle')}
+          {t(purpose === 'switch' ? 'dialogs.proj.subtitleSwitch' : 'dialogs.proj.subtitle')}
         </span>
       </h2>
       <button
@@ -381,10 +416,12 @@ function ResolvedProjection({ value }: { value: string }) {
 
 function ProjectionFooter({
   canSubmit,
+  submitLabelKey,
   onCancel,
   onSubmit,
 }: {
   canSubmit: boolean;
+  submitLabelKey: TranslationKey;
   onCancel: () => void;
   onSubmit: () => void;
 }) {
@@ -408,7 +445,7 @@ function ProjectionFooter({
             : 'text-zinc-600 border border-white/5 cursor-not-allowed'
         }`}
       >
-        {t('dialogs.proj.use')}
+        {t(submitLabelKey)}
       </button>
     </div>
   );

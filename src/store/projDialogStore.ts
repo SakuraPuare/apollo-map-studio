@@ -12,26 +12,43 @@ import { create } from 'zustand';
  *      calls `resolve(projString)`. Cancel → `resolve(null)`.
  *   4. The Promise from step 1 settles, mapIO continues with the chosen string.
  */
+export type ProjDialogPurpose = 'import' | 'switch';
+
+export interface ProjDialogRequestOptions {
+  purpose?: ProjDialogPurpose;
+  /** Current projection to pre-select when editing an existing map. */
+  initialValue?: string | null;
+}
+
 interface ProjDialogState {
   pending: boolean;
   resolver: ((value: string | null) => void) | null;
+  purpose: ProjDialogPurpose;
+  initialValue: string | null;
 }
 
 interface ProjDialogActions {
-  request(): Promise<string | null>;
+  request(options?: ProjDialogRequestOptions): Promise<string | null>;
   resolve(value: string | null): void;
 }
 
 export const useProjDialogStore = create<ProjDialogState & ProjDialogActions>((set, get) => ({
   pending: false,
   resolver: null,
+  purpose: 'import',
+  initialValue: null,
 
-  request() {
+  request(options = {}) {
     // If a request is already in flight, reject it so we don't have stacked dialogs.
     const prev = get().resolver;
     if (prev) prev(null);
     return new Promise<string | null>((resolve) => {
-      set({ pending: true, resolver: resolve });
+      set({
+        pending: true,
+        resolver: resolve,
+        purpose: options.purpose ?? 'import',
+        initialValue: options.initialValue ?? null,
+      });
     });
   },
 

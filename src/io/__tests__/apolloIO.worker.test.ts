@@ -576,4 +576,27 @@ describe('apolloIO.worker protocol state', () => {
     expect(mocks.createBlankApolloMap).toHaveBeenNthCalledWith(1, 'EPSG:FIRST');
     expect(mocks.createBlankApolloMap).toHaveBeenNthCalledWith(2, 'EPSG:SECOND');
   });
+
+  it('rewrites exported header projection and bounds when the CRS changes', async () => {
+    const enuMap = { header: { projection: { proj: 'EPSG:OLD' } } };
+    mocks.apolloMapFromLonLat.mockResolvedValue({ map: enuMap });
+    mocks.readHeaderProjString.mockReturnValue('EPSG:OLD');
+    const worker = await loadWorker();
+    worker.send({
+      type: 'BEGIN_EXPORT',
+      requestId: 'switch_projection_export',
+      format: 'bin',
+      projString: 'EPSG:NEW',
+      total: 0,
+      baseMapSource: 'blank',
+    });
+    worker.send({ type: 'FINISH_EXPORT', requestId: 'switch_projection_export' });
+    await waitForResponse(worker, 'EXPORT_BIN_RESULT', 'switch_projection_export');
+
+    expect(enuMap.header.projection.proj).toBe('EPSG:NEW');
+    expect(mocks.setApolloMapBounds).toHaveBeenCalledWith(enuMap, [
+      [116, 30],
+      [116.001, 30.001],
+    ]);
+  });
 });
