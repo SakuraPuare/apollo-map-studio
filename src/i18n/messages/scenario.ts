@@ -77,6 +77,9 @@ export const scenarioMessages = defineMessages(
     'scenario.points.remove': 'Remove point {index}',
     'scenario.points.addVertex': 'Add vertex',
     'scenario.points.addWaypoint': 'Add waypoint',
+    'scenario.points.planRoute': 'Plan route along lanes',
+    'scenario.points.routePlanned': 'Planned waypoints along lanes',
+    'scenario.points.routeStraight': 'No lane route found — using a straight line',
 
     // Scenario document editor
     'scenario.editor.invalidJson': 'Invalid JSON: {error}',
@@ -202,6 +205,9 @@ export const scenarioMessages = defineMessages(
     'scenario.points.remove': '删除点 {index}',
     'scenario.points.addVertex': '添加顶点',
     'scenario.points.addWaypoint': '添加途经点',
+    'scenario.points.planRoute': '沿车道规划路径',
+    'scenario.points.routePlanned': '已沿车道规划途经点',
+    'scenario.points.routeStraight': '未找到车道路径，改用直线',
 
     // Scenario document editor
     'scenario.editor.invalidJson': 'JSON 无效：{error}',

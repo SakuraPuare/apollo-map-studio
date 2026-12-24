@@ -54,6 +54,32 @@ describe('scenarioSampler: scenarioDuration', () => {
     expect(scenarioDuration(baseDoc())).toBe(DEFAULT_SIM_DURATION);
   });
 
+  it('starts a DISTANCE-triggered obstacle when the ego reaches that distance', () => {
+    const doc = baseDoc({
+      meta: { id: 's', tags: [], simulatorTime: 100 },
+      ego: {
+        start: { x: 0, y: 0 },
+        end: { x: 100, y: 0 },
+        waypoints: [{ x: 40, y: 0 }],
+      },
+      obstacles: [
+        obstacle({
+          moving: true,
+          triggerType: 'DISTANCE',
+          triggerValue: 50,
+          initialSpeed: 10,
+          trajectory: [
+            { x: 0, y: 10 },
+            { x: 100, y: 10 },
+          ],
+        }),
+      ],
+    });
+
+    expect(sampleScenarioAt(doc, 40).obstacles[0]!.position.x).toBe(0);
+    expect(sampleScenarioAt(doc, 60).obstacles[0]!.position.x).toBeGreaterThan(0);
+  });
+
   it('derives from obstacle motion end time when no simulatorTime', () => {
     // 100m path @ 10 m/s ≈ 10s; derived duration is ceil'd and may overshoot
     // by one integration step, so accept [10, 11].

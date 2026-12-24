@@ -145,6 +145,14 @@ export function createEditActions(set: SetFn): Pick<ScenarioActions, EditActionK
         });
       });
     },
+    setEgoWaypoints(waypoints) {
+      set((s) => {
+        editDoc(s, (doc) => {
+          doc.ego.waypoints = waypoints.map((p) => ({ ...p }));
+          return true;
+        });
+      });
+    },
     addTrafficLight(tl) {
       set((s) => {
         const changed = editDoc(s, (doc) => {

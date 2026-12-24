@@ -80,7 +80,7 @@ function computeScenarioDuration(doc: ScenarioDoc): number {
   }
   let max = 0;
   for (const ob of doc.obstacles) {
-    const prof = obstacleProfile(ob);
+    const prof = obstacleProfile(ob, doc);
     if (prof) max = Math.max(max, prof.startTime + prof.totalTime);
   }
   for (const tl of doc.trafficLights) {
@@ -93,7 +93,7 @@ function computeScenarioDuration(doc: ScenarioDoc): number {
 /** 在时刻 t 采样整份场景。 */
 export function sampleScenarioAt(doc: ScenarioDoc, t: number): PosedScenario {
   return {
-    obstacles: doc.obstacles.map((ob) => sampleObstacle(ob, t)),
+    obstacles: doc.obstacles.map((ob) => sampleObstacle(ob, t, doc)),
     trafficLights: doc.trafficLights.map((tl) => sampleTrafficLight(tl, t)),
     ego: sampleEgo(doc, t),
   };
@@ -130,10 +130,21 @@ function dist(a: TrajectoryVertex, b: TrajectoryVertex): number {
   return Math.hypot(b.x - a.x, b.y - a.y);
 }
 
-/** 障碍物触发起始时刻（秒）。仅 TIME 触发延后；DISTANCE/NA 视作 0（按主车距离触发无法在纯运动学里解算）。 */
-function obstacleStartTime(ob: ScenarioObstacle): number {
+/** 障碍物触发起始时刻（秒）。TIME 直接取秒数；DISTANCE 按主车沿路径走完该距离的时刻换算。 */
+function obstacleStartTime(ob: ScenarioObstacle, doc: ScenarioDoc): number {
   if (ob.triggerType === 'TIME' && typeof ob.triggerValue === 'number') {
     return Math.max(0, ob.triggerValue);
+  }
+  if (ob.triggerType === 'DISTANCE' && typeof ob.triggerValue === 'number') {
+    const prof = egoProfile(doc);
+    const total = prof?.cumDist[prof.cumDist.length - 1] ?? 0;
+    if (total > 1e-9) {
+      const duration =
+        typeof doc.meta.simulatorTime === 'number' && doc.meta.simulatorTime > 0
+          ? doc.meta.simulatorTime
+          : DEFAULT_SIM_DURATION;
+      return Math.max(0, Math.min(ob.triggerValue / total, 1)) * duration;
+    }
   }
   return 0;
 }
@@ -145,16 +156,16 @@ function obstacleStartTime(ob: ScenarioObstacle): number {
  * openscenario：顶点无 speed，用 initialSpeed + speedAction 事件（simulationTime 触发）
  *   构造**随时间**变化的速度剖面；构造时一次性积分出累积距离表，采样时查表。
  */
-function obstacleProfile(ob: ScenarioObstacle): MotionProfile | null {
+function obstacleProfile(ob: ScenarioObstacle, doc: ScenarioDoc): MotionProfile | null {
   const cached = profileCache.get(ob);
   if (cached !== undefined) return cached;
 
-  const profile = buildObstacleProfile(ob);
+  const profile = buildObstacleProfile(ob, doc);
   profileCache.set(ob, profile);
   return profile;
 }
 
-function buildObstacleProfile(ob: ScenarioObstacle): MotionProfile | null {
+function buildObstacleProfile(ob: ScenarioObstacle, doc: ScenarioDoc): MotionProfile | null {
   if (!ob.moving || ob.trajectory.length < 2) return null;
 
   const verts = ob.trajectory;
@@ -165,7 +176,7 @@ function buildObstacleProfile(ob: ScenarioObstacle): MotionProfile | null {
   const total = cumDist[cumDist.length - 1]!;
   if (total <= 1e-9) return null;
 
-  const startTime = obstacleStartTime(ob);
+  const startTime = obstacleStartTime(ob, doc);
   // 任一顶点带 speed → classic 逐点速度模式。
   const classic = verts.some((v) => typeof v.speed === 'number');
 
@@ -188,7 +199,13 @@ function buildObstacleProfile(ob: ScenarioObstacle): MotionProfile | null {
     };
   }
 
-  return buildOpenScenarioProfile(verts, cumDist, total, startTime, makeSpeedProfile(ob));
+  return buildOpenScenarioProfile(
+    verts,
+    cumDist,
+    total,
+    startTime,
+    makeSpeedProfile(ob, startTime),
+  );
 }
 
 function buildOpenScenarioProfile(
@@ -277,9 +294,8 @@ interface SpeedProfile {
  * 归并成有序的恒定速度段（localTime 相对运动开始，秒）。
  * dynamics 的渐变这里简化为「到触发时刻即切到目标速度」（阶梯），位置精度足够动画用。
  */
-function makeSpeedProfile(ob: ScenarioObstacle): SpeedProfile {
+function makeSpeedProfile(ob: ScenarioObstacle, startTime: number): SpeedProfile {
   const base = Math.max(ob.initialSpeed, 0);
-  const startTime = obstacleStartTime(ob);
   const steps: Array<{ at: number; speed: number }> = [];
   for (const ev of ob.events) {
     if (ev.action.kind !== 'speed') continue;
@@ -393,8 +409,8 @@ function distanceAtTime(prof: MotionProfile, localTime: number): number {
   return Math.min(Math.max(d, 0), total);
 }
 
-function sampleObstacle(ob: ScenarioObstacle, t: number): ObstaclePose {
-  const prof = obstacleProfile(ob);
+function sampleObstacle(ob: ScenarioObstacle, t: number, doc: ScenarioDoc): ObstaclePose {
+  const prof = obstacleProfile(ob, doc);
   if (!prof) return { uid: ob.uid, position: ob.position };
   const localTime = t - prof.startTime;
   if (localTime <= 0) {

@@ -79,6 +79,8 @@ export interface ScenarioActions {
   addEgoWaypoint(p: WorldPoint): void;
   updateEgoWaypoint(index: number, p: WorldPoint): void;
   removeEgoWaypoint(index: number): void;
+  /** Replace all ego waypoints (e.g. after planning a route along lanes). */
+  setEgoWaypoints(waypoints: WorldPoint[]): void;
   addTrafficLight(tl: ScenarioTrafficLight): void;
   updateTrafficLight(uid: string, patch: Partial<ScenarioTrafficLight>): void;
   removeTrafficLight(uid: string): void;
