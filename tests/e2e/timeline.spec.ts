@@ -47,12 +47,8 @@ test.describe('Timeline panel', () => {
     await timelineControls(timeline).stepForward.click();
     await expectTimelineTimes(timeline, { current: '00:01.00', duration: '01:40.00' });
 
-    const browser = scenarioBrowser(ams.page);
-    await scenarioRow(browser, 'timeline-fixture.json').click();
-    await expect(scenarioRow(browser, 'timeline-fixture.json')).toHaveAttribute(
-      'aria-current',
-      'true',
-    );
+    ams.page.once('dialog', (dialog) => void dialog.accept());
+    await loadTimelineScenario(ams, { simulatorTime: 12, filename: 'timeline-fixture.json' });
     await expectTimelineTimes(timeline, { current: '00:00.00', duration: '00:12.00' });
     await expect(timeline.getByText('1 · vehicle', { exact: true })).toBeVisible();
     await expect(timeline.getByText('Signal TL-1', { exact: true })).toBeVisible();
@@ -141,7 +137,7 @@ async function loadTimelineScenario(
     .getByRole('button', { name: 'Use this projection' })
     .click({ timeout: 1_000 })
     .catch(() => undefined);
-  await expect(ams.page.getByText('Loaded 1 scenario')).toBeVisible();
+  await expect(ams.page.getByText(/^Loaded /).first()).toBeVisible();
 }
 
 async function createBlankScenario(page: Page) {
@@ -189,23 +185,6 @@ async function readTimelineTimes(timeline: Locator) {
 function timelineTimeSpans(timeline: Locator) {
   const transport = timeline.locator('select[title="Playback speed"]').locator('xpath=..');
   return transport.locator('span').filter({ hasText: /^\d+:\d{2}\.\d{2}$/ });
-}
-
-function scenarioBrowser(page: Page): Locator {
-  return page.locator(selectors.workspace.panel('sidebar'));
-}
-
-function scenarioRow(browser: Locator, filename: string): Locator {
-  return browser
-    .locator('ul')
-    .first()
-    .getByRole('button', {
-      name: new RegExp(`^${escapeRegExp(filename)}\\s+`),
-    });
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function parseTimelineTime(value: string) {

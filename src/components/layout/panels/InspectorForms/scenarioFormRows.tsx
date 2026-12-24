@@ -68,6 +68,67 @@ export function NumRow({
   );
 }
 
+export function OptionalNumRow({
+  label,
+  value,
+  step,
+  placeholder,
+  onChange,
+}: {
+  label: string;
+  value: number | undefined;
+  step?: number;
+  placeholder?: string;
+  onChange: (v: number | undefined) => void;
+}) {
+  const id = useId();
+  return (
+    <Row label={label} htmlFor={id}>
+      <input
+        id={id}
+        type="number"
+        aria-label={label}
+        step={step ?? 0.1}
+        placeholder={placeholder}
+        value={typeof value === 'number' && Number.isFinite(value) ? value : ''}
+        onChange={(e) => {
+          if (e.target.value === '') {
+            onChange(undefined);
+            return;
+          }
+          const v = Number(e.target.value);
+          if (Number.isFinite(v)) onChange(v);
+        }}
+        className={inputCls}
+      />
+    </Row>
+  );
+}
+
+export function CheckboxRow({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  const id = useId();
+  return (
+    <Row label={label} htmlFor={id}>
+      <input
+        id={id}
+        type="checkbox"
+        aria-label={label}
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="size-3.5 rounded border-white/20 bg-zinc-800 accent-cyan-500"
+      />
+    </Row>
+  );
+}
+
 export function TextRow({
   label,
   value,

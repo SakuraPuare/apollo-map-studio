@@ -65,7 +65,11 @@ export function makeTrafficLight(location: WorldPoint, signalId?: string): Scena
   return {
     uid: nanoid(),
     signalId: signalId ?? `Signal_${Math.floor(Math.random() * 1e6)}`,
-    location: { x: location.x, y: location.y },
+    location: {
+      x: location.x,
+      y: location.y,
+      ...(typeof location.z === 'number' ? { z: location.z } : {}),
+    },
     triggerType: 'NA',
     triggerValue: undefined,
     initialColor: 'GREEN' as TrafficLightColor,
@@ -173,6 +177,7 @@ function blankClassicRaw(id: string, opts: BlankScenarioOptions): Record<string,
       trafficLights: [],
       simulatorTime: opts.simulatorTime ?? 100,
       baseGradeConfigFile: 'grading_system/conf/grading_metrics_default.conf',
+      deselectDefaultMetric: ['Checkpoint'],
     },
   };
 }

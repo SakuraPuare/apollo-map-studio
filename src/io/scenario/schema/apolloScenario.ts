@@ -11,12 +11,40 @@ import { OSC_POSITION_REGISTRY } from './oscPosition';
 import { OSC_SCENARIO_REGISTRY, SCENARIO_OS_PROTO_FIELDS } from './oscScenario';
 import { OSC_STORYBOARD_REGISTRY } from './oscStoryboard';
 import { validateScenarioObject } from './rules';
-import type { SchemaRegistry } from './types';
+import type { SchemaObjectNode, SchemaRegistry } from './types';
 import { validateSchema } from './validation';
+
+const OPENSCENARIO_SCENARIO_SCHEMA = obj(
+  {
+    ...protoFields(SCENARIO_OS_PROTO_FIELDS),
+    ...EXTENSION_SCENARIO_FIELDS,
+  },
+  {
+    description: 'OpenSCENARIO scenario body: scenario.proto fields + Apollo extension blocks',
+    custom: validateScenarioObject,
+  },
+);
+
+const CLASSIC_SCENARIO_SCHEMA = obj(
+  {
+    ...CLASSIC_SCENARIO_FIELDS,
+    ...EXTENSION_SCENARIO_FIELDS,
+  },
+  {
+    description: 'Classic scenario body: legacy fields + shared Apollo extension blocks',
+    custom: validateScenarioObject,
+  },
+);
+
+/** 按文档格式返回场景主体 schema（用于表单编辑时隐藏另一格式专属字段）。 */
+export function scenarioSchemaForFormat(format: ScenarioFormat): SchemaObjectNode {
+  return format === 'openscenario' ? OPENSCENARIO_SCENARIO_SCHEMA : CLASSIC_SCENARIO_SCHEMA;
+}
 
 /**
  * `scenario` 对象：scenario.proto 的 OpenSCENARIO 风格字段 +
  * classic 旧字段 + 语料扩展块，全部使用 Apollo scenario JSON 的 camelCase key。
+ * 校验仍使用完整并集；表单按文档格式使用 {@link scenarioSchemaForFormat}。
  */
 export const APOLLO_SCENARIO_SCHEMA = obj(
   {

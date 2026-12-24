@@ -141,6 +141,7 @@ const CLASSIC_SCENARIO = {
   scenario: {
     start: { x: 0, y: 0, heading: 0 },
     end: { x: 15, y: 0 },
+    name: 'Classic Authored',
     mapDir: 'modules/map/data/scenario_e2e',
     simulatorTime: 45,
     agent: [
@@ -197,10 +198,26 @@ const MISSING_ROADNETWORK_SCENARIO = {
   },
 };
 
+const WRAPPER_METADATA_SCENARIO = {
+  ...OPEN_SCENARIO,
+  id: 'wrapper-fixture',
+  authorName: 'fixture-author',
+  createTime: '2026-02-01T10:00:00Z',
+  descriptionEn: 'Wrapper metadata fixture',
+  descriptionEnTokens: ['wrapper-token'],
+  number: 42,
+  time: '2026-02-01T10:00:00Z',
+  scenario: {
+    ...OPEN_SCENARIO.scenario,
+    name: 'Authored Scenario Name',
+  },
+};
+
 test.describe('ScenarioBrowser scene E2E', () => {
   test.beforeEach(async ({ ams }) => {
     await ams.gotoWorkspace();
     await installDownloadTextCapture(ams.page);
+    installScenarioDialogHandler(ams.page);
     expect(await ams.readMockState()).toMatchObject({ downloads: [], pickerRequests: [] });
   });
 
@@ -367,7 +384,6 @@ test.describe('ScenarioBrowser scene E2E', () => {
     ams,
   }) => {
     const browser = await openScenarioBrowser(ams);
-    ams.page.on('dialog', (dialog) => void dialog.accept());
 
     await browser.getByRole('button', { name: /^New$/ }).click();
     await chooseDefaultProjection(ams.page);
@@ -438,7 +454,6 @@ test.describe('ScenarioBrowser scene E2E', () => {
     const browser = await openScenarioBrowser(ams);
     const load = browser.getByRole('button', { name: /^Open Scenario$/ });
     const create = browser.getByRole('button', { name: /^New$/ });
-    ams.page.on('dialog', (dialog) => void dialog.accept());
     const emptyHint = 'Open an Apollo scenario JSON or OpenSCENARIO .xosc file to start editing';
     const accept = 'application/json,.json,application/xml,.xosc,.xml,text/xml';
 
@@ -516,9 +531,7 @@ test.describe('ScenarioBrowser scene E2E', () => {
     await expectDownloads(ams, []);
   });
 
-  test('renders the schema document editor, edits a field, and exports the change', async ({
-    ams,
-  }) => {
+  test('renders inline properties, edits a field, and exports the change', async ({ ams }) => {
     const browser = await openScenarioBrowser(ams);
 
     await ams.setNextPickerFiles([scenarioFile('open-fixture.json', OPEN_SCENARIO)]);
@@ -530,35 +543,38 @@ test.describe('ScenarioBrowser scene E2E', () => {
       counts: '2 1',
     });
 
-    await browser.getByTestId('scenario-edit-document').click();
-    const dialog = ams.page.getByTestId('scenario-document-dialog');
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByText('Scenario Document')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Expand all' }).click();
-
-    const editor = dialog.getByTestId('scenario-document-editor');
-    await expect(editor).toBeVisible();
-    await expect(editor.getByTestId('scenario-object-scenario')).toBeVisible();
-    await expect(editor.getByTestId('scenario-object-scenario.autoCarInfo.start')).toBeVisible();
+    const properties = browser.getByTestId('scenario-properties');
+    await expect(properties).toBeVisible();
+    await expect(properties.getByTestId('scenario-properties-form')).toBeVisible();
+    await expect(ams.page.getByTestId('scenario-document-dialog')).toHaveCount(0);
+    await expect(browser.getByTestId('scenario-edit-document')).toHaveCount(0);
+    await expect(properties.getByTestId('scenario-field-id')).toBeVisible();
+    await expect(properties.getByTestId('scenario-input-id')).toHaveValue('open-fixture');
+    await expect(properties.getByTestId('scenario-object-scenario')).toBeVisible();
     await expect(
-      editor.getByTestId('scenario-input-scenario.roadNetwork.logicFile.filepath'),
-    ).toHaveValue('modules/map/data/scenario_e2e');
-    await expect(
-      editor.getByTestId('scenario-oneof-scenario.entities.scenarioObjects[0].entityObject'),
+      properties.getByTestId('scenario-object-scenario.autoCarInfo.start'),
     ).toBeVisible();
     await expect(
-      editor.getByTestId('scenario-input-scenario.entities.scenarioObjects[0].name'),
+      properties.getByTestId('scenario-input-scenario.roadNetwork.logicFile.filepath'),
+    ).toHaveValue('modules/map/data/scenario_e2e');
+    await expect(
+      properties.getByTestId('scenario-oneof-scenario.entities.scenarioObjects[0].entityObject'),
+    ).toBeVisible();
+    await expect(
+      properties.getByTestId('scenario-input-scenario.entities.scenarioObjects[0].name'),
     ).toHaveValue('car_alpha');
-    await expect(editor.getByTestId('scenario-validation')).toContainText('No validation issues');
+    await expect(properties.getByTestId('scenario-validation')).toContainText(
+      'No validation issues',
+    );
 
-    const startX = editor.getByTestId('scenario-input-scenario.autoCarInfo.start.x');
+    const startX = properties.getByTestId('scenario-input-scenario.autoCarInfo.start.x');
     await expect(startX).toHaveValue('0');
     await startX.fill('12.5');
     await expect(startX).toHaveValue('12.5');
-    await expect(editor.getByTestId('scenario-validation')).toContainText('No validation issues');
-
-    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
-    await expect(dialog).toHaveCount(0);
+    await expect(browser.getByTestId('scenario-summary')).toHaveAttribute('data-dirty', 'true');
+    await expect(properties.getByTestId('scenario-validation')).toContainText(
+      'No validation issues',
+    );
 
     await browser.getByRole('button', { name: /^Export$/ }).click();
     await expect(browser.getByText('Exported current scenario')).toBeVisible();
@@ -570,11 +586,13 @@ test.describe('ScenarioBrowser scene E2E', () => {
       y: 0,
       heading: 0,
     });
+    await expectScenarioSummary(browser, 'open-fixture.json', {
+      dirty: false,
+      counts: '2 1',
+    });
   });
 
-  test('filters form fields, accepts negative numbers, and applies raw JSON edits', async ({
-    ams,
-  }) => {
+  test('accepts negative numbers and applies raw JSON edits inline', async ({ ams }) => {
     const browser = await openScenarioBrowser(ams);
 
     await ams.setNextPickerFiles([scenarioFile('open-fixture.json', OPEN_SCENARIO)]);
@@ -582,40 +600,36 @@ test.describe('ScenarioBrowser scene E2E', () => {
     await chooseDefaultProjection(ams.page);
     await expect(browser.getByText('Loaded open-fixture.json')).toBeVisible();
 
-    await browser.getByTestId('scenario-edit-document').click();
-    const dialog = ams.page.getByTestId('scenario-document-dialog');
-    const editor = dialog.getByTestId('scenario-document-editor');
-    const search = dialog.getByLabel('Search fields');
-
-    await search.fill('start.x');
-    await expect(editor.getByTestId('scenario-input-scenario.autoCarInfo.start.x')).toBeVisible();
-    await expect(editor.getByTestId('scenario-input-id')).toHaveCount(0);
-
-    const startX = editor.getByTestId('scenario-input-scenario.autoCarInfo.start.x');
+    const properties = browser.getByTestId('scenario-properties');
+    const startX = properties.getByTestId('scenario-input-scenario.autoCarInfo.start.x');
     await startX.fill('-5');
     await expect(startX).toHaveValue('-5');
-    await search.focus();
-    await expect(editor.getByTestId('scenario-validation')).toContainText('No validation issues');
+    await startX.blur();
+    await expect(properties.getByTestId('scenario-validation')).toContainText(
+      'No validation issues',
+    );
 
-    await dialog.getByRole('button', { name: 'JSON', exact: true }).click();
-    const rawInput = dialog.getByTestId('scenario-raw-input');
+    await properties.getByRole('button', { name: 'JSON', exact: true }).click();
+    const rawInput = properties.getByTestId('scenario-raw-input');
     await expect(rawInput).toHaveValue(/"x": -5/);
 
     await rawInput.fill('{');
-    await dialog.getByTestId('scenario-raw-apply').click();
-    await expect(dialog.getByTestId('scenario-raw-error')).toBeVisible();
+    await properties.getByTestId('scenario-raw-apply').click();
+    await expect(properties.getByTestId('scenario-raw-error')).toBeVisible();
 
     const parsed = JSON.parse(JSON.stringify(OPEN_SCENARIO)) as {
       scenario: { autoCarInfo: { start: { x: number } } };
     };
     parsed.scenario.autoCarInfo.start.x = 33.5;
     await rawInput.fill(JSON.stringify(parsed, null, 2));
-    await dialog.getByTestId('scenario-raw-apply').click();
-    await expect(dialog.getByTestId('scenario-raw-error')).toHaveCount(0);
+    await properties.getByTestId('scenario-raw-apply').click();
+    await expect(properties.getByTestId('scenario-raw-error')).toHaveCount(0);
     await expect(rawInput).toHaveValue(/"x": 33\.5/);
-    await expect(dialog.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled();
+    await expect(properties.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled();
 
-    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await properties.getByRole('button', { name: 'Form', exact: true }).click();
+    await expect(startX).toHaveValue('33.5');
+
     await browser.getByRole('button', { name: /^Export$/ }).click();
     await expect(browser.getByText('Exported current scenario')).toBeVisible();
     const [download] = await expectDownloadTexts(ams.page, ['open-fixture.json']);
@@ -624,7 +638,9 @@ test.describe('ScenarioBrowser scene E2E', () => {
     expect(record(record(scenario.autoCarInfo).start)).toMatchObject({ x: 33.5 });
   });
 
-  test('adds a missing required section and clears validation diagnostics', async ({ ams }) => {
+  test('adds a missing required section inline and clears validation diagnostics', async ({
+    ams,
+  }) => {
     const browser = await openScenarioBrowser(ams);
     await ams.setNextPickerFiles([
       scenarioFile('missing-road-network.json', MISSING_ROADNETWORK_SCENARIO),
@@ -633,22 +649,20 @@ test.describe('ScenarioBrowser scene E2E', () => {
     await chooseDefaultProjection(ams.page);
     await expect(browser.getByText('Loaded missing-road-network.json')).toBeVisible();
 
-    await browser.getByTestId('scenario-edit-document').click();
-    const dialog = ams.page.getByTestId('scenario-document-dialog');
-    const editor = dialog.getByTestId('scenario-document-editor');
-    const validation = editor.getByTestId('scenario-validation');
+    const properties = browser.getByTestId('scenario-properties');
+    const validation = properties.getByTestId('scenario-validation');
     await expect(validation).toContainText('Validation (1)');
     await expect(validation).toContainText('missing-required');
     await expect(validation).toContainText('$.scenario.roadNetwork');
-    await expect(editor.getByTestId('scenario-field-scenario.roadNetwork')).toHaveCount(0);
+    await expect(properties.getByTestId('scenario-field-scenario.roadNetwork')).toHaveCount(0);
 
-    await editor.getByTestId('scenario-add-field-scenario').selectOption('roadNetwork');
-    await expect(editor.getByTestId('scenario-field-scenario.roadNetwork')).toBeVisible();
+    await properties.getByTestId('scenario-add-field-scenario').selectOption('roadNetwork');
+    await expect(properties.getByTestId('scenario-field-scenario.roadNetwork')).toBeVisible();
     await expect(validation).toContainText('Validation (0)');
     await expect(validation).toContainText('No validation issues');
   });
 
-  test('loads a .xosc file, shows import diagnostics, and renders the document dialog', async ({
+  test('loads a .xosc file, shows import diagnostics, and renders inline properties', async ({
     ams,
   }) => {
     const browser = await openScenarioBrowser(ams);
@@ -677,18 +691,16 @@ test.describe('ScenarioBrowser scene E2E', () => {
     await expect(importDiagnostics).toBeVisible();
     await expect(importDiagnostics.getByTestId('scenario-diagnostic-0')).toBeVisible();
 
-    await browser.getByTestId('scenario-edit-document').click();
-    const dialog = ams.page.getByTestId('scenario-document-dialog');
-    await dialog.getByRole('button', { name: 'Expand all' }).click();
-    const editor = dialog.getByTestId('scenario-document-editor');
-    await expect(editor).toBeVisible();
+    const properties = browser.getByTestId('scenario-properties');
+    await expect(properties).toBeVisible();
+    await expect(properties.getByTestId('scenario-input-id')).toHaveValue('FollowLeadingVehicle');
     await expect(
-      editor.getByTestId('scenario-input-scenario.roadNetwork.logicFile.filepath'),
+      properties.getByTestId('scenario-input-scenario.roadNetwork.logicFile.filepath'),
     ).toHaveValue('Town01');
-    await expect(editor.getByTestId('scenario-object-scenario.storyboard')).toBeVisible();
-    await expect(editor.getByTestId('scenario-validation')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(properties.getByTestId('scenario-object-scenario.storyboard')).toBeVisible();
+    await expect(properties.getByTestId('scenario-validation')).toBeVisible();
 
+    setNextExportName(ams.page, 'FollowLeadingVehicle');
     await browser.getByRole('button', { name: /^Export$/ }).click();
     await expect(browser.getByText('Exported current scenario')).toBeVisible();
     const [download] = await expectDownloadTexts(ams.page, ['FollowLeadingVehicle.json']);
@@ -697,6 +709,181 @@ test.describe('ScenarioBrowser scene E2E', () => {
     expect(record(record(exported.scenario).roadNetwork).logicFile).toMatchObject({
       filepath: 'Town01',
     });
+  });
+
+  test('edits wrapper metadata inline and preserves authored logicFile and scenario name', async ({
+    ams,
+  }) => {
+    const browser = await openScenarioBrowser(ams);
+    await ams.setNextPickerFiles([
+      scenarioFile('wrapper-metadata.json', WRAPPER_METADATA_SCENARIO),
+    ]);
+    await browser.getByRole('button', { name: /^Open Scenario$/ }).click();
+    await chooseDefaultProjection(ams.page);
+    await expect(browser.getByText('Loaded wrapper-metadata.json')).toBeVisible();
+
+    const properties = browser.getByTestId('scenario-properties');
+    for (const field of [
+      'id',
+      'authorName',
+      'createTime',
+      'descriptionEn',
+      'descriptionEnTokens',
+      'mapId',
+      'number',
+      'tags',
+      'time',
+      'type',
+    ]) {
+      await expect(properties.getByTestId(`scenario-field-${field}`)).toBeVisible();
+    }
+    await expect(properties.getByTestId('scenario-input-id')).toHaveValue('wrapper-fixture');
+    await expect(properties.getByTestId('scenario-input-authorName')).toHaveValue('fixture-author');
+    await expect(properties.getByTestId('scenario-input-mapId')).toHaveValue('scenario-e2e-map');
+    await expect(properties.getByTestId('scenario-input-descriptionEnTokens[0]')).toHaveValue(
+      'wrapper-token',
+    );
+    await expect(properties.getByTestId('scenario-input-tags[0]')).toHaveValue('e2e');
+    await expect(properties.getByTestId('scenario-input-time')).toHaveValue('2026-02-01T10:00:00Z');
+    await expect(
+      properties.getByTestId('scenario-input-scenario.roadNetwork.logicFile.filepath'),
+    ).toHaveValue('modules/map/data/scenario_e2e');
+    await expect(properties.getByTestId('scenario-input-scenario.name')).toHaveValue(
+      'Authored Scenario Name',
+    );
+
+    await properties.getByTestId('scenario-input-id').fill('wrapper-edited');
+    await properties.getByTestId('scenario-input-authorName').fill('Edited Author');
+    await properties.getByTestId('scenario-input-mapId').fill('wrapper-map');
+    await properties.getByTestId('scenario-input-time').fill('2026-03-02T00:00:00Z');
+    await properties.getByTestId('scenario-input-descriptionEnTokens[0]').fill('edited-token');
+    await properties.getByTestId('scenario-input-tags[0]').fill('edited-tag');
+    await properties.getByTestId('scenario-input-number').fill('99');
+
+    setNextExportName(ams.page, 'wrapper-renamed');
+    await browser.getByRole('button', { name: /^Export$/ }).click();
+    await expect(browser.getByText('Exported current scenario')).toBeVisible();
+    const [download] = await expectDownloadTexts(ams.page, ['wrapper-renamed.json']);
+    const exported = record(JSON.parse(download!.text));
+    expect(exported).toMatchObject({
+      id: 'wrapper-edited',
+      authorName: 'Edited Author',
+      descriptionEnTokens: ['edited-token'],
+      mapId: 'wrapper-map',
+      number: 99,
+      tags: ['edited-tag'],
+      time: '2026-03-02T00:00:00Z',
+      type: 'worldsim',
+    });
+    const scenario = record(exported.scenario);
+    expect(scenario.name).toBe('Authored Scenario Name');
+    expect(record(record(scenario.roadNetwork).logicFile).filepath).toBe(
+      'modules/map/data/scenario_e2e',
+    );
+  });
+
+  test('edits classic scenario fields inline and exports them', async ({ ams }) => {
+    const browser = await openScenarioBrowser(ams);
+    await ams.setNextPickerFiles([scenarioFile('classic-fixture.json', CLASSIC_SCENARIO)]);
+    await browser.getByRole('button', { name: /^Open Scenario$/ }).click();
+    await chooseDefaultProjection(ams.page);
+    await expect(browser.getByText('Loaded classic-fixture.json')).toBeVisible();
+    await expectScenarioSummary(browser, 'classic-fixture.json', {
+      dirty: false,
+      counts: '1 0',
+    });
+
+    const properties = browser.getByTestId('scenario-properties');
+    await expect(properties.getByTestId('scenario-input-id')).toHaveValue('classic-fixture');
+    await expect(properties.getByTestId('scenario-input-scenario.mapDir')).toHaveValue(
+      'modules/map/data/scenario_e2e',
+    );
+    await expect(properties.getByTestId('scenario-input-scenario.simulatorTime')).toHaveValue('45');
+    await expect(properties.getByTestId('scenario-select-scenario.agent[0].type')).toHaveValue(
+      'VEHICLE',
+    );
+    await expect(
+      properties.getByTestId('scenario-input-scenario.agent[0].startDistance'),
+    ).toHaveValue('1');
+    await expect(properties.getByTestId('scenario-field-scenario.roadNetwork')).toHaveCount(0);
+
+    await properties
+      .getByTestId('scenario-input-scenario.mapDir')
+      .fill('modules/map/data/classic_edited');
+    await properties.getByTestId('scenario-input-scenario.simulatorTime').fill('60');
+    await properties.getByTestId('scenario-select-scenario.agent[0].type').selectOption('BICYCLE');
+    await properties.getByTestId('scenario-input-scenario.agent[0].startDistance').fill('2.5');
+    await expect(properties.getByLabel('Duration (s)')).toHaveValue('60');
+
+    setNextExportName(ams.page, 'classic-edited');
+    await browser.getByRole('button', { name: /^Export$/ }).click();
+    await expect(browser.getByText('Exported current scenario')).toBeVisible();
+    const [download] = await expectDownloadTexts(ams.page, ['classic-edited.json']);
+    const exported = record(JSON.parse(download!.text));
+    expect(exported.id).toBe('classic-fixture');
+    expect(exported.mapId).toBe('scenario-e2e-map');
+    const scenario = record(exported.scenario);
+    expect(scenario.name).toBe('Classic Authored');
+    expect(scenario.mapDir).toBe('modules/map/data/classic_edited');
+    expect(scenario.simulatorTime).toBe(60);
+    const agent = array(scenario.agent).map(record)[0]!;
+    expect(agent.type).toBe('BICYCLE');
+    expect(agent.startDistance).toBe(2.5);
+    expect(agent.startVelocity).toBeUndefined();
+    expect(record(agent.startPosition)).toMatchObject({ x: 2, y: 3, heading: 0, speed: 2 });
+  });
+
+  test('preserves authored classic mapDir and scenario name when exporting under a prompted name', async ({
+    ams,
+  }) => {
+    const browser = await openScenarioBrowser(ams);
+    await ams.setNextPickerFiles([scenarioFile('classic-fixture.json', CLASSIC_SCENARIO)]);
+    await browser.getByRole('button', { name: /^Open Scenario$/ }).click();
+    await chooseDefaultProjection(ams.page);
+    await expect(browser.getByText('Loaded classic-fixture.json')).toBeVisible();
+
+    await expect(browser.getByTestId('scenario-input-scenario.mapDir')).toHaveValue(
+      'modules/map/data/scenario_e2e',
+    );
+
+    setNextExportName(ams.page, 'classic-renamed');
+    await browser.getByRole('button', { name: /^Export$/ }).click();
+    await expect(browser.getByText('Exported current scenario')).toBeVisible();
+    const [download] = await expectDownloadTexts(ams.page, ['classic-renamed.json']);
+    const exported = record(JSON.parse(download!.text));
+    expect(exported.id).toBe('classic-fixture');
+    expect(exported.mapId).toBe('scenario-e2e-map');
+    const scenario = record(exported.scenario);
+    expect(scenario.name).toBe('Classic Authored');
+    expect(scenario.mapDir).toBe('modules/map/data/scenario_e2e');
+  });
+
+  test('undoes and redoes inline property edits in scene mode', async ({ ams }) => {
+    const browser = await openScenarioBrowser(ams);
+    await ams.setNextPickerFiles([scenarioFile('open-fixture.json', OPEN_SCENARIO)]);
+    await browser.getByRole('button', { name: /^Open Scenario$/ }).click();
+    await chooseDefaultProjection(ams.page);
+    await expect(browser.getByText('Loaded open-fixture.json')).toBeVisible();
+
+    const idInput = browser.getByTestId('scenario-input-id');
+    await expect(idInput).toHaveValue('open-fixture');
+    await idInput.fill('undo-fixture');
+    await expect(idInput).toHaveValue('undo-fixture');
+    await expect(browser.getByTestId('scenario-summary')).toHaveAttribute('data-dirty', 'true');
+
+    await idInput.blur();
+    await ams.page.keyboard.press('Control+Z');
+    await expect(idInput).toHaveValue('open-fixture');
+    await expect(browser.getByTestId('scenario-summary')).toHaveAttribute('data-dirty', 'false');
+
+    await ams.page.keyboard.press('Control+Shift+Z');
+    await expect(idInput).toHaveValue('undo-fixture');
+    await expect(browser.getByTestId('scenario-summary')).toHaveAttribute('data-dirty', 'true');
+
+    await browser.getByRole('button', { name: /^Export$/ }).click();
+    await expect(browser.getByText('Exported current scenario')).toBeVisible();
+    const [download] = await expectDownloadTexts(ams.page, ['open-fixture.json']);
+    expect(record(JSON.parse(download!.text)).id).toBe('undo-fixture');
   });
 });
 
@@ -886,10 +1073,35 @@ interface DownloadTextRecord {
   text: string;
 }
 
+const dialogOptionsByPage = new WeakMap<Page, { promptName?: string | null }>();
+
+function installScenarioDialogHandler(page: Page): void {
+  const options: { promptName?: string | null } = {};
+  dialogOptionsByPage.set(page, options);
+  page.on('dialog', (dialog) => {
+    if (dialog.type() === 'prompt') {
+      const answer = options.promptName;
+      delete options.promptName;
+      if (answer === null) void dialog.dismiss();
+      else void dialog.accept(answer ?? dialog.defaultValue());
+      return;
+    }
+    void dialog.accept();
+  });
+}
+
+function setNextExportName(page: Page, name: string | null): void {
+  const options = dialogOptionsByPage.get(page);
+  if (!options) throw new Error('scenario dialog handler is not installed');
+  options.promptName = name;
+}
+
 function expectClassicExport(text: string): void {
   const json = record(JSON.parse(text));
   const scenario = record(json.scenario);
   expect(json.type).toBe('worldsim');
+  expect(scenario.name).toBe('untitled-classic');
+  expect(scenario.mapDir).toBe('modules/map/data/untitled-classic');
   expect(array(scenario.agent)).toHaveLength(0);
   expect(array(scenario.trafficLights)).toHaveLength(0);
   expect(scenario.simulatorTime).toBe(100);
@@ -913,7 +1125,8 @@ function expectBlankOpenScenarioExport(text: string): void {
   expect(json.id).not.toBe('');
   expect(json.type).toBe('worldsim');
   expect(json.mapId).toBe('');
-  expect(record(roadNetwork.logicFile).filepath).toBe('');
+  expect(scenario.name).toBe('untitled-openscenario');
+  expect(record(roadNetwork.logicFile).filepath).toBe('modules/map/data/untitled-openscenario');
   expect(array(roadNetwork.trafficLights)).toHaveLength(0);
   expect(array(entities.scenarioObjects)).toHaveLength(0);
   expect(array(actions.privates)).toHaveLength(0);
@@ -934,11 +1147,12 @@ function expectLoadedClassicExport(text: string): void {
 
   expect(json.id).toBe('classic-fixture');
   expect(json.mapId).toBe('scenario-e2e-map');
+  expect(scenario.name).toBe('Classic Authored');
   expect(scenario.mapDir).toBe('modules/map/data/scenario_e2e');
   expect(scenario.simulatorTime).toBe(45);
   expect(agent.id).toBe(202);
   expect(agent.type).toBe('VEHICLE');
-  expect(agent.startVelocity).toBe(2);
+  expect(agent.startVelocity).toBeUndefined();
   expect(agent.triggerType).toBe('TIME');
   expect(agent.startDistance).toBe(1);
   expect(record(agent.startPosition)).toMatchObject({ x: 2, y: 3, heading: 0, speed: 2 });

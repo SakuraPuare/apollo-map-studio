@@ -1,6 +1,17 @@
 import { t } from '@/i18n';
-import type { ScenarioDoc } from '@/types/scenario';
+import type {
+  ScenarioDoc,
+  ScenarioEvent,
+  ScenarioObstacle,
+  ScenarioTrigger,
+  WorldPoint,
+} from '@/types/scenario';
 import { obstacleColor } from '@/io/scenario/scenarioFeatures';
+import {
+  obstacleStartTime,
+  sampleScenarioAt,
+  trafficLightStartTime,
+} from '@/io/scenario/scenarioSampler';
 
 /**
  * 从激活场景文档派生时间轴轨道（替代旧的硬编码 demo 轨道）。
@@ -40,8 +51,148 @@ export function pointerTimeOnTimeline(
 const EGO_COLOR = '#38bdf8';
 const TL_TRACK_COLOR = '#22c55e';
 
+/** 距离类事件触发时刻的确定性采样段数（有界，不随场景复杂度/帧率增长）。 */
+const TIMELINE_SAMPLE_COUNT = 120;
+const EPS = 1e-9;
+
+interface TimelineFrame {
+  t: number;
+  ego: WorldPoint | null;
+  obstacles: Map<string, WorldPoint>;
+}
+
+interface Vec2 {
+  x: number;
+  y: number;
+}
+
+function buildTimelineFrames(doc: ScenarioDoc, duration: number): TimelineFrame[] {
+  const span = Number.isFinite(duration) && duration > 0 ? duration : 0;
+  const steps = span > 0 ? TIMELINE_SAMPLE_COUNT : 1;
+  const frames: TimelineFrame[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const time = span > 0 ? (span * i) / steps : 0;
+    const posed = sampleScenarioAt(doc, time);
+    const obstacles = new Map<string, WorldPoint>();
+    for (const p of posed.obstacles) obstacles.set(p.uid, p.position);
+    frames.push({ t: time, ego: posed.ego?.position ?? null, obstacles });
+  }
+  return frames;
+}
+
+function conditionHoldsAtSqDist(distSq: number, trigger: ScenarioTrigger): boolean {
+  const value = trigger.value;
+  if (!Number.isFinite(value)) return false;
+  if (trigger.rule === 'lessOrEqual') return value >= 0 && distSq <= value * value + EPS;
+  return value <= 0 || distSq + EPS >= value * value;
+}
+
+/**
+ * 在相对位移 [r0, r1] 线性插值区间内求最早满足触发条件的参数 u∈[0,1]。
+ * 距离平方是 u 的二次函数，可直接解根，避免窄阈值被粗采样漏掉。
+ */
+function firstSatisfiedU(r0: Vec2, r1: Vec2, trigger: ScenarioTrigger): number | null {
+  const f0 = r0.x * r0.x + r0.y * r0.y;
+  if (conditionHoldsAtSqDist(f0, trigger)) return 0;
+  const value = trigger.value;
+  if (!Number.isFinite(value)) return null;
+  if (trigger.rule === 'lessOrEqual' && value < 0) return null;
+  if (trigger.rule === 'greaterOrEqual' && value <= 0) return null;
+
+  const r2 = value * value;
+  const dx = r1.x - r0.x;
+  const dy = r1.y - r0.y;
+  const A = dx * dx + dy * dy;
+  if (A <= 1e-18) return null;
+  const B = 2 * (r0.x * dx + r0.y * dy);
+  const C = f0 - r2;
+  const disc = B * B - 4 * A * C;
+  if (disc < 0) return null;
+  const root = Math.sqrt(disc);
+
+  if (trigger.rule === 'lessOrEqual') {
+    const u1 = (-B - root) / (2 * A);
+    const u2 = (-B + root) / (2 * A);
+    if (u2 < -EPS || u1 > 1 + EPS) return null;
+    return Math.min(Math.max(u1, 0), 1);
+  }
+
+  // greaterOrEqual（f0 < r2）：凸二次函数向上穿越上根 u2。
+  const u2 = (-B + root) / (2 * A);
+  if (u2 < -EPS || u2 > 1 + EPS) return null;
+  return Math.min(Math.max(u2, 0), 1);
+}
+
+function firstSatisfiedTime(
+  frames: TimelineFrame[],
+  trigger: ScenarioTrigger,
+  vectorAt: (frame: TimelineFrame) => Vec2 | null,
+): number | null {
+  if (frames.length === 0) return null;
+  const firstVec = vectorAt(frames[0]!);
+  if (
+    firstVec &&
+    conditionHoldsAtSqDist(firstVec.x * firstVec.x + firstVec.y * firstVec.y, trigger)
+  )
+    return frames[0]!.t;
+
+  for (let i = 1; i < frames.length; i++) {
+    const prev = frames[i - 1]!;
+    const cur = frames[i]!;
+    const r0 = vectorAt(prev);
+    const r1 = vectorAt(cur);
+    if (!r0 || !r1) continue;
+    const u = firstSatisfiedU(r0, r1, trigger);
+    if (u !== null) return prev.t + (cur.t - prev.t) * u;
+  }
+  return null;
+}
+
+function eventTriggerTime(
+  doc: ScenarioDoc,
+  ob: ScenarioObstacle,
+  ev: ScenarioEvent,
+  getFrames: () => TimelineFrame[],
+): number | null {
+  const trigger = ev.trigger;
+  if (!trigger) return null;
+  if (trigger.kind === 'simulationTime') return trigger.value;
+
+  if (trigger.kind === 'distance') {
+    const position = trigger.position;
+    if (!position || !Number.isFinite(position.x) || !Number.isFinite(position.y)) return 0;
+    const vectorAt = (frame: TimelineFrame): Vec2 => {
+      const p = frame.obstacles.get(ob.uid) ?? ob.position;
+      return { x: p.x - position.x, y: p.y - position.y };
+    };
+    return firstSatisfiedTime(getFrames(), trigger, vectorAt);
+  }
+
+  const targetRef = trigger.targetRef;
+  const useEgo = !targetRef || targetRef.toLowerCase() === 'ego';
+  let targetOb: ScenarioObstacle | undefined;
+  if (!useEgo) {
+    targetOb = doc.obstacles.find(
+      (candidate) => candidate.name === targetRef || candidate.uid === targetRef,
+    );
+    if (!targetOb) return 0;
+  }
+  const vectorAt = (frame: TimelineFrame): Vec2 | null => {
+    const source = frame.obstacles.get(ob.uid) ?? ob.position;
+    const target = useEgo ? frame.ego : frame.obstacles.get(targetOb!.uid);
+    if (!target) return null;
+    return { x: source.x - target.x, y: source.y - target.y };
+  };
+  return firstSatisfiedTime(getFrames(), trigger, vectorAt);
+}
+
 export function buildTimelineTracks(doc: ScenarioDoc, duration: number): TimelineTrack[] {
   const tracks: TimelineTrack[] = [];
+  let frames: TimelineFrame[] | null = null;
+  const getFrames = (): TimelineFrame[] => {
+    if (!frames) frames = buildTimelineFrames(doc, duration);
+    return frames;
+  };
 
   // ego
   tracks.push({
@@ -57,22 +208,21 @@ export function buildTimelineTracks(doc: ScenarioDoc, duration: number): Timelin
   // 障碍物
   for (const ob of doc.obstacles) {
     const kfs: TimelineKeyframe[] = [];
-    const start =
-      ob.triggerType === 'TIME' && typeof ob.triggerValue === 'number' ? ob.triggerValue : 0;
+    const start = obstacleStartTime(ob, doc);
     kfs.push({
       time: start,
       label: ob.moving ? t('panels.timeline.keyframe.move') : t('panels.timeline.keyframe.spawn'),
     });
     for (const ev of ob.events) {
-      if (ev.trigger?.kind === 'simulationTime') {
-        kfs.push({
-          time: ev.trigger.value,
-          label:
-            ev.action.kind === 'speed'
-              ? t('panels.timeline.keyframe.speed')
-              : t('panels.timeline.keyframe.laneChange'),
-        });
-      }
+      const triggerTime = eventTriggerTime(doc, ob, ev, getFrames);
+      if (triggerTime === null) continue;
+      kfs.push({
+        time: triggerTime,
+        label:
+          ev.action.kind === 'speed'
+            ? t('panels.timeline.keyframe.speed')
+            : t('panels.timeline.keyframe.laneChange'),
+      });
     }
     tracks.push({
       id: `ob-${ob.uid}`,
@@ -85,11 +235,13 @@ export function buildTimelineTracks(doc: ScenarioDoc, duration: number): Timelin
   // 红绿灯
   for (const tl of doc.trafficLights) {
     const kfs: TimelineKeyframe[] = [];
-    let time =
-      tl.triggerType === 'TIME' && typeof tl.triggerValue === 'number' ? tl.triggerValue : 0;
-    for (const st of tl.stateGroup) {
-      kfs.push({ time, label: st.color });
-      if (typeof st.keepTime === 'number' && st.keepTime > 0) time += st.keepTime;
+    const start = trafficLightStartTime(doc, tl);
+    if (Number.isFinite(start)) {
+      let time = start;
+      for (const st of tl.stateGroup) {
+        kfs.push({ time, label: st.color });
+        if (typeof st.keepTime === 'number' && st.keepTime > 0) time += st.keepTime;
+      }
     }
     if (kfs.length === 0) kfs.push({ time: 0, label: tl.initialColor });
     tracks.push({

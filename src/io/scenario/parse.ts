@@ -284,6 +284,7 @@ function parseWorldPosition(teleportAction: Record<string, unknown>): WorldPoint
   return {
     x: num(wp.x),
     y: num(wp.y),
+    z: typeof wp.z === 'number' ? wp.z : undefined,
     h: typeof wp.h === 'number' ? wp.h : undefined,
     v: typeof wp.v === 'number' ? wp.v : undefined,
   };
@@ -309,7 +310,7 @@ function parseTrajectory(routingAction: Record<string, unknown>): TrajectoryVert
   for (const v of verts) {
     if (!isRecord(v)) continue;
     const pos = parseWorldPosition(v);
-    if (pos) out.push({ x: pos.x, y: pos.y, h: pos.h });
+    if (pos) out.push({ x: pos.x, y: pos.y, z: pos.z, h: pos.h, v: pos.v });
   }
   return out;
 }
@@ -389,6 +390,11 @@ export function isModeledRawEvent(ev: unknown): boolean {
   const actions = Array.isArray(ev.actions) ? ev.actions : [];
   const first = actions.find(isRecord);
   return first ? parseEventAction(first.privateAction) !== null : false;
+}
+
+/** 单个 raw 事件动作记录是否可被模型解析（序列化剪枝时保留不可识别的动作）。 */
+export function isModeledRawActionRecord(record: unknown): boolean {
+  return isRecord(record) && parseEventAction(record.privateAction) !== null;
 }
 
 function parseEventAction(privateAction: unknown): ScenarioEventAction | null {
@@ -517,10 +523,23 @@ function parseTrafficLightsOpenScenario(scenario: Record<string, unknown>): Scen
 function parseEgoClassic(scenario: Record<string, unknown>): ScenarioEgo {
   const start = parsePointLike(scenario.start) ?? { x: 0, y: 0 };
   const end = parsePointLike(scenario.end) ?? { x: 0, y: 0 };
+  const waypoints: WorldPoint[] = [];
+  const rr = isRecord(scenario.routingRequest) ? scenario.routingRequest : undefined;
+  if (rr && Array.isArray(rr.waypoint)) {
+    for (const w of rr.waypoint) {
+      if (isRecord(w)) {
+        const p = parsePointLike(w.pose);
+        if (p) {
+          if (p.h === undefined && typeof w.heading === 'number') p.h = w.heading;
+          waypoints.push(p);
+        }
+      }
+    }
+  }
   return {
     start,
     end,
-    waypoints: [],
+    waypoints,
     startVelocity: typeof scenario.startVelocity === 'number' ? scenario.startVelocity : undefined,
     startAcceleration:
       typeof scenario.startAcceleration === 'number' ? scenario.startAcceleration : undefined,
@@ -540,6 +559,7 @@ function parseObstaclesClassic(scenario: Record<string, unknown>): ScenarioObsta
         trajectory.push({
           x: num(t.x),
           y: num(t.y),
+          h: typeof t.heading === 'number' ? t.heading : typeof t.h === 'number' ? t.h : undefined,
           speed: typeof t.speed === 'number' ? t.speed : undefined,
         });
       }
@@ -614,6 +634,7 @@ function parseTrafficLight(
     triggerValue: typeof t.triggerValue === 'number' ? t.triggerValue : undefined,
     initialColor: toTrafficLightColor(initial.color),
     initialBlink: typeof initial.blink === 'boolean' ? initial.blink : undefined,
+    initialKeepTime: typeof initial.keepTime === 'number' ? initial.keepTime : undefined,
     stateGroup,
     ref,
   };

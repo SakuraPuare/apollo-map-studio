@@ -166,6 +166,15 @@ function registerFileHandlers(map: Map<ActionId, () => void>, options: ActionDis
 
 function registerHistoryHandlers(map: Map<ActionId, () => void>, options: ActionDispatcherOptions) {
   const historyWithCancel = (op: 'undo' | 'redo') => {
+    const ui = useUIStore.getState();
+    if (ui.appMode === 'scene') {
+      if (!useScenarioStore.getState().current) return;
+      options.actorRef.send({ type: 'CANCEL' });
+      const temporal = useScenarioStore.temporal.getState();
+      if (op === 'undo') temporal.undo();
+      else temporal.redo();
+      return;
+    }
     const state = options.actorRef.getSnapshot().value as string;
     if (op === 'undo' && isDrawingState(state)) {
       options.actorRef.send({ type: 'REMOVE_LAST_POINT' });
@@ -178,6 +187,15 @@ function registerHistoryHandlers(map: Map<ActionId, () => void>, options: Action
   map.set('undo', () => historyWithCancel('undo'));
   map.set('redo', () => historyWithCancel('redo'));
   map.set('delete', () => {
+    if (useUIStore.getState().appMode === 'scene') {
+      const store = useScenarioStore.getState();
+      if (store.selectedKind === 'obstacle' && store.selectedObstacleUid) {
+        store.removeObstacle(store.selectedObstacleUid);
+      } else if (store.selectedKind === 'trafficLight' && store.selectedTrafficLightUid) {
+        store.removeTrafficLight(store.selectedTrafficLightUid);
+      }
+      return;
+    }
     deleteSelectedEntity(options.actorRef);
   });
   map.set('selectAll', () => {
@@ -438,7 +456,9 @@ function useActionToggleState(
 function executeActionWithHandlers(handlers: Map<ActionId, () => void>, actionId: ActionId) {
   if (actionRequiresEdit(actionId)) {
     if (!assertEditable(actionId)) return;
-    if (useUIStore.getState().appMode !== 'drawing') return;
+    const appMode = useUIStore.getState().appMode;
+    const sceneHistoryAction = actionId === 'undo' || actionId === 'redo' || actionId === 'delete';
+    if (appMode !== 'drawing' && !(appMode === 'scene' && sceneHistoryAction)) return;
   }
   const handler = handlers.get(actionId);
   if (handler) handler();

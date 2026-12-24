@@ -137,24 +137,40 @@ function askExportName(defaultName: string): string | null {
   return sanitizeExportName(answer) || defaultName;
 }
 
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
 /**
  * Fill fields that the user does not author in the form: the scenario name and
  * the map directory path that Apollo resolves `roadNetwork.logicFile.filepath`
- * (or classic `mapDir`) against.
+ * (or classic `mapDir`) against. Authored non-empty values are preserved.
  */
 function patchRawForExport(raw: Record<string, unknown>, name: string): Record<string, unknown> {
   const next = deepClone(raw);
   const scenario = isRecord(next.scenario) ? next.scenario : null;
   if (!scenario) return next;
-  scenario.name = name;
   const mapDir = `modules/map/data/${name}`;
+  let mapPathMissing = false;
   if (isRecord(scenario.roadNetwork)) {
     const roadNetwork = scenario.roadNetwork;
     const logicFile = isRecord(roadNetwork.logicFile) ? roadNetwork.logicFile : {};
-    logicFile.filepath = mapDir;
+    if (!isNonEmptyString(logicFile.filepath)) {
+      logicFile.filepath = mapDir;
+      mapPathMissing = true;
+    }
     roadNetwork.logicFile = logicFile;
   }
-  if ('mapDir' in scenario) scenario.mapDir = mapDir;
+  // Classic scenarios identified by agent/start with no roadNetwork; fill
+  // `mapDir` even when the key is absent (OS fills a missing logicFile object).
+  const isClassic = !isRecord(scenario.roadNetwork) && ('agent' in scenario || 'start' in scenario);
+  if ((isClassic || 'mapDir' in scenario) && !isNonEmptyString(scenario.mapDir)) {
+    scenario.mapDir = mapDir;
+    mapPathMissing = true;
+  }
+  // Only auto-fill scenario.name when we also auto-filled a missing map path
+  // (blank/new scenarios); authored map paths must not gain optional metadata.
+  if (mapPathMissing && !isNonEmptyString(scenario.name)) scenario.name = name;
   return next;
 }
 

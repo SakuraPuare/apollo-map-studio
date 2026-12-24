@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { FaTrash } from 'react-icons/fa6';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { useScenarioStore } from '@/store/scenarioStore';
-import type { ObstacleKind, ScenarioObstacle, WorldPoint } from '@/types/scenario';
+import type { ObstacleKind, ScenarioObstacle, TriggerType, WorldPoint } from '@/types/scenario';
 import { Section, NumRow, SelectRow, ReadRow, type SelectRowOption } from './scenarioFormRows';
 import { TrajectoryEditor } from './scenarioPointEditors';
 import { EventsEditor } from './scenarioEventsEditor';
@@ -14,6 +14,15 @@ const KIND_OPTIONS: ReadonlyArray<{ value: ObstacleKind; labelKey: TranslationKe
   { value: 'staticObstacle', labelKey: 'scenario.obstacleKind.staticObstacle' },
   { value: 'unknown', labelKey: 'scenario.obstacleKind.unknown' },
 ];
+const OBSTACLE_TRIGGERS: ReadonlyArray<{ value: TriggerType; labelKey: TranslationKey }> = [
+  { value: 'TIME', labelKey: 'scenario.triggerType.TIME' },
+  { value: 'DISTANCE', labelKey: 'scenario.triggerType.DISTANCE' },
+  { value: 'NA', labelKey: 'scenario.triggerType.NA' },
+];
+
+function currentObstacle(uid: string, fallback: ScenarioObstacle): ScenarioObstacle {
+  return useScenarioStore.getState().current?.doc.obstacles.find((o) => o.uid === uid) ?? fallback;
+}
 
 /**
  * 场景障碍物属性表单。直接读写 scenarioStore（含 zundo undo），
@@ -24,24 +33,32 @@ export function ScenarioObstacleForm({ obstacle }: { obstacle: ScenarioObstacle 
   const updateObstacle = useScenarioStore((s) => s.updateObstacle);
   const updateObstaclePosition = useScenarioStore((s) => s.updateObstaclePosition);
   const removeObstacle = useScenarioStore((s) => s.removeObstacle);
+  const format = useScenarioStore((s) => s.current?.doc.format);
+  const isClassic = format === 'classic' || obstacle.ref?.kind === 'classic';
 
   const patchPos = useCallback(
     (key: keyof WorldPoint, value: number) => {
-      updateObstaclePosition(obstacle.uid, { ...obstacle.position, [key]: value });
+      const current = currentObstacle(obstacle.uid, obstacle);
+      updateObstaclePosition(obstacle.uid, { ...current.position, [key]: value });
     },
-    [obstacle.position, obstacle.uid, updateObstaclePosition],
+    [obstacle, updateObstaclePosition],
   );
 
   const patchDim = useCallback(
     (key: 'length' | 'width' | 'height', value: number) => {
+      const current = currentObstacle(obstacle.uid, obstacle);
       updateObstacle(obstacle.uid, {
-        dimensions: { ...obstacle.dimensions, [key]: value },
+        dimensions: { ...current.dimensions, [key]: value },
       });
     },
-    [obstacle.dimensions, obstacle.uid, updateObstacle],
+    [obstacle, updateObstacle],
   );
 
   const kindOptions: SelectRowOption[] = KIND_OPTIONS.map(({ value, labelKey }) => ({
+    value,
+    label: t(labelKey),
+  }));
+  const triggerOptions: SelectRowOption[] = OBSTACLE_TRIGGERS.map(({ value, labelKey }) => ({
     value,
     label: t(labelKey),
   }));
@@ -109,13 +126,39 @@ export function ScenarioObstacleForm({ obstacle }: { obstacle: ScenarioObstacle 
         />
       </Section>
 
+      {isClassic && (
+        <Section title={t('scenario.section.trigger')}>
+          <SelectRow
+            label={t('scenario.field.trigger')}
+            value={obstacle.triggerType}
+            options={triggerOptions}
+            onChange={(v) => {
+              const triggerType = v as TriggerType;
+              updateObstacle(
+                obstacle.uid,
+                triggerType === 'NA' ? { triggerType, triggerValue: undefined } : { triggerType },
+              );
+            }}
+          />
+          {obstacle.triggerType !== 'NA' && (
+            <NumRow
+              label={t('scenario.field.triggerValue')}
+              value={obstacle.triggerValue ?? 0}
+              onChange={(v) => updateObstacle(obstacle.uid, { triggerValue: v })}
+            />
+          )}
+        </Section>
+      )}
+
       <Section title={t('scenario.section.trajectoryVertices')}>
         <TrajectoryEditor obstacle={obstacle} />
       </Section>
 
-      <Section title={t('scenario.section.dynamicEvents')}>
-        <EventsEditor obstacle={obstacle} />
-      </Section>
+      {!isClassic && (
+        <Section title={t('scenario.section.dynamicEvents')}>
+          <EventsEditor obstacle={obstacle} />
+        </Section>
+      )}
 
       <button
         type="button"

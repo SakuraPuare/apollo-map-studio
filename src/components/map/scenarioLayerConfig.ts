@@ -129,8 +129,8 @@ export const SCENARIO_LAYERS: LayerSpec[] = [
       paint: {
         'circle-radius': 5,
         'circle-color': ['get', 'color'],
-        'circle-stroke-color': '#0a0a0a',
-        'circle-stroke-width': 1.5,
+        'circle-stroke-color': ['case', ['boolean', ['get', 'blink'], false], '#fde047', '#0a0a0a'],
+        'circle-stroke-width': ['case', ['boolean', ['get', 'blink'], false], 2.5, 1.5],
       },
     },
   },

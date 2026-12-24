@@ -1,0 +1,198 @@
+import { describe, expect, it } from 'vitest';
+import { t } from '@/i18n';
+import type {
+  ScenarioDoc,
+  ScenarioEvent,
+  ScenarioObstacle,
+  ScenarioTrafficLight,
+} from '@/types/scenario';
+import { trafficLightStartTime } from '@/io/scenario/scenarioSampler';
+import { obstacleColor } from '@/io/scenario/scenarioFeatures';
+import { buildTimelineTracks } from '../timelineTracks';
+
+function baseDoc(partial: Partial<ScenarioDoc> = {}): ScenarioDoc {
+  return {
+    format: 'openscenario',
+    meta: { id: 'timeline', tags: [], simulatorTime: 10 },
+    ego: { start: { x: 0, y: 0 }, end: { x: 0, y: 0 }, waypoints: [] },
+    obstacles: [],
+    trafficLights: [],
+    raw: {},
+    ...partial,
+  };
+}
+
+function obstacle(partial: Partial<ScenarioObstacle> = {}): ScenarioObstacle {
+  return {
+    uid: 'ob1',
+    name: '1',
+    apolloId: 1,
+    kind: 'vehicle',
+    dimensions: { length: 4, width: 2, height: 1.5 },
+    position: { x: 0, y: 0, h: 0 },
+    initialSpeed: 10,
+    moving: true,
+    trajectory: [
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+    ],
+    triggerType: 'NA',
+    events: [],
+    ref: null,
+    ...partial,
+  };
+}
+
+function event(
+  trigger: ScenarioEvent['trigger'],
+  partial: Partial<ScenarioEvent> = {},
+): ScenarioEvent {
+  return {
+    uid: 'ev1',
+    name: 'ev',
+    trigger,
+    action: {
+      kind: 'speed',
+      targetSpeed: 5,
+      dynamicsShape: 'linear',
+      dynamicsDimension: 'time',
+      dynamicsValue: 0,
+    },
+    ref: null,
+    ...partial,
+  };
+}
+
+function trafficLight(partial: Partial<ScenarioTrafficLight> = {}): ScenarioTrafficLight {
+  return {
+    uid: 'tl1',
+    signalId: 'Sig_1',
+    location: { x: 50, y: 0 },
+    triggerType: 'NA',
+    initialColor: 'RED',
+    stateGroup: [],
+    ref: null,
+    ...partial,
+  };
+}
+
+describe('buildTimelineTracks', () => {
+  it('keeps stable ego/obstacle/signal track ids, names and colors', () => {
+    const ob = obstacle();
+    const tl = trafficLight({ stateGroup: [{ color: 'GREEN', keepTime: 5 }] });
+    const doc = baseDoc({ obstacles: [ob], trafficLights: [tl] });
+
+    const tracks = buildTimelineTracks(doc, 10);
+
+    expect(tracks.map((track) => track.id)).toEqual(['ego', `ob-${ob.uid}`, `tl-${tl.uid}`]);
+    expect(tracks[1]!.name).toBe(
+      t('panels.timeline.track.obstacle', { name: ob.name, kind: ob.kind }),
+    );
+    expect(tracks[1]!.color).toBe(obstacleColor(ob.kind));
+    expect(tracks[2]!.name).toBe(t('panels.timeline.track.signal', { id: tl.signalId }));
+    expect(tracks[2]!.color).toBe('#22c55e');
+  });
+
+  it('includes keyframes for distance, relativeDistance and simulationTime events', () => {
+    const ob = obstacle({
+      events: [
+        event({ kind: 'distance', rule: 'lessOrEqual', value: 0.5, position: { x: 40, y: 0 } }),
+        event(
+          {
+            kind: 'relativeDistance',
+            rule: 'lessOrEqual',
+            value: 10,
+            targetRef: 'Ego',
+            relativeDistanceType: 'euclidianDistance',
+          },
+          {
+            uid: 'ev2',
+            action: {
+              kind: 'laneChange',
+              relativeTargetLane: 1,
+              dynamicsDimension: 'time',
+              dynamicsValue: 0,
+            },
+          },
+        ),
+        event({ kind: 'simulationTime', rule: 'greaterOrEqual', value: 7 }, { uid: 'ev3' }),
+      ],
+    });
+    const doc = baseDoc({
+      // Stationary ego at x=50 so relativeDistance threshold 10 is reached when ob.x === 40.
+      ego: { start: { x: 50, y: 0 }, end: { x: 50, y: 0 }, waypoints: [] },
+      obstacles: [ob],
+    });
+
+    const track = buildTimelineTracks(doc, 10).find((item) => item.id === `ob-${ob.uid}`)!;
+    const speedLabel = t('panels.timeline.keyframe.speed');
+    const laneLabel = t('panels.timeline.keyframe.laneChange');
+
+    const distanceKf = track.keyframes.find(
+      (kf) => kf.label === speedLabel && kf.time < 6 && kf.time > 3,
+    );
+    const relativeKf = track.keyframes.find((kf) => kf.label === laneLabel);
+    const timeKf = track.keyframes.find((kf) => kf.label === speedLabel && kf.time === 7);
+
+    expect(distanceKf?.time).toBeCloseTo(3.95, 5);
+    expect(relativeKf?.time).toBeCloseTo(4, 5);
+    expect(timeKf?.time).toBe(7);
+    expect(track.keyframes.map((kf) => kf.time)).toEqual(
+      [...track.keyframes.map((kf) => kf.time)].sort((a, b) => a - b),
+    );
+  });
+
+  it('derives DISTANCE-triggered obstacle start keyframes from ego motion', () => {
+    const ob = obstacle({
+      triggerType: 'DISTANCE',
+      triggerValue: 50,
+    });
+    const doc = baseDoc({
+      ego: { start: { x: 0, y: 0 }, end: { x: 100, y: 0 }, waypoints: [] },
+      obstacles: [ob],
+    });
+
+    const track = buildTimelineTracks(doc, 10).find((item) => item.id === `ob-${ob.uid}`)!;
+    expect(track.keyframes[0]).toMatchObject({ label: t('panels.timeline.keyframe.move') });
+    expect(track.keyframes[0]!.time).toBeCloseTo(5, 6);
+  });
+
+  it('aligns DISTANCE-triggered traffic light keyframes with the sampler helper', () => {
+    const tl = trafficLight({
+      location: { x: 50, y: 0 },
+      triggerType: 'DISTANCE',
+      triggerValue: 10,
+      initialColor: 'RED',
+      stateGroup: [
+        { color: 'RED', keepTime: 5 },
+        { color: 'GREEN', keepTime: 5 },
+      ],
+    });
+    const doc = baseDoc({
+      ego: { start: { x: 0, y: 0 }, end: { x: 100, y: 0 }, waypoints: [] },
+      trafficLights: [tl],
+    });
+
+    const track = buildTimelineTracks(doc, 10).find((item) => item.id === `tl-${tl.uid}`)!;
+    expect(track.keyframes[0]!.time).toBeCloseTo(trafficLightStartTime(doc, tl), 6);
+    expect(track.keyframes[0]).toMatchObject({ time: 4, label: 'RED' });
+    expect(track.keyframes[1]).toMatchObject({ time: 9, label: 'GREEN' });
+  });
+
+  it('shows only the initial color at 0 for unreachable DISTANCE traffic lights', () => {
+    const tl = trafficLight({
+      location: { x: 50, y: 100 },
+      triggerType: 'DISTANCE',
+      triggerValue: 10,
+      initialColor: 'YELLOW',
+      stateGroup: [{ color: 'GREEN', keepTime: 5 }],
+    });
+    const doc = baseDoc({
+      ego: { start: { x: 0, y: 0 }, end: { x: 100, y: 0 }, waypoints: [] },
+      trafficLights: [tl],
+    });
+
+    const track = buildTimelineTracks(doc, 10).find((item) => item.id === `tl-${tl.uid}`)!;
+    expect(track.keyframes).toEqual([{ time: 0, label: 'YELLOW' }]);
+  });
+});

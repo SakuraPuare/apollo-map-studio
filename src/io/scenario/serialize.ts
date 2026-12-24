@@ -12,7 +12,7 @@ import type {
 } from '@/types/scenario';
 import { deepClone, isRecord, str } from './detect';
 import { patchMetaClassic, patchMetaOpenScenario } from './metaPatch';
-import { classicTypeToKind, isModeledRawEvent } from './parse';
+import { classicTypeToKind, isModeledRawActionRecord, isModeledRawEvent } from './parse';
 import { buildState, buildTrafficLight } from './serializeTrafficLight';
 
 /** 归一 kind → classic `agent.type` 字面量（classicTypeToKind 的逆）。 */
@@ -21,7 +21,8 @@ const KIND_TO_CLASSIC: Record<ScenarioObstacle['kind'], string> = {
   pedestrian: 'PEDESTRIAN',
   staticObstacle: 'UNKNOWN_UNMOVABLE',
   bicycle: 'BICYCLE',
-  unknown: 'UNKNOWN',
+  // classic enum 没有 UNKNOWN；UNKNOWN_MOVABLE 是合法值且 parse 回来仍归为 unknown。
+  unknown: 'UNKNOWN_MOVABLE',
 };
 
 /**
@@ -125,15 +126,17 @@ function hasPointData(p: WorldPoint): boolean {
 
 function buildPoint(p: WorldPoint): Record<string, unknown> {
   const out: Record<string, unknown> = { x: p.x, y: p.y };
+  if (typeof p.z === 'number') out.z = p.z;
   if (typeof p.h === 'number') out.heading = p.h;
   return out;
 }
 
-/** 写 {x,y} 与可选朝向（h 优先、其次 heading；raw 原本无朝向键时仅在 p.h 有值才新增）。 */
+/** 写 {x,y} 与可选高度/朝向（h 优先、其次 heading；raw 原本无朝向键时仅在 p.h 有值才新增）。 */
 function patchWorldXY(target: Record<string, unknown> | null, p: WorldPoint): void {
   if (!target) return;
   target.x = p.x;
   target.y = p.y;
+  if (typeof p.z === 'number') target.z = p.z;
   if (typeof p.h !== 'number') return;
   if (typeof target.h === 'number') target.h = p.h;
   else if ('heading' in target) target.heading = p.h;
@@ -297,7 +300,9 @@ function entityObjectKind(eo: Record<string, unknown>): ObstacleKind {
 /** 新障碍物的 init.privates 条目：teleport + speed (+ routing 若有轨迹)。 */
 function buildPrivate(ob: ScenarioObstacle): Record<string, unknown> {
   const wp: Record<string, unknown> = { x: ob.position.x, y: ob.position.y };
+  if (typeof ob.position.z === 'number') wp.z = ob.position.z;
   if (typeof ob.position.h === 'number') wp.h = ob.position.h;
+  if (typeof ob.position.v === 'number') wp.v = ob.position.v;
   const privateActions: Record<string, unknown>[] = [
     { teleportAction: { position: { worldPosition: wp } } },
     {
@@ -454,8 +459,9 @@ function writeEventActionsInto(rawEv: Record<string, unknown>, ev: ScenarioEvent
     if (pa && eventActionMatches(pa, target.kind)) patchEventActionInto(pa, target);
     else record.privateAction = buildEventAction(target);
   }
-  if (ev.actions && records.length > targets.length) {
-    const extra = new Set(records.slice(targets.length));
+  const extras = records.slice(targets.length);
+  if (extras.length > 0 && extras.every((record) => isModeledRawActionRecord(record))) {
+    const extra = new Set(extras);
     const kept = existing.filter((a) => !(isRecord(a) && extra.has(a)));
     existing.splice(0, existing.length, ...kept);
   }
@@ -829,7 +835,10 @@ function patchWorldPosition(teleportAction: Record<string, unknown>, p: WorldPoi
   if (!wp) return;
   wp.x = p.x;
   wp.y = p.y;
+  // 可选字段仅在模型给值时才覆写；模型缺省时保留 raw 原值（partially modeled sparse data）。
+  if (typeof p.z === 'number') wp.z = p.z;
   if (typeof p.h === 'number') wp.h = p.h;
+  if (typeof p.v === 'number') wp.v = p.v;
 }
 
 function patchSpeedAction(longitudinalAction: Record<string, unknown>, speed: number): void {
@@ -850,16 +859,34 @@ function patchTrajectory(routingAction: Record<string, unknown>, traj: Trajector
   if (poly.vertices.length === traj.length) {
     poly.vertices.forEach((v, i) => {
       const tv = traj[i]!;
-      if (isRecord(v)) patchWorldPosition(v, { x: tv.x, y: tv.y, h: tv.h });
+      if (isRecord(v)) {
+        patchWorldPosition(v, { x: tv.x, y: tv.y, z: tv.z, h: tv.h, v: tv.v });
+      }
     });
   } else {
-    poly.vertices = traj.map((tv) => buildVertex(tv));
+    // 数目变化：重建数组；模型缺省的 z/h/v 尝试沿用同索引 raw 顶点（如地图画轨迹整体替换）。
+    const oldVertices = poly.vertices;
+    poly.vertices = traj.map((tv, i) =>
+      buildVertex(tv, i < oldVertices.length ? oldVertices[i] : undefined),
+    );
   }
 }
 
-function buildVertex(tv: TrajectoryVertex): Record<string, unknown> {
+function buildVertex(tv: TrajectoryVertex, rawVertex?: unknown): Record<string, unknown> {
+  const rawPos = isRecord(rawVertex) ? asRecord(rawVertex, 'position') : null;
+  const rawWp = rawPos && asRecord(rawPos, 'worldPosition');
+  const pick = (model: number | undefined, key: string): number | undefined =>
+    typeof model === 'number'
+      ? model
+      : rawWp && typeof rawWp[key] === 'number'
+        ? (rawWp[key] as number)
+        : undefined;
   const wp: Record<string, unknown> = { x: tv.x, y: tv.y };
+  const z = pick(tv.z, 'z');
+  if (z !== undefined) wp.z = z;
   if (typeof tv.h === 'number') wp.h = tv.h;
+  const v = pick(tv.v, 'v');
+  if (v !== undefined) wp.v = v;
   return { position: { worldPosition: wp } };
 }
 
@@ -878,8 +905,57 @@ function patchTrafficLightsOpenScenario(
 function patchEgoClassic(scenario: Record<string, unknown>, ego: ScenarioEgo): void {
   patchWorldXY(asRecord(scenario, 'start'), ego.start);
   patchWorldXY(asRecord(scenario, 'end'), ego.end);
+  patchClassicWaypoints(scenario, ego.waypoints);
   setIfPresent(scenario, 'startVelocity', ego.startVelocity);
   setIfPresent(scenario, 'startAcceleration', ego.startAcceleration);
+}
+
+/** classic routingRequest.waypoint[]：保留每项 id/s/pose 等额外键，仅增删/覆写 pose 坐标。 */
+function patchClassicWaypoints(scenario: Record<string, unknown>, waypoints: WorldPoint[]): void {
+  const rr = asRecord(scenario, 'routingRequest');
+  if (!rr) {
+    if (waypoints.length > 0) {
+      scenario.routingRequest = { waypoint: waypoints.map(buildClassicWaypoint) };
+    }
+    return;
+  }
+  const existing = Array.isArray(rr.waypoint) ? rr.waypoint : null;
+  if (!existing) {
+    if (waypoints.length > 0) rr.waypoint = waypoints.map(buildClassicWaypoint);
+    return;
+  }
+  if (existing.length > waypoints.length) existing.splice(waypoints.length);
+  for (let i = 0; i < waypoints.length; i++) {
+    const wp = waypoints[i]!;
+    if (i < existing.length) {
+      const raw = existing[i];
+      if (isRecord(raw)) patchClassicWaypoint(raw, wp);
+      else existing[i] = buildClassicWaypoint(wp);
+    } else {
+      existing.push(buildClassicWaypoint(wp));
+    }
+  }
+}
+
+function buildClassicWaypoint(wp: WorldPoint): Record<string, unknown> {
+  const pose: Record<string, unknown> = { x: wp.x, y: wp.y };
+  if (typeof wp.z === 'number') pose.z = wp.z;
+  const out: Record<string, unknown> = { pose };
+  if (typeof wp.h === 'number') out.heading = wp.h;
+  return out;
+}
+
+function patchClassicWaypoint(raw: Record<string, unknown>, wp: WorldPoint): void {
+  const pose = asRecord(raw, 'pose') ?? (raw.pose = {});
+  pose.x = wp.x;
+  pose.y = wp.y;
+  if (typeof wp.z === 'number') pose.z = wp.z;
+  if (typeof wp.h !== 'number') return;
+  // 既有 pose 中的朝向键就地覆写；否则写到 schema 允许的 waypoint.heading（pose 仅 x/y/z）。
+  if (typeof pose.h === 'number' || 'h' in pose) pose.h = wp.h;
+  else if (typeof pose.heading === 'number' || 'heading' in pose) pose.heading = wp.h;
+  else if (typeof raw.heading === 'number' || 'heading' in raw) raw.heading = wp.h;
+  else raw.heading = wp.h;
 }
 
 function patchObstaclesClassic(
@@ -924,8 +1000,10 @@ function patchOneAgentClassic(a: Record<string, unknown>, ob: ScenarioObstacle):
     sp.y = ob.position.y;
     patchClassicHeading(sp, ob.position.h);
   }
-  patchClassicInitialSpeed(a, sp, ob.initialSpeed);
-  if ('triggerType' in a || ob.triggerType !== 'NA') a.triggerType = ob.triggerType;
+  patchClassicInitialSpeed(a, sp, ob);
+  // schema classic triggerType enum 仅 DISTANCE/TIME；模型 'NA' 表示不触发 → 删除键。
+  if (ob.triggerType === 'NA') delete a.triggerType;
+  else a.triggerType = ob.triggerType;
   if (ob.triggerValue !== undefined) a.startDistance = ob.triggerValue;
   else if (typeof a.startDistance === 'number') delete a.startDistance;
   patchClassicMotionType(a, ob.moving);
@@ -940,25 +1018,34 @@ function patchClassicHeading(sp: Record<string, unknown>, h: number | undefined)
   else if (!('h' in sp)) sp.heading = h;
 }
 
-/** classic 初速：镜像 parse（startPosition.speed → v → agent.startVelocity）。 */
+/** classic 初速：schema 使用 startPosition.speed；移除 agent 级 legacy startVelocity。 */
 function patchClassicInitialSpeed(
   a: Record<string, unknown>,
   sp: Record<string, unknown> | null,
-  speed: number,
+  ob: ScenarioObstacle,
 ): void {
-  if (sp && typeof sp.speed === 'number') {
+  const speed = ob.initialSpeed;
+  if (sp) {
     sp.speed = speed;
-    return;
-  }
-  if (sp && typeof sp.v === 'number') {
-    sp.v = speed;
+    delete a.startVelocity;
     return;
   }
   if ('startVelocity' in a) {
-    if (typeof a.startVelocity === 'number' || speed !== 0) a.startVelocity = speed;
+    const legacy = typeof a.startVelocity === 'number' ? a.startVelocity : undefined;
+    delete a.startVelocity;
+    if (legacy !== undefined || speed !== 0) {
+      a.startPosition = buildClassicStartPosition(ob);
+    }
     return;
   }
-  if (speed !== 0) a.startVelocity = speed;
+  if (speed !== 0) a.startPosition = buildClassicStartPosition(ob);
+}
+
+function buildClassicStartPosition(ob: ScenarioObstacle): Record<string, unknown> {
+  const sp: Record<string, unknown> = { x: ob.position.x, y: ob.position.y };
+  if (typeof ob.position.h === 'number') sp.heading = ob.position.h;
+  sp.speed = ob.initialSpeed;
+  return sp;
 }
 
 /** 写回 classic motiontype（仅已知字面量或从静态变运动时覆写，保留未知原值）。 */
@@ -987,29 +1074,29 @@ function buildAgentClassic(ob: ScenarioObstacle): Record<string, unknown> {
       heading: ob.position.h ?? 0,
       speed: ob.initialSpeed,
     },
-    startVelocity: ob.initialSpeed,
-    triggerType: ob.triggerType,
   };
+  if (ob.triggerType !== 'NA') agent.triggerType = ob.triggerType;
   if (ob.triggerValue !== undefined) agent.startDistance = ob.triggerValue;
   if (ob.trajectory.length > 0) {
-    agent.trackedPoint = ob.trajectory.map((tv) => ({
-      x: tv.x,
-      y: tv.y,
-      ...(tv.speed !== undefined ? { speed: tv.speed } : {}),
-    }));
+    agent.trackedPoint = ob.trajectory.map((tv) => buildClassicTrackedPoint(tv));
   }
   return agent;
 }
 
-/** classic `trackedPoint`：顶点数一致逐点覆写，否则按 {x,y,speed?} 重建（与 openscenario 对称）。 */
+function buildClassicTrackedPoint(tv: TrajectoryVertex): Record<string, unknown> {
+  return {
+    x: tv.x,
+    y: tv.y,
+    ...(typeof tv.h === 'number' ? { heading: tv.h } : {}),
+    ...(tv.speed !== undefined ? { speed: tv.speed } : {}),
+  };
+}
+
+/** classic `trackedPoint`：顶点数一致逐点覆写，否则按 {x,y,heading?,speed?} 重建（与 openscenario 对称）。 */
 function patchClassicTrackedPoints(a: Record<string, unknown>, traj: TrajectoryVertex[]): void {
   if (!Array.isArray(a.trackedPoint)) {
     if (traj.length > 0) {
-      a.trackedPoint = traj.map((tv) => ({
-        x: tv.x,
-        y: tv.y,
-        ...(tv.speed !== undefined ? { speed: tv.speed } : {}),
-      }));
+      a.trackedPoint = traj.map((tv) => buildClassicTrackedPoint(tv));
     }
     return;
   }
@@ -1019,17 +1106,14 @@ function patchClassicTrackedPoints(a: Record<string, unknown>, traj: TrajectoryV
       if (isRecord(t)) {
         t.x = tv.x;
         t.y = tv.y;
-        // Preserve an existing raw speed when the model leaves it unset (sparse
-        // vertices must not lose optional data on position-only edits).
+        // Preserve existing raw optional fields when the model leaves them unset
+        // (sparse vertices must not lose data on position-only edits).
+        if (typeof tv.h === 'number') t.heading = tv.h;
         if (typeof tv.speed === 'number') t.speed = tv.speed;
       }
     });
   } else {
-    a.trackedPoint = traj.map((tv) => ({
-      x: tv.x,
-      y: tv.y,
-      ...(tv.speed !== undefined ? { speed: tv.speed } : {}),
-    }));
+    a.trackedPoint = traj.map((tv) => buildClassicTrackedPoint(tv));
   }
 }
 
@@ -1090,18 +1174,30 @@ function patchOneTrafficLight(raw: Record<string, unknown>, tl: ScenarioTrafficL
   if (loc) {
     loc.x = tl.location.x;
     loc.y = tl.location.y;
-  } else if (tl.location.x !== 0 || tl.location.y !== 0) {
-    raw.location = { x: tl.location.x, y: tl.location.y };
+    if (typeof tl.location.z === 'number') loc.z = tl.location.z;
+  } else if (tl.location.x !== 0 || tl.location.y !== 0 || typeof tl.location.z === 'number') {
+    raw.location = {
+      x: tl.location.x,
+      y: tl.location.y,
+      ...(typeof tl.location.z === 'number' ? { z: tl.location.z } : {}),
+    };
   }
   const initial = asRecord(raw, 'initialState');
   if (initial) {
     if ('color' in initial || tl.initialColor !== 'RED') initial.color = tl.initialColor;
     if (tl.initialBlink !== undefined) initial.blink = tl.initialBlink;
     else if (typeof initial.blink === 'boolean') delete initial.blink;
-  } else if (tl.initialColor !== 'RED' || tl.initialBlink !== undefined) {
+    if (tl.initialKeepTime !== undefined) initial.keepTime = tl.initialKeepTime;
+    else if (typeof initial.keepTime === 'number') delete initial.keepTime;
+  } else if (
+    tl.initialColor !== 'RED' ||
+    tl.initialBlink !== undefined ||
+    tl.initialKeepTime !== undefined
+  ) {
     raw.initialState = {
       color: tl.initialColor,
       ...(tl.initialBlink !== undefined ? { blink: tl.initialBlink } : {}),
+      ...(tl.initialKeepTime !== undefined ? { keepTime: tl.initialKeepTime } : {}),
     };
   }
   if (tl.triggerValue !== undefined) raw.triggerValue = tl.triggerValue;

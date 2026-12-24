@@ -4,7 +4,7 @@ import { useMapStore } from '@/store/mapStore';
 import { useScenarioStore } from '@/store/scenarioStore';
 import { planEgoRoute } from '@/io/scenario/planEgoRoute';
 import type { ScenarioEgo, WorldPoint } from '@/types/scenario';
-import { Section, NumRow } from './scenarioFormRows';
+import { Section, NumRow, OptionalNumRow } from './scenarioFormRows';
 import { WaypointEditor } from './scenarioPointEditors';
 
 /** 主车（ego）属性表单。读写 scenarioStore（含 undo）。 */
@@ -21,10 +21,27 @@ export function ScenarioEgoForm({ ego }: { ego: ScenarioEgo }) {
     setPlanKind(plan.kind);
   };
 
-  const patchStart = (key: keyof WorldPoint, value: number) =>
-    setEgoPoint('start', { ...ego.start, [key]: value });
-  const patchEnd = (key: keyof WorldPoint, value: number) =>
-    setEgoPoint('end', { ...ego.end, [key]: value });
+  const liveEgo = () => useScenarioStore.getState().current?.doc.ego ?? ego;
+  const patchPoint = (role: 'start' | 'end', key: keyof WorldPoint, value: number | undefined) => {
+    const current = liveEgo();
+    const next: WorldPoint = { ...(role === 'start' ? current.start : current.end) };
+    if (value === undefined) {
+      Reflect.deleteProperty(next, key);
+    } else {
+      Reflect.set(next, key, value);
+    }
+    setEgoPoint(role, next);
+  };
+  const patchStart = (key: keyof WorldPoint, value: number | undefined) =>
+    patchPoint('start', key, value);
+  const patchEnd = (key: keyof WorldPoint, value: number | undefined) =>
+    patchPoint('end', key, value);
+
+  const updateParkingPoint = (patch: Partial<WorldPoint>) => {
+    const current = liveEgo();
+    const base = current.parkingPoint ?? { x: current.end.x, y: current.end.y };
+    updateEgo({ parkingPoint: { ...base, ...patch } });
+  };
 
   return (
     <div className="text-xs text-zinc-300">
@@ -45,6 +62,11 @@ export function ScenarioEgoForm({ ego }: { ego: ScenarioEgo }) {
           step={0.01}
           onChange={(v) => patchStart('h', v)}
         />
+        <OptionalNumRow
+          label={t('scenario.field.z')}
+          value={ego.start.z}
+          onChange={(v) => patchStart('z', v)}
+        />
       </Section>
 
       <Section title={t('scenario.section.end')}>
@@ -57,6 +79,17 @@ export function ScenarioEgoForm({ ego }: { ego: ScenarioEgo }) {
           label={t('scenario.field.y')}
           value={ego.end.y}
           onChange={(v) => patchEnd('y', v)}
+        />
+        <NumRow
+          label={t('scenario.field.endHeading')}
+          value={ego.end.h ?? 0}
+          step={0.01}
+          onChange={(v) => patchEnd('h', v)}
+        />
+        <OptionalNumRow
+          label={t('scenario.field.endZ')}
+          value={ego.end.z}
+          onChange={(v) => patchEnd('z', v)}
         />
       </Section>
 
@@ -73,6 +106,39 @@ export function ScenarioEgoForm({ ego }: { ego: ScenarioEgo }) {
           step={0.1}
           onChange={(v) => updateEgo({ startAcceleration: v })}
         />
+      </Section>
+
+      <Section title={t('scenario.section.parking')}>
+        {ego.parkingPoint ? (
+          <>
+            <NumRow
+              label={t('scenario.field.parkingX')}
+              value={ego.parkingPoint.x}
+              onChange={(v) => updateParkingPoint({ x: v })}
+            />
+            <NumRow
+              label={t('scenario.field.parkingY')}
+              value={ego.parkingPoint.y}
+              onChange={(v) => updateParkingPoint({ y: v })}
+            />
+            <button
+              type="button"
+              aria-label={t('scenario.points.removeParkingPoint')}
+              onClick={() => updateEgo({ parkingPoint: undefined })}
+              className="mt-1 rounded bg-red-500/15 px-2 py-1 text-[11px] text-red-300 hover:bg-red-500/25"
+            >
+              {t('scenario.points.removeParkingPoint')}
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={() => updateEgo({ parkingPoint: { x: ego.end.x, y: ego.end.y } })}
+            className="flex items-center gap-1 rounded bg-white/5 px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/10"
+          >
+            {t('scenario.points.addParkingPoint')}
+          </button>
+        )}
       </Section>
 
       <Section title={t('scenario.section.waypoints')}>

@@ -2,21 +2,14 @@ import { useMemo, useState } from 'react';
 import { FaCode, FaListUl } from 'react-icons/fa6';
 import { clsx } from 'clsx';
 import { useTranslation } from '@/i18n';
-import { isRecord } from '@/io/scenario/detect';
-import { APOLLO_SCENARIO_REGISTRY, APOLLO_SCENARIO_SCHEMA } from '@/io/scenario/schema';
+import { APOLLO_SCENARIO_REGISTRY, APOLLO_SCENARIO_FILE_SCHEMA } from '@/io/scenario/schema';
+import { scenarioSchemaForFormat } from '@/io/scenario/schema/apolloScenario';
 import { scenarioDurationPath } from '@/io/scenario/scenarioDurationPath';
 import { useScenarioStore } from '@/store/scenarioStore';
 import { ScenarioNodeEditor } from './ScenarioNodeEditor';
 import { ScenarioRawJsonEditor } from './ScenarioRawJsonEditor';
 import { ScenarioValidationSection } from './ScenarioValidationSection';
 import type { ScenarioEditorHandlers } from './types';
-
-/**
- * Paths written by import/export rather than authored in the form:
- * map directory paths (`roadNetwork.logicFile.filepath` / classic `mapDir`)
- * are filled from the name entered on scenario export.
- */
-const HIDDEN_SCENARIO_PATHS = ['scenario.roadNetwork.logicFile', 'scenario.mapDir'] as const;
 
 export function ScenarioPropertiesEditor() {
   const { t } = useTranslation();
@@ -25,22 +18,24 @@ export function ScenarioPropertiesEditor() {
   const deleteDocumentValue = useScenarioStore((s) => s.deleteDocumentValue);
   const replaceDocumentRaw = useScenarioStore((s) => s.replaceDocumentRaw);
   const [mode, setMode] = useState<'form' | 'raw'>('form');
+  const format = current?.doc.format ?? 'openscenario';
 
   const handlers = useMemo<ScenarioEditorHandlers>(
     () => ({
-      registry: APOLLO_SCENARIO_REGISTRY,
+      registry: {
+        ...APOLLO_SCENARIO_REGISTRY,
+        Scenario: scenarioSchemaForFormat(format),
+      },
       onSetValue: setDocumentValue,
       onDeleteValue: deleteDocumentValue,
       searchQuery: '',
       defaultExpandDepth: Number.MAX_SAFE_INTEGER,
-      hiddenPaths: HIDDEN_SCENARIO_PATHS,
     }),
-    [setDocumentValue, deleteDocumentValue],
+    [format, setDocumentValue, deleteDocumentValue],
   );
 
   const raw = current?.doc.raw;
   if (!current || !raw) return null;
-  const scenarioValue = isRecord(raw.scenario) ? raw.scenario : {};
 
   return (
     <section data-testid="scenario-properties" className="border-b border-white/[0.07]">
@@ -103,9 +98,9 @@ export function ScenarioPropertiesEditor() {
             />
           </label>
           <ScenarioNodeEditor
-            node={APOLLO_SCENARIO_SCHEMA}
-            value={scenarioValue}
-            path={['scenario']}
+            node={APOLLO_SCENARIO_FILE_SCHEMA}
+            value={raw}
+            path={[]}
             depth={0}
             handlers={handlers}
           />

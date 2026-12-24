@@ -48,6 +48,7 @@ test.describe('scene authoring', () => {
     page,
   }) => {
     await ams.gotoWorkspace();
+    page.on('dialog', (dialog) => void dialog.accept());
     await ams.switchMode('scene');
     await ams.expectStatusField('app-mode', 'Scene');
 
@@ -153,6 +154,7 @@ test.describe('scene authoring', () => {
     page,
   }) => {
     await ams.gotoWorkspace();
+    page.on('dialog', (dialog) => void dialog.accept());
     await ams.switchMode('scene');
     await ams.expectStatusField('app-mode', 'Scene');
 
@@ -173,7 +175,7 @@ test.describe('scene authoring', () => {
     await canvas.waitForScenarioRender();
 
     const panel = inspector(page);
-    await expect(panel).toContainText('vehicle');
+    await expect(panel).toContainText(/vehicle/i);
     await expect(panel).toContainText('Trajectory vertices (world meters)');
     await expect(panel.getByLabel(/^Point 1 X$/)).toBeVisible();
     await expect(panel.getByLabel(/^Point 2 X$/)).toBeVisible();
@@ -201,12 +203,12 @@ async function loadBlankScenario(ams: {
 
   await ams.page.getByRole('button', { name: /^Open Scenario$/ }).click();
   await resolveProjectionIfRequested(ams.page);
-  await expect(ams.page.getByText('Loaded 1 scenario')).toBeVisible();
-  await expect(ams.page.getByText('scene-authoring-e2e.json')).toBeVisible();
+  await expect(ams.page.getByText(/^Loaded /).first()).toBeVisible();
+  await expect(ams.page.getByTestId('scenario-title')).toHaveText('scene-authoring-e2e.json');
 }
 
 async function resolveProjectionIfRequested(page: Page) {
-  const loaded = page.getByText('Loaded 1 scenario');
+  const loaded = page.getByText(/^Loaded /).first();
   const dialog = page.getByRole('dialog', { name: /Choose Coordinate System/ });
   const result = await Promise.race([
     loaded.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'loaded' as const),
@@ -316,7 +318,9 @@ async function ensureSceneMode(page: Page) {
 }
 
 async function expectScenarioLoaded(page: Page) {
-  await expect(page.getByText('scene-authoring-e2e.json')).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByTestId('scenario-title')).toHaveText('scene-authoring-e2e.json', {
+    timeout: 5_000,
+  });
   await expect(page.getByRole('button', { name: /^Export$/ })).toBeEnabled();
 }
 
@@ -349,7 +353,9 @@ async function selectSceneObjectAt(
     for (const offset of offsets) {
       await canvas.click({ x: base.x + offset.x, y: base.y + offset.y });
       await canvas.waitForScenarioRender();
-      if ((await inspectorText(page)).includes(expectedInspectorText)) return;
+      if (normalizeText(await inspectorText(page)).includes(normalizeText(expectedInspectorText))) {
+        return;
+      }
       if (Date.now() >= deadline) break;
     }
   }
@@ -373,6 +379,8 @@ async function editSelectedTrafficLight(page: Page) {
   await fillText(panel.getByLabel(/^Signal ID$/), 'Signal_E2E_Edited');
   await panel.getByLabel(/^Color$/).selectOption('YELLOW');
   await expect(panel.getByLabel(/^Color$/)).toHaveValue('YELLOW');
+  await panel.getByLabel(/^Trigger$/).selectOption('TIME');
+  await expect(panel.getByLabel(/^Trigger$/)).toHaveValue('TIME');
   await fillNumber(panel.getByLabel(/^Trigger value$/), '12');
   await panel.getByLabel(/^Phase 1 color$/).selectOption('RED');
   await expect(panel.getByLabel(/^Phase 1 color$/)).toHaveValue('RED');
@@ -458,8 +466,14 @@ async function inspectorText(page: Page): Promise<string> {
     .catch(() => '');
 }
 
+function normalizeText(value: string): string {
+  return value.toLowerCase().replace(/\s+/g, '');
+}
+
 async function expectInspectorToContain(page: Page, text: string) {
-  await expect.poll(() => inspectorText(page), { timeout: 10_000 }).toContain(text);
+  await expect
+    .poll(async () => normalizeText(await inspectorText(page)), { timeout: 10_000 })
+    .toContain(normalizeText(text));
 }
 
 async function expectScenarioBrowserSummary(
@@ -474,11 +488,8 @@ async function expectScenarioBrowserSummary(
   await page.getByTestId('activity-scenarios').click();
   const browser = page.getByTestId('workspace-panel-sidebar');
   await expect(browser).toContainText('scene-authoring-e2e.json');
-  await expect(browser).toContainText(
-    new RegExp(
-      `scene-authoring-e2e\\.json\\s*${expected.obstacleCount}\\s*${expected.trafficLightCount}`,
-    ),
-  );
+  await expect(browser).toContainText(`Obstacles ${expected.obstacleCount}`);
+  await expect(browser).toContainText(`Traffic lights ${expected.trafficLightCount}`);
   await expect(browser).toContainText(`Obstacles (${expected.obstacleCount})`);
   for (const row of expected.obstacleRows) {
     await expect(

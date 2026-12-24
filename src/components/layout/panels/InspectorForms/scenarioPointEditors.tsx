@@ -1,5 +1,5 @@
 import { FaTrash, FaPlus } from 'react-icons/fa6';
-import { useTranslation } from '@/i18n';
+import { useTranslation, type TranslateFn } from '@/i18n';
 import { useScenarioStore } from '@/store/scenarioStore';
 import type { ScenarioObstacle, ScenarioEgo, WorldPoint } from '@/types/scenario';
 import { Row, inputCls } from './scenarioFormRows';
@@ -10,27 +10,55 @@ import { useStableRowKeys } from './useStableRowKeys';
  * 各自绑定 scenarioStore 的对应 action（均走 zundo undo）。
  */
 
-function pointSignature(point: WorldPoint & { speed?: number }) {
+type EditablePoint = WorldPoint & { speed?: number };
+type ExtraPointField = 'h' | 'v' | 'speed';
+
+function pointSignature(point: EditablePoint) {
   return [point.x, point.y, point.z ?? '', point.h ?? '', point.v ?? '', point.speed ?? ''].join(
     '|',
   );
 }
 
+function extraFieldMeta(
+  field: ExtraPointField,
+  index: number,
+  t: TranslateFn,
+): { aria: string; title: string } {
+  if (field === 'h') {
+    return {
+      aria: t('scenario.points.headingAria', { index: index + 1 }),
+      title: t('scenario.points.headingTitle'),
+    };
+  }
+  if (field === 'v') {
+    return {
+      aria: t('scenario.points.vAria', { index: index + 1 }),
+      title: t('scenario.points.vTitle'),
+    };
+  }
+  return {
+    aria: t('scenario.points.speedAria', { index: index + 1 }),
+    title: t('scenario.points.speedTitle'),
+  };
+}
+
 function PointRow({
   index,
   point,
+  extraFields = [],
   onChange,
   onRemove,
 }: {
   index: number;
-  point: WorldPoint;
-  onChange: (key: 'x' | 'y', value: number) => void;
+  point: EditablePoint;
+  extraFields?: readonly ExtraPointField[];
+  onChange: (key: 'x' | 'y' | ExtraPointField, value: number | undefined) => void;
   onRemove: () => void;
 }) {
   const { t } = useTranslation();
   return (
     <Row label={`#${index + 1}`}>
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         <input
           type="number"
           aria-label={t('scenario.points.xAria', { index: index + 1 })}
@@ -53,6 +81,29 @@ function PointRow({
           className={inputCls}
           title={t('scenario.points.yTitle')}
         />
+        {extraFields.map((field) => {
+          const meta = extraFieldMeta(field, index, t);
+          const current = point[field];
+          return (
+            <input
+              key={field}
+              type="number"
+              aria-label={meta.aria}
+              step={field === 'h' ? 0.01 : 0.1}
+              value={typeof current === 'number' && Number.isFinite(current) ? current : ''}
+              onChange={(e) => {
+                if (e.target.value === '') {
+                  onChange(field, undefined);
+                  return;
+                }
+                const v = Number(e.target.value);
+                if (Number.isFinite(v)) onChange(field, v);
+              }}
+              className={inputCls}
+              title={meta.title}
+            />
+          );
+        })}
         <button
           type="button"
           aria-label={t('scenario.points.remove', { index: index + 1 })}
@@ -85,12 +136,40 @@ export function TrajectoryEditor({ obstacle }: { obstacle: ScenarioObstacle }) {
   const update = useScenarioStore((s) => s.updateTrajectoryVertex);
   const remove = useScenarioStore((s) => s.removeTrajectoryVertex);
   const add = useScenarioStore((s) => s.addTrajectoryVertex);
+  const format = useScenarioStore((s) => s.current?.doc.format);
+  const isClassic = obstacle.ref?.kind === 'classic' || format === 'classic';
   const last = obstacle.trajectory[obstacle.trajectory.length - 1];
   const trajectoryRows = useStableRowKeys(
     obstacle.trajectory,
     `${obstacle.uid}-trajectory`,
     pointSignature,
   );
+
+  const fieldsFor = (point: EditablePoint): ExtraPointField[] => {
+    const fields: ExtraPointField[] = isClassic ? ['h', 'speed'] : ['h', 'v'];
+    for (const field of ['h', 'v', 'speed'] as const) {
+      if (point[field] !== undefined && !fields.includes(field)) fields.push(field);
+    }
+    return fields;
+  };
+
+  const patchPoint = (
+    index: number,
+    point: EditablePoint,
+    key: 'x' | 'y' | ExtraPointField,
+    value: number | undefined,
+  ) => {
+    const live = useScenarioStore
+      .getState()
+      .current?.doc.obstacles.find((o) => o.uid === obstacle.uid)?.trajectory[index];
+    const next: EditablePoint = { ...(live ?? point) };
+    if (value === undefined) {
+      Reflect.deleteProperty(next, key);
+    } else {
+      Reflect.set(next, key, value);
+    }
+    update(obstacle.uid, index, next);
+  };
 
   return (
     <>
@@ -99,7 +178,8 @@ export function TrajectoryEditor({ obstacle }: { obstacle: ScenarioObstacle }) {
           key={rowKey}
           index={i}
           point={v}
-          onChange={(key, value) => update(obstacle.uid, i, { ...v, [key]: value })}
+          extraFields={fieldsFor(v)}
+          onChange={(key, value) => patchPoint(i, v, key, value)}
           onRemove={() => remove(obstacle.uid, i)}
         />
       ))}
@@ -132,7 +212,11 @@ export function WaypointEditor({ ego }: { ego: ScenarioEgo }) {
           key={rowKey}
           index={i}
           point={w}
-          onChange={(key, value) => update(i, { ...w, [key]: value })}
+          onChange={(key, value) => {
+            if (value === undefined) return;
+            const live = useScenarioStore.getState().current?.doc.ego.waypoints[i];
+            update(i, { ...(live ?? w), [key]: value });
+          }}
           onRemove={() => remove(i)}
         />
       ))}

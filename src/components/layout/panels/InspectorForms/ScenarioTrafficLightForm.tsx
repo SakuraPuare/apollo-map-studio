@@ -11,6 +11,8 @@ import {
   Section,
   Row,
   NumRow,
+  OptionalNumRow,
+  CheckboxRow,
   TextRow,
   SelectRow,
   inputCls,
@@ -39,8 +41,13 @@ export function ScenarioTrafficLightForm({ light }: { light: ScenarioTrafficLigh
   const updateTrafficLight = useScenarioStore((s) => s.updateTrafficLight);
   const removeTrafficLight = useScenarioStore((s) => s.removeTrafficLight);
 
-  const patchLoc = (key: keyof WorldPoint, value: number) =>
-    updateTrafficLight(light.uid, { location: { ...light.location, [key]: value } });
+  const liveLight = () =>
+    useScenarioStore.getState().current?.doc.trafficLights.find((l) => l.uid === light.uid) ??
+    light;
+  const patchLoc = (key: keyof WorldPoint, value: number) => {
+    const current = liveLight();
+    updateTrafficLight(light.uid, { location: { ...current.location, [key]: value } });
+  };
   const colorOptions: SelectRowOption[] = COLORS.map(({ value, labelKey }) => ({
     value,
     label: t(labelKey),
@@ -71,6 +78,11 @@ export function ScenarioTrafficLightForm({ light }: { light: ScenarioTrafficLigh
           value={light.location.y}
           onChange={(v) => patchLoc('y', v)}
         />
+        <NumRow
+          label={t('scenario.field.z')}
+          value={light.location.z ?? 0}
+          onChange={(v) => patchLoc('z', v)}
+        />
       </Section>
 
       <Section title={t('scenario.section.initialState')}>
@@ -80,17 +92,36 @@ export function ScenarioTrafficLightForm({ light }: { light: ScenarioTrafficLigh
           options={colorOptions}
           onChange={(v) => updateTrafficLight(light.uid, { initialColor: v as TrafficLightColor })}
         />
+        <CheckboxRow
+          label={t('scenario.field.initialBlink')}
+          checked={light.initialBlink === true}
+          onChange={(v) => updateTrafficLight(light.uid, { initialBlink: v })}
+        />
+        <OptionalNumRow
+          label={t('scenario.field.initialKeepTime')}
+          value={light.initialKeepTime}
+          step={0.5}
+          onChange={(v) => updateTrafficLight(light.uid, { initialKeepTime: v })}
+        />
         <SelectRow
           label={t('scenario.field.trigger')}
           value={light.triggerType}
           options={triggerOptions}
-          onChange={(v) => updateTrafficLight(light.uid, { triggerType: v as TriggerType })}
+          onChange={(v) => {
+            const triggerType = v as TriggerType;
+            updateTrafficLight(
+              light.uid,
+              triggerType === 'NA' ? { triggerType, triggerValue: undefined } : { triggerType },
+            );
+          }}
         />
-        <NumRow
-          label={t('scenario.field.triggerValue')}
-          value={light.triggerValue ?? 0}
-          onChange={(v) => updateTrafficLight(light.uid, { triggerValue: v })}
-        />
+        {light.triggerType !== 'NA' && (
+          <NumRow
+            label={t('scenario.field.triggerValue')}
+            value={light.triggerValue ?? 0}
+            onChange={(v) => updateTrafficLight(light.uid, { triggerValue: v })}
+          />
+        )}
       </Section>
 
       <Section title={t('scenario.section.timingScheme')}>
@@ -118,14 +149,17 @@ function StateGroupEditor({
   onUpdate: (uid: string, patch: Partial<ScenarioTrafficLight>) => void;
 }) {
   const { t } = useTranslation();
+  const liveStateGroup = () =>
+    useScenarioStore.getState().current?.doc.trafficLights.find((l) => l.uid === light.uid)
+      ?.stateGroup ?? light.stateGroup;
   const patchState = (i: number, patch: Partial<(typeof light.stateGroup)[number]>) =>
     onUpdate(light.uid, {
-      stateGroup: light.stateGroup.map((s, idx) => (idx === i ? { ...s, ...patch } : s)),
+      stateGroup: liveStateGroup().map((s, idx) => (idx === i ? { ...s, ...patch } : s)),
     });
   const addState = () =>
-    onUpdate(light.uid, { stateGroup: [...light.stateGroup, { color: 'GREEN', keepTime: 10 }] });
+    onUpdate(light.uid, { stateGroup: [...liveStateGroup(), { color: 'GREEN', keepTime: 10 }] });
   const removeState = (i: number) =>
-    onUpdate(light.uid, { stateGroup: light.stateGroup.filter((_, idx) => idx !== i) });
+    onUpdate(light.uid, { stateGroup: liveStateGroup().filter((_, idx) => idx !== i) });
   const stateRows = useStableRowKeys(light.stateGroup, `${light.uid}-state`, stateSignature);
 
   return (
@@ -156,6 +190,14 @@ function StateGroupEditor({
               }}
               className={inputCls}
               title={t('scenario.timing.keepSeconds')}
+            />
+            <input
+              type="checkbox"
+              aria-label={t('scenario.timing.phaseBlinkAria', { index: i + 1 })}
+              checked={st.blink === true}
+              onChange={(e) => patchState(i, { blink: e.target.checked })}
+              className="size-3.5 shrink-0 rounded border-white/20 bg-zinc-800 accent-cyan-500"
+              title={t('scenario.field.blink')}
             />
             <button
               type="button"

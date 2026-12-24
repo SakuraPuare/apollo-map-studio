@@ -224,16 +224,19 @@ function buildTrafficLightFeatures(
   doc: ScenarioDoc,
   posed?: PosedScenario | null,
 ): GeoJSON.Feature[] {
-  const colorByUid = new Map<string, string>();
-  if (posed) for (const p of posed.trafficLights) colorByUid.set(p.uid, p.color);
+  const poseByUid = new Map<string, PosedScenario['trafficLights'][number]>();
+  if (posed) for (const p of posed.trafficLights) poseByUid.set(p.uid, p);
   return doc.trafficLights.map((tl) => {
-    const activeColor = colorByUid.get(tl.uid) ?? tl.initialColor;
+    const pose = poseByUid.get(tl.uid);
+    const activeColor = pose?.color ?? tl.initialColor;
+    const blink = pose?.blink ?? tl.initialBlink ?? false;
     return point(worldToLngLat(proj, tl.location), {
       role: 'trafficLight',
       uid: tl.uid,
       signalId: tl.signalId,
       color: TL_COLOR[activeColor] ?? '#9ca3af',
       initialColor: tl.initialColor,
+      blink,
     });
   });
 }

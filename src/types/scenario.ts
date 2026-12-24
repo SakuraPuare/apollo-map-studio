@@ -36,8 +36,12 @@ export type ObstacleKind = 'vehicle' | 'bicycle' | 'pedestrian' | 'staticObstacl
 export interface TrajectoryVertex {
   x: number;
   y: number;
+  /** 高度（米），worldPosition.z。 */
+  z?: number;
   /** heading(rad)，仅首点常带。 */
   h?: number;
+  /** worldPosition velocity v（openscenario 语料常见）。 */
+  v?: number;
   /** 该点速度（classic trackedPoint 用 speed；openscenario 顶点一般不带）。 */
   speed?: number;
 }
@@ -163,6 +167,8 @@ export interface ScenarioTrafficLight {
   triggerValue?: number;
   initialColor: TrafficLightColor;
   initialBlink?: boolean;
+  /** 初始状态保持秒数（initialState.keepTime）。 */
+  initialKeepTime?: number;
   /** 配时方案：颜色 + 保持秒数序列。 */
   stateGroup: TrafficLightState[];
   ref: TrafficLightRef | null;

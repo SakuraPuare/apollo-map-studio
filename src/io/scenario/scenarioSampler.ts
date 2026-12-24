@@ -94,7 +94,7 @@ function computeScenarioDuration(doc: ScenarioDoc): number {
 export function sampleScenarioAt(doc: ScenarioDoc, t: number): PosedScenario {
   return {
     obstacles: doc.obstacles.map((ob) => sampleObstacle(ob, t, doc)),
-    trafficLights: doc.trafficLights.map((tl) => sampleTrafficLight(tl, t)),
+    trafficLights: doc.trafficLights.map((tl) => sampleTrafficLight(doc, tl, t)),
     ego: sampleEgo(doc, t),
   };
 }
@@ -131,7 +131,7 @@ function dist(a: TrajectoryVertex, b: TrajectoryVertex): number {
 }
 
 /** 障碍物触发起始时刻（秒）。TIME 直接取秒数；DISTANCE 按主车沿路径走完该距离的时刻换算。 */
-function obstacleStartTime(ob: ScenarioObstacle, doc: ScenarioDoc): number {
+export function obstacleStartTime(ob: ScenarioObstacle, doc: ScenarioDoc): number {
   if (ob.triggerType === 'TIME' && typeof ob.triggerValue === 'number') {
     return Math.max(0, ob.triggerValue);
   }
@@ -433,23 +433,103 @@ function trafficLightCycle(tl: ScenarioTrafficLight): number {
   return sum;
 }
 
+const trafficLightStartCache = new WeakMap<ScenarioDoc, WeakMap<ScenarioTrafficLight, number>>();
+
 /**
- * 红绿灯触发起始时刻（秒）。TIME 触发延后；否则 0。
+ * ego 沿 start→waypoints→end 在 scenarioDuration 内匀速推进时，首次进入
+ * 以 target 为圆心、radius 为半径的圆的时刻（秒）；全程未进入返回 Infinity。
  */
-function trafficLightStartTime(tl: ScenarioTrafficLight): number {
+function earliestEgoWithinRange(doc: ScenarioDoc, target: WorldPoint, radius: number): number {
+  const prof = egoProfile(doc);
+  if (!prof || prof.points.length === 0) return Infinity;
+
+  const points = prof.points;
+  const cum = prof.cumDist;
+  const total = cum[cum.length - 1]!;
+  const r2 = radius * radius;
+  const first = points[0]!;
+  const firstDistSq = (first.x - target.x) ** 2 + (first.y - target.y) ** 2;
+  if (total <= 1e-9) return firstDistSq <= r2 ? 0 : Infinity;
+  if (firstDistSq <= r2) return 0;
+
+  const duration = scenarioDuration(doc);
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]!;
+    const b = points[i]!;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const fx = a.x - target.x;
+    const fy = a.y - target.y;
+    const A = dx * dx + dy * dy;
+    if (A > 1e-18) {
+      const B = 2 * (fx * dx + fy * dy);
+      const C = fx * fx + fy * fy - r2;
+      const disc = B * B - 4 * A * C;
+      if (disc >= 0) {
+        const root = Math.sqrt(disc);
+        const u1 = (-B - root) / (2 * A);
+        const u2 = (-B + root) / (2 * A);
+        if (u2 >= 0 && u1 <= 1) {
+          const u = Math.min(Math.max(u1, 0), 1);
+          const segStart = cum[i - 1]!;
+          const segEnd = cum[i]!;
+          const segFracStart = segStart / total;
+          const segFracEnd = segEnd / total;
+          return (segFracStart + (segFracEnd - segFracStart) * u) * duration;
+        }
+      }
+    } else if (fx * fx + fy * fy <= r2) {
+      return (cum[i - 1]! / total) * duration;
+    }
+  }
+  return Infinity;
+}
+
+function computeTrafficLightStartTime(doc: ScenarioDoc, tl: ScenarioTrafficLight): number {
   if (tl.triggerType === 'TIME' && typeof tl.triggerValue === 'number') {
     return Math.max(0, tl.triggerValue);
+  }
+  if (tl.triggerType === 'DISTANCE') {
+    const radius = typeof tl.triggerValue === 'number' && tl.triggerValue > 0 ? tl.triggerValue : 0;
+    return earliestEgoWithinRange(doc, tl.location, radius);
   }
   return 0;
 }
 
-function sampleTrafficLight(tl: ScenarioTrafficLight, t: number): TrafficLightPose {
+/**
+ * 红绿灯触发起始时刻（秒）。
+ *   - TIME：取触发秒数（负值归零）；
+ *   - DISTANCE：主车沿 start→waypoints→end 首次进入灯位置 triggerValue 米范围内的时刻，
+ *     全程未进入返回 Infinity（保持初始色）；
+ *   - 其它：0。
+ */
+export function trafficLightStartTime(doc: ScenarioDoc, tl: ScenarioTrafficLight): number {
+  const byTl = trafficLightStartCache.get(doc);
+  const cached = byTl?.get(tl);
+  if (cached !== undefined) return cached;
+
+  const value = computeTrafficLightStartTime(doc, tl);
+  if (byTl) {
+    byTl.set(tl, value);
+  } else {
+    const map = new WeakMap<ScenarioTrafficLight, number>();
+    map.set(tl, value);
+    trafficLightStartCache.set(doc, map);
+  }
+  return value;
+}
+
+function sampleTrafficLight(
+  doc: ScenarioDoc,
+  tl: ScenarioTrafficLight,
+  t: number,
+): TrafficLightPose {
   const cycle = trafficLightCycle(tl);
   // 无配时方案：恒为初始色。
   if (cycle <= 0 || tl.stateGroup.length === 0) {
     return { uid: tl.uid, color: tl.initialColor, blink: tl.initialBlink ?? false };
   }
-  const start = trafficLightStartTime(tl);
+  const start = trafficLightStartTime(doc, tl);
   if (t < start) {
     return { uid: tl.uid, color: tl.initialColor, blink: tl.initialBlink ?? false };
   }

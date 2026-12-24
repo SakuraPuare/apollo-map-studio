@@ -790,7 +790,7 @@ describe('serializeScenario ego branch edges', () => {
     ]);
   });
 
-  it('patches classic ego start and end without adding unsupported waypoints', () => {
+  it('patches classic ego start and end and serializes waypoints into routingRequest', () => {
     const doc = parseScenario({
       id: 'ego-classic',
       scenario: {
@@ -812,7 +812,7 @@ describe('serializeScenario ego branch edges', () => {
     expect(out.scenario.end).toEqual({ x: 23, y: 24, laneId: 'keep-end' });
     expect(out.scenario.startVelocity).toBe(6);
     expect(out.scenario.startAcceleration).toBe(0.3);
-    expect(out.scenario.routingRequest).toBeUndefined();
+    expect(out.scenario.routingRequest).toEqual({ waypoint: [{ pose: { x: 25, y: 26 } }] });
   });
 });
 
@@ -1018,7 +1018,7 @@ describe('serializeScenario traffic light and append/prune boundaries', () => {
     expect(out.scenario.storyboard).toBeUndefined();
   });
 
-  it('patches sparse classic agent motion without adding optional speed fields', () => {
+  it('patches sparse classic agent motion and migrates legacy startVelocity to startPosition.speed', () => {
     const doc = parseScenario({
       id: 'classic-sparse-agent',
       scenario: {
@@ -1048,7 +1048,8 @@ describe('serializeScenario traffic light and append/prune boundaries', () => {
     const out = serializeScenario(doc) as any;
     const agent = out.scenario.agent[0];
 
-    expect(agent.startPosition).toEqual({ x: 9, y: 8, heading: 0.6 });
+    expect(agent.startPosition).toEqual({ x: 9, y: 8, heading: 0.6, speed: 10 });
+    expect(agent.startVelocity).toBeUndefined();
     expect(agent.trackedPoint).toEqual([null, { x: 13, y: 14, speed: 6 }]);
   });
 
@@ -1109,7 +1110,7 @@ describe('serializeScenario traffic light and append/prune boundaries', () => {
       type: 'BICYCLE',
       motiontype: 'TRACKED',
       startPosition: { x: 4, y: 5, heading: 0.6, speed: 3 },
-      startVelocity: 3,
+      triggerType: 'DISTANCE',
       startDistance: 15,
       trackedPoint: [
         { x: 4, y: 5, speed: 3 },
@@ -1173,12 +1174,14 @@ describe('serializeScenario traffic light and append/prune boundaries', () => {
 
     expect(agent).toMatchObject({
       id: 42,
-      type: 'UNKNOWN',
+      type: 'UNKNOWN_MOVABLE',
       motiontype: 'STATIC',
       startPosition: { x: 4, y: 5, heading: 0, speed: 0 },
     });
     expect(agent.trackedPoint).toBeUndefined();
     expect(agent.startDistance).toBeUndefined();
+    expect(agent.triggerType).toBeUndefined();
+    expect(agent.startVelocity).toBeUndefined();
   });
 
   it('skips malformed classic agent refs and sparse optional subtrees', () => {
