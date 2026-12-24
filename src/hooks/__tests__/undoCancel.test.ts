@@ -58,14 +58,14 @@ describe('R1 undo/redo FSM closure', () => {
     temporalRedo.mockClear();
   });
 
-  it('sends CANCEL to the FSM actor before calling temporal.undo()', () => {
+  it('sends CANCEL to the FSM actor before calling temporal.undo() in non-drawing states', () => {
     const callLog: string[] = [];
 
     const actorRef = {
       send: vi.fn((event: { type: string }) => {
         callLog.push(`send:${event.type}`);
       }),
-      getSnapshot: vi.fn(() => ({ value: 'drawPolyline', context: {} })),
+      getSnapshot: vi.fn(() => ({ value: 'selected', context: {} })),
     };
 
     temporalUndo.mockImplementation(() => {
@@ -93,6 +93,30 @@ describe('R1 undo/redo FSM closure', () => {
     callLog.length = 0;
     execute('redo');
     expect(callLog).toEqual(['send:CANCEL', 'temporal.redo']);
+  });
+
+  it('removes the last placed vertex instead of cancelling when the FSM is drawing', () => {
+    const sendCalls: { type: string }[] = [];
+    const actorRef = {
+      send: vi.fn((event: { type: string }) => sendCalls.push(event)),
+      getSnapshot: vi.fn(() => ({ value: 'drawPolyline', context: {} })),
+    };
+
+    const execute = createActionExecutor(
+      buildActionHandlers({
+        actorRef: actorRef as never,
+        onOpenCommandPalette: vi.fn(),
+        onOpenSettings: vi.fn(),
+        onOpenAbout: vi.fn(),
+        onResetLayout: vi.fn(),
+        onToggleWorkspaceView: vi.fn(),
+        getWorkspaceViewState: vi.fn(() => false),
+      }),
+    );
+
+    execute('undo');
+    expect(sendCalls).toEqual([{ type: 'REMOVE_LAST_POINT' }]);
+    expect(temporalUndo).not.toHaveBeenCalled();
   });
 
   it('idle-state undo still invokes temporal.undo (CANCEL is a no-op in idle)', () => {

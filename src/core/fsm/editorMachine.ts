@@ -47,6 +47,9 @@ export type EditorEvent =
   | { type: 'DOUBLE_CLICK'; point: LngLat }
   | { type: 'CONFIRM' }
   | { type: 'CANCEL' }
+  // Undo while drawing: drop the most recently placed vertex but stay in the
+  // active draw state (never commit/rollback uncommitted entities).
+  | { type: 'REMOVE_LAST_POINT' }
   // 提交完成后清空 draw context（activeElement / drawPoints / bezierAnchors）。
   // 与 CANCEL 区别：CANCEL 是用户主动取消，可能在 drawing 态触发；
   // RESET 由 useDrawCommit 在 idle 态收到 commit 之后发，专做收尾清理。
@@ -85,6 +88,7 @@ const sharedDrawEvents = {
   SELECT_TOOL: selectToolTransitions,
   MOUSE_DOWN: { actions: 'addPolylinePoint' as const },
   MOUSE_MOVE: { actions: 'updatePreview' as const },
+  REMOVE_LAST_POINT: { actions: 'removeLastPoint' as const },
   DOUBLE_CLICK: {
     guard: 'minPointsReached' as const,
     target: 'idle' as const,
@@ -108,6 +112,7 @@ const threeClickCommitEvents = {
     { actions: 'addPoint' as const },
   ],
   MOUSE_MOVE: { actions: 'updatePreview' as const },
+  REMOVE_LAST_POINT: { actions: 'removeLastPoint' as const },
   CANCEL: { target: 'idle' as const, actions: 'resetDraw' as const },
 };
 
@@ -169,6 +174,10 @@ export const editorMachine = setup({
         return appendDistinctPolylineDrawPoint(context.drawPoints, event.point);
       },
     }),
+    removeLastPoint: assign({
+      drawPoints: ({ context }) => context.drawPoints.slice(0, -1),
+      previewPoint: null,
+    }),
     updatePreview: assign({
       previewPoint: ({ event }) => {
         if (event.type !== 'MOUSE_MOVE') return null;
@@ -182,6 +191,11 @@ export const editorMachine = setup({
         return [...context.bezierAnchors, anchor];
       },
       isDraggingHandle: true,
+    }),
+    bezierRemoveLastAnchor: assign({
+      bezierAnchors: ({ context }) => context.bezierAnchors.slice(0, -1),
+      isDraggingHandle: false,
+      previewPoint: null,
     }),
     bezierDragHandle: assign({
       bezierAnchors: ({ context, event }) => {
@@ -339,6 +353,7 @@ export const editorMachine = setup({
           { actions: 'bezierPreview' },
         ],
         MOUSE_UP: { actions: 'bezierConfirmHandle' },
+        REMOVE_LAST_POINT: { actions: 'bezierRemoveLastAnchor' },
         DOUBLE_CLICK: {
           guard: 'bezierMinAnchors',
           target: 'idle',
@@ -368,6 +383,7 @@ export const editorMachine = setup({
           actions: 'addPoint',
         },
         MOUSE_MOVE: { actions: 'updatePreview' },
+        REMOVE_LAST_POINT: { actions: 'removeLastPoint' },
         DOUBLE_CLICK: {
           // dedup 同 sharedDrawEvents：输入层已吞掉 dblclick 的第二次 click，
           // 不再补偿性 slice，否则会丢闭合点。

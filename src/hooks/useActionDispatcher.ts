@@ -10,6 +10,7 @@
 
 import { useCallback, useEffect, useMemo } from 'react';
 import type { ActorRefFrom } from 'xstate';
+import { isDrawingState } from '@/core/fsm/editorMachine';
 import type { DrawTool, editorMachine } from '@/core/fsm/editorMachine';
 import type { MapElementType } from '@/core/elements';
 import { useMapStore } from '@/store/mapStore';
@@ -164,6 +165,11 @@ function registerFileHandlers(map: Map<ActionId, () => void>, options: ActionDis
 
 function registerHistoryHandlers(map: Map<ActionId, () => void>, options: ActionDispatcherOptions) {
   const historyWithCancel = (op: 'undo' | 'redo') => {
+    const state = options.actorRef.getSnapshot().value as string;
+    if (op === 'undo' && isDrawingState(state)) {
+      options.actorRef.send({ type: 'REMOVE_LAST_POINT' });
+      return;
+    }
     options.actorRef.send({ type: 'CANCEL' });
     if (op === 'undo') useMapStore.temporal.getState().undo();
     else useMapStore.temporal.getState().redo();

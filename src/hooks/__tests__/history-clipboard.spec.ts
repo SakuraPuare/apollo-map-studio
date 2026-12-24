@@ -240,7 +240,7 @@ describe('History and Clipboard E2E', () => {
     expect(entityIds()).toEqual(['polyline_1']);
   });
 
-  it('cancels an in-progress draw before undoing map history', () => {
+  it('removes placed vertices consecutively while drawing and stays in the draw state at zero points', () => {
     const actor = createStartedActor();
     const execute = createExecute(actor);
     const source = polyline('polyline_1');
@@ -249,14 +249,34 @@ describe('History and Clipboard E2E', () => {
 
     execute('tool:drawPolyline');
     actor.send({ type: 'MOUSE_DOWN', point: [0, 0] });
-    actor.send({ type: 'MOUSE_MOVE', point: [0.001, 0] });
+    actor.send({ type: 'MOUSE_DOWN', point: [1, 0] });
+    actor.send({ type: 'MOUSE_DOWN', point: [2, 0] });
+    expect(actor.getSnapshot().value).toBe('drawPolyline');
+    expect(actor.getSnapshot().context.drawPoints).toEqual([
+      [0, 0],
+      [1, 0],
+      [2, 0],
+    ]);
+
+    execute('undo');
+    expect(actor.getSnapshot().value).toBe('drawPolyline');
+    expect(actor.getSnapshot().context.drawPoints).toEqual([
+      [0, 0],
+      [1, 0],
+    ]);
+
+    execute('undo');
     expect(actor.getSnapshot().value).toBe('drawPolyline');
     expect(actor.getSnapshot().context.drawPoints).toEqual([[0, 0]]);
 
     execute('undo');
+    expect(actor.getSnapshot().value).toBe('drawPolyline');
+    expect(actor.getSnapshot().context.drawPoints).toEqual([]);
 
-    expectActorIdleWithCleanDrawContext(actor);
-    expect(entityIds()).toEqual([]);
+    execute('undo');
+    expect(actor.getSnapshot().value).toBe('drawPolyline');
+    expect(actor.getSnapshot().context.drawPoints).toEqual([]);
+    expect(entityIds()).toEqual(['polyline_1']);
   });
 
   it('cancels an in-progress draw before redoing map history', () => {
