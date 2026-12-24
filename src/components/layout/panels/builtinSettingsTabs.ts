@@ -4,12 +4,16 @@ import {
   SUPPORTED_LOCALES,
   getLocale,
   setLocale,
+  t,
   type Locale,
   type TranslationKey,
 } from '@/i18n';
 import { clearAllSavedLayouts } from '@/components/layout/WorkspaceLayout/dockviewLayout';
+import { BASEMAP_PRESETS, type BasemapId } from '@/config/mapConstants';
 import {
   LANE_BOUNDARY_TYPE_OPTIONS,
+  MAX_BASEMAP_OPACITY,
+  MIN_BASEMAP_OPACITY,
   MAX_CLICK_THRESHOLD,
   MAX_HIT_BBOX_PADDING,
   MAX_HIT_TEST_RADIUS,
@@ -185,6 +189,47 @@ function registerMapSettingsTab() {
         id: 'map-tools',
         titleKey: 'settings.section.mapTools.title',
         entries: [
+          {
+            kind: 'select',
+            id: 'basemap',
+            labelKey: 'settings.entry.basemap',
+            options: [
+              { value: 'blank', labelKey: 'settings.option.basemap.blank' },
+              { value: 'osm', labelKey: 'settings.option.basemap.osm' },
+              { value: 'amap', labelKey: 'settings.option.basemap.amap' },
+              { value: 'tencent', labelKey: 'settings.option.basemap.tencent' },
+              { value: 'carto-light', labelKey: 'settings.option.basemap.cartoLight' },
+              { value: 'carto-dark', labelKey: 'settings.option.basemap.cartoDark' },
+              { value: 'esri-satellite', labelKey: 'settings.option.basemap.esriSatellite' },
+              { value: 'esri-hybrid', labelKey: 'settings.option.basemap.esriHybrid' },
+            ],
+            value: (settings) => settings.basemap,
+            commit: (settings, value) => settings.setBasemap(value as BasemapId),
+            hint: (settings) => {
+              const preset = BASEMAP_PRESETS[settings.basemap];
+              if (preset.datum === 'none') return t('settings.basemap.offlineBlank');
+              const attribution = t('settings.basemap.attribution', {
+                attribution: preset.attribution,
+              });
+              const offset =
+                preset.datum === 'gcj02'
+                  ? t('settings.basemap.offsetGcj02')
+                  : t('settings.basemap.offsetWgs84');
+              return `${attribution} · ${offset}`;
+            },
+          },
+          {
+            kind: 'number',
+            id: 'basemapOpacity',
+            labelKey: 'settings.entry.basemapOpacity',
+            min: MIN_BASEMAP_OPACITY,
+            max: MAX_BASEMAP_OPACITY,
+            step: 5,
+            slider: true,
+            value: (settings) => settings.basemapOpacity,
+            commit: (settings, value) => settings.setBasemapOpacity(value),
+            format: (value) => `${Math.round(value)}%`,
+          },
           {
             kind: 'boolean',
             id: 'gridEnabled',

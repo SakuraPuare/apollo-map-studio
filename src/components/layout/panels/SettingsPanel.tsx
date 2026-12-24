@@ -183,6 +183,38 @@ function NumberSetting({
     ? t(entry.rangeLabelKey)
     : t('settings.range', { min: entry.min, max: entry.max });
 
+  if (entry.slider) {
+    return (
+      <div className="grid grid-cols-[minmax(7rem,0.9fr)_minmax(8rem,1fr)] items-start gap-3">
+        <label htmlFor={`setting-${entry.id}`} className="pt-1.5 text-xs text-zinc-400">
+          {label}
+        </label>
+        <div>
+          <div className="flex items-center gap-2">
+            <input
+              id={`setting-${entry.id}`}
+              type="range"
+              aria-label={label}
+              min={entry.min}
+              max={entry.max}
+              step={entry.step ?? 1}
+              value={currentValue}
+              onChange={(event) => entry.commit(settings, Number(event.target.value))}
+              className="h-7 min-w-0 flex-1 accent-cyan-500"
+            />
+            <span
+              className="w-11 shrink-0 text-right font-mono text-[11px] text-zinc-300"
+              data-testid={`setting-${entry.id}-value`}
+            >
+              {entry.format ? entry.format(currentValue) : currentValue}
+            </span>
+          </div>
+          <p className="mt-1 text-[10px] text-zinc-600">{rangeLabel}</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="grid grid-cols-[minmax(7rem,0.9fr)_minmax(8rem,1fr)] items-start gap-3">
       <label htmlFor={`setting-${entry.id}`} className="pt-1.5 text-xs text-zinc-400">
@@ -245,27 +277,38 @@ function SelectSetting({
   settings: SettingsStoreSnapshot;
 }) {
   const { t } = useTranslation();
+  const hint = entry.hint?.(settings) ?? null;
   return (
     <div className="grid grid-cols-[minmax(7rem,0.9fr)_minmax(8rem,1fr)] items-start gap-3">
       <label htmlFor={`setting-${entry.id}`} className="pt-1.5 text-xs text-zinc-400">
         {t(entry.labelKey)}
       </label>
-      <select
-        id={`setting-${entry.id}`}
-        value={entry.value(settings)}
-        onChange={(event) => entry.commit(settings, event.target.value)}
-        className="h-7 w-full rounded border border-white/10 bg-zinc-800/50 px-2 text-xs text-zinc-200 outline-none transition-colors focus:border-cyan-500/50"
-      >
-        {entry.options.map((option) => (
-          <option key={option.value} value={option.value} className="bg-zinc-900">
-            {option.labelKey
-              ? t(option.labelKey)
-              : entry.enumCategory
-                ? getEnumLabel(entry.enumCategory, option.value)
-                : (option.label ?? option.value)}
-          </option>
-        ))}
-      </select>
+      <div className="min-w-0">
+        <select
+          id={`setting-${entry.id}`}
+          value={entry.value(settings)}
+          onChange={(event) => entry.commit(settings, event.target.value)}
+          className="h-7 w-full rounded border border-white/10 bg-zinc-800/50 px-2 text-xs text-zinc-200 outline-none transition-colors focus:border-cyan-500/50"
+        >
+          {entry.options.map((option) => (
+            <option key={option.value} value={option.value} className="bg-zinc-900">
+              {option.labelKey
+                ? t(option.labelKey)
+                : entry.enumCategory
+                  ? getEnumLabel(entry.enumCategory, option.value)
+                  : (option.label ?? option.value)}
+            </option>
+          ))}
+        </select>
+        {hint && (
+          <p
+            className="mt-1 text-[10px] leading-snug text-zinc-500"
+            data-testid={`setting-${entry.id}-hint`}
+          >
+            {hint}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

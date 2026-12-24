@@ -1,8 +1,10 @@
 import { create, type StateCreator } from 'zustand';
+import type { BasemapId } from '@/config/mapConstants';
 import type { BoundaryLineType } from '@/types/apollo';
 import {
   MAX_CLICK_THRESHOLD,
   MAX_HIT_BBOX_PADDING,
+  MAX_BASEMAP_OPACITY,
   MAX_HIT_TEST_RADIUS,
   MAX_HISTORY_LIMIT,
   MAX_LANE_ARROW_SIZE,
@@ -17,6 +19,7 @@ import {
   MAX_SNAP_RADIUS,
   MIN_CLICK_THRESHOLD,
   MIN_HIT_BBOX_PADDING,
+  MIN_BASEMAP_OPACITY,
   MIN_HIT_TEST_RADIUS,
   MIN_HISTORY_LIMIT,
   MIN_LANE_ARROW_SIZE,
@@ -31,6 +34,7 @@ import {
   MIN_SNAP_RADIUS,
   SETTINGS_STORAGE_KEYS,
   clampSettingNumber,
+  coerceBasemap,
   coerceLaneBoundaryType,
   persistSetting,
   readClickThreshold,
@@ -41,6 +45,8 @@ import {
   readLaneArrowOpacity,
   readLaneArrowSpacing,
   readLaneArrowSize,
+  readBasemap,
+  readBasemapOpacity,
   readLaneBoundaryType,
   readLaneCenterLineOpacity,
   readLaneCenterLineWidth,
@@ -61,6 +67,8 @@ export * from './settingsPersistence';
 
 export interface SettingsState {
   historyLimit: number;
+  basemap: BasemapId;
+  basemapOpacity: number;
   mapCenterLng: number;
   mapCenterLat: number;
   mapZoom: number;
@@ -85,6 +93,8 @@ export interface SettingsState {
 
 export interface SettingsActions {
   setHistoryLimit(value: number): void;
+  setBasemap(value: BasemapId): void;
+  setBasemapOpacity(value: number): void;
   setMapCenter(lng: number, lat: number): void;
   setMapZoom(value: number): void;
   setGridEnabled(value: boolean): void;
@@ -113,6 +123,8 @@ function createInitialSettingsState(): SettingsState {
   const [lng, lat] = readMapCenter();
   return {
     historyLimit: readHistoryLimit(),
+    basemap: readBasemap(),
+    basemapOpacity: readBasemapOpacity(),
     mapCenterLng: lng,
     mapCenterLat: lat,
     mapZoom: readMapZoom(),
@@ -140,13 +152,24 @@ function createGeneralSettingsActions(
   set: SettingsSet,
 ): Pick<
   SettingsActions,
-  'setHistoryLimit' | 'setMapCenter' | 'setMapZoom' | 'setGridEnabled' | 'setSnapEnabled'
+  | 'setHistoryLimit'
+  | 'setBasemap'
+  | 'setBasemapOpacity'
+  | 'setMapCenter'
+  | 'setMapZoom'
+  | 'setGridEnabled'
+  | 'setSnapEnabled'
 > {
   return {
     setHistoryLimit(value) {
       const v = clampSettingNumber(Math.round(value), MIN_HISTORY_LIMIT, MAX_HISTORY_LIMIT);
       set({ historyLimit: v });
       persistSetting(SETTINGS_STORAGE_KEYS.historyLimit, v);
+    },
+    setBasemapOpacity(value) {
+      const v = clampSettingNumber(value, MIN_BASEMAP_OPACITY, MAX_BASEMAP_OPACITY);
+      set({ basemapOpacity: v });
+      persistSetting(SETTINGS_STORAGE_KEYS.basemapOpacity, v);
     },
     setMapCenter(lng, lat) {
       const lo = clampSettingNumber(lng, MIN_MAP_CENTER_LNG, MAX_MAP_CENTER_LNG);

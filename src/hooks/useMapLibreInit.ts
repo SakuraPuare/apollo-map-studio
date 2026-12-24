@@ -4,11 +4,14 @@ import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&ur
 import { readMapCenter, readMapZoom, useSettingsStore } from '@/store/settingsStore';
 import { t } from '@/i18n';
 import { DARK_STYLE } from './mapLibreInit/assets';
+import { applyBasemap } from './mapLibreInit/basemap';
 import { addEditorLayers } from './mapLibreInit/layers';
 
 export function useMapLibreInit(containerRef: React.RefObject<HTMLDivElement | null>) {
   const mapRef = useRef<maplibregl.Map | null>(null);
   const mapLoadedRef = useRef(false);
+  const basemap = useSettingsStore((s) => s.basemap);
+  const basemapOpacity = useSettingsStore((s) => s.basemapOpacity);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -29,6 +32,11 @@ export function useMapLibreInit(containerRef: React.RefObject<HTMLDivElement | n
     const onLoad = () => {
       if (mapLoadedRef.current) return;
       addEditorLayers(map);
+      applyBasemap(
+        map,
+        useSettingsStore.getState().basemap,
+        useSettingsStore.getState().basemapOpacity,
+      );
       mapLoadedRef.current = true;
       canvas.dataset.mapReady = 'true';
     };
@@ -44,6 +52,12 @@ export function useMapLibreInit(containerRef: React.RefObject<HTMLDivElement | n
       mapLoadedRef.current = false;
     };
   }, [containerRef]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapLoadedRef.current) return;
+    applyBasemap(map, basemap, basemapOpacity);
+  }, [basemap, basemapOpacity]);
 
   const laneArrowSpacing = useSettingsStore((s) => s.laneArrowSpacing);
   const laneArrowSize = useSettingsStore((s) => s.laneArrowSize);

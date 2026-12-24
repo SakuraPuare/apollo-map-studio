@@ -33,6 +33,8 @@ export interface NumberSettingEntryDef {
   commit: (settings: SettingsStoreSnapshot, value: number) => void;
   format?: (value: number) => string;
   rangeLabelKey?: TranslationKey;
+  /** Render a range slider that commits on every input change. */
+  slider?: boolean;
 }
 
 export interface BooleanSettingEntryDef {
@@ -51,6 +53,8 @@ export interface SelectSettingEntryDef {
   enumCategory?: EnumCategory;
   value: (settings: SettingsStoreSnapshot) => string;
   commit: (settings: SettingsStoreSnapshot, value: string) => void;
+  /** Optional helper text for the currently selected value (attribution, datum, ...). */
+  hint?: (settings: SettingsStoreSnapshot) => string | null;
 }
 
 export interface SelectOptionDef {

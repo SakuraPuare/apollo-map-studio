@@ -1,5 +1,7 @@
 import {
+  BASEMAP_OPTIONS,
   CLICK_THRESHOLD_PX,
+  DEFAULT_BASEMAP,
   DEFAULT_LANE_BOUNDARY_TYPE,
   DEFAULT_LANE_HALF_WIDTH,
   DEFAULT_LANE_SPEED_LIMIT_MPS,
@@ -17,6 +19,7 @@ import {
   MAP_DEFAULT_ZOOM,
   SNAP_RADIUS_PX,
 } from '@/config/mapConstants';
+import type { BasemapId } from '@/config/mapConstants';
 import type { BoundaryLineType } from '@/types/apollo';
 
 export const SETTINGS_STORAGE_KEYS = {
@@ -41,6 +44,8 @@ export const SETTINGS_STORAGE_KEYS = {
   laneCenterLineOpacity: 'apollo-map-studio:laneCenterLineOpacity',
   laneArrowSize: 'apollo-map-studio:laneArrowSize',
   laneArrowOpacity: 'apollo-map-studio:laneArrowOpacity',
+  basemap: 'apollo-map-studio:basemap',
+  basemapOpacity: 'apollo-map-studio:basemapOpacity',
 } as const;
 
 export const DEFAULT_HISTORY_LIMIT = 100;
@@ -108,6 +113,10 @@ export const MAX_HIT_TEST_RADIUS = 64;
 
 export const MIN_OPACITY = 0;
 export const MAX_OPACITY = 1;
+
+export const DEFAULT_BASEMAP_OPACITY = 100;
+export const MIN_BASEMAP_OPACITY = 0;
+export const MAX_BASEMAP_OPACITY = 100;
 
 export const MIN_LANE_LINE_WIDTH = 0.25;
 export const MAX_LANE_LINE_WIDTH = 8;
@@ -180,6 +189,25 @@ function isLaneBoundaryTypeOption(value: BoundaryLineType): value is LaneBoundar
 
 export function coerceLaneBoundaryType(value: BoundaryLineType): BoundaryLineType {
   return isLaneBoundaryTypeOption(value) ? value : DEFAULT_LANE_BOUNDARY_TYPE;
+}
+
+export function coerceBasemap(value: string): BasemapId {
+  return (BASEMAP_OPTIONS as readonly string[]).includes(value)
+    ? (value as BasemapId)
+    : DEFAULT_BASEMAP;
+}
+
+export function readBasemap(): BasemapId {
+  return readEnum(SETTINGS_STORAGE_KEYS.basemap, DEFAULT_BASEMAP, BASEMAP_OPTIONS);
+}
+
+export function readBasemapOpacity(): number {
+  return readNum(
+    SETTINGS_STORAGE_KEYS.basemapOpacity,
+    DEFAULT_BASEMAP_OPACITY,
+    MIN_BASEMAP_OPACITY,
+    MAX_BASEMAP_OPACITY,
+  );
 }
 
 export function readHistoryLimit(): number {

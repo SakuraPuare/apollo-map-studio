@@ -16,6 +16,151 @@ export const MAP_DEFAULT_CENTER: [number, number] = [116.4, 39.9];
 /** 初始缩放级别 */
 export const MAP_DEFAULT_ZOOM = 18;
 
+// ─── 底图 ──────────────────────────────────────────────────────────────────────
+
+/** 可选底图：blank = 纯色编辑背景；其余为在线 XYZ 栅格瓦片预设 */
+export const BASEMAP_OPTIONS = [
+  'blank',
+  'osm',
+  'amap',
+  'tencent',
+  'carto-light',
+  'carto-dark',
+  'esri-satellite',
+  'esri-hybrid',
+] as const;
+export type BasemapId = (typeof BASEMAP_OPTIONS)[number];
+export const DEFAULT_BASEMAP: BasemapId = 'blank';
+export const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+export const OSM_ATTRIBUTION = '© OpenStreetMap contributors';
+
+export type BasemapDatum = 'none' | 'wgs84' | 'gcj02';
+
+export interface BasemapRasterPaint {
+  'raster-brightness-max'?: number;
+  'raster-saturation'?: number;
+  'raster-contrast'?: number;
+}
+
+export interface BasemapOverlayConfig {
+  tiles: string;
+  maxzoom?: number;
+  scheme?: 'xyz' | 'tms';
+  paint?: BasemapRasterPaint;
+  attribution?: string;
+}
+
+export interface BasemapPresetConfig {
+  /** `null` = no tiles (dark edit canvas). */
+  tiles: string | null;
+  attribution: string;
+  maxzoom: number;
+  scheme?: 'xyz' | 'tms';
+  /** Tile datum; GCJ-02 services are offset from WGS84 geometry in China. */
+  datum: BasemapDatum;
+  paint?: BasemapRasterPaint;
+  /** Transparent label/road layers stacked above the base imagery. */
+  overlays?: readonly BasemapOverlayConfig[];
+}
+
+/**
+ * Built-in basemap presets. OSM/Carto/Esri use WGS84 tiles; AMap/Tencent use
+ * GCJ-02 tiles, which render offset from WGS84 Apollo geometry in mainland
+ * China — the settings panel surfaces this datum hint per selection.
+ */
+export const BASEMAP_PRESETS: Record<BasemapId, BasemapPresetConfig> = {
+  blank: {
+    tiles: null,
+    attribution: '',
+    maxzoom: 22,
+    datum: 'none',
+  },
+  osm: {
+    tiles: OSM_TILE_URL,
+    attribution: OSM_ATTRIBUTION,
+    maxzoom: 19,
+    datum: 'wgs84',
+    paint: {
+      'raster-brightness-max': 0.78,
+      'raster-saturation': -0.35,
+      'raster-contrast': -0.1,
+    },
+  },
+  amap: {
+    tiles:
+      'https://webrd01.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
+    attribution: '© 高德地图 AutoNavi',
+    maxzoom: 18,
+    datum: 'gcj02',
+    paint: {
+      'raster-brightness-max': 0.92,
+      'raster-saturation': -0.15,
+    },
+  },
+  tencent: {
+    tiles: 'https://rt0.map.gtimg.com/realtimerender?z={z}&x={x}&y={y}&type=vector&style=0',
+    attribution: '© 腾讯地图 Tencent Maps',
+    maxzoom: 18,
+    scheme: 'tms',
+    datum: 'gcj02',
+    paint: {
+      'raster-brightness-max': 0.92,
+      'raster-saturation': -0.15,
+    },
+  },
+  'carto-light': {
+    tiles: 'https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
+    attribution: '© OpenStreetMap contributors © CARTO',
+    maxzoom: 20,
+    datum: 'wgs84',
+    paint: {
+      'raster-brightness-max': 0.94,
+      'raster-saturation': -0.12,
+    },
+  },
+  'carto-dark': {
+    tiles: 'https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
+    attribution: '© OpenStreetMap contributors © CARTO',
+    maxzoom: 20,
+    datum: 'wgs84',
+    paint: {
+      'raster-brightness-max': 1,
+    },
+  },
+  'esri-satellite': {
+    tiles:
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    attribution: 'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics',
+    maxzoom: 19,
+    datum: 'wgs84',
+    paint: {
+      'raster-brightness-max': 0.88,
+      'raster-saturation': -0.18,
+    },
+  },
+  'esri-hybrid': {
+    tiles:
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    attribution: 'Tiles © Esri — World Imagery, World Transportation, World Boundaries and Places',
+    maxzoom: 19,
+    datum: 'wgs84',
+    paint: {
+      'raster-brightness-max': 0.92,
+      'raster-saturation': -0.08,
+    },
+    overlays: [
+      {
+        tiles:
+          'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
+      },
+      {
+        tiles:
+          'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+      },
+    ],
+  },
+};
+
 // ─── 车道几何 ──────────────────────────────────────────────────────────────────
 
 /** 车道中心线到左/右边界的默认半宽（米） */
