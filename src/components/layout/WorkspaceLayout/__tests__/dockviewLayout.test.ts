@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { registerBuiltinWorkspaceContributions } from '@/components/layout/workspaceContributions';
 import {
   clearAllSavedLayouts,
@@ -38,6 +38,10 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 describe('dockviewLayout storage cleanup', () => {
   it('clears the saved layout for one app mode', () => {
     clearSavedLayout('drawing');
@@ -45,11 +49,26 @@ describe('dockviewLayout storage cleanup', () => {
     expect(localStorageMock.removeItem).toHaveBeenCalledWith('apollo-map-studio:layout:drawing');
   });
 
-  it('clears every layout key', () => {
+  it('clears the compact layout key separately from the regular key', () => {
+    clearSavedLayout('scene', 'compact');
+
+    expect(localStorageMock.removeItem).toHaveBeenCalledWith(
+      'apollo-map-studio:layout:scene:compact',
+    );
+    expect(localStorageMock.removeItem).not.toHaveBeenCalledWith('apollo-map-studio:layout:scene');
+  });
+
+  it('clears every layout key for both layout classes', () => {
     clearAllSavedLayouts();
 
     expect(localStorageMock.removeItem).toHaveBeenCalledWith('apollo-map-studio:layout:drawing');
     expect(localStorageMock.removeItem).toHaveBeenCalledWith('apollo-map-studio:layout:scene');
+    expect(localStorageMock.removeItem).toHaveBeenCalledWith(
+      'apollo-map-studio:layout:drawing:compact',
+    );
+    expect(localStorageMock.removeItem).toHaveBeenCalledWith(
+      'apollo-map-studio:layout:scene:compact',
+    );
   });
 });
 
@@ -210,6 +229,46 @@ describe('dockviewLayout persistence', () => {
 
     expect(() => saveLayout(dockview as never, 'drawing')).not.toThrow();
   });
+
+  it('stores compact layouts under a separate key without clobbering the regular layout', () => {
+    const dockview = api();
+
+    saveLayout(dockview as never, 'drawing', 'compact');
+
+    expect(localStorageMock.setItem).toHaveBeenCalledWith(
+      'apollo-map-studio:layout:drawing:compact',
+      JSON.stringify({ grid: { root: 'layout' } }),
+    );
+    expect(localStorageMock.setItem).not.toHaveBeenCalledWith(
+      'apollo-map-studio:layout:drawing',
+      expect.anything(),
+    );
+  });
+
+  it('loads compact layouts from the compact key and leaves the regular layout untouched', () => {
+    const dockview = api();
+    localStorageMock.setItem(
+      'apollo-map-studio:layout:drawing',
+      JSON.stringify({ panelIds: ['map'] }),
+    );
+
+    expect(loadLayout(dockview as never, 'drawing', 'compact')).toBe(false);
+    expect(dockview.fromJSON).not.toHaveBeenCalled();
+    expect(localStorageMock.getItem).toHaveBeenCalledWith(
+      'apollo-map-studio:layout:drawing:compact',
+    );
+    expect(localStorageMock.removeItem).not.toHaveBeenCalledWith(
+      'apollo-map-studio:layout:drawing',
+    );
+
+    localStorageMock.setItem(
+      'apollo-map-studio:layout:drawing:compact',
+      JSON.stringify({ panelIds: ['map', 'sidebar'] }),
+    );
+
+    expect(loadLayout(dockview as never, 'drawing', 'compact')).toBe(true);
+    expect(dockview.fromJSON).toHaveBeenCalledWith({ panelIds: ['map', 'sidebar'] });
+  });
 });
 
 describe('dockviewLayout default panels', () => {
@@ -245,6 +304,82 @@ describe('dockviewLayout default panels', () => {
       }
     },
   );
+});
+
+describe('dockviewLayout compact defaults', () => {
+  it('stacks the map over a tabbed bottom group for drawing mode', () => {
+    vi.stubGlobal('window', { innerWidth: 600, innerHeight: 900 });
+    const dockview = api();
+
+    createDefaultLayout(dockview as never, 'drawing', 'compact');
+
+    expect(dockview.addCalls.map((call) => call.id)).toEqual([
+      'map',
+      'sidebar',
+      'inspector',
+      'toolbox',
+    ]);
+    const mapCall = dockview.addCalls[0]!;
+    const sidebarCall = dockview.addCalls[1]!;
+    const sidebarPanel = dockview.getPanel('sidebar')!;
+    expect(mapCall.position).toBeUndefined();
+    expect(mapCall.initialHeight).toBe(540);
+    expect(sidebarCall).toMatchObject({
+      id: 'sidebar',
+      position: { referencePanel: dockview.getPanel('map'), direction: 'below' },
+      initialHeight: 360,
+    });
+    expect(dockview.addCalls[2]).toMatchObject({
+      id: 'inspector',
+      position: { referencePanel: sidebarPanel, direction: 'within' },
+    });
+    expect(dockview.addCalls[2]!.initialWidth).toBeUndefined();
+    expect(dockview.addCalls[2]!.initialHeight).toBeUndefined();
+    expect(dockview.addCalls[3]).toMatchObject({
+      id: 'toolbox',
+      position: { referencePanel: sidebarPanel, direction: 'within' },
+    });
+    expect(sidebarPanel.focus).toHaveBeenCalled();
+  });
+
+  it('adds the timeline tab to the compact bottom group in scene mode', () => {
+    vi.stubGlobal('window', { innerWidth: 500, innerHeight: 800 });
+    const dockview = api();
+
+    createDefaultLayout(dockview as never, 'scene', 'compact');
+
+    expect(dockview.addCalls.map((call) => call.id)).toEqual([
+      'map',
+      'sidebar',
+      'inspector',
+      'toolbox',
+      'timeline',
+    ]);
+    expect(dockview.addCalls.at(-1)).toMatchObject({
+      id: 'timeline',
+      position: { referencePanel: dockview.getPanel('sidebar'), direction: 'within' },
+    });
+  });
+
+  it('adapts regular default panel sizes to the viewport while preserving >=1280 sizes', () => {
+    vi.stubGlobal('window', { innerWidth: 900, innerHeight: 800 });
+    const narrow = api();
+
+    createDefaultLayout(narrow as never, 'scene', 'regular');
+
+    expect(narrow.addCalls.find((call) => call.id === 'sidebar')?.initialWidth).toBe(180);
+    expect(narrow.addCalls.find((call) => call.id === 'inspector')?.initialWidth).toBe(220);
+    expect(narrow.addCalls.find((call) => call.id === 'timeline')?.initialHeight).toBe(176);
+
+    vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 900 });
+    const wide = api();
+
+    createDefaultLayout(wide as never, 'scene', 'regular');
+
+    expect(wide.addCalls.find((call) => call.id === 'sidebar')?.initialWidth).toBe(240);
+    expect(wide.addCalls.find((call) => call.id === 'inspector')?.initialWidth).toBe(280);
+    expect(wide.addCalls.find((call) => call.id === 'timeline')?.initialHeight).toBe(180);
+  });
 });
 
 describe('dockviewLayout open/close helpers', () => {
@@ -380,5 +515,64 @@ describe('dockviewLayout open/close helpers', () => {
     expect(closeWorkspacePanel(dockview as never, 'toolbox')).toBe(true);
     expect(dockview.removeCalls).toEqual([panel]);
     expect(closeWorkspacePanel(dockview as never, 'toolbox')).toBe(false);
+  });
+
+  it('opens compact panels as tabs in the existing bottom group', () => {
+    vi.stubGlobal('window', { innerWidth: 600, innerHeight: 900 });
+    const dockview = api();
+    dockview.addPanel({ id: 'map', component: 'map', title: 'Map' });
+    const sidebar = dockview.addPanel({
+      id: 'sidebar',
+      component: 'sidebar',
+      title: 'Map Properties',
+    });
+
+    const opened = openWorkspacePanel(dockview as never, 'inspector', {
+      mode: 'drawing',
+      layoutClass: 'compact',
+    });
+
+    expect(opened?.id).toBe('inspector');
+    expect(dockview.addCalls.at(-1)).toMatchObject({
+      id: 'inspector',
+      position: { referencePanel: sidebar, direction: 'within' },
+    });
+    expect(dockview.addCalls.at(-1)!.initialWidth).toBeUndefined();
+  });
+
+  it('opens compact panels below the map when no bottom group exists yet', () => {
+    vi.stubGlobal('window', { innerWidth: 600, innerHeight: 900 });
+    const dockview = api();
+    const map = dockview.addPanel({ id: 'map', component: 'map', title: 'Map' });
+
+    const opened = openWorkspacePanel(dockview as never, 'sidebar', {
+      mode: 'drawing',
+      layoutClass: 'compact',
+    });
+
+    expect(opened?.id).toBe('sidebar');
+    expect(dockview.addCalls.at(-1)).toMatchObject({
+      id: 'sidebar',
+      position: { referencePanel: map, direction: 'below' },
+      initialHeight: 360,
+    });
+  });
+
+  it('focuses an existing compact panel without adding a tab', () => {
+    const dockview = api();
+    const existing = dockview.addPanel({
+      id: 'sidebar',
+      component: 'sidebar',
+      title: 'Map Properties',
+    });
+
+    const opened = openWorkspacePanel(dockview as never, 'sidebar', {
+      mode: 'drawing',
+      layoutClass: 'compact',
+    });
+
+    expect(opened).toBe(existing);
+    expect(existing.focus).toHaveBeenCalledTimes(1);
+    expect(dockview.addCalls).toHaveLength(1);
   });
 });

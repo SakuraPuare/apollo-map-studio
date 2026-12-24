@@ -64,7 +64,7 @@ function Menu({
         type="button"
         onClick={onOpen}
         data-testid={`menu-${menuId}`}
-        className={`px-3 py-1 text-xs transition-colors rounded ${
+        className={`shrink-0 whitespace-nowrap px-2 sm:px-3 py-1 text-xs transition-colors rounded ${
           isOpen
             ? 'text-zinc-200 bg-white/10'
             : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'
@@ -73,7 +73,7 @@ function Menu({
         {label}
       </button>
       {isOpen && (
-        <div className="absolute top-full left-0 mt-1 py-1 min-w-[180px] w-max bg-zinc-900 border border-white/10 rounded-md shadow-xl z-50">
+        <div className="absolute top-full left-0 mt-1 py-1 min-w-[180px] w-max max-w-[calc(100vw-1rem)] bg-zinc-900 border border-white/10 rounded-md shadow-xl z-50">
           {itemsWithDividers.map((item, i) =>
             item === 'divider' ? (
               <div
@@ -180,7 +180,7 @@ function ModeToggle() {
   const { t } = useTranslation();
 
   const makeBtnClass = (mode: AppMode) =>
-    `flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium transition-colors ${
+    `flex shrink-0 items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1 text-[11px] font-medium transition-colors ${
       appMode === mode
         ? 'bg-cyan-500/20 text-cyan-300'
         : 'text-zinc-500 hover:text-zinc-300 hover:bg-white/5'
@@ -188,7 +188,7 @@ function ModeToggle() {
 
   return (
     <div
-      className="flex items-center rounded border border-white/10 overflow-hidden mr-2"
+      className="flex shrink-0 items-center rounded border border-white/10 overflow-hidden mr-1 sm:mr-2"
       aria-label={t('layout.mode.pipelineAria')}
       data-testid="stage-switcher"
     >
@@ -213,7 +213,7 @@ function ModeToggle() {
           1
         </span>
         <FaMap aria-hidden="true" className="size-3" />
-        <span>{t('layout.mode.drawing')}</span>
+        <span className="hidden sm:inline">{t('layout.mode.drawing')}</span>
         <span
           aria-hidden="true"
           title={hasMap ? t('layout.mode.hasMap') : t('layout.mode.emptyStage')}
@@ -240,7 +240,7 @@ function ModeToggle() {
           2
         </span>
         <FaCarTunnel aria-hidden="true" className="size-3" />
-        <span>{t('layout.mode.scene')}</span>
+        <span className="hidden sm:inline">{t('layout.mode.scene')}</span>
         <span
           aria-hidden="true"
           title={hasScenario ? t('layout.mode.hasScenario') : t('layout.mode.emptyStage')}
@@ -259,16 +259,18 @@ export function MenuBar({ onExecute, getToggleState, showBrand = true }: MenuBar
   const menuNames = getMenuNames();
 
   return (
-    <div className="h-8 bg-zinc-950 border-b border-white/[0.07] flex items-center px-2 shrink-0">
+    <div className="h-8 min-w-0 bg-zinc-950 border-b border-white/[0.07] flex items-center px-1.5 sm:px-2 shrink-0">
       {showBrand ? (
-        <div className="flex items-center gap-2 mr-4">
+        <div className="hidden md:flex items-center gap-2 mr-4 shrink-0">
           <img src={logoUrl} alt="" className="size-4 rounded-[3px] shrink-0" aria-hidden="true" />
-          <span className="text-xs font-medium text-zinc-300 tracking-wide">Apollo Map Studio</span>
+          <span className="text-xs font-medium text-zinc-300 tracking-wide whitespace-nowrap">
+            Apollo Map Studio
+          </span>
         </div>
       ) : null}
 
       {/* Menus — generated from registry */}
-      <div className="flex items-center">
+      <div className="flex min-w-0 items-center">
         {menuNames.map((name) => (
           <Menu
             key={name}

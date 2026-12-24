@@ -54,13 +54,13 @@ export function TaskProgressOverlay() {
 
   return (
     <div
-      className="pointer-events-none fixed right-4 bottom-10 z-[100] w-[min(380px,calc(100vw-32px))]"
+      className="pointer-events-none fixed right-2 bottom-8 sm:right-4 sm:bottom-10 z-[100] w-[min(380px,calc(100vw-16px))] sm:w-[min(380px,calc(100vw-32px))]"
       data-testid="task-progress-overlay"
       role="status"
       aria-live="polite"
     >
       <div
-        className="pointer-events-none rounded-lg border border-white/10 bg-zinc-950/95 p-3 shadow-2xl backdrop-blur-sm"
+        className="pointer-events-none rounded-lg border border-white/10 bg-zinc-950/95 p-2.5 sm:p-3 shadow-2xl backdrop-blur-sm"
         data-testid="task-progress-card"
       >
         <div className="flex items-start justify-between gap-3">

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { DockviewReadyEvent } from 'dockview-react';
@@ -192,7 +192,7 @@ function renderWorkspaceWithDockview(mode: AppMode = 'drawing') {
   useUIStore.setState({ ...initialUIState, appMode: mode }, true);
   const dockview = new FakeDockviewApi();
 
-  renderToStaticMarkup(createElement(WorkspaceLayout));
+  const html = renderToStaticMarkup(createElement(WorkspaceLayout));
 
   if (!capturedOnReady) throw new Error('Dockview onReady was not captured');
   capturedOnReady({ api: dockview as never } as DockviewReadyEvent);
@@ -200,6 +200,7 @@ function renderWorkspaceWithDockview(mode: AppMode = 'drawing') {
   if (!capturedExecute) throw new Error('Workspace action executor was not captured');
 
   return {
+    html,
     dockview,
     execute: capturedExecute,
     changeTab: capturedOnTabChange,
@@ -218,9 +219,15 @@ describe('WorkspaceLayout action to Dockview integration without jsdom', () => {
     useUIStore.setState(initialUIState, true);
   });
 
-  it('opens and closes workspace panel actions through the Dockview API', () => {
-    const { dockview, execute } = renderWorkspaceWithDockview('drawing');
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
 
+  it('opens and closes workspace panel actions through the Dockview API', () => {
+    const { html, dockview, execute } = renderWorkspaceWithDockview('drawing');
+
+    expect(html).toContain('data-testid="workspace-layout"');
+    expect(html).toContain('data-layout-class="regular"');
     expect(dockview.addCalls.map((call) => call.id)).toEqual(['map', 'sidebar', 'inspector']);
 
     execute('view:inspector');
@@ -290,6 +297,33 @@ describe('WorkspaceLayout action to Dockview integration without jsdom', () => {
 
     expect(dockview.getPanel('timeline')).toBeUndefined();
     expect(dockview.addCalls.map((call) => call.id)).toEqual(['map', 'sidebar', 'inspector']);
+  });
+
+  it('renders the compact layout class and uses the compact saved-layout key', () => {
+    vi.stubGlobal('window', { innerWidth: 600, innerHeight: 900 });
+
+    const { html, dockview } = renderWorkspaceWithDockview('drawing');
+
+    expect(html).toContain('data-layout-class="compact"');
+    expect(localStorageMock.getItem).toHaveBeenCalledWith(
+      'apollo-map-studio:layout:drawing:compact',
+    );
+    expect(localStorageMock.getItem).not.toHaveBeenCalledWith('apollo-map-studio:layout:drawing');
+    expect(dockview.addCalls.map((call) => call.id)).toEqual([
+      'map',
+      'sidebar',
+      'inspector',
+      'toolbox',
+    ]);
+    expect(dockview.addCalls[1]).toMatchObject({
+      id: 'sidebar',
+      position: { referencePanel: dockview.getPanel('map'), direction: 'below' },
+      initialHeight: 360,
+    });
+    expect(dockview.addCalls[2]).toMatchObject({
+      id: 'inspector',
+      position: { referencePanel: dockview.getPanel('sidebar'), direction: 'within' },
+    });
   });
 
   it('resets the active mode layout by clearing saved state and rebuilding default panels', () => {

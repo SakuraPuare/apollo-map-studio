@@ -39,7 +39,7 @@ function LicenseChip() {
       type="button"
       onClick={() => promptActivation()}
       data-testid="license-chip"
-      className={`nodrag inline-flex h-6 items-center gap-1.5 rounded border px-2 text-[11px] ${
+      className={`nodrag inline-flex h-5 sm:h-6 shrink-0 items-center gap-1 sm:gap-1.5 rounded border px-1.5 sm:px-2 text-[10px] sm:text-[11px] ${
         ok
           ? 'border-white/10 text-zinc-400 hover:bg-white/5 hover:text-zinc-200'
           : 'border-amber-500/40 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20'
@@ -112,22 +112,22 @@ export function DesktopTitleBar({ windowState }: DesktopTitleBarProps) {
       }`}
       data-testid="desktop-titlebar"
     >
-      <div className="flex h-full items-center gap-3 pl-3 pr-0">
+      <div className="flex h-full min-w-0 items-center gap-2 sm:gap-3 pl-2 sm:pl-3 pr-0 overflow-hidden">
         {platform === 'darwin' ? <div className="w-[68px] shrink-0" /> : null}
         <div className="flex min-w-0 items-center gap-2">
-          <img src={logoUrl} alt="" className="size-4 rounded-[3px]" aria-hidden="true" />
+          <img src={logoUrl} alt="" className="size-4 rounded-[3px] shrink-0" aria-hidden="true" />
           <span className="truncate text-xs font-medium tracking-wide text-zinc-200">
             Apollo Map Studio
           </span>
         </div>
 
         <div className="flex min-w-0 flex-1 items-center gap-2 text-[11px]">
-          <span className="inline-flex items-center gap-1 rounded border border-white/10 px-2 py-0.5 text-zinc-500">
+          <span className="hidden md:inline-flex items-center gap-1 rounded border border-white/10 px-2 py-0.5 text-zinc-500">
             <PlatformIcon className="size-3" />
             {platformLabel(platform, t)}
           </span>
           {windowState?.isFullscreen ? (
-            <span className="rounded border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-cyan-200">
+            <span className="hidden sm:inline rounded border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-cyan-200">
               {t('layout.titlebar.fullscreen')}
             </span>
           ) : null}

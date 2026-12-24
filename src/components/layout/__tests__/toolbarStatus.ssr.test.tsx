@@ -115,7 +115,10 @@ describe('toolbar/status SSR interaction coverage', () => {
     );
     expect(drawingToolbar).toMatch(buttonPattern('Map Elements', false));
     expect(drawingToolbar).not.toMatch(buttonPattern('Place Vehicle'));
+    expect(drawingToolbar).toContain('data-testid="tool-strip"');
+    expect(drawingToolbar).toContain('overflow-x-auto');
     expect(drawingStatus).toMatch(statusFieldPattern('status-app-mode', 'Drawing'));
+    expect(drawingStatus).toContain('overflow-hidden');
 
     useUIStore.getState().toggleConnectMode();
     useUIStore.getState().toggleBoundaryBrush();

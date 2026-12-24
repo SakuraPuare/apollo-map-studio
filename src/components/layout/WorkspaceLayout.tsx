@@ -15,6 +15,7 @@ import { ActivationDialog } from '@/components/license/ActivationDialog';
 import { useLicenseSync } from '@/hooks/useLicense';
 import { usePlaybackClock } from '@/hooks/usePlaybackClock';
 import { useDesktopWindowState } from '@/hooks/useDesktopWindowState';
+import { useResponsiveLayout, type ResponsiveLayoutClass } from '@/hooks/useResponsiveLayout';
 import { isDesktopRuntime } from '@/lib/app-bridge';
 import { useMapStore } from '@/store/mapStore';
 import { useUIStore, type AppMode } from '@/store/uiStore';
@@ -72,6 +73,7 @@ function WorkspaceLayoutInner() {
   const entityCount = useMapStore((s) => s.entities.size);
   const appMode = useUIStore((s) => s.appMode);
   const { t, locale } = useTranslation();
+  const { layoutClass } = useResponsiveLayout();
 
   const { activeTab, setActiveTab } = useSidebar();
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
@@ -79,8 +81,8 @@ function WorkspaceLayoutInner() {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [openPanelIds, setOpenPanelIds] = useState<ReadonlySet<WorkspacePanelId>>(new Set());
   const apiRef = useRef<DockviewApi | null>(null);
-  /** Mode of the currently mounted Dockview instance (differs from store during mode switch). */
-  const dockviewModeRef = useRef<AppMode | null>(null);
+  /** `${appMode}:${layoutClass}` of the currently mounted Dockview instance. */
+  const dockviewKeyRef = useRef<string | null>(null);
   /** Pending view reveal requested while the target mode's Dockview is still mounting. */
   const pendingShowViewRef = useRef<WorkspaceViewActionId | null>(null);
 
@@ -101,30 +103,40 @@ function WorkspaceLayoutInner() {
   // Reset layout handler (needs apiRef + current mode)
   const handleResetLayout = useCallback(() => {
     if (apiRef.current) {
-      clearSavedLayout(appMode);
+      clearSavedLayout(appMode, layoutClass);
       apiRef.current.clear();
-      createDefaultLayout(apiRef.current, appMode);
+      createDefaultLayout(apiRef.current, appMode, layoutClass);
       refreshOpenPanels(apiRef.current);
     }
-  }, [appMode, refreshOpenPanels]);
+  }, [appMode, layoutClass, refreshOpenPanels]);
 
   const handleWorkspaceViewToggle = useWorkspaceViewToggle({
     apiRef,
     activeTab,
     appMode,
+    layoutClass,
     setActiveTab,
     refreshOpenPanels,
   });
 
   const applyShowWorkspaceView = useCallback(
-    (api: DockviewApi, actionId: WorkspaceViewActionId, mode: AppMode) => {
+    (
+      api: DockviewApi,
+      actionId: WorkspaceViewActionId,
+      mode: AppMode,
+      targetLayoutClass: ResponsiveLayoutClass,
+    ) => {
       const view = getWorkspaceViewByActionId(actionId, mode);
       if (!view) return;
       if (view.kind === 'sidebar') {
         setActiveTab(view.sidebarViewId);
-        openWorkspacePanel(api, 'sidebar', { mode, title: translate(view.labelKey) });
+        openWorkspacePanel(api, 'sidebar', {
+          mode,
+          title: translate(view.labelKey),
+          layoutClass: targetLayoutClass,
+        });
       } else {
-        openWorkspacePanel(api, view.panelId, { mode });
+        openWorkspacePanel(api, view.panelId, { mode, layoutClass: targetLayoutClass });
       }
       refreshOpenPanels(api);
     },
@@ -136,23 +148,23 @@ function WorkspaceLayoutInner() {
       pendingShowViewRef.current = actionId;
       const mode = useUIStore.getState().appMode;
       const api = apiRef.current;
-      if (!api || dockviewModeRef.current !== mode) return;
+      if (!api || dockviewKeyRef.current !== `${mode}:${layoutClass}`) return;
       const pending = pendingShowViewRef.current;
       pendingShowViewRef.current = null;
-      if (pending) applyShowWorkspaceView(api, pending, mode);
+      if (pending) applyShowWorkspaceView(api, pending, mode, layoutClass);
     },
-    [applyShowWorkspaceView],
+    [applyShowWorkspaceView, layoutClass],
   );
 
   const handleDockviewLayoutReady = useCallback(
     (api: DockviewApi) => {
-      dockviewModeRef.current = appMode;
+      dockviewKeyRef.current = `${appMode}:${layoutClass}`;
       const pending = pendingShowViewRef.current;
       if (!pending) return;
       pendingShowViewRef.current = null;
-      applyShowWorkspaceView(api, pending, appMode);
+      applyShowWorkspaceView(api, pending, appMode, layoutClass);
     },
-    [appMode, applyShowWorkspaceView],
+    [appMode, applyShowWorkspaceView, layoutClass],
   );
 
   const getWorkspaceViewState = useCallback(
@@ -194,13 +206,15 @@ function WorkspaceLayoutInner() {
     appMode,
     activeTab,
     refreshOpenPanels,
+    layoutClass,
     handleDockviewLayoutReady,
   );
 
   return (
     <div
-      className="h-screen w-screen flex flex-col bg-zinc-950 text-zinc-100"
+      className="h-dvh w-screen overflow-hidden flex flex-col bg-zinc-950 text-zinc-100"
       data-testid="workspace-layout"
+      data-layout-class={layoutClass}
       aria-label={t('layout.workspace.ariaLabel')}
     >
       <DesktopTitleBar windowState={windowState} />
@@ -215,6 +229,7 @@ function WorkspaceLayoutInner() {
       />
       <WorkspaceMainContent
         appMode={appMode}
+        layoutClass={layoutClass}
         activeTab={activeTab}
         components={components}
         onReady={onReady}
@@ -246,7 +261,11 @@ function WorkspaceLayoutInner() {
     if (sidebarView?.kind === 'panel') {
       const api = apiRef.current;
       if (api) {
-        openWorkspacePanel(api, 'sidebar', { mode: appMode, title: t(sidebarView.labelKey) });
+        openWorkspacePanel(api, 'sidebar', {
+          mode: appMode,
+          title: t(sidebarView.labelKey),
+          layoutClass,
+        });
         refreshOpenPanels(api);
       }
     }
@@ -258,12 +277,14 @@ function useWorkspaceViewToggle({
   apiRef,
   activeTab,
   appMode,
+  layoutClass,
   setActiveTab,
   refreshOpenPanels,
 }: {
   apiRef: React.RefObject<DockviewApi | null>;
   activeTab: ActivityTab;
   appMode: AppMode;
+  layoutClass: ResponsiveLayoutClass;
   setActiveTab: (tab: ActivityTab) => void;
   refreshOpenPanels: (api: DockviewApi) => void;
 }) {
@@ -285,6 +306,7 @@ function useWorkspaceViewToggle({
           openWorkspacePanel(api, 'sidebar', {
             mode: appMode,
             title: translate(view.labelKey),
+            layoutClass,
           });
         }
         refreshOpenPanels(api);
@@ -292,10 +314,10 @@ function useWorkspaceViewToggle({
       }
 
       if (api.getPanel(view.panelId)) closeWorkspacePanel(api, view.panelId);
-      else openWorkspacePanel(api, view.panelId, { mode: appMode });
+      else openWorkspacePanel(api, view.panelId, { mode: appMode, layoutClass });
       refreshOpenPanels(api);
     },
-    [activeTab, apiRef, appMode, refreshOpenPanels, setActiveTab],
+    [activeTab, apiRef, appMode, layoutClass, refreshOpenPanels, setActiveTab],
   );
 }
 
@@ -336,6 +358,7 @@ function WorkspaceToolbar({
 
 interface WorkspaceMainContentProps {
   appMode: AppMode;
+  layoutClass: ResponsiveLayoutClass;
   activeTab: ActivityTab;
   components: ReturnType<typeof useDockviewComponents>;
   onReady: (event: DockviewReadyEvent) => void;
@@ -344,6 +367,7 @@ interface WorkspaceMainContentProps {
 
 function WorkspaceMainContent({
   appMode,
+  layoutClass,
   activeTab,
   components,
   onReady,
@@ -351,15 +375,15 @@ function WorkspaceMainContent({
 }: WorkspaceMainContentProps) {
   const { t } = useTranslation();
   return (
-    <div className="flex-1 flex overflow-hidden" data-testid="workspace-main">
+    <div className="flex-1 flex min-w-0 overflow-hidden" data-testid="workspace-main">
       <ActivityBar activeTab={activeTab} appMode={appMode} onTabChange={onTabChange} />
       <div
-        className="flex-1"
+        className="flex-1 min-w-0"
         data-testid="workspace-dockview"
         aria-label={t('layout.workspace.panelsAria')}
       >
         <DockviewReact
-          key={appMode}
+          key={`${appMode}:${layoutClass}`}
           components={components}
           onReady={onReady}
           className="dockview-theme-dark"
@@ -384,21 +408,24 @@ function useDockviewReady(
   appMode: AppMode,
   activeTab: ActivityTab,
   refreshOpenPanels: (api: DockviewApi) => void,
+  layoutClass: ResponsiveLayoutClass,
   onLayoutReady?: (api: DockviewApi) => void,
 ) {
   return useCallback(
     (event: DockviewReadyEvent) => {
       apiRef.current = event.api;
-      if (!loadLayout(event.api, appMode)) createDefaultLayout(event.api, appMode);
+      if (!loadLayout(event.api, appMode, layoutClass)) {
+        createDefaultLayout(event.api, appMode, layoutClass);
+      }
       syncWorkspacePanelTitles(event.api, activeTab);
       refreshOpenPanels(event.api);
       onLayoutReady?.(event.api);
       event.api.onDidLayoutChange(() => {
-        saveLayout(event.api, appMode);
+        saveLayout(event.api, appMode, layoutClass);
         refreshOpenPanels(event.api);
       });
     },
-    [apiRef, appMode, activeTab, refreshOpenPanels, onLayoutReady],
+    [apiRef, appMode, activeTab, refreshOpenPanels, layoutClass, onLayoutReady],
   );
 }
 

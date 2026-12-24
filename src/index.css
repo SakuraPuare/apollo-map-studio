@@ -60,6 +60,16 @@ body,
   user-select: none;
 }
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+#root {
+  min-width: 0;
+}
+
 /* Keep chrome, labels, map surface, and panel whitespace from being selected while dragging.
    Re-enable selection only for actual edit/copy surfaces. */
 :where(
@@ -141,6 +151,30 @@ a {
 .dockview-theme-dark .sash:hover,
 .dockview-theme-dark .sash.active {
   background: rgba(34, 211, 238, 0.3);
+}
+
+/* Responsive dockview containment: never let a panel force horizontal overflow. */
+.dockview-theme-dark,
+[data-testid='workspace-dockview'] {
+  min-width: 0;
+  min-height: 0;
+}
+
+.dockview-theme-dark .dv-tabs-and-actions-container,
+.dockview-theme-dark .dv-tabs-container {
+  min-width: 0;
+}
+
+@media (max-width: 767px) {
+  .dockview-theme-dark .tab,
+  .dockview-theme-dark .dv-tab {
+    padding: 0 8px;
+  }
+
+  .dockview-theme-dark .dv-tabs-container {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
 }
 
 .ams-scrollbar {

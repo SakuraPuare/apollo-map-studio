@@ -1,5 +1,6 @@
 import type { DockviewApi } from 'dockview-react';
 import type { AppMode } from '@/store/uiStore';
+import type { ResponsiveLayoutClass } from '@/hooks/useResponsiveLayout';
 import {
   getSidebarViewDef,
   getWorkspacePanelDefs,
@@ -18,29 +19,88 @@ const LAYOUT_KEY_BY_MODE: Record<AppMode, string> = {
   scene: 'apollo-map-studio:layout:scene',
 };
 
+const COMPACT_LAYOUT_KEY_SUFFIX = ':compact';
+const COMPACT_MAP_HEIGHT_RATIO = 0.6;
+const COMPACT_BOTTOM_HEIGHT_RATIO = 0.4;
+const FALLBACK_VIEWPORT = { width: 1280, height: 900 } as const;
+
 export { isWorkspacePanelId };
 export type { WorkspacePanelId };
 
-export function clearSavedLayout(mode: AppMode) {
-  localStorage.removeItem(LAYOUT_KEY_BY_MODE[mode]);
+function getLayoutKey(mode: AppMode, layoutClass: ResponsiveLayoutClass = 'regular') {
+  const base = LAYOUT_KEY_BY_MODE[mode];
+  return layoutClass === 'compact' ? `${base}${COMPACT_LAYOUT_KEY_SUFFIX}` : base;
+}
+
+function getViewportSize() {
+  const width =
+    typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth > 0
+      ? window.innerWidth
+      : FALLBACK_VIEWPORT.width;
+  const height =
+    typeof window !== 'undefined' &&
+    typeof window.innerHeight === 'number' &&
+    window.innerHeight > 0
+      ? window.innerHeight
+      : FALLBACK_VIEWPORT.height;
+  return { width, height };
+}
+
+function clampSize(min: number, value: number, max: number) {
+  return Math.round(Math.min(max, Math.max(min, value)));
+}
+
+function getAdaptiveDefaultSize(panel: WorkspacePanelDef) {
+  const size = panel.defaultSize;
+  if (!size) return undefined;
+  const viewport = getViewportSize();
+
+  if (panel.id === 'sidebar' && size.width !== undefined) {
+    const width = viewport.width >= 1280 ? 240 : clampSize(180, viewport.width * 0.18, 240);
+    return { ...size, width };
+  }
+  if (panel.id === 'inspector' && size.width !== undefined) {
+    return { ...size, width: clampSize(220, viewport.width * 0.22, 280) };
+  }
+  if (panel.id === 'toolbox' && size.height !== undefined) {
+    return { ...size, height: clampSize(220, viewport.height * 0.3, 280) };
+  }
+  if (panel.id === 'timeline' && size.height !== undefined) {
+    return { ...size, height: clampSize(140, viewport.height * 0.22, 180) };
+  }
+  return size;
+}
+
+export function clearSavedLayout(mode: AppMode, layoutClass: ResponsiveLayoutClass = 'regular') {
+  localStorage.removeItem(getLayoutKey(mode, layoutClass));
 }
 
 export function clearAllSavedLayouts() {
-  clearSavedLayout('drawing');
-  clearSavedLayout('scene');
+  for (const mode of Object.keys(LAYOUT_KEY_BY_MODE) as AppMode[]) {
+    clearSavedLayout(mode, 'regular');
+    clearSavedLayout(mode, 'compact');
+  }
 }
 
-export function saveLayout(api: DockviewApi, mode: AppMode) {
+export function saveLayout(
+  api: DockviewApi,
+  mode: AppMode,
+  layoutClass: ResponsiveLayoutClass = 'regular',
+) {
   try {
-    localStorage.setItem(LAYOUT_KEY_BY_MODE[mode], JSON.stringify(api.toJSON()));
+    localStorage.setItem(getLayoutKey(mode, layoutClass), JSON.stringify(api.toJSON()));
   } catch {
     /* ignore */
   }
 }
 
-export function loadLayout(api: DockviewApi, mode: AppMode): boolean {
+export function loadLayout(
+  api: DockviewApi,
+  mode: AppMode,
+  layoutClass: ResponsiveLayoutClass = 'regular',
+): boolean {
   try {
-    const saved = localStorage.getItem(LAYOUT_KEY_BY_MODE[mode]);
+    const saved = localStorage.getItem(getLayoutKey(mode, layoutClass));
     if (saved) {
       const layout = JSON.parse(saved);
       if (!savedLayoutPanelsAreAvailable(layout, mode)) {
@@ -56,15 +116,24 @@ export function loadLayout(api: DockviewApi, mode: AppMode): boolean {
     } catch {
       /* ignore */
     }
-    clearSavedLayout(mode);
+    clearSavedLayout(mode, layoutClass);
   }
   return false;
 }
 
-export function createDefaultLayout(api: DockviewApi, mode: AppMode) {
+export function createDefaultLayout(
+  api: DockviewApi,
+  mode: AppMode,
+  layoutClass: ResponsiveLayoutClass = 'regular',
+) {
   const panels = getWorkspacePanelDefs(mode);
   const editorDef = panels.find((panel) => panel.zone === 'editor');
   if (!editorDef) throw new Error(`No editor panel is available for mode: ${mode}`);
+
+  if (layoutClass === 'compact') {
+    createCompactDefaultLayout(api, panels, editorDef);
+    return;
+  }
 
   const editorPanel = api.addPanel({
     id: editorDef.id,
@@ -86,9 +155,54 @@ export function createDefaultLayout(api: DockviewApi, mode: AppMode) {
       component: panel.component,
       title: t(panel.defaultTitleKey),
       position,
-      ...getInitialSizeOptions(panel.defaultSize, position.direction),
+      ...getInitialSizeOptions(getAdaptiveDefaultSize(panel), position.direction),
     });
   }
+}
+
+function createCompactDefaultLayout(
+  api: DockviewApi,
+  panels: WorkspacePanelDef[],
+  editorDef: WorkspacePanelDef,
+) {
+  const viewport = getViewportSize();
+  const mapHeight = Math.round(viewport.height * COMPACT_MAP_HEIGHT_RATIO);
+  const bottomHeight = Math.round(viewport.height * COMPACT_BOTTOM_HEIGHT_RATIO);
+
+  const editorPanel = api.addPanel({
+    id: editorDef.id,
+    component: editorDef.component,
+    title: t(editorDef.defaultTitleKey),
+    initialHeight: mapHeight,
+  });
+
+  // Compact keeps every available workbench panel reachable as a tab in the
+  // bottom group, including panels that are closed by default on desktop.
+  const [firstBottomPanel, ...remainingBottomPanels] = panels.filter(
+    (panel) => panel.id !== editorDef.id,
+  );
+
+  if (firstBottomPanel) {
+    const bottomGroupPanel = api.addPanel({
+      id: firstBottomPanel.id,
+      component: firstBottomPanel.component,
+      title: t(firstBottomPanel.defaultTitleKey),
+      position: { referencePanel: editorPanel, direction: 'below' },
+      initialHeight: bottomHeight,
+    });
+
+    for (const panel of remainingBottomPanels) {
+      api.addPanel({
+        id: panel.id,
+        component: panel.component,
+        title: t(panel.defaultTitleKey),
+        position: { referencePanel: bottomGroupPanel, direction: 'within' },
+      });
+    }
+  }
+
+  // Sidebar is the default active tab in the compact bottom group.
+  api.getPanel('sidebar')?.focus();
 }
 
 function hasEditorPanel(api: DockviewApi, mode: AppMode): boolean {
@@ -139,7 +253,11 @@ function collectWorkspacePanelRecord(value: unknown, out: Set<WorkspacePanelId>)
 export function openWorkspacePanel(
   api: DockviewApi,
   panelId: WorkspacePanelId,
-  options: { mode?: AppMode; title?: string } = {},
+  options: {
+    mode?: AppMode;
+    title?: string;
+    layoutClass?: ResponsiveLayoutClass;
+  } = {},
 ) {
   const existing = api.getPanel(panelId);
   if (existing) {
@@ -151,6 +269,11 @@ export function openWorkspacePanel(
   const def = getWorkspacePanelDef(panelId);
   if (!isWorkspacePanelAvailable(def, options.mode)) return undefined;
   const title = options.title ?? t(def.defaultTitleKey);
+
+  if ((options.layoutClass ?? 'regular') === 'compact') {
+    return openCompactWorkspacePanel(api, def, title);
+  }
+
   const preferredDock = getPreferredDock(api, def);
   const referencePanel = preferredDock?.referencePanel ?? getReferencePanel(api, panelId);
   const direction: WorkspaceDockDirection | undefined =
@@ -163,6 +286,53 @@ export function openWorkspacePanel(
     title,
     position,
     ...getInitialSizeOptions(def.defaultSize, direction),
+  });
+}
+
+function openCompactWorkspacePanel(api: DockviewApi, def: WorkspacePanelDef, title: string) {
+  const bottomPanels = getWorkspacePanelDefs().filter(
+    (candidate) => candidate.zone !== 'editor' && candidate.id !== def.id,
+  );
+  const bottomReference = bottomPanels
+    .map((candidate) => api.getPanel(candidate.id))
+    .find((panel) => panel !== undefined);
+
+  if (def.zone === 'editor') {
+    return api.addPanel({
+      id: def.id,
+      component: def.component,
+      title,
+      ...(bottomReference
+        ? { position: { referencePanel: bottomReference, direction: 'above' as const } }
+        : {}),
+    });
+  }
+
+  if (bottomReference) {
+    return api.addPanel({
+      id: def.id,
+      component: def.component,
+      title,
+      position: { referencePanel: bottomReference, direction: 'within' },
+    });
+  }
+
+  const editorDef = getWorkspacePanelDefs().find((candidate) => candidate.zone === 'editor');
+  const mapPanel = editorDef ? api.getPanel(editorDef.id) : undefined;
+  if (!mapPanel) {
+    return api.addPanel({
+      id: def.id,
+      component: def.component,
+      title,
+    });
+  }
+
+  return api.addPanel({
+    id: def.id,
+    component: def.component,
+    title,
+    position: { referencePanel: mapPanel, direction: 'below' },
+    initialHeight: Math.round(getViewportSize().height * COMPACT_BOTTOM_HEIGHT_RATIO),
   });
 }
 

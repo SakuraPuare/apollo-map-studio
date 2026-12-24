@@ -22,7 +22,7 @@ export function ActivityBar({ activeTab, appMode, onTabChange }: ActivityBarProp
 
   return (
     <div
-      className="w-12 bg-ams-bg-base border-r border-ams-border-subtle flex flex-col items-center py-2 shrink-0"
+      className="w-10 sm:w-12 min-h-0 bg-ams-bg-base border-r border-ams-border-subtle flex flex-col items-center py-1.5 sm:py-2 shrink-0 overflow-y-auto ams-scrollbar"
       aria-label={t('layout.activityBar.aria')}
       data-testid="activity-bar"
     >
@@ -56,7 +56,7 @@ function ActivityBarGroup({
             aria-label={label}
             data-testid={`activity-${id}`}
             className={clsx(
-              'relative size-10 flex items-center justify-center rounded transition-colors',
+              'relative size-9 sm:size-10 flex items-center justify-center rounded transition-colors shrink-0',
               activeTab === id
                 ? 'text-ams-text-primary bg-ams-surface-active'
                 : 'text-ams-text-muted hover:text-ams-text-primary hover:bg-ams-surface-hover',
@@ -65,7 +65,7 @@ function ActivityBarGroup({
             {activeTab === id && (
               <div className="absolute left-0 top-1/2 -translate-y-1/2 w-[2px] h-5 bg-ams-accent rounded-r" />
             )}
-            <Icon className="size-5" />
+            <Icon className="size-4 sm:size-5" />
           </button>
         );
       })}

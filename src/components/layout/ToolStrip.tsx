@@ -91,7 +91,7 @@ function ToolButton({
       data-testid={testId}
       title={tooltip}
       className={clsx(
-        'relative h-7 px-2 flex items-center gap-1 rounded text-xs transition-all shrink-0',
+        'relative h-7 px-1.5 sm:px-2 flex items-center gap-1 rounded text-xs transition-all shrink-0',
         disabled && 'opacity-40 cursor-not-allowed',
         active
           ? 'bg-ams-accent/20 text-ams-accent shadow-[inset_0_-2px_0_0_var(--color-ams-accent)]'
@@ -159,7 +159,7 @@ function BoundaryBrushPalette() {
 // ─── Lane Road Options (direction / lane count / width) ────
 
 const TOOLBAR_SELECT_CLASS =
-  'h-7 max-w-[11.5rem] rounded border border-ams-border-strong bg-ams-bg-base px-1.5 ' +
+  'h-7 max-w-[8.5rem] sm:max-w-[11.5rem] rounded border border-ams-border-strong bg-ams-bg-base px-1.5 ' +
   'text-[11px] text-ams-text-primary cursor-pointer ' +
   'hover:border-ams-text-disabled focus:border-ams-accent focus:outline-none';
 
@@ -313,39 +313,44 @@ export function ToolStrip({
   const drawingMode = appMode === 'drawing';
 
   return (
-    <div className="h-9 bg-ams-bg-base border-b border-ams-border-subtle flex items-center px-2 gap-1 shrink-0">
-      {drawingMode && (
-        <>
-          <ModeActionButtons getToggleState={getToggleState} onExecuteAction={onExecuteAction} />
-          <Divider />
-        </>
-      )}
+    <div
+      className="h-9 min-w-0 bg-ams-bg-base border-b border-ams-border-subtle shrink-0 overflow-x-auto ams-scrollbar"
+      data-testid="tool-strip"
+    >
+      <div className="flex h-full w-full min-w-max items-center px-1.5 sm:px-2 gap-1">
+        {drawingMode && (
+          <>
+            <ModeActionButtons getToggleState={getToggleState} onExecuteAction={onExecuteAction} />
+            <Divider />
+          </>
+        )}
 
-      {!drawingMode ? (
-        <SceneToolButtons />
-      ) : (
-        <>
-          {elementSubtoolsVisible && (
-            <MapElementSubtools
-              currentTool={currentTool}
-              currentElement={currentElement}
-              elementLabel={elementDef ? t(elementDef.labelKey) : ''}
-              tools={
-                elementDef ? ALL_DRAW_TOOLS.filter((t) => elementDef.tools.includes(t.tool)) : []
-              }
-              onSelectTool={onSelectTool}
-            />
-          )}
+        {!drawingMode ? (
+          <SceneToolButtons />
+        ) : (
+          <>
+            {elementSubtoolsVisible && (
+              <MapElementSubtools
+                currentTool={currentTool}
+                currentElement={currentElement}
+                elementLabel={elementDef ? t(elementDef.labelKey) : ''}
+                tools={
+                  elementDef ? ALL_DRAW_TOOLS.filter((t) => elementDef.tools.includes(t.tool)) : []
+                }
+                onSelectTool={onSelectTool}
+              />
+            )}
 
-          {boundaryBrushActive && <BoundaryBrushPalette />}
-        </>
-      )}
+            {boundaryBrushActive && <BoundaryBrushPalette />}
+          </>
+        )}
 
-      <div className="flex-1" />
+        <div className="flex-1" />
 
-      <CommandPaletteButton onOpen={onOpenCommandPalette} />
-      <Divider />
-      <ViewActionButtons getToggleState={getToggleState} onExecuteAction={onExecuteAction} />
+        <CommandPaletteButton onOpen={onOpenCommandPalette} />
+        <Divider />
+        <ViewActionButtons getToggleState={getToggleState} onExecuteAction={onExecuteAction} />
+      </div>
     </div>
   );
 }
@@ -537,10 +542,10 @@ function CommandPaletteButton({ onOpen }: { onOpen?: () => void }) {
       aria-haspopup="dialog"
       aria-keyshortcuts="Meta+K Control+K"
       title={t('layout.toolbar.commandPaletteTooltip')}
-      className="h-7 px-2 flex items-center gap-1.5 rounded text-xs text-ams-text-secondary hover:text-ams-text-primary hover:bg-ams-surface-hover shrink-0"
+      className="h-7 px-1.5 sm:px-2 flex items-center gap-1.5 rounded text-xs text-ams-text-secondary hover:text-ams-text-primary hover:bg-ams-surface-hover shrink-0"
     >
       <FaTerminal className="size-3.5" />
-      <kbd className="text-[10px] font-mono text-ams-text-disabled">⌘K</kbd>
+      <kbd className="hidden sm:inline text-[10px] font-mono text-ams-text-disabled">⌘K</kbd>
     </button>
   );
 }

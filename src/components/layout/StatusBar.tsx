@@ -58,7 +58,7 @@ export function StatusBar({ mode = 'idle', entityCount = 0 }: StatusBarProps) {
 
   return (
     <fieldset
-      className="m-0 min-w-0 h-6 bg-ams-bg-base border-x-0 border-b-0 border-t border-ams-border-subtle p-0 flex items-center px-2 text-[10px] text-ams-text-muted shrink-0"
+      className="m-0 min-w-0 h-6 bg-ams-bg-base border-x-0 border-b-0 border-t border-ams-border-subtle p-0 flex items-center px-1.5 sm:px-2 text-[10px] text-ams-text-muted shrink-0 overflow-hidden"
       data-testid="status-bar"
       aria-label={t('layout.status.aria')}
     >
@@ -103,7 +103,7 @@ function StatusLeft({
 }: StatusLeftProps) {
   const { t } = useTranslation();
   return (
-    <div className="flex items-center gap-3 min-w-0">
+    <div className="flex items-center gap-2 sm:gap-3 min-w-0 overflow-hidden">
       <div className="flex items-center gap-1">
         <span className="text-ams-text-disabled">{t('layout.status.modePrefix')}</span>
         <span
@@ -175,14 +175,14 @@ function ScenarioStatus() {
         data-testid="status-active-scenario"
         title={entry.filename}
       >
-        <FaCarTunnel className="size-3 text-cyan-300" />
+        <FaCarTunnel className="size-3 shrink-0 text-cyan-300" />
         <span
-          className="max-w-[220px] truncate text-ams-text-secondary"
+          className="max-w-[120px] sm:max-w-[220px] truncate text-ams-text-secondary"
           data-testid="status-scenario-filename"
         >
           {entry.filename}
         </span>
-        <span className="shrink-0 font-mono text-ams-text-disabled">
+        <span className="hidden md:inline shrink-0 font-mono text-ams-text-disabled">
           {t('layout.status.scenarioCounts', {
             obstacles: entry.doc.obstacles.length,
             lights: entry.doc.trafficLights.length,
@@ -225,10 +225,13 @@ function ApolloMapStatus({ info }: { info: ApolloMapImportInfo }) {
         title={t('layout.status.projTooltip', { proj: info.projString })}
       >
         <FaMap className="size-3 shrink-0 text-ams-accent" />
-        <span className="truncate text-ams-text-secondary" data-testid="status-apollo-filename">
+        <span
+          className="max-w-[100px] sm:max-w-[180px] lg:max-w-[260px] truncate text-ams-text-secondary"
+          data-testid="status-apollo-filename"
+        >
           {info.filename}
         </span>
-        <span className="text-ams-text-disabled font-mono">
+        <span className="hidden md:inline text-ams-text-disabled font-mono">
           {t('layout.status.laneRoadCounts', {
             lane: info.counts.lane ?? 0,
             road: info.counts.road ?? 0,
@@ -266,9 +269,9 @@ function StatusRight({
 }: StatusRightProps) {
   const { t } = useTranslation();
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex items-center gap-2 sm:gap-4 min-w-0 shrink-0">
       {isDesktopRuntime() && windowState ? (
-        <div className="flex items-center gap-1 text-ams-text-secondary">
+        <div className="hidden lg:flex items-center gap-1 text-ams-text-secondary">
           <FaDesktop className="size-3" />
           <span className="font-mono">{windowState.platform}</span>
           {windowState.isMaximized ? (
@@ -293,7 +296,7 @@ function StatusRight({
       </div>
 
       {cursorLngLat && (
-        <div className="flex items-center gap-1">
+        <div className="hidden md:flex items-center gap-1">
           <FaMapPin className="size-3 text-ams-text-disabled" />
           <span className="font-mono">
             {cursorLngLat[0].toFixed(6)}, {cursorLngLat[1].toFixed(6)}
@@ -315,14 +318,15 @@ function LicenseStatusPill({ state }: { state: LicenseState }) {
   const Icon = ok ? FaShield : FaTriangleExclamation;
   return (
     <div
-      className={`flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] ${
+      className={`flex shrink-0 items-center gap-1 rounded border px-1.5 sm:px-2 py-0.5 text-[10px] ${
         ok ? 'border-emerald-500/20 text-emerald-300' : 'border-amber-500/30 text-amber-200'
       }`}
       data-testid="license-status"
+      aria-label={getLicenseStatusLabel(state)}
       title={state.reason}
     >
       <Icon className="size-3" />
-      <span>{getLicenseStatusLabel(state)}</span>
+      <span className="hidden sm:inline">{getLicenseStatusLabel(state)}</span>
     </div>
   );
 }
@@ -351,7 +355,7 @@ function StatusToggle({
       className={`flex items-center gap-1 ${enabled ? 'text-ams-accent' : 'text-ams-text-disabled'}`}
     >
       <Icon className="size-3" />
-      <span>{label}</span>
+      <span className="hidden sm:inline">{label}</span>
     </div>
   );
 }
