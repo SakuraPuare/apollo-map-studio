@@ -30,7 +30,10 @@ export interface EditorContext {
   previewPoint: LngLat | null;
   bezierAnchors: BezierAnchor[];
   isDraggingHandle: boolean;
+  /** Primary/last-clicked entity (kept for single-selection consumers). */
   selectedEntityId: string | null;
+  /** All selected entity ids; only one entity type is allowed at a time. */
+  selectedEntityIds: string[];
   dragPointIndex: number;
   dragPointType: DragPointType;
   dragCurrentPoint: LngLat | null;
@@ -55,7 +58,8 @@ export type EditorEvent =
   // RESET 由 useDrawCommit 在 idle 态收到 commit 之后发，专做收尾清理。
   | { type: 'RESET' }
   // 选中 + 编辑
-  | { type: 'SELECT_ENTITY'; id: string }
+  | { type: 'SELECT_ENTITY'; id: string; additive?: boolean }
+  | { type: 'SELECT_ENTITIES'; ids: string[]; primaryId?: string }
   | { type: 'DESELECT' }
   | { type: 'START_DRAG'; index: number; pointType: DragPointType; altKey?: boolean }
   | { type: 'DRAG_MOVE'; point: LngLat }
@@ -241,12 +245,34 @@ export const editorMachine = setup({
     // ─── 选中/编辑 actions ───────────────────────────────
     selectEntity: assign({
       selectedEntityId: ({ event }) => (event.type === 'SELECT_ENTITY' ? event.id : null),
+      selectedEntityIds: ({ context, event }) => {
+        if (event.type !== 'SELECT_ENTITY') return context.selectedEntityIds ?? [];
+        if (!event.additive) return [event.id];
+        const current =
+          context.selectedEntityIds && context.selectedEntityIds.length > 0
+            ? context.selectedEntityIds
+            : context.selectedEntityId
+              ? [context.selectedEntityId]
+              : [];
+        return current.includes(event.id) ? current : [...current, event.id];
+      },
+      dragPointIndex: -1,
+      dragPointType: 'vertex' as DragPointType,
+      dragCurrentPoint: null,
+    }),
+    selectEntities: assign({
+      selectedEntityId: ({ event }) =>
+        event.type === 'SELECT_ENTITIES'
+          ? (event.primaryId ?? event.ids[event.ids.length - 1] ?? null)
+          : null,
+      selectedEntityIds: ({ event }) => (event.type === 'SELECT_ENTITIES' ? event.ids : []),
       dragPointIndex: -1,
       dragPointType: 'vertex' as DragPointType,
       dragCurrentPoint: null,
     }),
     deselectEntity: assign({
       selectedEntityId: null,
+      selectedEntityIds: [],
       dragPointIndex: -1,
       dragCurrentPoint: null,
     }),
@@ -270,6 +296,7 @@ export const editorMachine = setup({
     bezierAnchors: [],
     isDraggingHandle: false,
     selectedEntityId: null,
+    selectedEntityIds: [],
     dragPointIndex: -1,
     dragPointType: 'vertex' as DragPointType,
     dragCurrentPoint: null,
@@ -283,6 +310,11 @@ export const editorMachine = setup({
         SELECT_ENTITY: {
           target: 'selected',
           actions: 'selectEntity',
+        },
+        SELECT_ENTITIES: {
+          guard: ({ event }) => event.type === 'SELECT_ENTITIES' && event.ids.length > 0,
+          target: 'selected',
+          actions: 'selectEntities',
         },
         // commit transitions（DOUBLE_CLICK / CONFIRM / 三点 commit）只 target idle
         // 不带 actions——必须保留 drawPoints/bezierAnchors 让 useDrawCommit 读取
@@ -311,6 +343,17 @@ export const editorMachine = setup({
           target: 'selected',
           actions: 'selectEntity',
         },
+        SELECT_ENTITIES: [
+          {
+            guard: ({ event }) => event.type === 'SELECT_ENTITIES' && event.ids.length > 0,
+            target: 'selected',
+            actions: 'selectEntities',
+          },
+          {
+            target: 'idle',
+            actions: 'deselectEntity',
+          },
+        ],
         SELECT_TOOL: selectToolFromSelected,
         CANCEL: {
           target: 'idle',

@@ -14,6 +14,7 @@ import {
   layerTreeDisableDrop,
   moveLayerTreeEntity,
   selectLayerTreeNode,
+  selectLayerTreeNodes,
 } from '../LayerTree/model';
 import { Node } from '../LayerTree/Node';
 import {
@@ -563,6 +564,35 @@ describe('LayerTree interaction helpers', () => {
     expect(onSelect).toHaveBeenNthCalledWith(1, 'lane-a');
     expect(onSelect).toHaveBeenNthCalledWith(2, null);
     expect(onSelect).toHaveBeenNthCalledWith(3, null);
+  });
+
+  it('keeps same-type tree multi-selection and replaces on a different type', () => {
+    const entities = mapOf([lane('lane-a'), lane('lane-b'), junction('junction-a')]);
+    const onSelect = vi.fn();
+    const onSelectMany = vi.fn();
+
+    selectLayerTreeNodes(
+      [nodeApi(entityTreeNode('lane-a', 'lane')), nodeApi(entityTreeNode('lane-b', 'lane'))],
+      entities,
+      'lane-b',
+      onSelect,
+      onSelectMany,
+    );
+    expect(onSelectMany).toHaveBeenLastCalledWith(['lane-a', 'lane-b'], 'lane-b');
+
+    onSelectMany.mockClear();
+    selectLayerTreeNodes(
+      [
+        nodeApi(entityTreeNode('lane-a', 'lane')),
+        nodeApi(entityTreeNode('junction-a', 'junction')),
+      ],
+      entities,
+      'junction-a',
+      onSelect,
+      onSelectMany,
+    );
+    expect(onSelectMany).not.toHaveBeenCalled();
+    expect(onSelect).toHaveBeenLastCalledWith('junction-a');
   });
 
   it('configures drag and drop guards for locked layers and invalid targets', () => {

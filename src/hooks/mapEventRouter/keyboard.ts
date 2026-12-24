@@ -1,5 +1,6 @@
 import type { ActorRefFrom } from 'xstate';
 import type { editorMachine } from '@/core/fsm/editorMachine';
+import { selectedEntityIdsOf } from '@/core/fsm/selection';
 import { deleteVertex } from '@/components/map/entityMutations';
 import { useMapStore } from '@/store/mapStore';
 import { isEntityTypeLocked, useUIStore } from '@/store/uiStore';
@@ -28,14 +29,31 @@ export function handleMapKeyDown(
 
 export function deleteSelectedEntity(actorRef: ActorRefFrom<typeof editorMachine>): boolean {
   const snap = actorRef.getSnapshot();
-  if (snap.value !== 'selected' || !snap.context.selectedEntityId) return false;
+  if (snap.value !== 'selected') return false;
 
-  const id = snap.context.selectedEntityId;
   const store = useMapStore.getState();
-  const entity = store.entities.get(id);
-  if (!entity) return false;
-  if (isEntityTypeLocked(useUIStore.getState().layerStates, entity.entityType)) return false;
+  const layerStates = useUIStore.getState().layerStates;
+  const ids = selectedEntityIdsOf(snap.context).filter((id) => store.entities.has(id));
+  if (ids.length === 0) return false;
 
+  const entities = ids
+    .map((id) => store.entities.get(id))
+    .filter((entity): entity is NonNullable<typeof entity> => Boolean(entity));
+  if (
+    entities.length === 0 ||
+    entities.some((entity) => isEntityTypeLocked(layerStates, entity.entityType))
+  ) {
+    return false;
+  }
+
+  if (ids.length > 1) {
+    actorRef.send({ type: 'DELETE_ENTITY' });
+    for (const id of ids) store.removeEntity(id);
+    return true;
+  }
+
+  const id = ids[0]!;
+  const entity = entities[0]!;
   const idx = snap.context.dragPointIndex;
   const pType = snap.context.dragPointType;
 

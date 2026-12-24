@@ -19,6 +19,8 @@ type WorkspaceWhenClause = (context: WorkspaceContext) => boolean;
 export interface SidebarViewRenderProps {
   onSelect: (id: string | null) => void;
   selectedId: string | null;
+  selectedIds?: string[];
+  onSelectMany?: (ids: string[], primaryId: string | null) => void;
 }
 
 type SidebarViewRenderer = (props: SidebarViewRenderProps) => ReactNode;

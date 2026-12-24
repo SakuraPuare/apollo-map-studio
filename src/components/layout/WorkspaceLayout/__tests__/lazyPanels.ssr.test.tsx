@@ -34,6 +34,7 @@ vi.mock('@xstate/react', () => ({
         bezierAnchors: [],
         isDraggingHandle: false,
         selectedEntityId: selectedEntityIdForSelector,
+        selectedEntityIds: selectedEntityIdForSelector ? [selectedEntityIdForSelector] : [],
         dragPointIndex: -1,
         dragPointType: 'vertex',
         dragCurrentPoint: null,

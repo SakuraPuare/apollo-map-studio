@@ -3,6 +3,7 @@ import type { RefObject } from 'react';
 import type { ActorRefFrom } from 'xstate';
 import { applyDrag } from '@/components/map/entityMutations';
 import { isDrawingState, type editorMachine } from '@/core/fsm/editorMachine';
+import { selectedEntityIdsOf } from '@/core/fsm/selection';
 import { findLaneBoundaryPaintHit, setLaneBoundaryType } from '@/core/geometry/laneBoundaryPaint';
 import { useMapStore } from '@/store/mapStore';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -160,24 +161,75 @@ function handleBoundaryBrushInput(ctx: RouterContext, e: maplibregl.MapMouseEven
   return true;
 }
 
+function isAdditiveSelectionClick(e: maplibregl.MapMouseEvent): boolean {
+  const original = e.originalEvent;
+  return Boolean(original.shiftKey || original.ctrlKey || original.metaKey);
+}
+
+function applyHitSelection(
+  ctx: RouterContext,
+  hitId: string | null,
+  additive: boolean,
+  expectedState: 'idle' | 'selected',
+): void {
+  const current = ctx.actorRef.getSnapshot();
+  if ((current.value as string) !== expectedState) return;
+
+  const store = useMapStore.getState();
+  const currentIds = selectedEntityIdsOf(current.context).filter((id) => store.entities.has(id));
+
+  if (!hitId) {
+    if (expectedState === 'selected' && !additive) ctx.actorRef.send({ type: 'DESELECT' });
+    return;
+  }
+
+  // Non-additive click replaces the selection (also lets missing/legacy store
+  // records behave as before: the FSM still records the primary id).
+  if (!additive || currentIds.length === 0) {
+    ctx.actorRef.send({ type: 'SELECT_ENTITY', id: hitId });
+    return;
+  }
+
+  if (currentIds.includes(hitId)) {
+    const remaining = currentIds.filter((id) => id !== hitId);
+    if (remaining.length === 0) {
+      ctx.actorRef.send({ type: 'DESELECT' });
+      return;
+    }
+    const currentPrimary = current.context.selectedEntityId ?? null;
+    const primaryId =
+      currentPrimary && remaining.includes(currentPrimary)
+        ? currentPrimary
+        : (remaining[remaining.length - 1] ?? null ?? undefined);
+    ctx.actorRef.send({ type: 'SELECT_ENTITIES', ids: remaining, primaryId });
+    return;
+  }
+
+  // Multi-select is restricted to a single entity type: adding a different
+  // type replaces the selection with the newly clicked entity.
+  const primaryId = current.context.selectedEntityId ?? currentIds[0] ?? null;
+  const selectionType =
+    (primaryId ? store.entities.get(primaryId)?.entityType : undefined) ??
+    store.entities.get(currentIds[0]!)?.entityType;
+  const hitType = store.entities.get(hitId)?.entityType;
+  if (selectionType && hitType && selectionType !== hitType) {
+    ctx.actorRef.send({ type: 'SELECT_ENTITY', id: hitId });
+    return;
+  }
+  ctx.actorRef.send({ type: 'SELECT_ENTITY', id: hitId, additive: true });
+}
+
 function handleSelectClick(ctx: RouterContext, e: maplibregl.MapMouseEvent): void {
   const hotHits = ctx.map.queryRenderedFeatures(hitBbox(e.point), { layers: ['hot-points'] });
   if (hotHits.length > 0) return;
+  const additive = isAdditiveSelectionClick(e);
 
-  hitTest(ctx)(e).then((hitId) => {
-    const current = ctx.actorRef.getSnapshot();
-    if ((current.value as string) !== 'selected') return;
-    if (hitId) ctx.actorRef.send({ type: 'SELECT_ENTITY', id: hitId });
-    else ctx.actorRef.send({ type: 'DESELECT' });
-  });
+  hitTest(ctx)(e).then((hitId) => applyHitSelection(ctx, hitId, additive, 'selected'));
 }
 
 function handleIdleClick(ctx: RouterContext, e: maplibregl.MapMouseEvent): void {
-  hitTest(ctx)(e).then((hitId) => {
-    const current = ctx.actorRef.getSnapshot();
-    if ((current.value as string) !== 'idle') return;
-    if (hitId) ctx.actorRef.send({ type: 'SELECT_ENTITY', id: hitId });
-  });
+  const additive = isAdditiveSelectionClick(e);
+  hitTest(ctx)(e).then((hitId) => applyHitSelection(ctx, hitId, additive, 'idle'));
 }
 
 function isClickAfterDrag(ctx: RouterContext, e: maplibregl.MapMouseEvent): boolean {

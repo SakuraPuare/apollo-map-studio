@@ -5,7 +5,7 @@ import type {
   AreaEntity,
   JunctionEntity,
   LaneEntity,
-  PncJunctionEntity,
+  PNCJunctionEntity,
   RoadEntity,
   SignalEntity,
 } from '@/types/apollo';
@@ -81,7 +81,7 @@ function makeJunction(id: string): JunctionEntity {
   };
 }
 
-function makePncJunction(id: string): PncJunctionEntity {
+function makePncJunction(id: string): PNCJunctionEntity {
   return {
     ...(createApolloEntity(
       'pncJunction',
@@ -93,7 +93,7 @@ function makePncJunction(id: string): PncJunctionEntity {
         [116.0, 30.002],
       ],
       [],
-    ) as PncJunctionEntity),
+    ) as PNCJunctionEntity),
     id,
   };
 }

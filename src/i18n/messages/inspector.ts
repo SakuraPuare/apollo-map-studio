@@ -82,6 +82,14 @@ export const inspectorMessages = defineMessages(
     'inspector.pnc.enterToAdd': 'Press Enter to add “{query}”',
     'inspector.pnc.noRefs': 'No available references',
 
+    'inspector.multi.common': 'Common properties ({count})',
+    'inspector.multi.different': 'Different properties ({count})',
+    'inspector.multi.mixed': 'Multiple values',
+    'inspector.multi.differentValues': '{count} different values',
+    'inspector.multi.none': 'None',
+    'inspector.multi.mixedTypesUnsupported': 'Multi-select only supports entities of the same type',
+    'inspector.multi.selectedCount': '{count} selected',
+
     'tree.section': 'Section {id}',
     'tree.roadLocked': 'Road layer is locked',
     'tree.createRoadTitle': 'New Road (then drag lanes into a Section to assign)',
@@ -174,6 +182,14 @@ export const inspectorMessages = defineMessages(
     'inspector.pnc.showingRefs': '显示 {visible} / {total} — 继续输入以缩小范围',
     'inspector.pnc.enterToAdd': '按 Enter 添加“{query}”',
     'inspector.pnc.noRefs': '暂无可用引用',
+
+    'inspector.multi.common': '相同属性（{count}）',
+    'inspector.multi.different': '不同属性（{count}）',
+    'inspector.multi.mixed': '多个值',
+    'inspector.multi.differentValues': '{count} 个不同值',
+    'inspector.multi.none': '无',
+    'inspector.multi.mixedTypesUnsupported': '多选仅支持同一类型的实体',
+    'inspector.multi.selectedCount': '已选择 {count} 项',
 
     'tree.section': '路段 {id}',
     'tree.roadLocked': 'Road 图层已锁定',

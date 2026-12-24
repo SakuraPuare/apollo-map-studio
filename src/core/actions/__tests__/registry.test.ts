@@ -196,6 +196,7 @@ describe('Action Registry', () => {
     expect(getMenuActionsForMode('edit', 'drawing').map((a) => a.id)).toEqual([
       'undo',
       'redo',
+      'selectAll',
       'copySelection',
       'pasteSelection',
       'delete',

@@ -20,6 +20,7 @@ export type ActionId =
   | 'settings'
   | 'undo'
   | 'redo'
+  | 'selectAll'
   | 'copySelection'
   | 'pasteSelection'
   | 'delete'

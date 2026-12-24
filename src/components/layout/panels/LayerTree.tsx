@@ -14,6 +14,7 @@ import {
   layerTreeDisableDrop,
   moveLayerTreeEntity,
   selectLayerTreeNode,
+  selectLayerTreeNodes,
 } from './LayerTree/model';
 import { buildLazyTree } from './LayerTree/treeBuilder';
 import type { TreeNode } from './LayerTree/types';
@@ -22,9 +23,11 @@ import { useTranslation } from '@/i18n';
 interface LayerTreeProps {
   onSelect?: (entityId: string | null) => void;
   selectedId?: string | null;
+  selectedIds?: string[];
+  onSelectMany?: (ids: string[], primaryId: string | null) => void;
 }
 
-export function LayerTree({ onSelect, selectedId }: LayerTreeProps) {
+export function LayerTree({ onSelect, selectedId, selectedIds, onSelectMany }: LayerTreeProps) {
   const { locale } = useTranslation();
   const entities = useMapStore((s) => s.entities);
   const reparentEntity = useMapStore((s) => s.reparentEntity);
@@ -60,8 +63,15 @@ export function LayerTree({ onSelect, selectedId }: LayerTreeProps) {
   }, [addEntity, entities, layerStates, onSelect]);
 
   const handleSelect = useCallback(
-    (nodes: NodeApi<TreeNode>[]) => selectLayerTreeNode(nodes, onSelect),
-    [onSelect],
+    (nodes: NodeApi<TreeNode>[]) => {
+      if (onSelectMany) {
+        const primaryId = treeRef.current?.mostRecentNode?.data.entityId ?? selectedId ?? null;
+        selectLayerTreeNodes(nodes, entities, primaryId, onSelect, onSelectMany);
+      } else {
+        selectLayerTreeNode(nodes, onSelect);
+      }
+    },
+    [entities, onSelect, onSelectMany, selectedId],
   );
 
   const checkDisableDrop = useCallback(
@@ -102,6 +112,7 @@ export function LayerTree({ onSelect, selectedId }: LayerTreeProps) {
           treeRef={treeRef}
           treeData={treeData}
           selectedId={selectedId}
+          selectedCount={selectedIds?.length ?? 0}
           onSelect={handleSelect}
           onToggle={handleToggle}
           onMove={handleMove}
@@ -171,6 +182,7 @@ interface LayerTreeViewProps {
   treeRef: RefObject<TreeApi<TreeNode> | null>;
   treeData: TreeNode[];
   selectedId?: string | null;
+  selectedCount?: number;
   onSelect: (nodes: NodeApi<TreeNode>[]) => void;
   onToggle: (id: string) => void;
   onMove: (args: {
@@ -190,6 +202,7 @@ const LayerTreeView = memo(function LayerTreeView({
   treeRef,
   treeData,
   selectedId,
+  selectedCount = 0,
   onSelect,
   onToggle,
   onMove,
@@ -212,7 +225,7 @@ const LayerTreeView = memo(function LayerTreeView({
           indent={16}
           rowHeight={26}
           overscanCount={10}
-          selection={selectedId ? `entity:${selectedId}` : undefined}
+          selection={selectedId && selectedCount <= 1 ? `entity:${selectedId}` : undefined}
           onSelect={onSelect}
           onToggle={onToggle}
           onMove={onMove}

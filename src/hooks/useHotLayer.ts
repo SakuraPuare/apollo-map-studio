@@ -4,7 +4,9 @@ import type { ActorRefFrom } from 'xstate';
 import type { editorMachine } from '@/core/fsm/editorMachine';
 import { useMapStore } from '@/store/mapStore';
 import { isEntityTypeInteractive, useUIStore, type LayerStates } from '@/store/uiStore';
-import { entityToHotFeatures } from '@/lib/geoJsonHelpers';
+import { entityToHotFeatures, lineFeature, polygonFeature } from '@/lib/geoJsonHelpers';
+import { entityRenderCoords, isAreaEntity } from '@/core/geometry/compile';
+import { selectedEntityIdsOf } from '@/core/fsm/selection';
 import { applyDrag } from '@/components/map/entityMutations';
 import type { DragPointType } from '@/types/editor';
 import type { LngLat } from '@/core/geometry/interpolate';
@@ -21,6 +23,8 @@ export type HotRenderState = {
   dragCurrentPoint: LngLat | null;
   dragAltKey: boolean;
   canRenderEntity: boolean;
+  /** Extra selected entities (multi-select; primary carries edit handles). */
+  secondaryEntities?: readonly MapEntity[];
 };
 
 export function samePoint(a: LngLat | null, b: LngLat | null) {
@@ -30,17 +34,23 @@ export function samePoint(a: LngLat | null, b: LngLat | null) {
 }
 
 export function sameHotRenderState(a: HotRenderState | null, b: HotRenderState) {
-  return (
-    !!a &&
-    a.selectedEntityId === b.selectedEntityId &&
-    a.entity === b.entity &&
-    a.isEditingPoint === b.isEditingPoint &&
-    a.dragPointIndex === b.dragPointIndex &&
-    a.dragPointType === b.dragPointType &&
-    a.dragAltKey === b.dragAltKey &&
-    a.canRenderEntity === b.canRenderEntity &&
-    samePoint(a.dragCurrentPoint, b.dragCurrentPoint)
-  );
+  if (!a) return false;
+  if (
+    a.selectedEntityId !== b.selectedEntityId ||
+    a.entity !== b.entity ||
+    a.isEditingPoint !== b.isEditingPoint ||
+    a.dragPointIndex !== b.dragPointIndex ||
+    a.dragPointType !== b.dragPointType ||
+    a.dragAltKey !== b.dragAltKey ||
+    a.canRenderEntity !== b.canRenderEntity ||
+    !samePoint(a.dragCurrentPoint, b.dragCurrentPoint)
+  ) {
+    return false;
+  }
+  const aSecondary = a.secondaryEntities ?? [];
+  const bSecondary = b.secondaryEntities ?? [];
+  if (aSecondary.length !== bSecondary.length) return false;
+  return aSecondary.every((entity, index) => entity === bSecondary[index]);
 }
 
 function canRenderHotEntity(entity: MapEntity, layerStates: LayerStates): boolean {
@@ -50,10 +60,17 @@ function canRenderHotEntity(entity: MapEntity, layerStates: LayerStates): boolea
 export function hotRenderStateFromSnapshot(
   snapshot: ReturnType<ActorRefFrom<typeof editorMachine>['getSnapshot']>,
 ): HotRenderState {
-  const selectedEntityId = snapshot.context.selectedEntityId;
-  const entity = selectedEntityId
-    ? (useMapStore.getState().entities.get(selectedEntityId) ?? null)
-    : null;
+  const selectedIds = selectedEntityIdsOf(snapshot.context);
+  const selectedEntityId =
+    snapshot.context.selectedEntityId ?? selectedIds[selectedIds.length - 1] ?? null;
+  const entities = useMapStore.getState().entities;
+  const entity = selectedEntityId ? (entities.get(selectedEntityId) ?? null) : null;
+  const secondaryEntities: MapEntity[] = [];
+  for (const id of selectedIds) {
+    if (id === selectedEntityId) continue;
+    const secondary = entities.get(id);
+    if (secondary) secondaryEntities.push(secondary);
+  }
   const layerStates = useUIStore.getState().layerStates;
   return {
     selectedEntityId,
@@ -64,6 +81,7 @@ export function hotRenderStateFromSnapshot(
     dragCurrentPoint: snapshot.context.dragCurrentPoint,
     dragAltKey: snapshot.context.dragAltKey,
     canRenderEntity: entity ? canRenderHotEntity(entity, layerStates) : false,
+    secondaryEntities: secondaryEntities.length > 0 ? secondaryEntities : undefined,
   };
 }
 
@@ -110,10 +128,15 @@ export function renderHotFrame({
   }
 
   const displayEntity = hotDisplayEntity(nextState);
-  src.setData({
-    type: 'FeatureCollection',
-    features: displayEntity ? entityToHotFeatures(displayEntity) : [],
-  });
+  const features = displayEntity ? entityToHotFeatures(displayEntity) : [];
+  const layerStates = useUIStore.getState().layerStates;
+  for (const secondary of nextState.secondaryEntities ?? []) {
+    if (!canRenderHotEntity(secondary, layerStates)) continue;
+    const coords = entityRenderCoords(secondary);
+    if (coords.length < 2) continue;
+    features.push(isAreaEntity(secondary) ? polygonFeature(coords) : lineFeature(coords));
+  }
+  src.setData({ type: 'FeatureCollection', features });
   return nextState;
 }
 

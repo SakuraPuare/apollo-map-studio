@@ -12,9 +12,10 @@ import { useCallback, useEffect, useMemo } from 'react';
 import type { ActorRefFrom } from 'xstate';
 import { isDrawingState } from '@/core/fsm/editorMachine';
 import type { DrawTool, editorMachine } from '@/core/fsm/editorMachine';
+import { selectedEntityIdsOf } from '@/core/fsm/selection';
 import type { MapElementType } from '@/core/elements';
 import { useMapStore } from '@/store/mapStore';
-import { useUIStore } from '@/store/uiStore';
+import { isEntityTypeInteractive, useUIStore } from '@/store/uiStore';
 import {
   getActionDefs,
   getActionMap,
@@ -179,6 +180,35 @@ function registerHistoryHandlers(map: Map<ActionId, () => void>, options: Action
   map.set('delete', () => {
     deleteSelectedEntity(options.actorRef);
   });
+  map.set('selectAll', () => {
+    selectAllSameType(options.actorRef);
+  });
+}
+
+function selectAllSameType(actorRef: ActorRefFrom<typeof editorMachine>): void {
+  const snap = actorRef.getSnapshot();
+  if (snap.value !== 'idle' && snap.value !== 'selected') return;
+  const store = useMapStore.getState();
+  const layerStates = useUIStore.getState().layerStates;
+  const currentIds = selectedEntityIdsOf(snap.context).filter((id) => store.entities.has(id));
+  if (currentIds.length === 0) return;
+
+  const primaryId = snap.context.selectedEntityId ?? currentIds[0]!;
+  const primary = store.entities.get(primaryId) ?? store.entities.get(currentIds[0]!);
+  if (!primary || !isEntityTypeInteractive(layerStates, primary.entityType)) return;
+
+  const ids: string[] = [];
+  for (const entity of store.entities.values()) {
+    if (
+      entity.entityType === primary.entityType &&
+      isEntityTypeInteractive(layerStates, entity.entityType)
+    ) {
+      ids.push(entity.id);
+    }
+  }
+  if (ids.length === 0) return;
+  const nextPrimary = ids.includes(primaryId) ? primaryId : ids[ids.length - 1]!;
+  actorRef.send({ type: 'SELECT_ENTITIES', ids, primaryId: nextPrimary });
 }
 
 function registerClipboardHandlers(

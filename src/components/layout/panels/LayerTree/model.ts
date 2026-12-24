@@ -43,6 +43,44 @@ export function selectLayerTreeNode(
   }
 }
 
+/**
+ * Resolve a react-arborist selection (which may contain multiple entity rows
+ * after Ctrl/Meta/Shift-click) into the editor FSM selection. Only one entity
+ * type is kept: the type of `primaryId` (most recently clicked row) wins.
+ */
+export function selectLayerTreeNodes(
+  nodes: NodeApi<TreeNode>[],
+  entities: ReadonlyMap<string, MapEntity>,
+  primaryId: string | null,
+  onSelect?: (entityId: string | null) => void,
+  onSelectMany?: (ids: string[], primaryId: string | null) => void,
+) {
+  const ids: string[] = [];
+  for (const node of nodes) {
+    if (node.data.kind === 'entity' && node.data.entityId) ids.push(node.data.entityId);
+  }
+  if (ids.length === 0) {
+    onSelect?.(null);
+    return;
+  }
+  if (ids.length === 1 || !onSelectMany) {
+    onSelect?.(ids[0] ?? null);
+    return;
+  }
+  const anchorId = primaryId && ids.includes(primaryId) ? primaryId : ids[0]!;
+  const anchorType = entities.get(anchorId)?.entityType;
+  const filtered = anchorType
+    ? ids.filter((id) => entities.get(id)?.entityType === anchorType)
+    : ids;
+  if (filtered.length <= 1) {
+    onSelect?.(filtered[0] ?? null);
+    return;
+  }
+  const nextPrimary =
+    primaryId && filtered.includes(primaryId) ? primaryId : filtered[filtered.length - 1]!;
+  onSelectMany(filtered, nextPrimary);
+}
+
 export function layerTreeDisableDrag(node: TreeNode, layerStates: LayerStates): boolean {
   return node.kind !== 'entity' || isEntityTypeLocked(layerStates, node.entityType ?? '');
 }

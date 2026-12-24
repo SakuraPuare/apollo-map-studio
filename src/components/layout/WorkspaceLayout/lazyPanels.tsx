@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useMemo } from 'react';
 import { useSelector } from '@xstate/react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useEditorActor } from '@/context/EditorContext';
@@ -46,6 +46,11 @@ export const LazyProjPickerDialog = lazy(async () => {
 const LazyEntityForm = lazy(async () => {
   const module = await import('../panels/InspectorForms');
   return { default: module.EntityForm };
+});
+
+const LazyMultiEntityForm = lazy(async () => {
+  const module = await import('../panels/InspectorForms/MultiEntityForm');
+  return { default: module.MultiEntityForm };
 });
 
 const LazyScenarioObstacleForm = lazy(async () => {
@@ -153,27 +158,62 @@ function MapEntityInspectorContent() {
   const actorRef = useEditorActor();
   const { t } = useTranslation();
   const selectedId = useSelector(actorRef, (s) => s.context.selectedEntityId);
-  const entity = useMapStore((s) => (selectedId ? s.entities.get(selectedId) : undefined));
+  const selectedIds = useSelector(actorRef, (s) => s.context.selectedEntityIds);
+  const entities = useMapStore((s) => s.entities);
+  const selectedEntities = useMemo(() => {
+    const ids =
+      selectedIds && selectedIds.length > 0 ? selectedIds : selectedId ? [selectedId] : [];
+    const out = [];
+    for (const id of ids) {
+      const entity = entities.get(id);
+      if (entity) out.push(entity);
+    }
+    return out;
+  }, [entities, selectedId, selectedIds]);
+  const primary = useMemo(() => {
+    if (selectedId) {
+      const hit = selectedEntities.find((entity) => entity.id === selectedId);
+      if (hit) return hit;
+    }
+    return selectedEntities[0];
+  }, [selectedEntities, selectedId]);
 
   return (
     <ScrollArea className="h-full bg-zinc-900/50">
       <div className="p-3" data-testid="inspector-panel">
-        {entity ? (
+        {selectedEntities.length > 1 && primary ? (
           <>
             <div className="flex items-center justify-between mb-3 pb-2 border-b border-white/10">
               <span className="font-medium text-sm text-cyan-400" data-testid="inspector-title">
-                {getEntityLabel(entity.entityType)}
+                {getEntityLabel(primary.entityType)}
               </span>
               <span
-                className="text-[10px] font-mono text-zinc-600"
-                title={entity.id}
-                data-testid="inspector-entity-id"
+                className="text-[10px] font-mono text-cyan-300/80"
+                data-testid="inspector-multi-count"
               >
-                {entity.id.length > 16 ? `...${entity.id.slice(-12)}` : entity.id}
+                {t('inspector.multi.selectedCount', { count: selectedEntities.length })}
               </span>
             </div>
             <Suspense fallback={<PanelFallback label={t('workspace.loading.inspector')} />}>
-              <LazyEntityForm entity={entity} />
+              <LazyMultiEntityForm entities={selectedEntities} />
+            </Suspense>
+          </>
+        ) : primary ? (
+          <>
+            <div className="flex items-center justify-between mb-3 pb-2 border-b border-white/10">
+              <span className="font-medium text-sm text-cyan-400" data-testid="inspector-title">
+                {getEntityLabel(primary.entityType)}
+              </span>
+              <span
+                className="text-[10px] font-mono text-zinc-600"
+                title={primary.id}
+                data-testid="inspector-entity-id"
+              >
+                {primary.id.length > 16 ? `...${primary.id.slice(-12)}` : primary.id}
+              </span>
+            </div>
+            <Suspense fallback={<PanelFallback label={t('workspace.loading.inspector')} />}>
+              <LazyEntityForm entity={primary} />
             </Suspense>
           </>
         ) : (
