@@ -68,6 +68,14 @@ export const dialogsMessages = defineMessages(
       'Coordinate transform changes — the whole map (scenario coordinates, OpenDRIVE resolver, bounds) will be re-projected.',
     'dialogs.proj.use': 'Use this projection',
     'dialogs.proj.switch': 'Switch projection',
+
+    'dialogs.newScenario.title': 'New Scenario',
+    'dialogs.newScenario.subtitle': 'Choose the scenario document format',
+    'dialogs.newScenario.formatOpenScenario': 'OpenSCENARIO (.json)',
+    'dialogs.newScenario.formatClassic': 'Classic Apollo JSON',
+    'dialogs.newScenario.cancel': 'Cancel',
+    'dialogs.newScenario.create': 'Create',
+    'dialogs.newScenario.closeDialog': 'Close dialog',
   },
   {
     'dialogs.about.subtitle': '版本、许可与设备信息',
@@ -133,5 +141,13 @@ export const dialogsMessages = defineMessages(
       '坐标变换会改变 —— 整张地图（场景坐标、OpenDRIVE 解析器、bounds）将重新投影。',
     'dialogs.proj.use': '使用此投影',
     'dialogs.proj.switch': '切换投影',
+
+    'dialogs.newScenario.title': '新建场景',
+    'dialogs.newScenario.subtitle': '选择场景文档格式',
+    'dialogs.newScenario.formatOpenScenario': 'OpenSCENARIO (.json)',
+    'dialogs.newScenario.formatClassic': '经典 Apollo JSON',
+    'dialogs.newScenario.cancel': '取消',
+    'dialogs.newScenario.create': '创建',
+    'dialogs.newScenario.closeDialog': '关闭对话框',
   },
 );

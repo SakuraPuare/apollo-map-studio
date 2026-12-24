@@ -33,8 +33,6 @@ export const layoutMessages = defineMessages(
     'layout.sceneTool.setEgoStart': 'Set Ego Start',
     'layout.sceneTool.setEgoEnd': 'Set Ego End',
     'layout.sceneTool.addWaypoint': 'Add Ego Waypoint',
-    'layout.sceneTool.noScenarioHint': 'Open or create a scenario to enable scene tools',
-    'layout.sceneTool.disabledNoScenario': 'Open or create a scenario first',
 
     'layout.status.aria': 'Application status',
     'layout.status.modePrefix': 'Mode:',
@@ -98,8 +96,9 @@ export const layoutMessages = defineMessages(
 
     'layout.mapCanvas.aria': 'Map canvas',
     'layout.mapCanvas.maplibreAria': 'MapLibre canvas',
-    'layout.fileDrop.title': 'Drop to import map',
-    'layout.fileDrop.hint': 'Apollo .bin / .txt / .pb.txt or OpenDRIVE .xodr',
+    'layout.fileDrop.title': 'Drop to import map or scenario',
+    'layout.fileDrop.hint':
+      'Apollo .bin / .txt / .pb.txt, OpenDRIVE .xodr, or scenario .json / .xosc',
   },
   {
     'layout.mode.drawing': '绘图',
@@ -132,8 +131,6 @@ export const layoutMessages = defineMessages(
     'layout.sceneTool.setEgoStart': '设置主车起点',
     'layout.sceneTool.setEgoEnd': '设置主车终点',
     'layout.sceneTool.addWaypoint': '添加主车途经点',
-    'layout.sceneTool.noScenarioHint': '请先打开或新建场景以启用场景工具',
-    'layout.sceneTool.disabledNoScenario': '请先打开或新建场景',
 
     'layout.status.aria': '应用状态',
     'layout.status.modePrefix': '模式：',
@@ -196,7 +193,8 @@ export const layoutMessages = defineMessages(
 
     'layout.mapCanvas.aria': '地图画布',
     'layout.mapCanvas.maplibreAria': 'MapLibre 画布',
-    'layout.fileDrop.title': '松开以导入地图',
-    'layout.fileDrop.hint': '支持 Apollo .bin / .txt / .pb.txt 与 OpenDRIVE .xodr',
+    'layout.fileDrop.title': '松开以导入地图或场景',
+    'layout.fileDrop.hint':
+      '支持 Apollo .bin / .txt / .pb.txt、OpenDRIVE .xodr 或场景 .json / .xosc',
   },
 );

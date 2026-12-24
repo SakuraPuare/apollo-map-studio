@@ -1,57 +1,24 @@
-import { useState, useCallback, useEffect } from 'react';
-import {
-  FaCarSide,
-  FaFolderOpen,
-  FaFloppyDisk,
-  FaTrafficLight,
-  FaFileCirclePlus,
-  FaMap,
-  FaXmark,
-} from 'react-icons/fa6';
+import { useCallback } from 'react';
+import { FaCarSide, FaTrafficLight, FaMap, FaXmark } from 'react-icons/fa6';
 import { clsx } from 'clsx';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useTranslation } from '@/i18n';
 import { useApolloMapStore } from '@/store/apolloMapStore';
 import { useOpenDriveStore } from '@/store/openDriveStore';
 import { useScenarioStore, type ScenarioSession } from '@/store/scenarioStore';
-import { pickAndImportApollo } from '@/application/mapIO';
-import {
-  closeCurrentScenario,
-  formatScenarioLoadMessage,
-  loadScenarioFromPicker,
-  saveCurrentScenario,
-  newScenarioFromUI,
-} from '@/io/scenario/scenarioController';
+import { closeCurrentScenario } from '@/io/scenario/scenarioController';
 import { obstacleColor } from '@/io/scenario/scenarioFeatures';
 import { scenarioDisplayTitle } from '@/io/scenario/display';
 import { ScenarioPropertiesEditor } from './scenarioDocumentEditor/ScenarioPropertiesEditor';
 import { ScenarioDiagnosticsList } from './scenarioDocumentEditor/ScenarioDiagnosticsList';
-import type { ScenarioFormat, TrafficLightColor } from '@/types/scenario';
+import type { TrafficLightColor } from '@/types/scenario';
 
 function ReferenceMapBar() {
   const { t } = useTranslation();
   const apolloInfo = useApolloMapStore((s) => s.info);
   const openDriveFilename = useOpenDriveStore((s) => s.filename);
-  const openDriveProj = useOpenDriveStore((s) => s.projString);
   const projString = useScenarioStore((s) => s.projString);
-  const setProjString = useScenarioStore((s) => s.setProjString);
-  const [importing, setImporting] = useState(false);
   const mapName = apolloInfo?.filename ?? openDriveFilename;
-  const mapProj = apolloInfo?.projString ?? openDriveProj;
-
-  // Keep scenario rendering aligned when a reference map arrives after a manual projection pick.
-  useEffect(() => {
-    if (!projString && mapProj) setProjString(mapProj);
-  }, [projString, mapProj, setProjString]);
-
-  const handleImport = useCallback(async () => {
-    setImporting(true);
-    try {
-      await pickAndImportApollo();
-    } finally {
-      setImporting(false);
-    }
-  }, []);
 
   return (
     <div
@@ -82,91 +49,11 @@ function ReferenceMapBar() {
           )}
         </>
       ) : (
-        <>
-          <span className="min-w-0 flex-1 truncate text-zinc-500">
-            {t('panels.scenarioBrowser.referenceMap.none')}
-            {projString && ` · ${t('panels.scenarioBrowser.referenceMap.manualProj')}`}
-          </span>
-          <button
-            type="button"
-            onClick={() => void handleImport()}
-            disabled={importing}
-            title={t('panels.scenarioBrowser.referenceMap.importTitle')}
-            className="shrink-0 rounded border border-white/10 px-1.5 py-0.5 text-[10px] text-zinc-300 hover:bg-white/10 disabled:opacity-40"
-          >
-            {t('panels.scenarioBrowser.referenceMap.import')}
-          </button>
-        </>
+        <span className="min-w-0 flex-1 truncate text-zinc-500">
+          {t('panels.scenarioBrowser.referenceMap.none')}
+          {projString && ` · ${t('panels.scenarioBrowser.referenceMap.manualProj')}`}
+        </span>
       )}
-    </div>
-  );
-}
-
-function Toolbar({
-  busy,
-  hasActive,
-  newFormat,
-  onNewFormat,
-  onNew,
-  onLoad,
-  onSave,
-}: {
-  busy: boolean;
-  hasActive: boolean;
-  newFormat: ScenarioFormat;
-  onNewFormat: (f: ScenarioFormat) => void;
-  onNew: () => void;
-  onLoad: () => void;
-  onSave: () => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <div className="flex min-w-0 flex-col gap-1.5 border-b border-white/[0.07] p-2">
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-        <button
-          type="button"
-          onClick={onLoad}
-          disabled={busy}
-          className="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded bg-cyan-600/80 px-2 py-1 text-[11px] font-medium text-white hover:bg-cyan-600 disabled:opacity-50"
-        >
-          <FaFolderOpen className="size-3 shrink-0" />
-          <span className="truncate">
-            {busy
-              ? t('panels.scenarioBrowser.toolbar.loading')
-              : t('panels.scenarioBrowser.toolbar.openScenario')}
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={onSave}
-          disabled={!hasActive}
-          className="flex shrink-0 items-center gap-1.5 rounded bg-white/10 px-2 py-1 text-[11px] hover:bg-white/15 disabled:opacity-40"
-        >
-          <FaFloppyDisk className="size-3" />
-          {t('panels.scenarioBrowser.toolbar.export')}
-        </button>
-      </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-        <button
-          type="button"
-          onClick={onNew}
-          className="flex shrink-0 items-center gap-1.5 rounded bg-white/10 px-2 py-1 text-[11px] hover:bg-white/15"
-          title={t('panels.scenarioBrowser.toolbar.newTitle')}
-        >
-          <FaFileCirclePlus className="size-3" />
-          {t('panels.scenarioBrowser.toolbar.new')}
-        </button>
-        <select
-          aria-label={t('panels.scenarioBrowser.toolbar.formatLabel')}
-          value={newFormat}
-          onChange={(e) => onNewFormat(e.target.value as ScenarioFormat)}
-          className="min-w-0 flex-1 rounded border border-white/10 bg-zinc-800/50 p-1 text-[10px] text-zinc-300 focus:border-cyan-500/50 focus:outline-none"
-          title={t('panels.scenarioBrowser.toolbar.formatLabel')}
-        >
-          <option value="openscenario">openscenario</option>
-          <option value="classic">classic</option>
-        </select>
-      </div>
     </div>
   );
 }
@@ -174,76 +61,26 @@ function Toolbar({
 export function ScenarioBrowser() {
   const { t } = useTranslation();
   const current = useScenarioStore((s) => s.current);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [newFormat, setNewFormat] = useState<ScenarioFormat>('openscenario');
   const notice = useScenarioStore((s) => s.notice);
   const setNotice = useScenarioStore((s) => s.setNotice);
 
-  const handleLoad = useCallback(async () => {
-    setBusy(true);
-    setMessage(null);
-    setNotice(null);
-    try {
-      const result = await loadScenarioFromPicker();
-      if (!result) return;
-      setMessage(formatScenarioLoadMessage(result, t));
-    } catch (err) {
-      setMessage(err instanceof Error ? err.message : t('panels.scenarioBrowser.error.loadFailed'));
-    } finally {
-      setBusy(false);
-    }
-  }, [setNotice, t]);
-
-  const handleNew = useCallback(async () => {
-    setMessage(null);
-    setNotice(null);
-    try {
-      if (await newScenarioFromUI(newFormat)) {
-        setMessage(t('panels.scenarioBrowser.message.created', { format: newFormat }));
-      }
-    } catch (err) {
-      setMessage(
-        err instanceof Error ? err.message : t('panels.scenarioBrowser.error.createFailed'),
-      );
-    }
-  }, [newFormat, setNotice, t]);
-
-  const handleSave = useCallback(() => {
-    setNotice(null);
-    if (saveCurrentScenario()) setMessage(t('panels.scenarioBrowser.message.exported'));
-    else setMessage(t('panels.scenarioBrowser.message.nothingToExport'));
-  }, [setNotice, t]);
-
   const handleClose = useCallback(() => {
     if (!closeCurrentScenario()) return;
-    setMessage(null);
     setNotice(null);
   }, [setNotice]);
-
-  const displayedMessage = message ?? notice;
 
   return (
     <div className="flex h-full min-w-0 flex-col bg-zinc-950/60 text-xs text-zinc-300 @container">
       <ReferenceMapBar />
-      <Toolbar
-        busy={busy}
-        hasActive={!!current}
-        newFormat={newFormat}
-        onNewFormat={setNewFormat}
-        onNew={handleNew}
-        onLoad={handleLoad}
-        onSave={handleSave}
-      />
 
-      {displayedMessage && (
+      {notice && (
         <div
           role="status"
           aria-live="polite"
           data-testid="scenario-notice"
           className="min-w-0 break-words border-b border-white/[0.07] px-3 py-1.5 text-[10px] text-zinc-400"
         >
-          {displayedMessage}
+          {notice}
         </div>
       )}
 
@@ -266,10 +103,7 @@ export function ScenarioBrowser() {
         </ScrollArea>
       ) : (
         <div className="min-w-0 flex-1 break-words px-3 py-8 text-center text-[11px] text-zinc-600">
-          <div>{t('panels.scenarioBrowser.emptyHint')}</div>
-          <div className="mt-2 text-[10px] text-zinc-700">
-            {t('panels.scenarioBrowser.emptyHintSecondary')}
-          </div>
+          {t('panels.scenarioBrowser.emptyHint')}
         </div>
       )}
     </div>

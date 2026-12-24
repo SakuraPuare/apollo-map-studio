@@ -22,6 +22,8 @@ import { useMapStore } from '@/store/mapStore';
 import { useUIStore } from '@/store/uiStore';
 import { SETTINGS_STORAGE_KEYS, useSettingsStore } from '@/store/settingsStore';
 import { useLicenseStore } from '@/store/licenseStore';
+import { useScenarioStore } from '@/store/scenarioStore';
+import { useNewScenarioDialogStore } from '@/store/newScenarioDialogStore';
 import { clearSelectionClipboard, copySelectionToClipboard } from '@/lib/selectionClipboard';
 import { appBridge } from '@/lib/app-bridge';
 import { registerBuiltinWorkspaceContributions } from '@/components/layout/workspaceContributions';
@@ -29,6 +31,7 @@ import type { ActionId } from '@/core/actions/registry';
 import type { PolylineEntity } from '@/types/entities';
 import type { LaneEntity } from '@/types/apollo';
 import type { LicenseState } from '@/lib/license-bridge';
+import type * as ScenarioControllerModule from '@/application/scenarioController';
 import {
   actionRequiresEdit,
   buildActionHandlers,
@@ -42,6 +45,22 @@ import {
   type ActionDispatcher,
   type ActionDispatcherOptions,
 } from '../useActionDispatcher';
+
+const scenarioControllerMock = vi.hoisted(() => ({
+  loadScenarioFromPicker: vi.fn(),
+  newScenarioFromUI: vi.fn(),
+  saveCurrentScenario: vi.fn(),
+  formatScenarioLoadMessage: vi.fn((result: { ok: boolean; filename: string }) =>
+    result.ok ? `Loaded ${result.filename}` : `Failed ${result.filename}`,
+  ),
+}));
+
+vi.mock('@/application/scenarioController', async () => {
+  const actual = await vi.importActual<typeof ScenarioControllerModule>(
+    '@/application/scenarioController',
+  );
+  return { ...actual, ...scenarioControllerMock };
+});
 
 // ---------------------------------------------------------------------------
 // 1. matchesKeybinding — pure function, no mocks needed
@@ -231,6 +250,16 @@ beforeEach(() => {
   useMapStore.temporal.getState().clear();
   useSettingsStore.setState(initialSettingsState, true);
   useUIStore.setState(initialUIState, true);
+  useScenarioStore.setState({ current: null, notice: null });
+  useScenarioStore.temporal.getState().clear();
+  scenarioControllerMock.loadScenarioFromPicker.mockReset();
+  scenarioControllerMock.newScenarioFromUI.mockReset();
+  scenarioControllerMock.saveCurrentScenario.mockReset();
+  scenarioControllerMock.formatScenarioLoadMessage
+    .mockReset()
+    .mockImplementation((result: { ok: boolean; filename: string }) =>
+      result.ok ? `Loaded ${result.filename}` : `Failed ${result.filename}`,
+    );
   useLicenseStore.setState(
     {
       ...initialLicenseStore,
@@ -254,6 +283,8 @@ afterEach(() => {
   );
   useUIStore.setState(initialUIState, true);
   useSettingsStore.setState(initialSettingsState, true);
+  useScenarioStore.setState({ current: null, notice: null });
+  useScenarioStore.temporal.getState().clear();
   useMapStore.setState({ entities: new Map() });
   useMapStore.temporal.getState().clear();
   clearSelectionClipboard();
@@ -1054,6 +1085,103 @@ describe('real action dispatcher handler map', () => {
     expect(options.onOpenCommandPalette).toHaveBeenCalledTimes(1);
     expect(options.onResetLayout).toHaveBeenCalledTimes(1);
     expect(options.onToggleWorkspaceView).toHaveBeenCalledWith('view:inspector');
+  });
+
+  it('creates a scenario with the chosen dialog format and enters the scene stage', async () => {
+    const onShowWorkspaceView = vi.fn();
+    const execute = createActionExecutor(
+      buildActionHandlers(dispatcherOptions({ onShowWorkspaceView })),
+    );
+    const requestSpy = vi
+      .spyOn(useNewScenarioDialogStore.getState(), 'request')
+      .mockResolvedValueOnce('classic');
+    scenarioControllerMock.newScenarioFromUI.mockResolvedValueOnce(true);
+    useUIStore.getState().setAppMode('drawing');
+
+    execute('newScenario');
+
+    await vi.waitFor(() =>
+      expect(scenarioControllerMock.newScenarioFromUI).toHaveBeenCalledWith('classic'),
+    );
+    await vi.waitFor(() => expect(onShowWorkspaceView).toHaveBeenCalledWith('view:scenarios'));
+    expect(requestSpy).toHaveBeenCalledTimes(1);
+    expect(useUIStore.getState().appMode).toBe('scene');
+    expect(useScenarioStore.getState().notice).toBe('Created empty scenario (classic)');
+  });
+
+  it('does nothing when the new scenario dialog is cancelled', async () => {
+    const onShowWorkspaceView = vi.fn();
+    const execute = createActionExecutor(
+      buildActionHandlers(dispatcherOptions({ onShowWorkspaceView })),
+    );
+    vi.spyOn(useNewScenarioDialogStore.getState(), 'request').mockResolvedValueOnce(null);
+    useUIStore.getState().setAppMode('drawing');
+
+    execute('newScenario');
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(scenarioControllerMock.newScenarioFromUI).not.toHaveBeenCalled();
+    expect(onShowWorkspaceView).not.toHaveBeenCalled();
+    expect(useUIStore.getState().appMode).toBe('drawing');
+    expect(useScenarioStore.getState().notice).toBeNull();
+  });
+
+  it('does nothing when the scenario picker is cancelled', async () => {
+    const onShowWorkspaceView = vi.fn();
+    const execute = createActionExecutor(
+      buildActionHandlers(dispatcherOptions({ onShowWorkspaceView })),
+    );
+    scenarioControllerMock.loadScenarioFromPicker.mockResolvedValueOnce(null);
+    useUIStore.getState().setAppMode('drawing');
+
+    execute('openScenario');
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(onShowWorkspaceView).not.toHaveBeenCalled();
+    expect(useUIStore.getState().appMode).toBe('drawing');
+    expect(useScenarioStore.getState().notice).toBeNull();
+  });
+
+  it('loads a scenario from the picker and enters the scene stage', async () => {
+    const onShowWorkspaceView = vi.fn();
+    const execute = createActionExecutor(
+      buildActionHandlers(dispatcherOptions({ onShowWorkspaceView })),
+    );
+    scenarioControllerMock.loadScenarioFromPicker.mockResolvedValueOnce({
+      ok: true,
+      filename: 'x.json',
+      diagnostics: 0,
+    });
+    useUIStore.getState().setAppMode('drawing');
+
+    execute('openScenario');
+
+    await vi.waitFor(() => expect(onShowWorkspaceView).toHaveBeenCalledWith('view:scenarios'));
+    expect(useUIStore.getState().appMode).toBe('scene');
+    expect(useScenarioStore.getState().notice).toBe('Loaded x.json');
+    expect(scenarioControllerMock.formatScenarioLoadMessage).toHaveBeenCalled();
+  });
+
+  it('enters the scene stage with a failure notice when loading a scenario fails', async () => {
+    const onShowWorkspaceView = vi.fn();
+    const execute = createActionExecutor(
+      buildActionHandlers(dispatcherOptions({ onShowWorkspaceView })),
+    );
+    scenarioControllerMock.loadScenarioFromPicker.mockResolvedValueOnce({
+      ok: false,
+      filename: 'bad.json',
+      diagnostics: 0,
+      failure: { filename: 'bad.json', reason: 'bad' },
+    });
+    useUIStore.getState().setAppMode('drawing');
+
+    execute('openScenario');
+
+    await vi.waitFor(() => expect(onShowWorkspaceView).toHaveBeenCalledWith('view:scenarios'));
+    expect(useUIStore.getState().appMode).toBe('scene');
+    expect(useScenarioStore.getState().notice).toBe('Failed bad.json');
   });
 
   it('treats missing workspace view callbacks as no-op and inactive state', () => {

@@ -18,7 +18,6 @@ import { MAP_ELEMENTS, ALL_DRAW_TOOLS, ELEMENT_MAP } from '@/core/elements';
 import type { BoundaryLineType } from '@/types/apollo';
 import { useUIStore } from '@/store/uiStore';
 import { useSceneToolStore, type SceneTool } from '@/store/sceneToolStore';
-import { useScenarioStore } from '@/store/scenarioStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import {
   LANE_COUNT_OPTIONS,
@@ -393,9 +392,7 @@ const SCENE_TOOLS: SceneToolDef[][] = [
 function SceneToolButtons() {
   const tool = useSceneToolStore((s) => s.tool);
   const setTool = useSceneToolStore((s) => s.setTool);
-  const hasScenario = useScenarioStore((s) => s.current !== null);
   const { t } = useTranslation();
-  const disabledHint = hasScenario ? undefined : t('layout.sceneTool.disabledNoScenario');
   return (
     <>
       {SCENE_TOOLS.map((group, gi) => (
@@ -408,22 +405,12 @@ function SceneToolButtons() {
               label={t(def.labelKey)}
               shortcut={def.shortcut}
               active={tool === def.tool}
-              disabled={!hasScenario && def.tool !== 'select'}
-              disabledHint={disabledHint}
               testId={`scene-tool-${def.tool}`}
               onClick={() => setTool(def.tool)}
             />
           ))}
         </div>
       ))}
-      {!hasScenario && (
-        <span
-          className="ml-2 truncate text-[10px] text-amber-300/80"
-          data-testid="scene-tools-empty-hint"
-        >
-          {t('layout.sceneTool.noScenarioHint')}
-        </span>
-      )}
     </>
   );
 }

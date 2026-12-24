@@ -23,6 +23,7 @@ import { EditorProvider, useEditorActor } from '@/context/EditorContext';
 import { SidebarProvider, useSidebar } from '@/context/SidebarContext';
 import { useActionDispatcher } from '@/hooks/useActionDispatcher';
 import { useMapImportDrop } from '@/hooks/useMapImportDrop';
+import { useEnsureScenarioDocument } from '@/hooks/useEnsureScenarioDocument';
 import { t as translate, useTranslation } from '@/i18n';
 
 import { useActorRef, useSelector } from '@xstate/react';
@@ -43,6 +44,7 @@ import {
 import {
   InspectorPanelContent,
   LazyCommandPalette,
+  LazyNewScenarioDialog,
   LazyProjPickerDialog,
   LazySettingsPanel,
   MapPanelContent,
@@ -64,6 +66,7 @@ import {
 function WorkspaceLayoutInner() {
   useLicenseSync();
   usePlaybackClock();
+  useEnsureScenarioDocument();
   const fileDropActive = useMapImportDrop();
   const windowState = useDesktopWindowState();
   const desktopRuntime = isDesktopRuntime();
@@ -471,6 +474,9 @@ function WorkspaceOverlays({
       <AboutDialog open={aboutOpen} onClose={onAboutClose} />
       <Suspense fallback={null}>
         <LazyProjPickerDialog />
+      </Suspense>
+      <Suspense fallback={null}>
+        <LazyNewScenarioDialog />
       </Suspense>
       <TaskProgressOverlay />
       <ActivationDialog />

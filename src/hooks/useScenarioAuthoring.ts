@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import type * as maplibregl from 'maplibre-gl';
 import { useUIStore } from '@/store/uiStore';
 import { useScenarioStore } from '@/store/scenarioStore';
+import { ensureScenarioProjection } from '@/application/scenarioController';
 import { useTaskProgressStore } from '@/store/taskProgressStore';
 import { isTaskEditingBlocked } from '@/lib/editable-guard';
 import { useSceneToolStore } from '@/store/sceneToolStore';
@@ -29,8 +30,17 @@ export function useScenarioAuthoring(
   const appMode = useUIStore((s) => s.appMode);
   const tool = useSceneToolStore((s) => s.tool);
   const draftVertices = useSceneToolStore((s) => s.draftVertices);
+  const hasCurrent = useScenarioStore((s) => s.current !== null);
+  const projString = useScenarioStore((s) => s.projString);
 
   useDraftPreview(mapRef, mapLoadedRef, draftVertices, appMode);
+
+  // 无地图时首次使用场景工具才请求投影选择（切模式不弹窗）。
+  useEffect(() => {
+    if (appMode === 'scene' && tool !== 'select' && hasCurrent && !projString) {
+      void ensureScenarioProjection();
+    }
+  }, [appMode, tool, hasCurrent, projString]);
 
   useEffect(() => {
     return useTaskProgressStore.subscribe((state, prev) => {

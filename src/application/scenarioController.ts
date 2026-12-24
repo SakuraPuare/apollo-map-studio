@@ -8,11 +8,13 @@ import {
   readScenarioFile,
   type ScenarioFileFailure,
 } from '@/io/scenario/scenarioFileIO';
+import { UNTITLED_SCENARIO_FILENAME, makeBlankScenario } from '@/io/scenario/factory';
 import { useScenarioStore, type ScenarioSession } from '@/store/scenarioStore';
 import { useApolloMapStore } from '@/store/apolloMapStore';
 import { useMapStore } from '@/store/mapStore';
 import { useOpenDriveStore } from '@/store/openDriveStore';
 import { useProjDialogStore } from '@/store/projDialogStore';
+import { useUIStore } from '@/store/uiStore';
 import type { ScenarioFormat } from '@/types/scenario';
 import type { ScenarioReadOptions } from '@/io/scenario/scenarioFileIO';
 import { t as translateText, type TranslationKey, type TranslationParams } from '@/i18n';
@@ -35,24 +37,57 @@ function confirmDiscardDirtyScenario(messageKey: ConfirmMessageKey): boolean {
 }
 
 /**
- * 让用户选择单个场景 JSON / .xosc 文件并加载，替换当前场景。
+ * scene 模式是隐式文档：没有当前场景时自动创建一份干净的未命名 OpenSCENARIO
+ * （不弹投影选择、不切 appMode）。已有当前场景时无操作。
+ */
+export async function ensureScenarioDocument(): Promise<boolean> {
+  if (useScenarioStore.getState().current) return true;
+  const proj =
+    useScenarioStore.getState().projString ??
+    useApolloMapStore.getState().info?.projString ??
+    useOpenDriveStore.getState().projString ??
+    null;
+  const store = useScenarioStore.getState();
+  if (proj) store.setProjString(proj);
+  store.openScenario({
+    key: nanoid(),
+    filename: UNTITLED_SCENARIO_FILENAME,
+    doc: makeBlankScenario('openscenario'),
+    dirty: false,
+  });
+  useScenarioStore.temporal.getState().clear();
+  return true;
+}
+
+/**
+ * 确保场景有渲染投影：已有场景投影直接通过；否则沿用已加载地图的投影，
+ * 仍缺失时弹 ProjPickerDialog。用户取消返回 false。
+ */
+export async function ensureScenarioProjection(): Promise<boolean> {
+  if (useScenarioStore.getState().projString) return true;
+  const proj =
+    useApolloMapStore.getState().info?.projString ??
+    useOpenDriveStore.getState().projString ??
+    (await useProjDialogStore.getState().request());
+  if (!proj) return false;
+  useScenarioStore.getState().setProjString(proj);
+  return true;
+}
+
+/**
+ * 读取并加载单个场景文件，替换当前场景，成功后切到 scene 模式。
  *
  * 投影来源（决定 x/y 米如何投到 lngLat 渲染）：
- *   1. 已导入地图的 projString（apolloMapStore.info）—— 最常见，场景与地图同 CRS；
+ *   1. 已有场景投影 / 已导入地图的 projString（apolloMapStore.info / openDriveStore）
+ *      —— 最常见，场景与地图同 CRS；
  *   2. 否则弹 ProjPickerDialog 让用户选（projDialogStore）。
- *
- * 不读取本地目录（按用户要求）；纯文件选择器，桌面/Web 通用。
  */
-export async function loadScenarioFromPicker(): Promise<LoadScenarioResult | null> {
-  const file = await pickScenarioFile();
-  if (!file) return null;
+export async function loadScenarioFromFile(file: File): Promise<LoadScenarioResult | null> {
   if (!confirmDiscardDirtyScenario('panels.scenarioBrowser.confirm.replaceDirty')) return null;
 
   const proj = await resolveProjString();
   if (!proj) return null; // user cancelled projection picker
-
-  const store = useScenarioStore.getState();
-  store.setProjString(proj);
+  useScenarioStore.getState().setProjString(proj);
 
   const readOptions: ScenarioReadOptions = {
     resolver: useOpenDriveStore.getState().resolver ?? undefined,
@@ -63,6 +98,8 @@ export async function loadScenarioFromPicker(): Promise<LoadScenarioResult | nul
     return { ok: false, filename: parsed.failed.filename, diagnostics: 0, failure: parsed.failed };
   }
 
+  const store = useScenarioStore.getState();
+  store.setProjString(proj);
   const entry: ScenarioSession = {
     key: nanoid(),
     filename: file.name,
@@ -72,7 +109,15 @@ export async function loadScenarioFromPicker(): Promise<LoadScenarioResult | nul
   };
   store.openScenario(entry);
   useScenarioStore.temporal.getState().clear();
+  useUIStore.getState().setAppMode('scene');
   return { ok: true, filename: file.name, diagnostics: parsed.diagnostics.length };
+}
+
+/** 打开文件选择器并加载选中的场景文件（取消返回 null）。 */
+export async function loadScenarioFromPicker(): Promise<LoadScenarioResult | null> {
+  const file = await pickScenarioFile();
+  if (!file) return null;
+  return loadScenarioFromFile(file);
 }
 
 type ScenarioTranslate = (key: TranslationKey, params?: TranslationParams) => string;
@@ -110,6 +155,8 @@ async function resolveProjString(): Promise<string | null> {
   if (existing) return existing;
   const mapProj = useApolloMapStore.getState().info?.projString;
   if (mapProj) return mapProj;
+  const openDriveProj = useOpenDriveStore.getState().projString;
+  if (openDriveProj) return openDriveProj;
   return useProjDialogStore.getState().request();
 }
 
@@ -210,6 +257,7 @@ export async function newScenarioFromUI(format: ScenarioFormat): Promise<boolean
   store.setProjString(proj);
   store.newScenario(format);
   useScenarioStore.temporal.getState().clear();
+  useUIStore.getState().setAppMode('scene');
   return true;
 }
 
@@ -219,5 +267,6 @@ export function closeCurrentScenario(): boolean {
   if (!confirmDiscardDirtyScenario('panels.scenarioBrowser.confirm.closeDirty')) return false;
   useScenarioStore.getState().closeScenario();
   useScenarioStore.temporal.getState().clear();
+  if (useUIStore.getState().appMode === 'scene') useUIStore.getState().setAppMode('drawing');
   return true;
 }

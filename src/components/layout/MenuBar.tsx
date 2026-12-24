@@ -15,6 +15,7 @@ import logoUrl from '@/assets/logo.svg';
 import { useApolloMapStore } from '@/store/apolloMapStore';
 import { useMapStore } from '@/store/mapStore';
 import { useScenarioStore } from '@/store/scenarioStore';
+import { UNTITLED_SCENARIO_FILENAME } from '@/io/scenario/factory';
 import { useUIStore, type AppMode } from '@/store/uiStore';
 
 type MenuId = ReturnType<typeof getMenuNames>[number];
@@ -176,7 +177,13 @@ function ModeToggle() {
   const mapEntityCount = useMapStore((s) => s.entities.size);
   const mapInfo = useApolloMapStore((s) => s.info);
   const hasMap = mapEntityCount > 0 || Boolean(mapInfo);
-  const hasScenario = useScenarioStore((s) => s.current !== null);
+  const scenario = useScenarioStore((s) => s.current);
+  const hasScenario =
+    scenario !== null &&
+    (scenario.dirty === true ||
+      scenario.filename !== UNTITLED_SCENARIO_FILENAME ||
+      scenario.doc.obstacles.length > 0 ||
+      scenario.doc.trafficLights.length > 0);
   const { t } = useTranslation();
 
   const makeBtnClass = (mode: AppMode) =>

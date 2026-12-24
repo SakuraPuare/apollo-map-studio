@@ -1,5 +1,6 @@
 import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './fixtures/app';
+import { selectors } from './helpers/selectors';
 
 type Point = { x: number; y: number };
 type CanvasTarget = Point & { xRatio: number; yRatio: number };
@@ -189,10 +190,8 @@ test.describe('scene authoring', () => {
 
 async function loadBlankScenario(ams: {
   page: Page;
-  openActivityPanel(id: string): Promise<void>;
   setNextPickerFiles(files: Array<{ name: string; mimeType: string; text: string }>): Promise<void>;
 }) {
-  await ams.openActivityPanel('scenarios');
   await ams.setNextPickerFiles([
     {
       name: 'scene-authoring-e2e.json',
@@ -201,7 +200,8 @@ async function loadBlankScenario(ams: {
     },
   ]);
 
-  await ams.page.getByRole('button', { name: /^Open Scenario$/ }).click();
+  await ams.page.locator(selectors.menu.root('File')).click();
+  await ams.page.locator(selectors.menu.item('openScenario')).click();
   await resolveProjectionIfRequested(ams.page);
   await expect(ams.page.getByText(/^Loaded /).first()).toBeVisible();
   await expect(ams.page.getByTestId('scenario-title')).toHaveText('scene-authoring-e2e.json');
@@ -321,7 +321,8 @@ async function expectScenarioLoaded(page: Page) {
   await expect(page.getByTestId('scenario-title')).toHaveText('scene-authoring-e2e.json', {
     timeout: 5_000,
   });
-  await expect(page.getByRole('button', { name: /^Export$/ })).toBeEnabled();
+  await expect(page.getByTestId('status-app-mode')).toHaveText('Scene');
+  await expect(page.getByTestId('scenario-notice')).toBeVisible();
 }
 
 async function selectSceneObjectAt(
@@ -612,8 +613,9 @@ async function installDownloadTextCapture(page: Page) {
 
 async function exportCurrentScenario(page: Page): Promise<unknown> {
   const before = await downloadCount(page);
-  await page.getByRole('button', { name: /^Export$/ }).click();
-  await expect(page.getByText('Exported current scenario')).toBeVisible();
+  await page.locator(selectors.menu.root('File')).click();
+  await page.locator(selectors.menu.item('exportScenario')).click();
+  await expect(page.getByText('Exported current scenario and map')).toBeVisible();
   return readLatestExport(page, before);
 }
 

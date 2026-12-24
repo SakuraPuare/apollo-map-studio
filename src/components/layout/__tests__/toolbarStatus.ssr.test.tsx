@@ -7,6 +7,7 @@ import type { MapElementType } from '@/core/elements';
 import type { ActionId } from '@/core/actions/registry';
 import { buildActionHandlers, createActionExecutor } from '@/hooks/useActionDispatcher';
 import { useSceneToolStore } from '@/store/sceneToolStore';
+import { useScenarioStore } from '@/store/scenarioStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useUIStore } from '@/store/uiStore';
 import { MenuBar } from '../MenuBar';
@@ -92,6 +93,7 @@ beforeEach(() => {
   useSettingsStore.setState(initialSettingsState, true);
   useUIStore.setState(initialUIState, true);
   useSceneToolStore.setState(initialSceneToolState, true);
+  useScenarioStore.setState({ current: null });
   mockClientStoreSnapshot();
 });
 
@@ -100,6 +102,7 @@ afterEach(() => {
   useSceneToolStore.setState(initialSceneToolState, true);
   useUIStore.setState(initialUIState, true);
   useSettingsStore.setState(initialSettingsState, true);
+  useScenarioStore.setState({ current: null });
 });
 
 describe('toolbar/status SSR interaction coverage', () => {
@@ -188,9 +191,26 @@ describe('toolbar/status SSR interaction coverage', () => {
   it('switches ToolStrip from drawing tools to scene tools and preserves scene active state', () => {
     useUIStore.setState({ appMode: 'scene' });
     useSceneToolStore.setState({ tool: 'placeVehicle' });
+    expect(useScenarioStore.getState().current).toBeNull();
 
     const html = renderToolStrip();
 
+    for (const label of [
+      'Select',
+      'Place Vehicle',
+      'Place Pedestrian',
+      'Place Bicycle',
+      'Place Static Obstacle',
+      'Place Traffic Light',
+      'Draw Trajectory (double-click/Enter to finish)',
+      'Set Ego Start',
+      'Set Ego End',
+      'Add Ego Waypoint',
+    ]) {
+      expect(html).toMatch(buttonPattern(label));
+    }
+    expect(html).not.toContain('disabled=""');
+    expect(html).not.toContain('scene-tools-empty-hint');
     expect(html).toMatch(buttonPattern('Select', false));
     expect(html).toMatch(buttonPattern('Place Vehicle', true));
     expect(html).toMatch(buttonPattern('Draw Trajectory (double-click/Enter to finish)', false));

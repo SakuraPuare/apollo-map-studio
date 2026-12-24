@@ -6,7 +6,16 @@ vi.mock('@/io/mapIO', async (importOriginal) => {
   return { ...actual, importFile: vi.fn().mockResolvedValue(null) };
 });
 
+const scenarioControllerMock = vi.hoisted(() => ({
+  loadScenarioFromFile: vi.fn(),
+  formatScenarioLoadMessage: vi.fn(() => 'scenario loaded'),
+}));
+
+vi.mock('@/application/scenarioController', () => scenarioControllerMock);
+
 import { importFile } from '@/io/mapIO';
+import { useScenarioStore } from '@/store/scenarioStore';
+import { loadScenarioFromFile } from '@/application/scenarioController';
 import { installFileDropImport } from '../useFileDropImport';
 import { importDroppedFiles, selectDroppedImportFile } from '../useMapImportDrop';
 
@@ -129,6 +138,20 @@ describe('selectDroppedImportFile / importDroppedFiles', () => {
     expect(selectDroppedImportFile(files)).toBe(bin);
   });
 
+  it('prefers the first supported map file over a scenario file', () => {
+    const bin = makeFile('base_map.bin');
+    const files = [makeFile('scene.json'), bin];
+
+    expect(selectDroppedImportFile(files)).toBe(bin);
+  });
+
+  it('selects a scenario file when no map file is present', () => {
+    const scene = makeFile('scene.json');
+    const files = [makeFile('notes.pdf'), scene, makeFile('other.xosc')];
+
+    expect(selectDroppedImportFile(files)).toBe(scene);
+  });
+
   it('falls back to the first file so unsupported drops surface an error', () => {
     const pdf = makeFile('notes.pdf');
 
@@ -136,19 +159,71 @@ describe('selectDroppedImportFile / importDroppedFiles', () => {
     expect(selectDroppedImportFile([])).toBeNull();
   });
 
-  it('routes the selected dropped file through mapIO.importFile', async () => {
+  it('routes the selected dropped map file through mapIO.importFile', async () => {
     vi.mocked(importFile).mockClear();
+    vi.mocked(loadScenarioFromFile).mockClear();
     const bin = makeFile('base_map.bin');
 
     await importDroppedFiles([makeFile('notes.pdf'), bin]);
 
     expect(importFile).toHaveBeenCalledWith(bin);
+    expect(loadScenarioFromFile).not.toHaveBeenCalled();
+  });
+
+  it('routes a dropped .json scenario to loadScenarioFromFile and sets the notice', async () => {
+    vi.mocked(importFile).mockClear();
+    vi.mocked(loadScenarioFromFile).mockReset().mockResolvedValue({
+      ok: true,
+      filename: 'scene.json',
+      diagnostics: 0,
+    });
+    useScenarioStore.getState().setNotice(null);
+    const scene = makeFile('scene.json');
+
+    await expect(importDroppedFiles([scene])).resolves.toBeNull();
+
+    expect(loadScenarioFromFile).toHaveBeenCalledWith(scene);
+    expect(importFile).not.toHaveBeenCalled();
+    expect(useScenarioStore.getState().notice).toBe('scenario loaded');
+  });
+
+  it('routes a dropped .xosc scenario to loadScenarioFromFile', async () => {
+    vi.mocked(importFile).mockClear();
+    vi.mocked(loadScenarioFromFile)
+      .mockReset()
+      .mockResolvedValue({
+        ok: false,
+        filename: 'scene.xosc',
+        diagnostics: 0,
+        failure: { filename: 'scene.xosc', reason: 'bad xml' },
+      });
+    const scene = makeFile('scene.xosc');
+
+    await importDroppedFiles([scene]);
+
+    expect(loadScenarioFromFile).toHaveBeenCalledWith(scene);
+    expect(importFile).not.toHaveBeenCalled();
+  });
+
+  it('does not import when the scenario load was cancelled', async () => {
+    vi.mocked(importFile).mockClear();
+    vi.mocked(loadScenarioFromFile).mockReset().mockResolvedValue(null);
+    useScenarioStore.getState().setNotice(null);
+    const scene = makeFile('scene.json');
+
+    await expect(importDroppedFiles([scene])).resolves.toBeNull();
+
+    expect(loadScenarioFromFile).toHaveBeenCalledWith(scene);
+    expect(importFile).not.toHaveBeenCalled();
+    expect(useScenarioStore.getState().notice).toBeNull();
   });
 
   it('resolves null without importing when nothing was dropped', async () => {
     vi.mocked(importFile).mockClear();
+    vi.mocked(loadScenarioFromFile).mockClear();
 
     await expect(importDroppedFiles([])).resolves.toBeNull();
     expect(importFile).not.toHaveBeenCalled();
+    expect(loadScenarioFromFile).not.toHaveBeenCalled();
   });
 });

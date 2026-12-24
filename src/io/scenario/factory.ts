@@ -11,6 +11,9 @@ import type {
   WorldPoint,
 } from '@/types/scenario';
 
+/** 进入 scene 模式时隐式创建的未命名场景文件名。 */
+export const UNTITLED_SCENARIO_FILENAME = 'untitled-openscenario.json';
+
 /**
  * 新建场景实体工厂。
  *

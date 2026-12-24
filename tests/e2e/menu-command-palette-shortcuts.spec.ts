@@ -35,6 +35,7 @@ test.describe('menubar, command palette, and shortcuts', () => {
       'importApollo',
       'newScenario',
       'openScenario',
+      'switchMapProjection',
       'exportApolloBin',
       'exportApolloText',
       'exportApolloSimMap',
@@ -64,6 +65,7 @@ test.describe('menubar, command palette, and shortcuts', () => {
     await expectMenuActions(page, [
       'undo',
       'redo',
+      'selectAll',
       'copySelection',
       'pasteSelection',
       'delete',
@@ -147,13 +149,13 @@ test.describe('menubar, command palette, and shortcuts', () => {
       'newScenario',
       'openScenario',
       'exportScenario',
+      'switchMapProjection',
       'settings',
     ]);
     await openMenu(page, 'View', 'resetLayout');
     await expectMenuActions(page, [
       'resetLayout',
       'view:mapEditor',
-      'view:outline',
       'view:layers',
       'view:search',
       'view:inspector',
@@ -167,7 +169,8 @@ test.describe('menubar, command palette, and shortcuts', () => {
     await expect(expectPanel(page, 'timeline')).toBeHidden();
     await openMenu(page, 'View', 'view:scenarios');
     await clickMenuAction(page, 'view:scenarios');
-    await expect(page.getByRole('combobox', { name: 'New scenario format' })).toBeVisible();
+    await expect(page.getByTestId('scenario-reference-map')).toBeVisible();
+    await expect(page.getByTestId('scenario-summary')).toBeVisible();
 
     await openMenu(page, 'About', 'about');
     await expectMenuActions(page, ['about', 'openHelp']);
@@ -234,9 +237,9 @@ test.describe('menubar, command palette, and shortcuts', () => {
     await expect(searchBox(page)).toBeVisible();
     await runCommand(page, 'layers', /^Layers\b/);
     await expect(page.getByTestId('layer-tree')).toBeVisible();
-    await runCommand(page, 'outline', /^Outline\b/);
+    await runCommand(page, 'map properties', /^Map Properties\b/);
     await expectSidebarText(page, 'The map has no entities yet.');
-    await runCommand(page, 'outline', /^Outline\b/);
+    await runCommand(page, 'map properties', /^Map Properties\b/);
     await expect(expectPanel(page, 'sidebar')).toBeHidden();
 
     await runCommand(page, 'map editor', /^Map Editor\b/);
@@ -263,8 +266,11 @@ test.describe('menubar, command palette, and shortcuts', () => {
     await expect(expectPanel(page, 'timeline')).toBeHidden();
     await runCommand(page, 'timeline', /^Timeline\b/);
     await expect(expectPanel(page, 'timeline')).toBeVisible();
+    await page.locator(selectors.activity.button('layers')).click();
+    await expect(expectPanel(page, 'sidebar')).toBeVisible();
     await runCommand(page, 'scenarios', /^Scenarios\b/);
-    await expect(page.getByRole('combobox', { name: 'New scenario format' })).toBeVisible();
+    await expect(page.getByTestId('scenario-reference-map')).toBeVisible();
+    await expect(page.getByTestId('scenario-summary')).toBeVisible();
     await runCommand(page, 'scenarios', /^Scenarios\b/);
     await expect(expectPanel(page, 'sidebar')).toBeHidden();
   });

@@ -9,6 +9,11 @@ import type { ScenarioDiagnostic, ScenarioDoc } from '@/types/scenario';
  *  真实语料最大约数百 KB，16 MB 留足余量。 */
 const MAX_SCENARIO_BYTES = 16 * 1024 * 1024;
 
+/** 是否为可加载的场景文件（Apollo JSON 场景或 OpenSCENARIO .xosc/.xml）。 */
+export function isSupportedScenarioFileName(fileName: string): boolean {
+  return /\.(json|xosc|xml)$/i.test(fileName);
+}
+
 export interface ScenarioFileFailure {
   filename: string;
   reason: string;

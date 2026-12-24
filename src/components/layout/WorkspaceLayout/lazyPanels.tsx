@@ -43,6 +43,11 @@ export const LazyProjPickerDialog = lazy(async () => {
   return { default: module.ProjPickerDialog };
 });
 
+export const LazyNewScenarioDialog = lazy(async () => {
+  const module = await import('@/components/dialogs/NewScenarioDialog');
+  return { default: module.NewScenarioDialog };
+});
+
 const LazyEntityForm = lazy(async () => {
   const module = await import('../panels/InspectorForms');
   return { default: module.EntityForm };

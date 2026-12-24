@@ -41,6 +41,7 @@ import {
 import { appBridge } from '@/lib/app-bridge';
 import { assertEditable } from '@/lib/editable-guard';
 import { useScenarioStore } from '@/store/scenarioStore';
+import { useNewScenarioDialogStore } from '@/store/newScenarioDialogStore';
 import {
   formatScenarioLoadMessage,
   loadScenarioFromPicker,
@@ -110,13 +111,15 @@ function enterScenarioStage(options: ActionDispatcherOptions) {
 }
 
 async function createScenarioFromAction(options: ActionDispatcherOptions) {
-  enterScenarioStage(options);
+  const format = await useNewScenarioDialogStore.getState().request();
+  if (!format) return;
   try {
-    const created = await newScenarioFromUI('openscenario');
+    const created = await newScenarioFromUI(format);
     if (created) {
+      enterScenarioStage(options);
       useScenarioStore
         .getState()
-        .setNotice(t('panels.scenarioBrowser.message.created', { format: 'openscenario' }));
+        .setNotice(t('panels.scenarioBrowser.message.created', { format }));
     }
   } catch (err) {
     useScenarioStore
@@ -128,12 +131,13 @@ async function createScenarioFromAction(options: ActionDispatcherOptions) {
 }
 
 async function openScenarioFromAction(options: ActionDispatcherOptions) {
-  enterScenarioStage(options);
   try {
     const result = await loadScenarioFromPicker();
     if (!result) return;
+    enterScenarioStage(options);
     useScenarioStore.getState().setNotice(formatScenarioLoadMessage(result, t));
   } catch (err) {
+    enterScenarioStage(options);
     useScenarioStore
       .getState()
       .setNotice(err instanceof Error ? err.message : t('panels.scenarioBrowser.error.loadFailed'));

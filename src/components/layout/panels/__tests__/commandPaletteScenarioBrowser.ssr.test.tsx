@@ -24,13 +24,7 @@ const jsxCapture = vi.hoisted(() => ({
 }));
 
 const scenarioLoaderMock = vi.hoisted(() => ({
-  loadScenarioFromPicker: vi.fn(),
-  saveCurrentScenario: vi.fn(),
-  newScenarioFromUI: vi.fn(),
   closeCurrentScenario: vi.fn(),
-  formatScenarioLoadMessage: vi.fn((result: { ok: boolean; filename: string }) =>
-    result.ok ? `Loaded ${result.filename}` : `Failed ${result.filename}`,
-  ),
 }));
 
 function recordCapturedElement(type: unknown, props: unknown): void {
@@ -208,12 +202,6 @@ async function clickCapturedButton(button: { props: Record<string, unknown> }) {
   await onClick();
 }
 
-function changeCapturedSelect(select: { props: Record<string, unknown> }, value: string) {
-  const onChange = select.props.onChange;
-  if (typeof onChange !== 'function') throw new Error('expected select change handler');
-  onChange({ target: { value } });
-}
-
 beforeEach(() => {
   useUIStore.setState(initialUIState, true);
   resetScenarioStore();
@@ -221,9 +209,6 @@ beforeEach(() => {
   _resetIsMacCache();
   mockClientStoreSnapshot();
   jsxCapture.elements = [];
-  scenarioLoaderMock.loadScenarioFromPicker.mockReset();
-  scenarioLoaderMock.saveCurrentScenario.mockReset();
-  scenarioLoaderMock.newScenarioFromUI.mockReset();
   scenarioLoaderMock.closeCurrentScenario.mockReset();
 });
 
@@ -280,16 +265,20 @@ describe('CommandPalette SSR integration', () => {
 });
 
 describe('ScenarioBrowser SSR integration', () => {
-  it('renders empty browser state and disabled export without a current scenario', () => {
+  it('renders a passive empty state without file controls or a current scenario', () => {
     const html = render(<ScenarioBrowser />);
 
-    expect(html).toContain('openscenario');
-    expect(html).toContain('classic');
-    expect(html).toContain('Open an Apollo scenario JSON or OpenSCENARIO .xosc file');
-    expect(html).toContain('disabled=""');
+    expect(html).toContain('Preparing the scenario document...');
     expect(html).toContain('No reference map');
-    expect(html).toContain('Import map');
-    expect(html).toContain('Scenarios share the loaded map projection and OpenDRIVE road network.');
+    expect(html).not.toContain('<select');
+    expect(html).not.toContain('<button');
+    expect(html).not.toContain('Open Scenario');
+    expect(html).not.toContain('Export');
+    expect(html).not.toContain('New');
+    expect(html).not.toContain('Import map');
+    expect(html).not.toContain('openscenario');
+    expect(html).not.toContain('classic');
+    expect(html).not.toContain('Open an Apollo scenario JSON');
   });
 
   it('renders dirty markers, file-level notices, and the scenario summary', () => {
@@ -355,51 +344,11 @@ describe('ScenarioBrowser SSR integration', () => {
     expect(html).not.toContain('car_alpha');
   });
 
-  it('invokes toolbar load, new, save, format, and close handlers without browser E2E', async () => {
+  it('invokes the close scenario handler from the summary close button without browser E2E', async () => {
     loadScenarioBrowserFixtures();
-    scenarioLoaderMock.loadScenarioFromPicker
-      .mockResolvedValueOnce({ ok: true, filename: 'valid.json', diagnostics: 0 })
-      .mockResolvedValueOnce({
-        ok: false,
-        filename: 'bad.json',
-        diagnostics: 0,
-        failure: { filename: 'bad.json', reason: 'bad' },
-      })
-      .mockResolvedValueOnce(null)
-      .mockRejectedValueOnce(new Error('picker failed'));
-    scenarioLoaderMock.newScenarioFromUI
-      .mockResolvedValueOnce(true)
-      .mockResolvedValueOnce(false)
-      .mockRejectedValueOnce(new Error('new failed'));
-    scenarioLoaderMock.saveCurrentScenario.mockReturnValueOnce(true).mockReturnValueOnce(false);
     scenarioLoaderMock.closeCurrentScenario.mockReturnValueOnce(false);
 
     renderForCapture(<ScenarioBrowser />);
-
-    const formatSelect = capturedElement(
-      'select',
-      (props) => props['aria-label'] === 'New scenario format',
-    );
-    changeCapturedSelect(formatSelect, 'classic');
-
-    const loadButton = capturedButtonByText('Open Scenario');
-    await clickCapturedButton(loadButton);
-    await clickCapturedButton(loadButton);
-    await clickCapturedButton(loadButton);
-    await clickCapturedButton(loadButton);
-    expect(scenarioLoaderMock.loadScenarioFromPicker).toHaveBeenCalledTimes(4);
-
-    const newButton = capturedButtonByText('New');
-    await clickCapturedButton(newButton);
-    await clickCapturedButton(newButton);
-    await clickCapturedButton(newButton);
-    expect(scenarioLoaderMock.newScenarioFromUI).toHaveBeenCalledTimes(3);
-    expect(scenarioLoaderMock.newScenarioFromUI).toHaveBeenCalledWith('openscenario');
-
-    const saveButton = capturedButtonByText('Export');
-    await clickCapturedButton(saveButton);
-    await clickCapturedButton(saveButton);
-    expect(scenarioLoaderMock.saveCurrentScenario).toHaveBeenCalledTimes(2);
 
     await clickCapturedButton(capturedButtonByLabel('Close scenario'));
     expect(scenarioLoaderMock.closeCurrentScenario).toHaveBeenCalledTimes(1);
