@@ -8,6 +8,7 @@
 - [架构总览](./overview.md)
 - [分层架构](./layered-architecture.md)
 - [状态管理](./state-management.md)
+- [场景选择与编辑手柄](./scene-selection.md)
 - [渲染管线](./rendering.md)
 - [Worker 协议](./worker-protocol.md)
 - [长耗时操作设计规范](./long-running-tasks.md)
