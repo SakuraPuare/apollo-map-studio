@@ -318,3 +318,17 @@ describe('registerMapIcons — rasterization error branches', () => {
     }
   });
 });
+
+describe('registerMapIcons — disposed map style', () => {
+  it('resolves without throwing when hasImage fails after the map is torn down', async () => {
+    const map = {
+      hasImage: vi.fn(() => {
+        throw new TypeError("Cannot read properties of undefined (reading 'getImage')");
+      }),
+      addImage: vi.fn(),
+    };
+
+    await expect(registerMapIcons(map)).resolves.toBeUndefined();
+    expect(map.addImage).not.toHaveBeenCalled();
+  });
+});

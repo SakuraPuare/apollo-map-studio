@@ -75,12 +75,21 @@ async function rasterize(Icon: ComponentType<IconProps>): Promise<ImageData> {
   }
 }
 
+function mapHasImage(map: MapIconRegistry, id: string): boolean | null {
+  try {
+    return map.hasImage(id);
+  } catch {
+    // MapLibre throws if the style is already torn down during reload/unmount.
+    return null;
+  }
+}
+
 /**
  * 批量把 REGISTRY 里的 icon 注册到 map。已存在的会跳过。
  * 失败的图标不阻塞其他图标注册（错误打到 console）。
  */
 export async function registerMapIcons(map: MapIconRegistry): Promise<void> {
-  const entries = Object.entries(REGISTRY).filter(([id]) => !map.hasImage(id));
+  const entries = Object.entries(REGISTRY).filter(([id]) => mapHasImage(map, id) === false);
   const results = await Promise.all(
     entries.map(([id, Icon]) =>
       rasterize(Icon).catch((err) => {
@@ -92,6 +101,14 @@ export async function registerMapIcons(map: MapIconRegistry): Promise<void> {
   for (let i = 0; i < entries.length; i++) {
     const [id] = entries[i]!;
     const data = results[i];
-    if (data && !map.hasImage(id)) map.addImage(id, data);
+    if (!data) continue;
+    const alreadyRegistered = mapHasImage(map, id);
+    if (alreadyRegistered === false) {
+      try {
+        map.addImage(id, data);
+      } catch {
+        // Ignore late registration after the map style has been disposed.
+      }
+    }
   }
 }
