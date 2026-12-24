@@ -14,6 +14,7 @@ type SessionActionKey =
   | 'selectObstacle'
   | 'selectTrafficLight'
   | 'selectEgo'
+  | 'clearSelection'
   | 'markCurrentSaved'
   | 'setNotice'
   | 'newScenario';

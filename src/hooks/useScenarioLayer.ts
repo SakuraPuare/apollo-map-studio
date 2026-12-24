@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type * as maplibregl from 'maplibre-gl';
 import { useScenarioStore } from '@/store/scenarioStore';
-import { useSceneToolStore } from '@/store/sceneToolStore';
-import { useUIStore } from '@/store/uiStore';
 import { usePlaybackStore } from '@/store/playbackStore';
-import { setInteractionCursor } from './useCursorManager';
+import { useScenarioSelection } from './useScenarioSelection';
 import { makeProjection } from '@/io/proto/projection';
 import {
   buildScenarioDynamicFeatures,
@@ -80,9 +78,7 @@ export function useScenarioLayer(
   useScenarioPlayback(mapRef, doc, proj);
   useScenarioFitBounds(mapRef, mapLoadedRef, scenarioKey, doc, projString);
   useObstacleSelection(mapRef, selectedUid);
-  useObstacleClickSelect(mapRef);
-  useTrafficLightClickSelect(mapRef);
-  useEgoClickSelect(mapRef);
+  useScenarioSelection(mapRef, mapLoadedRef);
 }
 
 const DYNAMIC_SOURCE_FIELDS: ReadonlyArray<
@@ -260,106 +256,3 @@ function useObstacleSelection(
   }, [mapRef, selectedUid]);
 }
 
-// Click an obstacle box → select it (drives the inspector); hover → pointer.
-// 点选只在 scene 模式 + select 工具下生效：drawing 模式默认工具也是 'select'，
-// 故必须同时判 appMode，否则会在绘图模式下抢点选场景实体（与绘图 FSM 串扰）。
-function canClickSelect(): boolean {
-  return (
-    useUIStore.getState().appMode === 'scene' && useSceneToolStore.getState().tool === 'select'
-  );
-}
-
-function useObstacleClickSelect(mapRef: React.RefObject<maplibregl.Map | null>) {
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    const layerId = 'scenario-obstacle-fill';
-    const selectObstacle = useScenarioStore.getState().selectObstacle;
-
-    const onClick = (e: maplibregl.MapLayerMouseEvent) => {
-      // 放置/画线等工具进行中时不抢点选（交给 useScenarioAuthoring）。
-      if (!canClickSelect()) return;
-      const uid = e.features?.[0]?.properties?.uid;
-      if (typeof uid === 'string') {
-        selectObstacle(uid);
-        e.originalEvent.stopPropagation();
-      }
-    };
-    const onEnter = () => {
-      setInteractionCursor(map, 'pointer');
-    };
-    const onLeave = () => {
-      setInteractionCursor(map, null);
-    };
-
-    map.on('click', layerId, onClick);
-    map.on('mouseenter', layerId, onEnter);
-    map.on('mouseleave', layerId, onLeave);
-    return () => {
-      map.off('click', layerId, onClick);
-      map.off('mouseenter', layerId, onEnter);
-      map.off('mouseleave', layerId, onLeave);
-    };
-  }, [mapRef]);
-}
-
-// Click a traffic-light circle → select it (drives the inspector).
-function useTrafficLightClickSelect(mapRef: React.RefObject<maplibregl.Map | null>) {
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    const layerId = 'scenario-traffic-light';
-    const onClick = (e: maplibregl.MapLayerMouseEvent) => {
-      if (!canClickSelect()) return;
-      const uid = e.features?.[0]?.properties?.uid;
-      if (typeof uid === 'string') {
-        useScenarioStore.getState().selectTrafficLight(uid);
-        e.originalEvent.stopPropagation();
-      }
-    };
-    const onEnter = () => {
-      setInteractionCursor(map, 'pointer');
-    };
-    const onLeave = () => {
-      setInteractionCursor(map, null);
-    };
-    map.on('click', layerId, onClick);
-    map.on('mouseenter', layerId, onEnter);
-    map.on('mouseleave', layerId, onLeave);
-    return () => {
-      map.off('click', layerId, onClick);
-      map.off('mouseenter', layerId, onEnter);
-      map.off('mouseleave', layerId, onLeave);
-    };
-  }, [mapRef]);
-}
-
-// Click an ego start/end/waypoint dot → select ego (drives the inspector).
-function useEgoClickSelect(mapRef: React.RefObject<maplibregl.Map | null>) {
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    const layerId = 'scenario-ego-points';
-    const onClick = (e: maplibregl.MapLayerMouseEvent) => {
-      if (!canClickSelect()) return;
-      if (e.features?.length) {
-        useScenarioStore.getState().selectEgo();
-        e.originalEvent.stopPropagation();
-      }
-    };
-    const onEnter = () => {
-      setInteractionCursor(map, 'pointer');
-    };
-    const onLeave = () => {
-      setInteractionCursor(map, null);
-    };
-    map.on('click', layerId, onClick);
-    map.on('mouseenter', layerId, onEnter);
-    map.on('mouseleave', layerId, onLeave);
-    return () => {
-      map.off('click', layerId, onClick);
-      map.off('mouseenter', layerId, onEnter);
-      map.off('mouseleave', layerId, onLeave);
-    };
-  }, [mapRef]);
-}

@@ -61,6 +61,8 @@ export interface ScenarioActions {
   selectObstacle(uid: string | null): void;
   selectTrafficLight(uid: string | null): void;
   selectEgo(): void;
+  /** 清空全部选中态（点空白/Escape）。幂等。 */
+  clearSelection(): void;
   /** 标记当前场景已保存（导出后清除未保存标记）。 */
   markCurrentSaved(): void;
   /** 写入/清除文件级操作提示。 */
@@ -114,6 +116,7 @@ function createSessionActions(
   | 'selectObstacle'
   | 'selectTrafficLight'
   | 'selectEgo'
+  | 'clearSelection'
   | 'markCurrentSaved'
   | 'setNotice'
   | 'newScenario'
@@ -155,6 +158,11 @@ function createSessionActions(
         s.selectedObstacleUid = null;
         s.selectedTrafficLightUid = null;
         s.selectedKind = 'ego';
+      });
+    },
+    clearSelection() {
+      set((s) => {
+        clearSelection(s);
       });
     },
     markCurrentSaved() {

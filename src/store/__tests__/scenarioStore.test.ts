@@ -210,6 +210,36 @@ describe('scenarioStore: session actions and selection', () => {
     expect(useScenarioStore.getState().selectedKind).toBeNull();
   });
 
+  it('clears every selection kind via clearSelection and is idempotent', () => {
+    const s = useScenarioStore.getState();
+    s.selectObstacle('ob-1');
+    s.clearSelection();
+    expect(useScenarioStore.getState()).toMatchObject({
+      selectedObstacleUid: null,
+      selectedTrafficLightUid: null,
+      selectedKind: null,
+    });
+
+    s.selectTrafficLight('tl-1');
+    s.clearSelection();
+    expect(useScenarioStore.getState()).toMatchObject({
+      selectedObstacleUid: null,
+      selectedTrafficLightUid: null,
+      selectedKind: null,
+    });
+
+    s.selectEgo();
+    s.clearSelection();
+    expect(useScenarioStore.getState()).toMatchObject({
+      selectedObstacleUid: null,
+      selectedTrafficLightUid: null,
+      selectedKind: null,
+    });
+
+    s.clearSelection();
+    expect(useScenarioStore.getState().selectedKind).toBeNull();
+  });
+
   it('creates a named blank scenario and replaces the current one', () => {
     const s = useScenarioStore.getState();
     s.openScenario(loadEntry('previous', 'previous.json'));
