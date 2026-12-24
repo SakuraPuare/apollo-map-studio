@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useApolloMapStore } from '@/store/apolloMapStore';
 import { useMapStore } from '@/store/mapStore';
 import { useOpenDriveStore } from '@/store/openDriveStore';
@@ -31,6 +32,13 @@ import type { MapEntity } from '@/types/entities';
 const TASK_IMPORT = 'apollo-import';
 const TASK_EXPORT = 'apollo-export';
 const NEW_MAP_FILENAME = 'apollo-map';
+const IMPORT_FILE_ACCEPT =
+  '.bin,.txt,.pb.txt,.xodr,application/octet-stream,text/plain,application/xml,text/xml';
+const IMPORT_FILE_PATTERN = /\.(?:bin|pb\.txt|txt|xodr)$/i;
+
+export function isSupportedImportFileName(fileName: string): boolean {
+  return IMPORT_FILE_PATTERN.test(fileName);
+}
 
 // Application layer owns the dialog dependency: the IO bridge stays pure and
 // only knows about the projection-prompt port.
@@ -50,6 +58,7 @@ export type { OpenDriveImportPort };
 
 export interface MapIO {
   pickAndImportApollo(): Promise<ApolloMapImportInfo | null>;
+  importFile(file: File): Promise<ApolloMapImportInfo | null>;
   exportApolloBin(): Promise<void>;
   exportApolloText(): Promise<void>;
   exportApolloSimBin(): Promise<void>;
@@ -66,6 +75,7 @@ export function createMapIO(deps: MapIODeps = {}): MapIO {
   const openDriveImport = deps.openDriveImport ?? openDriveImportClient;
   return {
     pickAndImportApollo: () => pickAndImportApolloWith(bridge, openDriveImport),
+    importFile: (file) => importFileWith(bridge, openDriveImport, file),
     exportApolloBin: () => exportApolloBinWith(bridge),
     exportApolloText: () => exportApolloTextWith(bridge),
     exportApolloSimBin: () => exportApolloVariantBinWith(bridge, 'sim'),
@@ -111,23 +121,11 @@ async function importApolloTextFile(
   return bridge.importText(file.name, bytes, (progress) => reportProgress(TASK_IMPORT, progress));
 }
 
-/**
- * Open one file picker that accepts Apollo `.bin`/`.txt` maps and OpenDRIVE
- * `.xodr` maps, routing by suffix. Apollo files decode in a Web Worker;
- * OpenDRIVE is parsed/converted in the OpenDRIVE import worker and replaces
- * the current map.
- */
-async function pickAndImportApolloWith(
+async function importApolloFileWith(
   bridge: ApolloIOBridgeLike,
-  openDriveImport: OpenDriveImportPort,
+  file: File,
 ): Promise<ApolloMapImportInfo | null> {
-  const file = await pickFile(
-    '.bin,.txt,.pb.txt,.xodr,application/octet-stream,text/plain,application/xml,text/xml',
-  );
-  if (!file) return null;
-  if (/\.xodr$/i.test(file.name)) return importOpenDriveFile(file, openDriveImport);
-
-  beginTask(TASK_IMPORT, 'Importing Apollo map', file.name);
+  beginTask(TASK_IMPORT, t('editor.mapIO.task.importApollo'), file.name);
   try {
     const isText = /\.(pb\.txt|txt)$/i.test(file.name);
     const result = isText
@@ -140,12 +138,46 @@ async function pickAndImportApolloWith(
     return info;
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
-    useApolloMapStore.getState().setError(`Import failed: ${msg}`);
+    useApolloMapStore.getState().setError(t('editor.mapIO.error.importFailed', { message: msg }));
     console.error('[mapIO] import failed', error);
     return null;
   } finally {
     endTask(TASK_IMPORT);
   }
+}
+
+/**
+ * Route one dropped or selected file by suffix. Apollo files decode in a Web
+ * Worker; OpenDRIVE is parsed/converted in the OpenDRIVE import worker and
+ * replaces the current map.
+ */
+async function importFileWith(
+  bridge: ApolloIOBridgeLike,
+  openDriveImport: OpenDriveImportPort,
+  file: File,
+): Promise<ApolloMapImportInfo | null> {
+  if (!isSupportedImportFileName(file.name)) {
+    useApolloMapStore
+      .getState()
+      .setError(t('editor.mapIO.error.unsupportedFile', { filename: file.name }));
+    return null;
+  }
+  if (/\.xodr$/i.test(file.name)) return importOpenDriveFile(file, openDriveImport);
+  return importApolloFileWith(bridge, file);
+}
+
+/**
+ * Open one file picker that accepts Apollo `.bin`/`.txt` maps and OpenDRIVE
+ * `.xodr` maps. The picker is only a file source; `importFileWith` owns the
+ * route so menu, command palette, and drag-drop share one pipeline.
+ */
+async function pickAndImportApolloWith(
+  bridge: ApolloIOBridgeLike,
+  openDriveImport: OpenDriveImportPort,
+): Promise<ApolloMapImportInfo | null> {
+  const file = await pickFile(IMPORT_FILE_ACCEPT);
+  if (!file) return null;
+  return importFileWith(bridge, openDriveImport, file);
 }
 
 function hasProjectionDiagnostic(result: OpenDriveImportResult): boolean {
@@ -158,7 +190,7 @@ async function importOpenDriveFile(
   file: File,
   openDriveImport: OpenDriveImportPort,
 ): Promise<ApolloMapImportInfo | null> {
-  beginTask(TASK_IMPORT, 'Importing OpenDRIVE map', file.name);
+  beginTask(TASK_IMPORT, t('editor.mapIO.task.importOpenDrive'), file.name);
   try {
     const text = await file.text();
     let result = await openDriveImport.importXml(text);
@@ -194,7 +226,7 @@ async function importOpenDriveFile(
     return info;
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
-    useApolloMapStore.getState().setError(`Import failed: ${msg}`);
+    useApolloMapStore.getState().setError(t('editor.mapIO.error.importFailed', { message: msg }));
     console.error('[mapIO] import failed', error);
     return null;
   } finally {
@@ -238,9 +270,7 @@ async function currentExportContext(): Promise<ExportContext | null> {
   }
 
   if (exportableEntities.length === 0) {
-    useApolloMapStore
-      .getState()
-      .setError('Nothing to export - draw or import Apollo map elements first.');
+    useApolloMapStore.getState().setError(t('editor.mapIO.error.nothingToExport'));
     return null;
   }
 
@@ -290,9 +320,13 @@ async function exportApolloVariantBinWith(
   const ctx = await currentExportContext();
   if (!ctx) return;
 
-  const label =
-    variant === 'sim' ? 'sim_map' : variant === 'routing' ? 'routing_map' : 'Apollo map';
-  beginTask(TASK_EXPORT, `Exporting ${label}`, ctx.info.filename);
+  const labelKey =
+    variant === 'sim'
+      ? 'editor.mapIO.task.exportSim'
+      : variant === 'routing'
+        ? 'editor.mapIO.task.exportRouting'
+        : 'editor.mapIO.task.exportApollo';
+  beginTask(TASK_EXPORT, t(labelKey), ctx.info.filename);
   try {
     const baseOptions =
       variant === 'base'
@@ -316,7 +350,7 @@ async function exportApolloVariantBinWith(
     if (variant === 'base' && ctx.isCreatedMap) rememberCreatedExport(ctx.info);
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
-    useApolloMapStore.getState().setError(`Export failed: ${msg}`);
+    useApolloMapStore.getState().setError(t('editor.mapIO.error.exportFailed', { message: msg }));
     console.error('[mapIO] export failed', error);
   } finally {
     endTask(TASK_EXPORT);
@@ -331,7 +365,7 @@ async function exportApolloTextWith(bridge: ApolloIOBridgeLike): Promise<void> {
   const ctx = await currentExportContext();
   if (!ctx) return;
 
-  beginTask(TASK_EXPORT, 'Exporting Apollo map', ctx.info.filename);
+  beginTask(TASK_EXPORT, t('editor.mapIO.task.exportApollo'), ctx.info.filename);
   try {
     const bytes = await bridge.exportText(
       ctx.entities,
@@ -346,7 +380,7 @@ async function exportApolloTextWith(bridge: ApolloIOBridgeLike): Promise<void> {
     if (ctx.isCreatedMap) rememberCreatedExport(ctx.info);
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
-    useApolloMapStore.getState().setError(`Export failed: ${msg}`);
+    useApolloMapStore.getState().setError(t('editor.mapIO.error.exportFailed', { message: msg }));
     console.error('[mapIO] export failed', error);
   } finally {
     endTask(TASK_EXPORT);
@@ -357,6 +391,10 @@ const defaultMapIO = createMapIO();
 
 export function pickAndImportApollo(): Promise<ApolloMapImportInfo | null> {
   return defaultMapIO.pickAndImportApollo();
+}
+
+export function importFile(file: File): Promise<ApolloMapImportInfo | null> {
+  return defaultMapIO.importFile(file);
 }
 
 export function exportApolloBin(): Promise<void> {

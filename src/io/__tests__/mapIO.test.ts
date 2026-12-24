@@ -11,6 +11,7 @@ import type { ApolloImportWorkerResult } from '../apolloIOBridge';
 import type { ApolloIOProgress } from '../apolloIOProtocol';
 import type { CrosswalkEntity } from '@/types/apollo';
 import type { MapEntity, PolylineEntity } from '@/types/entities';
+import { isSupportedImportFileName } from '@/application/mapIO';
 
 const fileIOMock = vi.hoisted(() => ({
   pickFile: vi.fn(),
@@ -290,6 +291,97 @@ describe('mapIO import flow', () => {
     expect([...useMapStore.getState().entities.keys()]).toEqual(['cw_1']);
     expect(useTaskProgressStore.getState().activeTask).toBeNull();
     errorSpy.mockRestore();
+  });
+});
+
+describe('mapIO importFile (drag-drop entry)', () => {
+  it('imports an Apollo file directly without opening the picker', async () => {
+    const bridge = fakeBridge();
+    const mapIO = await importMapIOModule(bridge);
+    bridge.importBin.mockResolvedValue(importResult('dropped.bin'));
+
+    const info = await mapIO.importFile(makeFile('dropped.bin'));
+
+    expect(fileIOMock.pickFile).not.toHaveBeenCalled();
+    expect(bridge.importBin).toHaveBeenCalledWith(
+      'dropped.bin',
+      new Uint8Array([1, 2, 3]),
+      expect.any(Function),
+    );
+    expect(info).toMatchObject({ filename: 'dropped.bin', source: 'imported' });
+  });
+
+  it('routes dropped .txt and .pb.txt files to the text worker path', async () => {
+    const bridge = fakeBridge();
+    const mapIO = await importMapIOModule(bridge);
+    bridge.importText.mockResolvedValue(importResult('dropped.txt'));
+
+    await expect(mapIO.importFile(makeFile('dropped.txt'))).resolves.toMatchObject({
+      filename: 'dropped.txt',
+      source: 'imported',
+    });
+    expect(bridge.importText).toHaveBeenCalledWith(
+      'dropped.txt',
+      new Uint8Array([1, 2, 3]),
+      expect.any(Function),
+    );
+    expect(bridge.importBin).not.toHaveBeenCalled();
+  });
+
+  it('rejects an unsupported dropped file with a status error and no task', async () => {
+    const bridge = fakeBridge();
+    const mapIO = await importMapIOModule(bridge);
+
+    await expect(mapIO.importFile(makeFile('notes.pdf'))).resolves.toBeNull();
+
+    expect(fileIOMock.pickFile).not.toHaveBeenCalled();
+    expect(fileIOMock.readFileAsBytes).not.toHaveBeenCalled();
+    expect(bridge.importBin).not.toHaveBeenCalled();
+    expect(useTaskProgressStore.getState().activeTask).toBeNull();
+    expect(useApolloMapStore.getState().lastError).toBe(
+      'Unsupported file: notes.pdf. Use an Apollo .bin/.txt/.pb.txt or OpenDRIVE .xodr map.',
+    );
+  });
+
+  it('routes dropped .xodr files through OpenDRIVE conversion', async () => {
+    const bridge = fakeBridge();
+    const mapIO = await importMapIOModule(bridge);
+    const xodr = `<?xml version="1.0"?>
+<OpenDRIVE>
+  <header revMajor="1" revMinor="4">
+    <geoReference><![CDATA[${UTM_PRESETS.sunnyvale}]]></geoReference>
+  </header>
+  <road id="1" length="20" junction="-1" rule="RHT">
+    <planView>
+      <geometry s="0" x="0" y="0" hdg="0" length="20"><line/></geometry>
+    </planView>
+    <lanes>
+      <laneSection s="0">
+        <center><lane id="0" type="none"/></center>
+        <left><lane id="1" type="driving"><width sOffset="0" a="3" b="0" c="0" d="0"/></lane></left>
+        <right><lane id="-1" type="driving"><width sOffset="0" a="3" b="0" c="0" d="0"/></lane></right>
+      </laneSection>
+    </lanes>
+  </road>
+</OpenDRIVE>`;
+
+    const info = await mapIO.importFile(
+      new File([xodr], 'dropped.xodr', { type: 'application/xml' }),
+    );
+
+    expect(info).toMatchObject({ source: 'opendrive', filename: 'dropped.xodr' });
+    expect(bridge.importBin).not.toHaveBeenCalled();
+    expect(bridge.importText).not.toHaveBeenCalled();
+  });
+
+  it('accepts only supported map filename suffixes', () => {
+    expect(isSupportedImportFileName('base_map.bin')).toBe(true);
+    expect(isSupportedImportFileName('BASE_MAP.BIN')).toBe(true);
+    expect(isSupportedImportFileName('base_map.txt')).toBe(true);
+    expect(isSupportedImportFileName('base_map.pb.txt')).toBe(true);
+    expect(isSupportedImportFileName('map.xodr')).toBe(true);
+    expect(isSupportedImportFileName('notes.pdf')).toBe(false);
+    expect(isSupportedImportFileName('bin')).toBe(false);
   });
 });
 

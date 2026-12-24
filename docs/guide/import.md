@@ -41,9 +41,9 @@ File → Import Apollo Map…
 
 `importApollo.inCommandPalette = true`（registry 同上），所以会出现在 cmdk 列表中。
 
-### 拖拽导入状态
+### 拖拽导入 / Drag & drop
 
-当前源码没有 `MapCanvas` 的 HTML5 `drop` handler，也没有公开的 `mapIO.importFile(file)` API。把 `.bin` / `.txt` 拖到画布导入仍是 roadmap；现在请使用菜单或命令面板。
+把 `.bin` / `.txt` / `.pb.txt` / `.xodr` 文件拖进应用窗口即可导入：`useFileDropImport` 在窗口级监听 `dragenter/dragover/dragleave/drop`，拖入期间显示投放提示；松手后 `useMapImportDrop` 选出第一个受支持的地图文件并调用 `mapIO.importFile(file)`，与菜单/命令面板共用同一条导入管线。多个文件同时拖入时只导入第一个受支持的文件；不支持的扩展名会在 StatusBar 报 `Unsupported file`。
 
 ### 标签页 / Tab 导入（多文档）
 
@@ -91,12 +91,12 @@ flowchart TD
 
 ## 键盘鼠标速查表 / Shortcut Cheatsheet
 
-| 操作                | 快捷键                 | 说明             |
-| ------------------- | ---------------------- | ---------------- |
-| 触发导入            | `⌘K → Import`          | 命令面板         |
-| 拖拽导入            | 暂不支持               | roadmap          |
-| 打开 / 关闭 Outline | 左侧 Activity Bar 点击 | 用来核对导入结果 |
-| 取消进度            | 进度浮层右上 ✕         | 撤销整次导入     |
+| 操作                | 快捷键                 | 说明                               |
+| ------------------- | ---------------------- | ---------------------------------- |
+| 触发导入            | `⌘K → Import`          | 命令面板                           |
+| 拖拽导入            | 拖入窗口松手           | 与菜单共用 `mapIO.importFile` 管线 |
+| 打开 / 关闭 Outline | 左侧 Activity Bar 点击 | 用来核对导入结果                   |
+| 取消进度            | 进度浮层右上 ✕         | 撤销整次导入                       |
 
 ## Apollo 类型恢复表 / Restoration Table
 

@@ -8,6 +8,7 @@ import { StatusBar } from './StatusBar';
 import { ToolStrip } from './ToolStrip';
 import { ActivityBar, type ActivityTab } from './ActivityBar';
 import { TaskProgressOverlay } from './TaskProgressOverlay';
+import { FileDropOverlay } from './FileDropOverlay';
 import { AboutDialog } from '@/components/dialogs/AboutDialog';
 import { LicenseBanner } from '@/components/license/LicenseBanner';
 import { ActivationDialog } from '@/components/license/ActivationDialog';
@@ -20,6 +21,7 @@ import { useUIStore, type AppMode } from '@/store/uiStore';
 import { EditorProvider, useEditorActor } from '@/context/EditorContext';
 import { SidebarProvider, useSidebar } from '@/context/SidebarContext';
 import { useActionDispatcher } from '@/hooks/useActionDispatcher';
+import { useMapImportDrop } from '@/hooks/useMapImportDrop';
 
 import { useActorRef, useSelector } from '@xstate/react';
 import { editorMachine } from '@/core/fsm/editorMachine';
@@ -59,6 +61,7 @@ import {
 function WorkspaceLayoutInner() {
   useLicenseSync();
   usePlaybackClock();
+  const fileDropActive = useMapImportDrop();
   const windowState = useDesktopWindowState();
   const desktopRuntime = isDesktopRuntime();
   const actorRef = useEditorActor();
@@ -174,6 +177,7 @@ function WorkspaceLayoutInner() {
         onSettingsClose={() => setSettingsOpen(false)}
         onAboutClose={() => setAboutOpen(false)}
       />
+      <FileDropOverlay active={fileDropActive} />
     </div>
   );
 

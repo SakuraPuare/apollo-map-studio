@@ -8,6 +8,8 @@
 export {
   createMapIO,
   pickAndImportApollo,
+  importFile,
+  isSupportedImportFileName,
   exportApolloBin,
   exportApolloText,
   exportApolloSimBin,
