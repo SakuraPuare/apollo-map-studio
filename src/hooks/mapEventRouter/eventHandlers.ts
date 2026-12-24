@@ -7,6 +7,7 @@ import { findLaneBoundaryPaintHit, setLaneBoundaryType } from '@/core/geometry/l
 import { useMapStore } from '@/store/mapStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { isEntityTypeInteractive, useUIStore } from '@/store/uiStore';
+import { isTaskEditingBlocked } from '@/lib/editable-guard';
 import type { LaneEntity } from '@/types/apollo';
 import type { SpatialWorkerBridge } from '@/core/workers/spatialBridge';
 import { setInteractionCursor } from '@/hooks/useCursorManager';
@@ -195,6 +196,7 @@ function clearSnapTargetIfAny(): void {
 }
 
 function onMouseDown(ctx: RouterContext, e: maplibregl.MapMouseEvent): void {
+  if (isTaskEditingBlocked()) return;
   ctx.mutable.mouseDownScreenPos = { x: e.point.x, y: e.point.y };
   const state = ctx.actorRef.getSnapshot().value as string;
 
@@ -226,6 +228,7 @@ function onMouseDown(ctx: RouterContext, e: maplibregl.MapMouseEvent): void {
 }
 
 function onClick(ctx: RouterContext, e: maplibregl.MapMouseEvent): void {
+  if (isTaskEditingBlocked()) return;
   if (!isPrimaryMouseButton(e)) return;
   if (isClickAfterDrag(ctx, e)) return;
   if (handleBoundaryBrushInput(ctx, e)) return;
@@ -239,6 +242,10 @@ function onClick(ctx: RouterContext, e: maplibregl.MapMouseEvent): void {
 }
 
 function onMouseMove(ctx: RouterContext, e: maplibregl.MapMouseEvent): void {
+  if (isTaskEditingBlocked()) {
+    ctx.cursorScheduler.schedule([e.lngLat.lng, e.lngLat.lat]);
+    return;
+  }
   if (ctx.mutable.middlePanLastScreenPos) {
     if (isMiddleMouseDragging(e)) updateMiddlePan(ctx, e);
     else endMiddlePan(ctx, e);
@@ -283,6 +290,7 @@ function onMouseMove(ctx: RouterContext, e: maplibregl.MapMouseEvent): void {
 }
 
 function onMouseUp(ctx: RouterContext, e: maplibregl.MapMouseEvent): void {
+  if (isTaskEditingBlocked()) return;
   const snap = ctx.actorRef.getSnapshot();
   const state = snap.value as string;
 
@@ -331,6 +339,7 @@ function handleEditingMouseUp(
 }
 
 function onDblClick(ctx: RouterContext, e: maplibregl.MapMouseEvent): void {
+  if (isTaskEditingBlocked()) return;
   e.preventDefault();
   if (!isPrimaryMouseButton(e)) return;
   ctx.mutable.lastDrawInput = null;
@@ -339,6 +348,7 @@ function onDblClick(ctx: RouterContext, e: maplibregl.MapMouseEvent): void {
 }
 
 function onKeyDown(ctx: RouterContext, e: KeyboardEvent): void {
+  if (isTaskEditingBlocked()) return;
   handleMapKeyDown(ctx.actorRef, e, () => {
     ctx.mutable.centerGrabOffset = null;
   });

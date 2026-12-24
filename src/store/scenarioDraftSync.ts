@@ -1,4 +1,5 @@
 import { current } from 'immer';
+import { isTaskEditingBlocked } from '@/lib/editable-guard';
 import type { ScenarioDoc, ScenarioFormat } from '@/types/scenario';
 import { deepClone } from '@/io/scenario/detect';
 import { captureUidSnapshot, rederiveScenarioDoc, syncScenarioDoc } from '@/io/scenario/rawSync';
@@ -16,6 +17,7 @@ function assignDoc(draft: ScenarioDoc, plain: ScenarioDoc): void {
  * 返回 false 表示编辑未发生（无效 uid/index），不产生历史记录。
  */
 export function mutateScenarioDoc(draft: ScenarioDoc, run: (doc: ScenarioDoc) => boolean): boolean {
+  if (isTaskEditingBlocked()) return false;
   const plain = deepClone(current(draft));
   if (!run(plain)) return false;
   const snapshot = captureUidSnapshot(plain);
@@ -32,6 +34,7 @@ export function mutateScenarioRaw(
   draft: ScenarioDoc,
   run: (raw: Record<string, unknown>) => boolean,
 ): boolean {
+  if (isTaskEditingBlocked()) return false;
   const plain = deepClone(current(draft));
   if (!run(plain.raw)) return false;
   const snapshot = captureUidSnapshot(plain);
@@ -49,6 +52,7 @@ export function replaceScenarioRaw(
   raw: Record<string, unknown>,
   format: ScenarioFormat,
 ): boolean {
+  if (isTaskEditingBlocked()) return false;
   const plain = deepClone(current(draft));
   const snapshot = captureUidSnapshot(plain);
   plain.raw = deepClone(raw);

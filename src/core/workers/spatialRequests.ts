@@ -90,6 +90,10 @@ function changedGroupsForDelta(
   return changed;
 }
 
+function syncProgressStep(total: number): number {
+  return Math.max(1, Math.ceil(total / 50));
+}
+
 function handleSync(
   state: SpatialState,
   req: {
@@ -97,13 +101,40 @@ function handleSync(
     entities: SerializedEntity[];
     excludeId?: string | null;
     style?: ColdFeatureStyle;
+    progress?: boolean;
   },
   respond: Respond,
 ) {
   cancelPendingSyncs(state);
   if (req.style) state.style = req.style;
-  syncEntities(state, req.entities);
-  const features = buildFeatureCollection(state, req.excludeId).features;
+  const total = req.entities.length;
+  const emit = (phase: 'compile' | 'stitch', processed: number) => {
+    respond({
+      type: 'SYNC_PROGRESS',
+      requestId: req.requestId,
+      phase,
+      processed,
+      total,
+      unit: 'entities',
+    });
+  };
+  if (req.progress) emit('compile', 0);
+  const step = syncProgressStep(total);
+  syncEntities(
+    state,
+    req.entities,
+    req.progress
+      ? (processed, count) => {
+          if (processed === count || processed % step === 0) emit('compile', processed);
+        }
+      : undefined,
+  );
+  if (req.progress) emit('stitch', 0);
+  const features = buildFeatureCollection(
+    state,
+    req.excludeId,
+    req.progress ? (fraction) => emit('stitch', Math.round(fraction * total)) : undefined,
+  ).features;
   respond({
     type: 'COLD_READY',
     requestId: req.requestId,
@@ -119,6 +150,7 @@ function handleSyncBegin(state: SpatialState, req: Extract<WorkerRequest, { type
     total: req.total,
     excludeId: req.excludeId,
     style: req.style,
+    progress: req.progress,
   });
 }
 
@@ -158,6 +190,7 @@ function handleSyncFinish(
       entities: pending.entities,
       excludeId: pending.excludeId,
       style: pending.style,
+      progress: pending.progress,
     },
     respond,
   );

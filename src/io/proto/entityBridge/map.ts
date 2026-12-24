@@ -444,8 +444,19 @@ export function disambiguateRoadIds(entities: MapEntity[]): MapEntity[] {
   return changed ? out : entities;
 }
 
-export function apolloMapToEntities(map: RawApolloMap): MapEntity[] {
+export function apolloMapToEntities(
+  map: RawApolloMap,
+  onProgress?: (processed: number, total: number) => void,
+): MapEntity[] {
   const out: MapEntity[] = [];
+  let total = 0;
+  for (const bridge of BRIDGES) {
+    const items = map[bridge.field];
+    if (Array.isArray(items)) total += items.length;
+  }
+  const step = Math.max(1, Math.ceil(total / 50));
+  let processed = 0;
+  onProgress?.(0, total);
   for (const bridge of BRIDGES) {
     const items = map[bridge.field];
     if (!Array.isArray(items) || items.length === 0) continue;
@@ -453,6 +464,10 @@ export function apolloMapToEntities(map: RawApolloMap): MapEntity[] {
     for (let i = 0; i < items.length; i++) {
       const entity = fromProto(items[i]);
       if (entity !== null) out.push(entity);
+      processed++;
+      if (onProgress && (processed === total || processed % step === 0)) {
+        onProgress(processed, total);
+      }
     }
   }
   return disambiguateRoadIds(out);

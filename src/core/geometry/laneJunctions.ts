@@ -217,16 +217,22 @@ export function applyLaneJunctions(
   entities: Iterable<MapEntity>,
   excludeId?: string | null,
   decorateOnly?: Set<string> | null,
+  onProgress?: (fraction: number) => void,
 ): GeoJSON.Feature[] {
   if (decorateOnly == null) {
+    onProgress?.(0.05);
     const result = features.map(cloneFeature);
+    onProgress?.(0.2);
     const featureMap = buildLaneFeatureMap(result);
     const { endpoints, laneMap } = collectLaneEndpoints(entities, featureMap, excludeId);
+    onProgress?.(0.4);
 
     const junctions = findEndpointJunctions(endpoints);
     stitchLaneJunctions(junctions, featureMap);
+    onProgress?.(0.8);
 
     result.push(...decorateLaneBoundaries(featureMap, laneMap, null));
+    onProgress?.(1);
     return result;
   }
 

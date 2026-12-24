@@ -1,7 +1,8 @@
 import type { ApolloMapBounds, ApolloMapHeader, ApolloMapImportInfo } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
+import type { ProgressDetails } from '@/types/progress';
 
-export interface ApolloIOProgress {
+export interface ApolloIOProgress extends ProgressDetails {
   label: string;
   detail?: string;
   progress: number | null;

@@ -73,15 +73,23 @@ export function featureGroupsForState(
 export function buildFeatureCollection(
   state: SpatialState,
   excludeId?: string | null,
+  onProgress?: (fraction: number) => void,
 ): GeoJSON.FeatureCollection {
   const inputFeatures = collectEntityFeatures(state, state.featureCache.keys(), excludeId);
 
   if (state.laneCount < 1) {
     state.decorationCache.clear();
+    onProgress?.(1);
     return { type: 'FeatureCollection', features: inputFeatures };
   }
 
-  const stitched = applyLaneJunctions(inputFeatures, state.entityMap.values(), excludeId);
+  const stitched = applyLaneJunctions(
+    inputFeatures,
+    state.entityMap.values(),
+    excludeId,
+    null,
+    onProgress,
+  );
   state.decorationCache.clear();
   cacheDecorations(state, stitched, null);
 

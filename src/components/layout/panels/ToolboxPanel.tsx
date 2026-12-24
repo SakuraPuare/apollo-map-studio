@@ -315,6 +315,7 @@ async function runTool(
     label: t('panels.toolbox.task.progressLabel'),
     progress: null,
     visibleAfterMs: 300,
+    blocksEditing: true,
   });
   await nextFrame();
   try {

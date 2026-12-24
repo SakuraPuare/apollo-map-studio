@@ -38,6 +38,7 @@ export interface SpatialState {
       total: number;
       excludeId?: string | null;
       style?: ColdFeatureStyle;
+      progress?: boolean;
     }
   >;
   cancelledSyncs: Set<string>;
@@ -175,11 +176,17 @@ export function removeEntity(state: SpatialState, id: string) {
   }
 }
 
-export function syncEntities(state: SpatialState, entities: MapEntity[]) {
+export function syncEntities(
+  state: SpatialState,
+  entities: MapEntity[],
+  onProgress?: (processed: number, total: number) => void,
+) {
   resetSpatialState(state);
   const items: SpatialItem[] = [];
+  const total = entities.length;
 
-  for (const entity of entities) {
+  for (let i = 0; i < total; i++) {
+    const entity = entities[i]!;
     state.entityMap.set(entity.id, entity);
     const features = compileColdFeatures(entity, state.style);
     const item = createSpatialItem(entity, features);
@@ -189,6 +196,7 @@ export function syncEntities(state: SpatialState, entities: MapEntity[]) {
     }
     state.featureCache.set(entity.id, features);
     addLaneToGraph(state, entity);
+    onProgress?.(i + 1, total);
   }
 
   state.tree.load(items);

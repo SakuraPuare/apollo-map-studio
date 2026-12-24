@@ -9,9 +9,16 @@
  */
 
 import { useLicenseStore } from '@/store/licenseStore';
+import { useTaskProgressStore } from '@/store/taskProgressStore';
 
 let lastWarn = 0;
+let lastTaskWarn = 0;
 const WARN_INTERVAL = 5 * 1000;
+
+/** True while a map load/render task explicitly locks editing (view-only). */
+export function isTaskEditingBlocked(): boolean {
+  return useTaskProgressStore.getState().activeTask?.blocksEditing === true;
+}
 
 /**
  * Returns true if editing is currently allowed. When false, the caller
@@ -19,6 +26,14 @@ const WARN_INTERVAL = 5 * 1000;
  * console message and (when wired) opens the activation prompt.
  */
 export function assertEditable(action = 'edit'): boolean {
+  if (isTaskEditingBlocked()) {
+    const now = Date.now();
+    if (now - lastTaskWarn > WARN_INTERVAL) {
+      lastTaskWarn = now;
+      console.warn(`[task] Blocked ${action}: map task in progress (view-only).`);
+    }
+    return false;
+  }
   const { state, promptActivation } = useLicenseStore.getState();
   if (state.canEdit) return true;
 

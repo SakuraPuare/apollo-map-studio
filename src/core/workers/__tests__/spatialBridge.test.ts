@@ -280,4 +280,34 @@ describe('SpatialWorkerBridge', () => {
       ],
     });
   });
+
+  it('streams SYNC_PROGRESS messages through sendWithProgress without settling early', async () => {
+    const bridge = new SpatialWorkerBridge();
+    const onProgress = vi.fn();
+    const pending = bridge.sendWithProgress<Extract<WorkerResponse, { type: 'COLD_READY' }>>(
+      { type: 'SYNC', entities: [entity('lane_a')] },
+      onProgress,
+    );
+    expect(worker().posted[0]).toMatchObject({ type: 'SYNC', progress: true });
+
+    worker().respond({
+      type: 'SYNC_PROGRESS',
+      requestId: 'req_1',
+      phase: 'compile',
+      processed: 1,
+      total: 1,
+      unit: 'entities',
+    });
+    expect(onProgress).toHaveBeenCalledWith({
+      type: 'SYNC_PROGRESS',
+      requestId: 'req_1',
+      phase: 'compile',
+      processed: 1,
+      total: 1,
+      unit: 'entities',
+    });
+
+    worker().respond({ type: 'COLD_READY', requestId: 'req_1', groups: [] });
+    await expect(pending).resolves.toMatchObject({ type: 'COLD_READY' });
+  });
 });

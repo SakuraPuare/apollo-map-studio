@@ -12,6 +12,8 @@ export type WorkerPublicRequest =
       entities: SerializedEntity[];
       excludeId?: string | null;
       style?: ColdFeatureStyle;
+      /** Emit SYNC_PROGRESS messages while compiling/stitching features. */
+      progress?: boolean;
     }
   | {
       type: 'INCREMENTAL';
@@ -32,6 +34,7 @@ export type WorkerRequest =
       total: number;
       excludeId?: string | null;
       style?: ColdFeatureStyle;
+      progress?: boolean;
     }
   | {
       type: 'SYNC_CHUNK';
@@ -52,7 +55,19 @@ export interface EntityFeatureGroup {
 }
 
 /** Worker → 主线程 */
+export type WorkerSyncPhase = 'send' | 'compile' | 'stitch';
+
+export interface WorkerSyncProgress {
+  type: 'SYNC_PROGRESS';
+  requestId: string;
+  phase: WorkerSyncPhase;
+  processed: number;
+  total: number;
+  unit: 'entities' | 'features';
+}
+
 export type WorkerResponse =
+  | WorkerSyncProgress
   | {
       type: 'COLD_GROUPS_CHUNK';
       requestId: string;

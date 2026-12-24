@@ -6,6 +6,7 @@ import { getDragCenter } from '@/components/map/entityMutations';
 import { isPolygonEditEntity } from '@/lib/entityOps';
 import { useMapStore } from '@/store/mapStore';
 import { isEntityTypeInteractive, useUIStore } from '@/store/uiStore';
+import { useTaskProgressStore } from '@/store/taskProgressStore';
 import { getSource } from '@/types/apollo';
 
 type EditorSnapshot = SnapshotFrom<typeof editorMachine>;
@@ -15,7 +16,9 @@ export function shouldDisableDragPan(
   isDraggingHandle: boolean,
   boundaryBrushActive = false,
   selectedLineActive = false,
+  editBlocked = false,
 ): boolean {
+  if (editBlocked) return false;
   return (
     boundaryBrushActive ||
     selectedLineActive ||
@@ -46,6 +49,7 @@ export function shouldDisableDragPanForSnapshot(snapshot: EditorSnapshot): boole
     snapshot.context.isDraggingHandle,
     useUIStore.getState().boundaryBrush.active,
     isSelectedLineDragActive(snapshot),
+    useTaskProgressStore.getState().activeTask?.blocksEditing === true,
   );
 }
 
@@ -77,11 +81,15 @@ export function installDragPanSync(
   const unsubMap = useMapStore.subscribe((state, prev) => {
     if (state.entities !== prev.entities) syncDragPan();
   });
+  const unsubTask = useTaskProgressStore.subscribe((state, prev) => {
+    if (state.activeTask?.blocksEditing !== prev.activeTask?.blocksEditing) syncDragPan();
+  });
 
   return () => {
     subscription.unsubscribe();
     unsubUI();
     unsubMap();
+    unsubTask();
   };
 }
 

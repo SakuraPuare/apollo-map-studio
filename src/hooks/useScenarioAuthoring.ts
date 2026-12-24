@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import type * as maplibregl from 'maplibre-gl';
 import { useUIStore } from '@/store/uiStore';
 import { useScenarioStore } from '@/store/scenarioStore';
+import { useTaskProgressStore } from '@/store/taskProgressStore';
+import { isTaskEditingBlocked } from '@/lib/editable-guard';
 import {
   useSceneToolStore,
   isPlaceTool,
@@ -36,6 +38,14 @@ export function useScenarioAuthoring(
   useDraftPreview(mapRef, mapLoadedRef, draftVertices, appMode);
 
   useEffect(() => {
+    return useTaskProgressStore.subscribe((state, prev) => {
+      const blocked = state.activeTask?.blocksEditing === true;
+      const wasBlocked = prev.activeTask?.blocksEditing === true;
+      if (blocked && !wasBlocked) useSceneToolStore.getState().setTool('select');
+    });
+  }, []);
+
+  useEffect(() => {
     const map = mapRef.current;
     if (!map || appMode !== 'scene' || tool === 'select') return;
 
@@ -52,12 +62,14 @@ export function useScenarioAuthoring(
     };
 
     const onClick = (e: maplibregl.MapMouseEvent) => {
+      if (isTaskEditingBlocked()) return;
       const p = toWorld(e);
       if (!p) return;
       handleToolClick(tool, p);
     };
 
     const onDblClick = (e: maplibregl.MapMouseEvent) => {
+      if (isTaskEditingBlocked()) return;
       if (tool !== 'drawTrajectory') return;
       // 双击结束轨迹：阻止默认缩放，提交草稿。
       e.preventDefault();
@@ -65,6 +77,7 @@ export function useScenarioAuthoring(
     };
 
     const onKeyDown = (ev: KeyboardEvent) => {
+      if (isTaskEditingBlocked()) return;
       if (tool !== 'drawTrajectory') return;
       if (ev.key === 'Enter') commitTrajectory();
       else if (ev.key === 'Escape') useSceneToolStore.getState().clearDraft();
@@ -83,6 +96,7 @@ export function useScenarioAuthoring(
 
 /** 按工具分发单击：放置实体 / 设 ego 点 / 加航点 / 画轨迹顶点。 */
 function handleToolClick(tool: SceneTool, p: WorldPoint): void {
+  if (isTaskEditingBlocked()) return;
   const store = useScenarioStore.getState();
   const doc = store.current?.doc;
   if (!doc) return;
@@ -114,6 +128,7 @@ function handleToolClick(tool: SceneTool, p: WorldPoint): void {
 
 /** 提交轨迹草稿：附到选中障碍物，或没有选中则新建一辆沿轨迹行驶的车。 */
 function commitTrajectory(): void {
+  if (isTaskEditingBlocked()) return;
   const toolStore = useSceneToolStore.getState();
   // 去重相邻近重合顶点：物理双击会在 dblclick 前压入两个几乎同点的 click 顶点，
   // 否则轨迹末尾会留下一段零长退化线段并 round-trip 进文件。

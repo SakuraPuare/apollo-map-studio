@@ -296,6 +296,10 @@ export class ApolloIOBridge {
         label: 'Exporting Apollo map',
         detail: `Sending entities ${chunk.nextOffset.toLocaleString()} / ${chunk.total.toLocaleString()}`,
         progress: 0.02 + 0.08 * (chunk.nextOffset / Math.max(1, chunk.total)),
+        stage: 'export',
+        processed: chunk.nextOffset,
+        total: chunk.total,
+        unit: 'entities',
       });
       // Sequential by design: yield to the main thread between chunks so a
       // large export streams without blocking the UI. Parallelizing with
@@ -381,6 +385,10 @@ export class ApolloIOBridge {
       label: 'Importing Apollo map',
       detail: `Receiving entities ${entry.entities.length.toLocaleString()} / ${msg.total.toLocaleString()}`,
       progress: 0.9 + 0.05 * (entry.entities.length / Math.max(1, msg.total)),
+      stage: 'receive',
+      processed: entry.entities.length,
+      total: msg.total,
+      unit: 'entities',
     });
     return true;
   }

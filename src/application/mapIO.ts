@@ -4,7 +4,7 @@ import { useMapStore } from '@/store/mapStore';
 import { useOpenDriveStore } from '@/store/openDriveStore';
 import { useProjDialogStore } from '@/store/projDialogStore';
 import { useScenarioStore } from '@/store/scenarioStore';
-import { useTaskProgressStore } from '@/store/taskProgressStore';
+import { useTaskProgressStore, type TaskProgressPatch } from '@/store/taskProgressStore';
 import { pickFile, readFileAsBytes, downloadBlob } from '@/io/fileIO';
 import { createOpenDriveResolver } from '@/io/opendrive/resolver';
 import {
@@ -84,20 +84,26 @@ export function createMapIO(deps: MapIODeps = {}): MapIO {
 }
 
 function reportProgress(taskId: string, progress: ApolloIOProgress): void {
-  useTaskProgressStore.getState().updateTask(taskId, {
+  const patch: TaskProgressPatch = {
     label: progress.label,
     detail: progress.detail,
     progress: progress.progress,
-  });
+  };
+  if (progress.stage !== undefined) patch.stage = progress.stage;
+  if (progress.processed !== undefined) patch.processed = progress.processed;
+  if (progress.total !== undefined) patch.total = progress.total;
+  if (progress.unit !== undefined) patch.unit = progress.unit;
+  useTaskProgressStore.getState().updateTask(taskId, patch);
 }
 
-function beginTask(id: string, label: string, detail?: string): void {
+function beginTask(id: string, label: string, detail?: string, blocksEditing = false): void {
   useTaskProgressStore.getState().beginTask({
     id,
     label,
     detail,
     progress: null,
     visibleAfterMs: 1000,
+    ...(blocksEditing ? { blocksEditing: true } : {}),
   });
 }
 
@@ -125,7 +131,7 @@ async function importApolloFileWith(
   bridge: ApolloIOBridgeLike,
   file: File,
 ): Promise<ApolloMapImportInfo | null> {
-  beginTask(TASK_IMPORT, t('editor.mapIO.task.importApollo'), file.name);
+  beginTask(TASK_IMPORT, t('editor.mapIO.task.importApollo'), file.name, true);
   try {
     const isText = /\.(pb\.txt|txt)$/i.test(file.name);
     const result = isText
@@ -190,8 +196,14 @@ async function importOpenDriveFile(
   file: File,
   openDriveImport: OpenDriveImportPort,
 ): Promise<ApolloMapImportInfo | null> {
-  beginTask(TASK_IMPORT, t('editor.mapIO.task.importOpenDrive'), file.name);
+  beginTask(TASK_IMPORT, t('editor.mapIO.task.importOpenDrive'), file.name, true);
   try {
+    reportProgress(TASK_IMPORT, {
+      label: t('editor.mapIO.task.importOpenDrive'),
+      detail: file.name,
+      progress: 0.2,
+      stage: 'decode',
+    });
     const text = await file.text();
     let result = await openDriveImport.importXml(text);
     const headerProj = result.document.header.geoReference?.trim();
@@ -200,6 +212,15 @@ async function importOpenDriveFile(
       if (!picked) return null;
       result = await openDriveImport.importXml(text, picked);
     }
+    reportProgress(TASK_IMPORT, {
+      label: t('editor.mapIO.task.importOpenDrive'),
+      detail: file.name,
+      progress: 0.9,
+      stage: 'apply',
+      processed: result.entities.length,
+      total: result.entities.length,
+      unit: 'entities',
+    });
     const mapStore = useMapStore.getState();
     mapStore.replaceImportedEntities([]);
     mapStore.batchImport(result.entities);
@@ -326,7 +347,7 @@ async function exportApolloVariantBinWith(
       : variant === 'routing'
         ? 'editor.mapIO.task.exportRouting'
         : 'editor.mapIO.task.exportApollo';
-  beginTask(TASK_EXPORT, t(labelKey), ctx.info.filename);
+  beginTask(TASK_EXPORT, t(labelKey), ctx.info.filename, true);
   try {
     const baseOptions =
       variant === 'base'
@@ -365,7 +386,7 @@ async function exportApolloTextWith(bridge: ApolloIOBridgeLike): Promise<void> {
   const ctx = await currentExportContext();
   if (!ctx) return;
 
-  beginTask(TASK_EXPORT, t('editor.mapIO.task.exportApollo'), ctx.info.filename);
+  beginTask(TASK_EXPORT, t('editor.mapIO.task.exportApollo'), ctx.info.filename, true);
   try {
     const bytes = await bridge.exportText(
       ctx.entities,

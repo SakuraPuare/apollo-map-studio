@@ -3,6 +3,7 @@ import type * as maplibregl from 'maplibre-gl';
 import type { ActorRefFrom } from 'xstate';
 import type { editorMachine } from '@/core/fsm/editorMachine';
 import { useUIStore } from '@/store/uiStore';
+import { useTaskProgressStore } from '@/store/taskProgressStore';
 import type { SpatialWorkerBridge } from '@/core/workers/spatialBridge';
 import { isDuplicateInput } from './mapEventRouter/inputDedup';
 import { createMapEventHandlers, createRouterContext } from './mapEventRouter/eventHandlers';
@@ -36,6 +37,16 @@ export function installMapEventRouter(
       useUIStore.getState().setSnapTarget(null);
     }
   });
+  const unsubTask = useTaskProgressStore.subscribe((state, prev) => {
+    const blocked = state.activeTask?.blocksEditing === true;
+    const wasBlocked = prev.activeTask?.blocksEditing === true;
+    if (!blocked || wasBlocked) return;
+    const ui = useUIStore.getState();
+    if (ui.connectMode.active) ui.exitConnectMode();
+    if (ui.boundaryBrush.active) ui.exitBoundaryBrush();
+    actorRef.send({ type: 'CANCEL' });
+    actorRef.send({ type: 'RESET' });
+  });
 
   return () => {
     map.off('mousedown', handlers.onMouseDown);
@@ -46,6 +57,7 @@ export function installMapEventRouter(
     map.off('zoomend', handlers.onZoomEnd);
     window.removeEventListener('keydown', handlers.onKeyDown);
     unsubSnap();
+    unsubTask();
     ctx.cursorScheduler.dispose();
   };
 }

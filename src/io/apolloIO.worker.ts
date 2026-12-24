@@ -215,9 +215,16 @@ async function requestProjection(requestId: string): Promise<string> {
   });
 }
 
+function countDecodedEntities(map: Record<string, unknown>): number {
+  let total = 0;
+  for (const count of Object.values(entityCounts(map))) total += count;
+  return total;
+}
+
 async function runImport(
   requestId: string,
   filename: string,
+  totalBytes: number,
   decode: () => Promise<Record<string, unknown>>,
 ): Promise<void> {
   activeImportRequests.add(requestId);
@@ -229,11 +236,16 @@ async function runImport(
       label: 'Importing Apollo map',
       detail: 'Decoding protobuf',
       progress: 0.1,
+      stage: 'decode',
+      processed: 0,
+      total: totalBytes,
+      unit: 'bytes',
     });
     const decodeStart = performance.now();
     const decodedEnu = await decode();
     throwIfImportCancelled(requestId);
     const decodeMs = elapsed(decodeStart);
+    let totalEntities = countDecodedEntities(decodedEnu);
 
     let projString = readHeaderProjString(decodedEnu);
     if (!projString) {
@@ -241,6 +253,10 @@ async function runImport(
         label: 'Importing Apollo map',
         detail: 'Waiting for projection',
         progress: 0.2,
+        stage: 'project',
+        processed: 0,
+        total: totalEntities,
+        unit: 'entities',
       });
       projString = await requestProjection(requestId);
     }
@@ -250,6 +266,10 @@ async function runImport(
       label: 'Importing Apollo map',
       detail: 'Projecting coordinates',
       progress: 0.3,
+      stage: 'project',
+      processed: 0,
+      total: totalEntities,
+      unit: 'entities',
     });
     const projectStart = performance.now();
     const { map: lonLatMap, projString: usedProj } = await apolloMapToLonLat(
@@ -258,16 +278,32 @@ async function runImport(
     );
     throwIfImportCancelled(requestId);
     const projectMs = elapsed(projectStart);
+    totalEntities = countDecodedEntities(lonLatMap);
 
     progress(requestId, {
       label: 'Importing Apollo map',
       detail: 'Building editable entities',
       progress: 0.58,
+      stage: 'bridge',
+      processed: 0,
+      total: totalEntities,
+      unit: 'entities',
     });
     const bridgeStart = performance.now();
+    const bridgeProgress = (processed: number, total: number) => {
+      progress(requestId, {
+        label: 'Importing Apollo map',
+        detail: `Bridging entities ${processed.toLocaleString()} / ${total.toLocaleString()}`,
+        progress: 0.58 + 0.22 * (processed / Math.max(1, total)),
+        stage: 'bridge',
+        processed,
+        total,
+        unit: 'entities',
+      });
+    };
     const baseEntities = hydrateEntitySourcesFromEditorMeta(
       lonLatMap,
-      apolloMapToEntities(lonLatMap as Parameters<typeof apolloMapToEntities>[0]),
+      apolloMapToEntities(lonLatMap as Parameters<typeof apolloMapToEntities>[0], bridgeProgress),
     );
     throwIfImportCancelled(requestId);
     const bounds = computeApolloMapBounds(
@@ -295,6 +331,10 @@ async function runImport(
       label: 'Importing Apollo map',
       detail: 'Sending entities',
       progress: 0.9,
+      stage: 'receive',
+      processed: 0,
+      total: baseEntities.length,
+      unit: 'entities',
     });
     postImportEntities(requestId, baseEntities);
     throwIfImportCancelled(requestId);
@@ -303,6 +343,10 @@ async function runImport(
       label: 'Importing Apollo map',
       detail: 'Applying result',
       progress: 0.98,
+      stage: 'apply',
+      processed: baseEntities.length,
+      total: baseEntities.length,
+      unit: 'entities',
     });
     try {
       post({
@@ -561,10 +605,12 @@ self.onmessage = (event: MessageEvent<ApolloIORequest>) => {
     try {
       switch (req.type) {
         case 'IMPORT_BIN':
-          await runImport(req.requestId, req.filename, () => decodeMapBin(req.bytes));
+          await runImport(req.requestId, req.filename, req.bytes.byteLength, () =>
+            decodeMapBin(req.bytes),
+          );
           break;
         case 'IMPORT_TEXT':
-          await runImport(req.requestId, req.filename, () =>
+          await runImport(req.requestId, req.filename, req.bytes.byteLength, () =>
             decodeMapText(TEXT_DECODER.decode(req.bytes)),
           );
           break;

@@ -7,11 +7,14 @@ const SYNC_ENTITY_CHUNK_SIZE = 2_000;
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 type WorkerRequestPayload = DistributiveOmit<WorkerPublicRequest, 'requestId'>;
 
+type SyncProgressHandler = (progress: Extract<WorkerResponse, { type: 'SYNC_PROGRESS' }>) => void;
+
 type PendingEntry = {
   resolve: (value: WorkerResponse) => void;
   reject: (reason: Error) => void;
   timer: ReturnType<typeof setTimeout>;
   chunks?: Extract<WorkerResponse, { type: 'COLD_GROUPS_CHUNK' }>[];
+  onProgress?: SyncProgressHandler;
 };
 
 export class SpatialWorkerBridge {
@@ -28,6 +31,10 @@ export class SpatialWorkerBridge {
       const { requestId } = msg;
       const entry = this.pending.get(requestId);
       if (entry) {
+        if (msg.type === 'SYNC_PROGRESS') {
+          entry.onProgress?.(msg);
+          return;
+        }
         if (msg.type === 'COLD_GROUPS_CHUNK') {
           entry.chunks ??= [];
           entry.chunks.push(msg);
@@ -52,14 +59,34 @@ export class SpatialWorkerBridge {
     request: WorkerRequestPayload,
     timeout = DEFAULT_TIMEOUT,
   ): Promise<T> {
+    return this.sendInternal<T>(request, timeout);
+  }
+
+  /**
+   * Like `send`, but requests SYNC_PROGRESS updates from the worker and
+   * forwards them to `onProgress` without settling the request early.
+   */
+  sendWithProgress<T extends WorkerResponse>(
+    request: Extract<WorkerRequestPayload, { type: 'SYNC' }>,
+    onProgress: SyncProgressHandler,
+    timeout = DEFAULT_TIMEOUT,
+  ): Promise<T> {
+    return this.sendInternal<T>({ ...request, progress: true }, timeout, onProgress);
+  }
+
+  private sendInternal<T extends WorkerResponse>(
+    request: WorkerRequestPayload,
+    timeout: number,
+    onProgress?: SyncProgressHandler,
+  ): Promise<T> {
     if (this.disposed) return Promise.reject(new Error('Worker disposed'));
     const requestId = `req_${++this.counter}`;
-    const messagePromise = this.registerPending<T>(requestId, timeout);
+    const messagePromise = this.registerPending<T>(requestId, timeout, onProgress);
     if (request.type === 'SYNC' || request.type === 'INCREMENTAL') {
       this.markLatestStateRequest(requestId);
     }
     if (request.type === 'SYNC' && request.entities.length > SYNC_ENTITY_CHUNK_SIZE) {
-      void this.postChunkedSync(requestId, request).catch((error: unknown) => {
+      void this.postChunkedSync(requestId, request, onProgress).catch((error: unknown) => {
         this.rejectPending(requestId, error);
       });
     } else {
@@ -71,6 +98,7 @@ export class SpatialWorkerBridge {
   private registerPending<T extends WorkerResponse>(
     requestId: string,
     timeout: number,
+    onProgress?: SyncProgressHandler,
   ): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -81,6 +109,7 @@ export class SpatialWorkerBridge {
         resolve: resolve as (value: WorkerResponse) => void,
         reject,
         timer,
+        onProgress,
       });
     });
   }
@@ -88,6 +117,7 @@ export class SpatialWorkerBridge {
   private async postChunkedSync(
     requestId: string,
     request: Extract<WorkerRequestPayload, { type: 'SYNC' }>,
+    onProgress?: SyncProgressHandler,
   ): Promise<void> {
     const total = request.entities.length;
     this.worker.postMessage({
@@ -96,6 +126,7 @@ export class SpatialWorkerBridge {
       total,
       excludeId: request.excludeId,
       style: request.style,
+      ...(request.progress ? { progress: true } : {}),
     } satisfies Extract<WorkerRequest, { type: 'SYNC_BEGIN' }>);
 
     const chunks = chunkArray(request.entities, SYNC_ENTITY_CHUNK_SIZE);
@@ -116,7 +147,7 @@ export class SpatialWorkerBridge {
         this.rejectPending(requestId, new Error(`Worker request ${requestId} superseded`));
         return;
       }
-      const { items, offset } = next.value;
+      const { items, offset, nextOffset } = next.value;
       this.worker.postMessage({
         type: 'SYNC_CHUNK',
         requestId,
@@ -124,6 +155,14 @@ export class SpatialWorkerBridge {
         offset,
         total,
       } satisfies Extract<WorkerRequest, { type: 'SYNC_CHUNK' }>);
+      onProgress?.({
+        type: 'SYNC_PROGRESS',
+        requestId,
+        phase: 'send',
+        processed: nextOffset,
+        total,
+        unit: 'entities',
+      });
       await this.yieldToMain();
       await postChunk();
     };

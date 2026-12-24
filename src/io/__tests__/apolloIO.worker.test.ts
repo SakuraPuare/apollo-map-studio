@@ -547,6 +547,49 @@ describe('apolloIO.worker protocol state', () => {
     expect(mocks.entitiesToApolloMap).toHaveBeenNthCalledWith(2, firstMerged, []);
   });
 
+  it('reports stage, bytes/entity counts and bridge progress during import', async () => {
+    mocks.entityCounts.mockReturnValue({ lane: 2 });
+    mocks.apolloMapToEntities.mockImplementationOnce(
+      (_map: unknown, onProgress?: (processed: number, total: number) => void) => {
+        onProgress?.(1, 2);
+        onProgress?.(2, 2);
+        return [makePolyline('a'), makePolyline('b')];
+      },
+    );
+    const worker = await loadWorker();
+    worker.send({
+      type: 'IMPORT_BIN',
+      requestId: 'progress_import',
+      filename: 'large.bin',
+      bytes: new Uint8Array(5),
+    });
+    await waitForResponse(worker, 'IMPORT_RESULT', 'progress_import');
+
+    const progress = worker.responses
+      .filter(
+        (response): response is Extract<ApolloIOResponse, { type: 'PROGRESS' }> =>
+          response.type === 'PROGRESS' && response.requestId === 'progress_import',
+      )
+      .map((response) => response.progress);
+    expect(progress.find((item) => item.stage === 'decode')).toMatchObject({
+      stage: 'decode',
+      processed: 0,
+      total: 5,
+      unit: 'bytes',
+    });
+    expect(progress.find((item) => item.detail === 'Bridging entities 1 / 2')).toMatchObject({
+      stage: 'bridge',
+      processed: 1,
+      total: 2,
+      unit: 'entities',
+    });
+    expect(progress.find((item) => item.stage === 'apply')).toMatchObject({
+      processed: 2,
+      total: 2,
+      unit: 'entities',
+    });
+  });
+
   it('does not reuse cached blank base maps across projection strings', async () => {
     mocks.apolloMapFromLonLat.mockResolvedValue({ map: { header: lonLatMap.header } });
     const worker = await loadWorker();
