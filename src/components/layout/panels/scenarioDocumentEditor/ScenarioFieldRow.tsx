@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { FaTrash } from 'react-icons/fa6';
+import { useTranslation } from '@/i18n';
 import { formatPath } from './model';
 import type { ScenarioPath } from './types';
 
@@ -22,6 +23,7 @@ export function ScenarioFieldRow({
   onRemove,
   children,
 }: ScenarioFieldRowProps) {
+  const { t } = useTranslation();
   const pathKey = formatPath(path);
 
   return (
@@ -34,7 +36,7 @@ export function ScenarioFieldRow({
           {label}
         </span>
         {required && (
-          <span className="text-[10px] text-red-400" title="必填">
+          <span className="text-[10px] text-red-400" title={t('scenario.editor.required')}>
             *
           </span>
         )}
@@ -46,7 +48,7 @@ export function ScenarioFieldRow({
         {onRemove && (
           <button
             type="button"
-            aria-label={`删除 ${label}`}
+            aria-label={t('scenario.editor.remove', { field: label })}
             data-testid={`scenario-remove-${pathKey}`}
             onClick={onRemove}
             className="ml-auto rounded p-0.5 text-zinc-500 hover:bg-red-500/15 hover:text-red-300"

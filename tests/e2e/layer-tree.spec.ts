@@ -51,10 +51,10 @@ test.describe('LayerTree E2E', () => {
     await page.goto(APP_URL);
     await expect(page.getByTestId('workspace-layout')).toBeVisible();
     await expect(page.getByTestId('workspace-panel-map')).toBeVisible();
-    await expect(page.getByTestId('status-app-mode')).toHaveText('绘图');
+    await expect(page.getByTestId('status-app-mode')).toHaveText('Drawing');
     await expect(page.getByTestId('status-editor-mode')).toHaveText('Idle');
     await expect(page.getByTestId('status-entity-count')).toHaveText('0');
-    await expect(page.getByTestId('license-status')).toHaveText('activated');
+    await expect(page.getByTestId('license-status')).toHaveText('Activated');
     await expect(page.getByTestId('inspector-panel')).toContainText(
       'Select an entity to view properties',
     );

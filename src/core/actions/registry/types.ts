@@ -1,8 +1,11 @@
 import type { IconType } from 'react-icons';
 import type { DrawTool } from '@/core/fsm/editorMachine';
-import type { WorkspaceViewActionId } from '@/core/workspaceViews';
+import type { WorkspaceMode, WorkspaceViewActionId } from '@/core/workspaceViews';
+import type { TranslationKey } from '@/i18n';
 
 export type ActionCategory = 'file' | 'edit' | 'view' | 'tool' | 'selection' | 'help';
+
+export type ActionMenuId = 'file' | 'edit' | 'view' | 'about';
 
 export type ActionId =
   | 'importApollo'
@@ -10,6 +13,9 @@ export type ActionId =
   | 'exportApolloText'
   | 'exportApolloSimMap'
   | 'exportApolloRoutingMap'
+  | 'newScenario'
+  | 'openScenario'
+  | 'exportScenario'
   | 'settings'
   | 'undo'
   | 'redo'
@@ -37,18 +43,20 @@ export type ToolStripSlot = 'selection' | 'view';
 
 export interface ActionDef {
   id: ActionId;
-  label: string;
+  labelKey: TranslationKey;
   category: ActionCategory;
   shortcut?: string;
   keybinding?: KeyBinding;
   icon?: IconType;
   inCommandPalette: boolean;
-  menu?: string;
+  menu?: ActionMenuId;
   menuOrder?: number;
   isToggle?: boolean;
   drawTool?: DrawTool;
   uiSlot?: ToolStripSlot;
   uiOrder?: number;
+  /** When set, the action is only offered in these workspace stages. */
+  modes?: readonly WorkspaceMode[];
 }
 
 export interface KeyBinding {

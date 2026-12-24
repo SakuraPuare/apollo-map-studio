@@ -11,6 +11,7 @@ import { clsx } from 'clsx';
 import { useEditorActor } from '@/context/EditorContext';
 import { useMapStore } from '@/store/mapStore';
 import { laneRefDisplayLabel, selectLaneRef } from './laneRefModel';
+import { useTranslation } from '@/i18n';
 
 interface LaneRefListProps {
   ids: readonly string[];
@@ -20,9 +21,10 @@ interface LaneRefListProps {
 
 export function LaneRefList({ ids, short = true }: LaneRefListProps) {
   const actorRef = useEditorActor();
+  const { t } = useTranslation();
 
   if (!ids || ids.length === 0) {
-    return <span className="text-zinc-500">none</span>;
+    return <span className="text-zinc-500">{t('common.none')}</span>;
   }
 
   const handleClick = (id: string) => {
@@ -63,6 +65,7 @@ export function LaneRefList({ ids, short = true }: LaneRefListProps) {
  * `junctionId`.
  */
 export function LaneRef({ id }: { id: string | null | undefined }) {
-  if (!id) return <span className="text-zinc-500">none</span>;
+  const { t } = useTranslation();
+  if (!id) return <span className="text-zinc-500">{t('common.none')}</span>;
   return <LaneRefList ids={[id]} />;
 }

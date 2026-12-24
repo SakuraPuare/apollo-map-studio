@@ -5,8 +5,10 @@ import { nextSubId, SUB_PREFIX } from '@/lib/idGenerator';
 import type { RoadEntity } from '@/types/apollo';
 import { useEntityForm } from './formSync';
 import { applyRoadFormValuesToEntity, roadFormValuesFromEntity } from './roadFormModel';
+import { useTranslation } from '@/i18n';
 
 export function RoadForm({ entity }: { entity: RoadEntity }) {
+  const { t } = useTranslation();
   const { methods, entityRef, updateEntity } = useEntityForm({
     entity,
     validation: roadSchema,
@@ -34,20 +36,28 @@ export function RoadForm({ entity }: { entity: RoadEntity }) {
   return (
     <FormProvider {...methods}>
       <form>
-        <Section title="Attributes">
-          <Value label="ID" value={entity.id} />
-          <Select name="type" label="Type" options={roadTypeOptions} enumCategory="roadType" />
+        <Section title={t('common.attributes')}>
+          <Value label={t('common.id')} value={entity.id} />
+          <Select
+            name="type"
+            label={t('common.type')}
+            options={roadTypeOptions}
+            enumCategory="roadType"
+          />
         </Section>
-        <Section title="Sections">
-          <Value label="Sections" value={entity.sections.length || '—'} />
-          <Value label="Total Lanes" value={totalLaneCount || '—'} />
+        <Section title={t('inspector.road.sections')}>
+          <Value label={t('inspector.road.sections')} value={entity.sections.length || '—'} />
+          <Value label={t('inspector.road.totalLanes')} value={totalLaneCount || '—'} />
           {entity.sections.map((section) => (
             <div
               key={section.id}
               className="mt-1 flex items-center justify-between gap-2 text-[11px]"
             >
               <span className="truncate text-zinc-400">
-                {section.id} · {section.laneIds.length} lanes
+                {t('inspector.road.sectionLanes', {
+                  id: section.id,
+                  count: section.laneIds.length,
+                })}
               </span>
               {section.laneIds.length === 0 && (
                 <button
@@ -55,7 +65,7 @@ export function RoadForm({ entity }: { entity: RoadEntity }) {
                   onClick={() => removeSection(section.id)}
                   className="shrink-0 rounded border border-red-800/50 px-1 text-red-300 hover:border-red-600"
                 >
-                  Remove
+                  {t('common.remove')}
                 </button>
               )}
             </div>
@@ -65,11 +75,11 @@ export function RoadForm({ entity }: { entity: RoadEntity }) {
             onClick={addSection}
             className="mt-1 w-full rounded border border-cyan-700/40 py-1 text-[11px] text-cyan-300 hover:border-cyan-500/60 hover:bg-cyan-900/20"
           >
-            Add section
+            {t('inspector.road.addSection')}
           </button>
         </Section>
-        <Section title="Topology">
-          <Value label="Junction" value={entity.junctionId ?? '—'} />
+        <Section title={t('inspector.section.topology')}>
+          <Value label={t('common.junction')} value={entity.junctionId ?? '—'} />
         </Section>
       </form>
     </FormProvider>

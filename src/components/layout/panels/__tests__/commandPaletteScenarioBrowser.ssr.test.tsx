@@ -73,6 +73,7 @@ function resetScenarioStore() {
     selectedObstacleUid: null,
     selectedTrafficLightUid: null,
     selectedKind: null,
+    notice: null,
   });
   useScenarioStore.temporal.getState().clear();
 }
@@ -287,6 +288,27 @@ describe('ScenarioBrowser SSR integration', () => {
     expect(html).toContain('classic');
     expect(html).toContain('Apollo');
     expect(html).toContain('disabled=""');
+    expect(html).toContain('No reference map');
+    expect(html).toContain('Import map');
+    expect(html).toContain('Scenarios share the loaded map projection and OpenDRIVE road network.');
+  });
+
+  it('renders dirty markers and file-level notices from the store', () => {
+    useScenarioStore.setState({
+      loaded: [
+        { key: 'scene-a', filename: 'scene-a.json', doc: scenarioDoc(), dirty: true },
+        { key: 'scene-b', filename: 'scene-b.json', doc: scenarioDoc(), dirty: false },
+      ],
+      activeKey: 'scene-a',
+      notice: 'Loaded 2 scenarios',
+    });
+
+    const html = render(<ScenarioBrowser />);
+
+    expect(html).toContain('Loaded 2 scenarios');
+    expect(html).toContain('data-dirty="true"');
+    expect(html).toContain('data-dirty="false"');
+    expect(html).toContain('scenario-dirty-dot');
   });
 
   it('renders loaded scenarios and the active scenario obstacle list from the store', () => {
@@ -300,7 +322,7 @@ describe('ScenarioBrowser SSR integration', () => {
     expect(html).toContain('vehicle');
     expect(html).toContain('person_beta');
     expect(html).toContain('pedestrian');
-    expect(html).toContain('动');
+    expect(html).toContain('moving');
     expect(html.match(/aria-current="true"/g)).toHaveLength(2);
   });
 
@@ -313,7 +335,7 @@ describe('ScenarioBrowser SSR integration', () => {
     const html = render(<ScenarioBrowser />);
 
     expect(html).toContain('empty-scene.json');
-    expect(html).not.toContain('障碍物 (0)');
+    expect(html).not.toContain('Obstacles (0)');
     expect(html).not.toContain('car_alpha');
   });
 
@@ -334,25 +356,25 @@ describe('ScenarioBrowser SSR integration', () => {
 
     const formatSelect = capturedElement(
       'select',
-      (props) => props['aria-label'] === '新建场景格式',
+      (props) => props['aria-label'] === 'New scenario format',
     );
     changeCapturedSelect(formatSelect, 'classic');
 
-    const loadButton = capturedButtonByText('打开场景');
+    const loadButton = capturedButtonByText('Open Scenario');
     await clickCapturedButton(loadButton);
     await clickCapturedButton(loadButton);
     await clickCapturedButton(loadButton);
     await clickCapturedButton(loadButton);
     expect(scenarioLoaderMock.loadScenariosFromPicker).toHaveBeenCalledTimes(4);
 
-    const newButton = capturedButtonByText('新建');
+    const newButton = capturedButtonByText('New');
     await clickCapturedButton(newButton);
     await clickCapturedButton(newButton);
     await clickCapturedButton(newButton);
     expect(scenarioLoaderMock.newScenarioFromUI).toHaveBeenCalledTimes(3);
     expect(scenarioLoaderMock.newScenarioFromUI).toHaveBeenCalledWith('openscenario');
 
-    const saveButton = capturedButtonByText('导出');
+    const saveButton = capturedButtonByText('Export');
     await clickCapturedButton(saveButton);
     await clickCapturedButton(saveButton);
     expect(scenarioLoaderMock.saveActiveScenario).toHaveBeenCalledTimes(2);
@@ -366,7 +388,7 @@ describe('ScenarioBrowser SSR integration', () => {
     expect(useScenarioStore.getState().activeKey).toBe('scene-b');
     expect(useScenarioStore.getState().selectedObstacleUid).toBeNull();
 
-    await clickCapturedButton(capturedButtonByLabel('移除 scene-b.json'));
+    await clickCapturedButton(capturedButtonByLabel('Remove scene-b.json'));
     expect(useScenarioStore.getState().loaded.map((entry) => entry.key)).toEqual(['scene-a']);
     expect(useScenarioStore.getState().activeKey).toBe('scene-a');
 

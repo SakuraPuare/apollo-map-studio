@@ -1,4 +1,5 @@
 import { FaTrash, FaPlus } from 'react-icons/fa6';
+import { useTranslation, type TranslationKey } from '@/i18n';
 import { useScenarioStore } from '@/store/scenarioStore';
 import type {
   ScenarioTrafficLight,
@@ -6,11 +7,27 @@ import type {
   TriggerType,
   WorldPoint,
 } from '@/types/scenario';
-import { Section, Row, NumRow, TextRow, SelectRow, inputCls } from './scenarioFormRows';
+import {
+  Section,
+  Row,
+  NumRow,
+  TextRow,
+  SelectRow,
+  inputCls,
+  type SelectRowOption,
+} from './scenarioFormRows';
 import { useStableRowKeys } from './useStableRowKeys';
 
-const COLORS: TrafficLightColor[] = ['RED', 'GREEN', 'YELLOW'];
-const TRIGGERS: TriggerType[] = ['TIME', 'DISTANCE', 'NA'];
+const COLORS: ReadonlyArray<{ value: TrafficLightColor; labelKey: TranslationKey }> = [
+  { value: 'RED', labelKey: 'scenario.trafficColor.RED' },
+  { value: 'GREEN', labelKey: 'scenario.trafficColor.GREEN' },
+  { value: 'YELLOW', labelKey: 'scenario.trafficColor.YELLOW' },
+];
+const TRIGGERS: ReadonlyArray<{ value: TriggerType; labelKey: TranslationKey }> = [
+  { value: 'TIME', labelKey: 'scenario.triggerType.TIME' },
+  { value: 'DISTANCE', labelKey: 'scenario.triggerType.DISTANCE' },
+  { value: 'NA', labelKey: 'scenario.triggerType.NA' },
+];
 
 function stateSignature(state: ScenarioTrafficLight['stateGroup'][number]) {
   return [state.color, state.keepTime ?? '', state.blink ?? ''].join('|');
@@ -18,48 +35,65 @@ function stateSignature(state: ScenarioTrafficLight['stateGroup'][number]) {
 
 /** 红绿灯属性表单（含配时方案编辑）。读写 scenarioStore（含 undo）。 */
 export function ScenarioTrafficLightForm({ light }: { light: ScenarioTrafficLight }) {
+  const { t } = useTranslation();
   const updateTrafficLight = useScenarioStore((s) => s.updateTrafficLight);
   const removeTrafficLight = useScenarioStore((s) => s.removeTrafficLight);
 
   const patchLoc = (key: keyof WorldPoint, value: number) =>
     updateTrafficLight(light.uid, { location: { ...light.location, [key]: value } });
+  const colorOptions: SelectRowOption[] = COLORS.map(({ value, labelKey }) => ({
+    value,
+    label: t(labelKey),
+  }));
+  const triggerOptions: SelectRowOption[] = TRIGGERS.map(({ value, labelKey }) => ({
+    value,
+    label: t(labelKey),
+  }));
 
   return (
     <div className="text-xs text-zinc-300">
-      <Section title="标识">
+      <Section title={t('scenario.section.identity')}>
         <TextRow
-          label="Signal ID"
+          label={t('scenario.field.signalId')}
           value={light.signalId}
           onChange={(v) => updateTrafficLight(light.uid, { signalId: v })}
         />
       </Section>
 
-      <Section title="位置 (世界米)">
-        <NumRow label="X" value={light.location.x} onChange={(v) => patchLoc('x', v)} />
-        <NumRow label="Y" value={light.location.y} onChange={(v) => patchLoc('y', v)} />
+      <Section title={t('scenario.section.position')}>
+        <NumRow
+          label={t('scenario.field.x')}
+          value={light.location.x}
+          onChange={(v) => patchLoc('x', v)}
+        />
+        <NumRow
+          label={t('scenario.field.y')}
+          value={light.location.y}
+          onChange={(v) => patchLoc('y', v)}
+        />
       </Section>
 
-      <Section title="初始状态">
+      <Section title={t('scenario.section.initialState')}>
         <SelectRow
-          label="颜色"
+          label={t('scenario.field.color')}
           value={light.initialColor}
-          options={COLORS}
+          options={colorOptions}
           onChange={(v) => updateTrafficLight(light.uid, { initialColor: v as TrafficLightColor })}
         />
         <SelectRow
-          label="触发"
+          label={t('scenario.field.trigger')}
           value={light.triggerType}
-          options={TRIGGERS}
+          options={triggerOptions}
           onChange={(v) => updateTrafficLight(light.uid, { triggerType: v as TriggerType })}
         />
         <NumRow
-          label="触发值"
+          label={t('scenario.field.triggerValue')}
           value={light.triggerValue ?? 0}
           onChange={(v) => updateTrafficLight(light.uid, { triggerValue: v })}
         />
       </Section>
 
-      <Section title="配时方案">
+      <Section title={t('scenario.section.timingScheme')}>
         <StateGroupEditor light={light} onUpdate={updateTrafficLight} />
       </Section>
 
@@ -69,7 +103,7 @@ export function ScenarioTrafficLightForm({ light }: { light: ScenarioTrafficLigh
         className="m-3 flex items-center gap-1.5 rounded bg-red-500/15 px-2 py-1 text-[11px] text-red-300 hover:bg-red-500/25"
       >
         <FaTrash className="size-3" />
-        删除红绿灯
+        {t('scenario.trafficLight.delete')}
       </button>
     </div>
   );
@@ -83,6 +117,7 @@ function StateGroupEditor({
   light: ScenarioTrafficLight;
   onUpdate: (uid: string, patch: Partial<ScenarioTrafficLight>) => void;
 }) {
+  const { t } = useTranslation();
   const patchState = (i: number, patch: Partial<(typeof light.stateGroup)[number]>) =>
     onUpdate(light.uid, {
       stateGroup: light.stateGroup.map((s, idx) => (idx === i ? { ...s, ...patch } : s)),
@@ -99,20 +134,20 @@ function StateGroupEditor({
         <Row key={rowKey} label={`#${i + 1}`}>
           <div className="flex items-center gap-1">
             <select
-              aria-label={`阶段 ${i + 1} 颜色`}
+              aria-label={t('scenario.timing.phaseColorAria', { index: i + 1 })}
               value={st.color}
               onChange={(e) => patchState(i, { color: e.target.value as TrafficLightColor })}
               className={inputCls}
             >
-              {COLORS.map((c) => (
-                <option key={c} value={c}>
-                  {c}
+              {COLORS.map(({ value, labelKey }) => (
+                <option key={value} value={value}>
+                  {t(labelKey)}
                 </option>
               ))}
             </select>
             <input
               type="number"
-              aria-label={`阶段 ${i + 1} 保持秒数`}
+              aria-label={t('scenario.timing.phaseKeepSecondsAria', { index: i + 1 })}
               step={0.5}
               value={st.keepTime ?? 0}
               onChange={(e) => {
@@ -120,11 +155,11 @@ function StateGroupEditor({
                 if (Number.isFinite(v)) patchState(i, { keepTime: v });
               }}
               className={inputCls}
-              title="保持秒数"
+              title={t('scenario.timing.keepSeconds')}
             />
             <button
               type="button"
-              aria-label={`删除阶段 ${i + 1}`}
+              aria-label={t('scenario.timing.removePhase', { index: i + 1 })}
               onClick={() => removeState(i)}
               className="shrink-0 rounded p-1 text-red-300/70 hover:bg-red-500/15 hover:text-red-200"
             >
@@ -139,7 +174,7 @@ function StateGroupEditor({
         className="mt-1 flex items-center gap-1 rounded bg-white/5 px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/10"
       >
         <FaPlus className="size-2.5" />
-        添加阶段
+        {t('scenario.timing.addPhase')}
       </button>
     </>
   );

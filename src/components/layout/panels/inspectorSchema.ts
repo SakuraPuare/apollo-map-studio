@@ -52,6 +52,7 @@ import {
   type LaneFormValues,
 } from '@/lib/schemas';
 import type { EnumCategory } from '@/lib/enumLabels';
+import { t, type TranslationKey } from '@/i18n';
 import { DEFAULT_LANE_HALF_WIDTH } from '@/config/mapConstants';
 import { markUserOverride } from '@/core/elements/derive';
 import { deriveLaneBoundaryGeometry } from '@/core/elements/derive/rules/laneGeometry';
@@ -64,8 +65,8 @@ import { LaneRef, LaneRefList } from '@/components/layout/panels/LaneRefList';
 interface NumberFieldDef<TEntity extends MapEntity, TFormValues, TKey extends keyof TFormValues> {
   kind: 'number';
   name: TKey;
-  label: string;
-  section: string;
+  labelKey: TranslationKey;
+  sectionKey: TranslationKey;
   min?: number;
   max?: number;
   step?: number;
@@ -86,8 +87,8 @@ interface NumberFieldDef<TEntity extends MapEntity, TFormValues, TKey extends ke
 interface EnumFieldDef<TEntity extends MapEntity, TFormValues, TKey extends keyof TFormValues> {
   kind: 'enum';
   name: TKey;
-  label: string;
-  section: string;
+  labelKey: TranslationKey;
+  sectionKey: TranslationKey;
   options: readonly string[];
   /**
    * Display-label dictionary key. The Select shows
@@ -125,8 +126,8 @@ export type AnyFieldDef<TEntity extends MapEntity, TFormValues> = {
  */
 export interface ReadOnlyDef<TEntity extends MapEntity> {
   kind: 'readonly';
-  label: string;
-  section: string;
+  labelKey: TranslationKey;
+  sectionKey: TranslationKey;
   compute: (entity: TEntity) => React.ReactNode;
 }
 
@@ -160,7 +161,7 @@ export interface EntitySchema<
   /** Zod validation schema (must produce TFormValues on parse). */
   validation: ZodType<TFormValues, TFormValues>;
   /** Section render order. */
-  sectionOrder: ReadonlyArray<string>;
+  sectionOrder: ReadonlyArray<TranslationKey>;
 }
 
 /**
@@ -267,13 +268,13 @@ const LaneField = fieldBuilder<LaneEntity, LaneFormValues>();
 export const LaneInspectorSchema: EntitySchema<LaneEntity, LaneFormValues> = {
   id: 'lane',
   validation: laneSchema,
-  sectionOrder: ['Attributes', 'Boundaries', 'Topology'],
+  sectionOrder: ['common.attributes', 'inspector.section.boundaries', 'inspector.section.topology'],
   fields: [
     LaneField.field({
       kind: 'enum',
       name: 'type',
-      label: 'Type',
-      section: 'Attributes',
+      labelKey: 'common.type',
+      sectionKey: 'common.attributes',
       options: laneTypeOptions,
       enumCategory: 'laneType',
       read: (e) => e.type,
@@ -282,8 +283,8 @@ export const LaneInspectorSchema: EntitySchema<LaneEntity, LaneFormValues> = {
     LaneField.field({
       kind: 'enum',
       name: 'turn',
-      label: 'Turn',
-      section: 'Attributes',
+      labelKey: 'inspector.lane.turn',
+      sectionKey: 'common.attributes',
       options: laneTurnOptions,
       enumCategory: 'laneTurn',
       read: (e) => e.turn,
@@ -292,8 +293,8 @@ export const LaneInspectorSchema: EntitySchema<LaneEntity, LaneFormValues> = {
     LaneField.field({
       kind: 'enum',
       name: 'direction',
-      label: 'Direction',
-      section: 'Attributes',
+      labelKey: 'inspector.lane.direction',
+      sectionKey: 'common.attributes',
       options: laneDirectionOptions,
       enumCategory: 'laneDirection',
       read: (e) => e.direction,
@@ -302,8 +303,8 @@ export const LaneInspectorSchema: EntitySchema<LaneEntity, LaneFormValues> = {
     LaneField.field({
       kind: 'number',
       name: 'speedLimit',
-      label: 'Speed Limit (m/s)',
-      section: 'Attributes',
+      labelKey: 'inspector.lane.speedLimitMps',
+      sectionKey: 'common.attributes',
       min: 0,
       max: 50,
       step: 0.5,
@@ -313,8 +314,8 @@ export const LaneInspectorSchema: EntitySchema<LaneEntity, LaneFormValues> = {
     LaneField.field({
       kind: 'number',
       name: 'speedLimitKmh',
-      label: 'Speed Limit (km/h)',
-      section: 'Attributes',
+      labelKey: 'inspector.lane.speedLimitKmh',
+      sectionKey: 'common.attributes',
       min: 0,
       max: 180,
       step: 1,
@@ -325,8 +326,8 @@ export const LaneInspectorSchema: EntitySchema<LaneEntity, LaneFormValues> = {
     LaneField.field({
       kind: 'number',
       name: 'leftWidth',
-      label: 'Left Width (m)',
-      section: 'Boundaries',
+      labelKey: 'inspector.lane.leftWidth',
+      sectionKey: 'inspector.section.boundaries',
       min: 0.5,
       max: 10,
       step: 0.1,
@@ -336,8 +337,8 @@ export const LaneInspectorSchema: EntitySchema<LaneEntity, LaneFormValues> = {
     LaneField.field({
       kind: 'number',
       name: 'rightWidth',
-      label: 'Right Width (m)',
-      section: 'Boundaries',
+      labelKey: 'inspector.lane.rightWidth',
+      sectionKey: 'inspector.section.boundaries',
       min: 0.5,
       max: 10,
       step: 0.1,
@@ -347,8 +348,8 @@ export const LaneInspectorSchema: EntitySchema<LaneEntity, LaneFormValues> = {
     LaneField.field({
       kind: 'enum',
       name: 'leftBoundaryType',
-      label: 'L Boundary',
-      section: 'Boundaries',
+      labelKey: 'inspector.lane.leftBoundary',
+      sectionKey: 'inspector.section.boundaries',
       options: boundaryTypeOptions,
       enumCategory: 'boundaryType',
       read: readLeftBoundary,
@@ -357,8 +358,8 @@ export const LaneInspectorSchema: EntitySchema<LaneEntity, LaneFormValues> = {
     LaneField.field({
       kind: 'enum',
       name: 'rightBoundaryType',
-      label: 'R Boundary',
-      section: 'Boundaries',
+      labelKey: 'inspector.lane.rightBoundary',
+      sectionKey: 'inspector.section.boundaries',
       options: boundaryTypeOptions,
       enumCategory: 'boundaryType',
       read: readRightBoundary,
@@ -369,82 +370,82 @@ export const LaneInspectorSchema: EntitySchema<LaneEntity, LaneFormValues> = {
     // ── Attributes ──
     {
       kind: 'readonly',
-      label: 'ID',
-      section: 'Attributes',
+      labelKey: 'common.id',
+      sectionKey: 'common.attributes',
       compute: (e) => e.id,
     },
     // ── Boundaries ──
     {
       kind: 'readonly',
-      label: 'Length',
-      section: 'Boundaries',
+      labelKey: 'inspector.lane.length',
+      sectionKey: 'inspector.section.boundaries',
       compute: (e) => `${(e.length ?? 0).toFixed(2)} m`,
     },
     {
       kind: 'readonly',
-      label: 'L Virtual',
-      section: 'Boundaries',
-      compute: (e) => (e.leftBoundary.virtual ? 'Yes' : 'No'),
+      labelKey: 'inspector.lane.leftVirtual',
+      sectionKey: 'inspector.section.boundaries',
+      compute: (e) => (e.leftBoundary.virtual ? t('common.yes') : t('common.no')),
     },
     {
       kind: 'readonly',
-      label: 'R Virtual',
-      section: 'Boundaries',
-      compute: (e) => (e.rightBoundary.virtual ? 'Yes' : 'No'),
+      labelKey: 'inspector.lane.rightVirtual',
+      sectionKey: 'inspector.section.boundaries',
+      compute: (e) => (e.rightBoundary.virtual ? t('common.yes') : t('common.no')),
     },
     // ── Topology ──
     {
       kind: 'readonly',
-      label: 'Junction',
-      section: 'Topology',
+      labelKey: 'common.junction',
+      sectionKey: 'inspector.section.topology',
       compute: (e) => createElement(LaneRef, { id: e.junctionId }),
     },
     {
       kind: 'readonly',
-      label: 'Predecessors',
-      section: 'Topology',
+      labelKey: 'inspector.lane.predecessors',
+      sectionKey: 'inspector.section.topology',
       compute: (e) => createElement(LaneRefList, { ids: e.predecessorIds }),
     },
     {
       kind: 'readonly',
-      label: 'Successors',
-      section: 'Topology',
+      labelKey: 'inspector.lane.successors',
+      sectionKey: 'inspector.section.topology',
       compute: (e) => createElement(LaneRefList, { ids: e.successorIds }),
     },
     {
       kind: 'readonly',
-      label: 'L Neighbors (fwd)',
-      section: 'Topology',
+      labelKey: 'inspector.lane.leftNeighborsForward',
+      sectionKey: 'inspector.section.topology',
       compute: (e) => createElement(LaneRefList, { ids: e.leftNeighborForwardIds }),
     },
     {
       kind: 'readonly',
-      label: 'R Neighbors (fwd)',
-      section: 'Topology',
+      labelKey: 'inspector.lane.rightNeighborsForward',
+      sectionKey: 'inspector.section.topology',
       compute: (e) => createElement(LaneRefList, { ids: e.rightNeighborForwardIds }),
     },
     {
       kind: 'readonly',
-      label: 'L Neighbors (rev)',
-      section: 'Topology',
+      labelKey: 'inspector.lane.leftNeighborsReverse',
+      sectionKey: 'inspector.section.topology',
       compute: (e) => createElement(LaneRefList, { ids: e.leftNeighborReverseIds }),
     },
     {
       kind: 'readonly',
-      label: 'R Neighbors (rev)',
-      section: 'Topology',
+      labelKey: 'inspector.lane.rightNeighborsReverse',
+      sectionKey: 'inspector.section.topology',
       compute: (e) => createElement(LaneRefList, { ids: e.rightNeighborReverseIds }),
     },
     {
       kind: 'readonly',
-      label: 'Self-Reverse',
-      section: 'Topology',
+      labelKey: 'inspector.lane.selfReverse',
+      sectionKey: 'inspector.section.topology',
       compute: (e) => createElement(LaneRefList, { ids: e.selfReverseLaneIds }),
     },
     {
       kind: 'readonly',
-      label: 'Overlaps',
-      section: 'Topology',
+      labelKey: 'common.overlaps',
+      sectionKey: 'inspector.section.topology',
       compute: (e) => createElement(LaneRefList, { ids: e.overlapIds }),
     },
   ],

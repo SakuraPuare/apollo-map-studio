@@ -1,4 +1,7 @@
+import { setLocale } from '@/i18n';
 import { useLicenseStore } from '@/store/licenseStore';
+
+setLocale('en');
 
 useLicenseStore.setState({
   state: {

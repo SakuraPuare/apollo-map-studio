@@ -4,11 +4,14 @@ import { FaMagnifyingGlass } from 'react-icons/fa6';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   formatShortcut,
+  getActionCategoryLabelKey,
   getCommandPaletteActionsForMode,
+  type ActionCategory,
   type ActionDef,
   type ActionId,
 } from '@/core/actions/registry';
 import { useUIStore } from '@/store/uiStore';
+import { useTranslation } from '@/i18n';
 
 // ─── Main Component ────────────────────────────────────────
 
@@ -28,6 +31,7 @@ export function CommandPalette({
   getToggleState,
 }: CommandPaletteProps) {
   const [search, setSearch] = useState('');
+  const { t } = useTranslation();
   const appMode = useUIStore((s) => s.appMode);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -65,7 +69,7 @@ export function CommandPalette({
   return (
     <dialog
       ref={dialogRef}
-      aria-label="Command Palette"
+      aria-label={t('layout.commandPalette.title')}
       className="fixed inset-0 z-50 m-0 hidden h-full w-full max-h-none max-w-none items-start justify-center border-0 bg-transparent p-0 pt-[20vh] text-inherit open:flex backdrop:bg-transparent"
       onCancel={(event) => {
         event.preventDefault();
@@ -77,7 +81,7 @@ export function CommandPalette({
         tabIndex={-1}
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"
         onClick={() => onOpenChange(false)}
-        aria-label="Close command palette"
+        aria-label={t('layout.commandPalette.close')}
       />
 
       <Command
@@ -91,9 +95,9 @@ export function CommandPalette({
             ref={inputRef}
             value={search}
             onValueChange={setSearch}
-            aria-label="Command search"
+            aria-label={t('layout.commandPalette.searchAria')}
             data-testid="command-palette-input"
-            placeholder="Type a command or search..."
+            placeholder={t('layout.commandPalette.placeholder')}
             className="flex-1 h-12 bg-transparent text-sm text-zinc-100 placeholder-zinc-500 outline-none"
           />
           <kbd className="px-2 py-0.5 text-[10px] font-mono text-zinc-500 bg-zinc-800 rounded">
@@ -104,13 +108,13 @@ export function CommandPalette({
         <ScrollArea className="max-h-[300px]">
           <Command.List className="p-2">
             <Command.Empty className="py-6 text-center text-sm text-zinc-500">
-              No results found.
+              {t('layout.commandPalette.empty')}
             </Command.Empty>
 
-            {Object.entries(grouped).map(([group, items]) => (
+            {grouped.map(({ category, items }) => (
               <CommandActionGroup
-                key={group}
-                group={group}
+                key={category}
+                category={category}
                 items={items}
                 getToggleState={getToggleState}
                 onRun={runCommand}
@@ -126,43 +130,46 @@ export function CommandPalette({
 }
 
 function CommandPaletteFooter() {
+  const { t } = useTranslation();
   return (
     <div className="border-t border-white/10 px-4 py-2 flex items-center gap-4 text-[10px] text-zinc-600">
-      <span>↑↓ Navigate</span>
-      <span>↵ Select</span>
-      <span>ESC Close</span>
+      <span>{t('layout.commandPalette.navigate')}</span>
+      <span>{t('layout.commandPalette.select')}</span>
+      <span>{t('layout.commandPalette.closeHint')}</span>
     </div>
   );
 }
 
-function groupActions(actions: ActionDef[]): Record<string, ActionDef[]> {
-  const groups: Record<string, ActionDef[]> = {};
+function groupActions(actions: ActionDef[]): { category: ActionCategory; items: ActionDef[] }[] {
+  const groups = new Map<ActionCategory, ActionDef[]>();
   for (const action of actions) {
-    const category = action.category.charAt(0).toUpperCase() + action.category.slice(1);
-    if (!groups[category]) groups[category] = [];
-    groups[category].push(action);
+    const items = groups.get(action.category);
+    if (items) items.push(action);
+    else groups.set(action.category, [action]);
   }
-  return groups;
+  return [...groups].map(([category, items]) => ({ category, items }));
 }
 
 interface CommandActionGroupProps {
-  group: string;
+  category: ActionCategory;
   items: ActionDef[];
   getToggleState?: (actionId: ActionId) => boolean;
   onRun: (action: ActionDef) => void;
 }
 
-function CommandActionGroup({ group, items, getToggleState, onRun }: CommandActionGroupProps) {
+function CommandActionGroup({ category, items, getToggleState, onRun }: CommandActionGroupProps) {
+  const { t } = useTranslation();
+  const heading = t(getActionCategoryLabelKey(category));
   return (
     <Command.Group
-      heading={group}
+      heading={heading}
       className="mb-2 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-mono [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-widest [&_[cmdk-group-heading]]:text-zinc-600"
     >
       {items.map((action) => (
         <CommandActionItem
           key={action.id}
           action={action}
-          group={group}
+          group={heading}
           isChecked={action.isToggle && getToggleState?.(action.id)}
           onRun={onRun}
         />
@@ -182,6 +189,8 @@ function CommandActionItem({
   isChecked?: boolean;
   onRun: (action: ActionDef) => void;
 }) {
+  const { t } = useTranslation();
+  const label = t(action.labelKey);
   const Icon = action.icon ?? FaMagnifyingGlass;
   return (
     // Base text-zinc-300 has no background; the cyan background only applies
@@ -189,12 +198,12 @@ function CommandActionItem({
     // cyan — the rule can't reason about the state-conditional class pair.
     // react-doctor-disable-next-line react-doctor/no-gray-on-colored-background
     <Command.Item
-      value={`${action.label} ${group}`}
+      value={`${label} ${group}`}
       onSelect={() => onRun(action)}
       className="group flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-zinc-300 cursor-pointer aria-selected:bg-cyan-500/20 aria-selected:text-white"
     >
       <Icon className="size-4 text-zinc-500 group-aria-selected:text-white" />
-      <span className="flex-1">{action.label}</span>
+      <span className="flex-1">{label}</span>
       {isChecked && <span className="text-cyan-400 text-xs">✓</span>}
       {action.shortcut && (
         <kbd className="px-1.5 py-0.5 text-[10px] font-mono text-zinc-500 group-aria-selected:text-white bg-zinc-800 rounded">

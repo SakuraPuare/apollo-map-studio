@@ -16,8 +16,10 @@ import {
   signalFormValuesFromEntity,
   type SignInfoFlag,
 } from './signalFormModel';
+import { useTranslation } from '@/i18n';
 
 export function SignalForm({ entity }: { entity: SignalEntity }) {
+  const { t } = useTranslation();
   const { methods, entityRef, updateEntity } = useEntityForm({
     entity,
     validation: signalSchema,
@@ -49,11 +51,16 @@ export function SignalForm({ entity }: { entity: SignalEntity }) {
   return (
     <FormProvider {...methods}>
       <form>
-        <Section title="Attributes">
-          <Value label="ID" value={entity.id} />
-          <Select name="type" label="Type" options={signalTypeOptions} enumCategory="signalType" />
-          <Value label="Stop Lines" value={entity.stopLines.length || '—'} />
-          <Value label="Overlaps" value={entity.overlapIds.length || '—'} />
+        <Section title={t('common.attributes')}>
+          <Value label={t('common.id')} value={entity.id} />
+          <Select
+            name="type"
+            label={t('common.type')}
+            options={signalTypeOptions}
+            enumCategory="signalType"
+          />
+          <Value label={t('common.stopLines')} value={entity.stopLines.length || '—'} />
+          <Value label={t('common.overlaps')} value={entity.overlapIds.length || '—'} />
         </Section>
         <SubsignalsSection
           entity={entity}
@@ -78,12 +85,11 @@ interface SubsignalsSectionProps {
 }
 
 function SubsignalsSection({ entity, onRegenerate, onTypeChange }: SubsignalsSectionProps) {
+  const { t } = useTranslation();
   return (
-    <Section title={`Subsignals (${entity.subsignals.length})`}>
+    <Section title={t('inspector.signal.subsignals', { count: entity.subsignals.length })}>
       {entity.subsignals.length === 0 ? (
-        <div className="text-[11px] text-zinc-500 py-1">
-          No bulbs: draw a stop line or click Regenerate below.
-        </div>
+        <div className="text-[11px] text-zinc-500 py-1">{t('inspector.signal.noBulbs')}</div>
       ) : (
         entity.subsignals.map((sub, i) => (
           <div key={sub.id || i} className="flex items-center gap-2 py-1">
@@ -110,7 +116,7 @@ function SubsignalsSection({ entity, onRegenerate, onTypeChange }: SubsignalsSec
         onClick={onRegenerate}
         className="mt-2 w-full text-[11px] text-cyan-300 border border-cyan-700/40 rounded py-1 hover:bg-cyan-900/20 hover:border-cyan-500/60 transition-colors"
       >
-        Regenerate from stop line
+        {t('inspector.signal.regenerate')}
       </button>
     </Section>
   );
@@ -123,8 +129,9 @@ function SignInfoSection({
   selected: SignInfoFlag[];
   onToggle: (flag: SignInfoFlag, checked: boolean) => void;
 }) {
+  const { t } = useTranslation();
   return (
-    <Section title="Sign Info">
+    <Section title={t('inspector.signal.signInfo')}>
       {signInfoTypeOptions.map((flag) => (
         <label
           key={flag}

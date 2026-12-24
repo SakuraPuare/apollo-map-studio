@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useReducer, useRef, type RefObject } from 'react';
 import { FaXmark, FaCopy, FaCheck, FaCircleExclamation } from 'react-icons/fa6';
+import { useTranslation } from '@/i18n';
 import { licenseBridge, type LicenseState } from '@/lib/license-bridge';
+import { getLicenseStatusLabel } from '@/lib/licenseDisplay';
 import { useLicenseStore } from '@/store/licenseStore';
 
 type LicenseInfo = NonNullable<LicenseState['license']>;
@@ -79,6 +81,7 @@ function useTextareaFocus(open: boolean, textareaRef: RefObject<HTMLTextAreaElem
 }
 
 function useActivationActions(config: ActivationActionsConfig) {
+  const { t } = useTranslation();
   const { code, machineCode, setBusy, setCode, setCopied, setError, setLicenseState, setOpen } =
     config;
 
@@ -95,7 +98,7 @@ function useActivationActions(config: ActivationActionsConfig) {
   const handleActivate = useCallback(async () => {
     const trimmed = code.trim().replace(/\s+/g, '');
     if (!trimmed) {
-      setError('Please paste an activation code.');
+      setError(t('license.activation.errorEmpty'));
       return;
     }
 
@@ -108,14 +111,14 @@ function useActivationActions(config: ActivationActionsConfig) {
         setCode('');
         setOpen(false);
       } else {
-        setError(result.errorMessage ?? 'Activation failed.');
+        setError(result.errorMessage ?? t('license.activation.errorFailed'));
       }
     } catch (e) {
-      setError(`Unexpected error: ${(e as Error).message}`);
+      setError(t('license.activation.errorUnexpected', { message: (e as Error).message }));
     } finally {
       setBusy(false);
     }
-  }, [code, setBusy, setCode, setError, setLicenseState, setOpen]);
+  }, [code, setBusy, setCode, setError, setLicenseState, setOpen, t]);
 
   return { handleActivate, handleCopy };
 }
@@ -187,6 +190,7 @@ export function ActivationDialog() {
 }
 
 function DialogFrame({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+  const { t } = useTranslation();
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -214,7 +218,7 @@ function DialogFrame({ children, onClose }: { children: React.ReactNode; onClose
         tabIndex={-1}
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"
         onClick={onClose}
-        aria-label="Close dialog"
+        aria-label={t('license.activation.closeDialog')}
       />
       <div className="relative w-full max-w-xl bg-zinc-900 border border-white/10 rounded-xl shadow-2xl overflow-hidden">
         {children}
@@ -232,18 +236,22 @@ function ActivationHeader({
   busy: boolean;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="flex items-center justify-between px-5 py-3 border-b border-white/10">
       <div>
         <h2 id="activation-dialog-title" className="text-sm font-medium text-zinc-200">
-          Apollo Map Studio License
+          {t('license.activation.title')}
         </h2>
         <p
           id="activation-dialog-status"
           className="text-zinc-500 text-[11px] font-normal"
           data-testid="activation-status"
         >
-          status: {state.status} · {state.reason}
+          {t('license.activation.statusLine', {
+            status: getLicenseStatusLabel(state),
+            reason: state.reason,
+          })}
         </p>
       </div>
       <button
@@ -251,7 +259,7 @@ function ActivationHeader({
         onClick={onClose}
         className="p-1 hover:bg-white/10 rounded text-zinc-500 hover:text-zinc-300"
         disabled={busy}
-        aria-label="Close activation dialog"
+        aria-label={t('license.activation.close')}
         data-testid="activation-close"
       >
         <FaXmark className="size-4" />
@@ -269,10 +277,11 @@ function MachineCodeSection({
   copied: boolean;
   onCopy: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <section className="space-y-2">
       <span className="block text-xs uppercase tracking-wider text-zinc-500">
-        This machine&apos;s code
+        {t('license.activation.machineSection')}
       </span>
       <div className="flex items-center gap-2">
         <code
@@ -287,24 +296,31 @@ function MachineCodeSection({
           className="px-3 py-2 text-xs rounded border border-white/10 text-zinc-300 hover:bg-white/10 inline-flex items-center gap-1"
         >
           {copied ? <FaCheck className="size-3" /> : <FaCopy className="size-3" />}
-          {copied ? 'Copied' : 'Copy'}
+          {copied ? t('common.copied') : t('common.copy')}
         </button>
       </div>
-      <p className="text-[11px] text-zinc-500">
-        Send this code to your license vendor. They will reply with an activation code that is valid
-        only on this machine.
-      </p>
+      <p className="text-[11px] text-zinc-500">{t('license.activation.machineHint')}</p>
     </section>
   );
 }
 
 function ActivatedLicenseSection({ license }: { license: LicenseInfo }) {
+  const { t } = useTranslation();
   return (
     <section className="space-y-1 px-3 py-2 bg-emerald-500/10 border border-emerald-500/30 rounded">
-      <p className="text-xs text-emerald-300">Activated · {license.name || 'unnamed license'}</p>
+      <p className="text-xs text-emerald-300">
+        {t('license.activation.activated', {
+          name: license.name || t('license.activation.unnamedLicense'),
+        })}
+      </p>
       <p className="text-[11px] text-emerald-300/70 font-mono" suppressHydrationWarning>
-        id: {license.id} · expires:{' '}
-        {license.expires === 0 ? 'never' : new Date(license.expires).toLocaleString()}
+        {t('license.activation.meta', {
+          id: license.id,
+          expires:
+            license.expires === 0
+              ? t('license.activation.neverExpires')
+              : new Date(license.expires).toLocaleString(),
+        })}
       </p>
     </section>
   );
@@ -323,13 +339,14 @@ function ActivationCodeSection({
   error: string | null;
   onCodeChange: (code: string) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <section className="space-y-2">
       <label
         htmlFor="activation-code-input"
         className="block text-xs uppercase tracking-wider text-zinc-500"
       >
-        Paste activation code
+        {t('license.activation.pasteLabel')}
       </label>
       <textarea
         id="activation-code-input"
@@ -360,12 +377,11 @@ function ActivationError({ error }: { error: string }) {
 }
 
 function TamperNotice({ status }: { status: LicenseState['status'] }) {
+  const { t } = useTranslation();
   if (status !== 'tampered') return null;
   return (
     <p className="text-[11px] text-amber-300/80 leading-relaxed">
-      The licensing layer detected tampering with the system clock or stored license files.
-      Re-activation is required after correcting your system clock and removing any modified license
-      files.
+      {t('license.activation.tamperNotice')}
     </p>
   );
 }
@@ -381,6 +397,7 @@ function ActivationFooter({
   onClose: () => void;
   onActivate: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="flex items-center justify-end gap-2 px-5 py-3 bg-zinc-950/50 border-t border-white/10">
       <button
@@ -389,7 +406,7 @@ function ActivationFooter({
         className="px-3 py-1.5 text-xs rounded border border-white/10 text-zinc-300 hover:bg-white/10"
         disabled={busy}
       >
-        Close
+        {t('common.close')}
       </button>
       <button
         type="button"
@@ -398,7 +415,7 @@ function ActivationFooter({
         className="px-4 py-1.5 text-xs rounded bg-cyan-500/20 text-cyan-200 border border-cyan-500/40 hover:bg-cyan-500/30 disabled:opacity-50 disabled:cursor-not-allowed"
         data-testid="activation-submit"
       >
-        {busy ? 'Verifying...' : 'Activate'}
+        {busy ? t('license.activation.verifying') : t('license.activation.activate')}
       </button>
     </div>
   );

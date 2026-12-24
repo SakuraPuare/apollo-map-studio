@@ -1,5 +1,6 @@
 import { Suspense, lazy } from 'react';
 import { FaLayerGroup } from 'react-icons/fa6';
+import { useTranslation, type TranslationKey } from '@/i18n';
 import { registerSidebarView, type SidebarViewRenderProps } from '@/core/workspaceViewRegistry';
 
 const duplicate = { duplicate: 'ignore' } as const;
@@ -15,7 +16,7 @@ export function registerWorkspaceContribution(): void {
   registerSidebarView(
     {
       id: 'layers',
-      label: 'Layers',
+      labelKey: 'workspace.view.layers',
       icon: FaLayerGroup,
       placement: 'top',
       order: 20,
@@ -25,7 +26,7 @@ export function registerWorkspaceContribution(): void {
         menuOrder: 22,
       },
       render: ({ onSelect, selectedId }: SidebarViewRenderProps) => (
-        <Suspense fallback={<PanelFallback label="Loading layers..." />}>
+        <Suspense fallback={<PanelFallback labelKey="workspace.loading.layers" />}>
           <LazyLayerTree onSelect={onSelect} selectedId={selectedId} />
         </Suspense>
       ),
@@ -34,10 +35,11 @@ export function registerWorkspaceContribution(): void {
   );
 }
 
-function PanelFallback({ label }: { label: string }) {
+function PanelFallback({ labelKey }: { labelKey: TranslationKey }) {
+  const { t } = useTranslation();
   return (
     <div className="h-full w-full flex items-center justify-center text-xs text-zinc-500">
-      {label}
+      {t(labelKey)}
     </div>
   );
 }

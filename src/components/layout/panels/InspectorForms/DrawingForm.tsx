@@ -1,7 +1,9 @@
 import { Section, Value } from '@/components/ui/form-fields';
+import { useTranslation } from '@/i18n';
 import type { MapEntity } from '@/types/entities';
 
 export function DrawingForm({ entity }: { entity: MapEntity }) {
+  const { t } = useTranslation();
   const pointCount = (() => {
     if ('points' in entity && Array.isArray((entity as { points: unknown[] }).points)) {
       return (entity as { points: unknown[] }).points.length;
@@ -16,9 +18,9 @@ export function DrawingForm({ entity }: { entity: MapEntity }) {
   })();
 
   return (
-    <Section title="Geometry">
-      <Value label="ID" value={entity.id} />
-      <Value label="Vertices" value={pointCount} />
+    <Section title={t('inspector.section.geometry')}>
+      <Value label={t('common.id')} value={entity.id} />
+      <Value label={t('common.vertices')} value={pointCount} />
     </Section>
   );
 }

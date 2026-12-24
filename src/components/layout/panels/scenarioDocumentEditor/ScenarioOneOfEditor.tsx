@@ -1,3 +1,4 @@
+import { useTranslation } from '@/i18n';
 import { isRecord } from '@/io/scenario/detect';
 import type { SchemaOneOfNode } from '@/io/scenario/schema';
 import { ScenarioFieldList } from './ScenarioFieldList';
@@ -12,6 +13,7 @@ export function ScenarioOneOfEditor({
   depth,
   handlers,
 }: ScenarioContainerNodeProps<SchemaOneOfNode>) {
+  const { t } = useTranslation();
   const pathKey = formatPath(path);
   const record = isRecord(value) ? value : {};
   const variantKey = findVariantKey(node, record);
@@ -23,7 +25,7 @@ export function ScenarioOneOfEditor({
   return (
     <div data-testid={`scenario-oneof-${pathKey}`} className="space-y-1">
       <select
-        aria-label={`变体 ${pathKey}`}
+        aria-label={t('scenario.editor.variantAria', { path: pathKey })}
         data-testid={`scenario-oneof-select-${pathKey}`}
         value={variantKey ?? ''}
         onChange={(event) => {
@@ -33,7 +35,7 @@ export function ScenarioOneOfEditor({
         }}
         className={SELECT_CLASS}
       >
-        {variantKey === null && <option value="">选择类型…</option>}
+        {variantKey === null && <option value="">{t('scenario.editor.chooseType')}</option>}
         {variantKeys.map((key) => (
           <option key={key} value={key}>
             {key}
@@ -63,7 +65,7 @@ export function ScenarioOneOfEditor({
           handlers={handlers}
         />
       ) : (
-        <div className="text-[10px] text-zinc-600">选择一个变体类型</div>
+        <div className="text-[10px] text-zinc-600">{t('scenario.editor.selectVariant')}</div>
       )}
     </div>
   );

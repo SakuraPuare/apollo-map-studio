@@ -1,5 +1,6 @@
 import { Suspense, lazy } from 'react';
 import { FaFolderTree } from 'react-icons/fa6';
+import { useTranslation, type TranslationKey } from '@/i18n';
 import { registerSidebarView } from '@/core/workspaceViewRegistry';
 
 const duplicate = { duplicate: 'ignore' } as const;
@@ -15,7 +16,7 @@ export function registerWorkspaceContribution(): void {
   registerSidebarView(
     {
       id: 'outline',
-      label: 'Outline',
+      labelKey: 'workspace.view.outline',
       icon: FaFolderTree,
       placement: 'top',
       order: 10,
@@ -25,7 +26,7 @@ export function registerWorkspaceContribution(): void {
         menuOrder: 21,
       },
       render: () => (
-        <Suspense fallback={<PanelFallback label="Loading outline..." />}>
+        <Suspense fallback={<PanelFallback labelKey="workspace.loading.outline" />}>
           <LazyMapOutline />
         </Suspense>
       ),
@@ -34,10 +35,11 @@ export function registerWorkspaceContribution(): void {
   );
 }
 
-function PanelFallback({ label }: { label: string }) {
+function PanelFallback({ labelKey }: { labelKey: TranslationKey }) {
+  const { t } = useTranslation();
   return (
     <div className="h-full w-full flex items-center justify-center text-xs text-zinc-500">
-      {label}
+      {t(labelKey)}
     </div>
   );
 }

@@ -1,19 +1,21 @@
 import type { IconType } from 'react-icons';
+import type { TranslationKey } from '@/i18n';
+import type { EnumCategory } from '@/lib/enumLabels';
 import type { SettingsActions, SettingsState } from '@/store/settingsStore';
 
 export type SettingsStoreSnapshot = SettingsState & SettingsActions;
 
 export interface SettingsTabDef {
   id: string;
-  label: string;
+  labelKey: TranslationKey;
   icon: IconType;
   sections: readonly SettingsSectionDef[];
 }
 
 export interface SettingsSectionDef {
   id: string;
-  title: string;
-  note?: string;
+  titleKey: TranslationKey;
+  noteKey?: TranslationKey;
   entries: readonly SettingsEntryDef[];
 }
 
@@ -23,20 +25,20 @@ export type SettingsEntryDef =
 export interface NumberSettingEntryDef {
   kind: 'number';
   id: string;
-  label: string;
+  labelKey: TranslationKey;
   min: number;
   max: number;
   step?: number;
   value: (settings: SettingsStoreSnapshot) => number;
   commit: (settings: SettingsStoreSnapshot, value: number) => void;
   format?: (value: number) => string;
-  rangeLabel?: string;
+  rangeLabelKey?: TranslationKey;
 }
 
 export interface BooleanSettingEntryDef {
   kind: 'boolean';
   id: string;
-  label: string;
+  labelKey: TranslationKey;
   value: (settings: SettingsStoreSnapshot) => boolean;
   commit: (settings: SettingsStoreSnapshot, value: boolean) => void;
 }
@@ -44,21 +46,23 @@ export interface BooleanSettingEntryDef {
 export interface SelectSettingEntryDef {
   kind: 'select';
   id: string;
-  label: string;
+  labelKey: TranslationKey;
   options: readonly SelectOptionDef[];
+  enumCategory?: EnumCategory;
   value: (settings: SettingsStoreSnapshot) => string;
   commit: (settings: SettingsStoreSnapshot, value: string) => void;
 }
 
-interface SelectOptionDef {
+export interface SelectOptionDef {
   value: string;
-  label: string;
+  label?: string;
+  labelKey?: TranslationKey;
 }
 
 export interface ActionSettingEntryDef {
   kind: 'action';
   id: string;
-  label: string;
+  labelKey: TranslationKey;
   tone?: 'default' | 'danger';
   run: () => void;
 }

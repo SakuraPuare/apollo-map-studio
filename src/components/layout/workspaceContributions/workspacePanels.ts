@@ -11,7 +11,7 @@ export function registerWorkspaceContribution(): void {
     {
       id: 'map',
       component: 'map',
-      defaultTitle: 'Map Editor',
+      defaultTitleKey: 'workspace.panel.map',
       zone: 'editor',
       order: 10,
     },
@@ -22,7 +22,7 @@ export function registerWorkspaceContribution(): void {
     {
       id: 'sidebar',
       component: 'sidebar',
-      defaultTitle: 'Outline',
+      defaultTitleKey: 'workspace.panel.sidebar',
       zone: 'primarySidebar',
       order: 20,
       defaultSize: { width: 220 },
@@ -34,7 +34,7 @@ export function registerWorkspaceContribution(): void {
     {
       id: 'inspector',
       component: 'inspector',
-      defaultTitle: 'Inspector',
+      defaultTitleKey: 'workspace.panel.inspector',
       zone: 'secondarySidebar',
       order: 30,
       defaultSize: { width: 280 },
@@ -46,7 +46,7 @@ export function registerWorkspaceContribution(): void {
     {
       id: 'toolbox',
       component: 'toolbox',
-      defaultTitle: 'Toolbox',
+      defaultTitleKey: 'workspace.panel.toolbox',
       zone: 'secondarySidebar',
       order: 35,
       defaultSize: { width: 320 },
@@ -58,7 +58,7 @@ export function registerWorkspaceContribution(): void {
     {
       id: 'timeline',
       component: 'timeline',
-      defaultTitle: 'Timeline',
+      defaultTitleKey: 'workspace.panel.timeline',
       zone: 'bottomPanel',
       order: 40,
       defaultSize: { height: 180 },

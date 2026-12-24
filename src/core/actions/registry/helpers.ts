@@ -5,8 +5,33 @@ import {
   getWorkspaceViewByActionId,
   isWorkspaceViewActionId,
 } from '@/core/workspaceViews';
+import type { TranslationKey } from '@/i18n';
 import { getActionDefs } from './definitions';
-import type { ActionDef, KeyBinding, ToolStripSlot } from './types';
+import type { ActionCategory, ActionDef, ActionMenuId, KeyBinding, ToolStripSlot } from './types';
+
+const MENU_LABEL_KEYS: Record<ActionMenuId, TranslationKey> = {
+  file: 'actions.menu.file',
+  edit: 'actions.menu.edit',
+  view: 'actions.menu.view',
+  about: 'actions.menu.about',
+};
+
+const CATEGORY_LABEL_KEYS: Record<ActionCategory, TranslationKey> = {
+  file: 'actions.category.file',
+  edit: 'actions.category.edit',
+  view: 'actions.category.view',
+  tool: 'actions.category.tool',
+  selection: 'actions.category.selection',
+  help: 'actions.category.help',
+};
+
+export function getMenuLabelKey(menu: ActionMenuId): TranslationKey {
+  return MENU_LABEL_KEYS[menu];
+}
+
+export function getActionCategoryLabelKey(category: ActionCategory): TranslationKey {
+  return CATEGORY_LABEL_KEYS[category];
+}
 
 export type KeyBindingEvent = Pick<
   KeyboardEvent,
@@ -16,12 +41,13 @@ export type KeyBindingEvent = Pick<
 interface DerivedActionsCache {
   revision: number;
   actionMap: Map<ActionDef['id'], ActionDef>;
-  menuNames: string[];
-  menuActions: Map<string, ActionDef[]>;
+  menuNames: ActionMenuId[];
+  menuActions: Map<ActionMenuId, ActionDef[]>;
   menuActionsByMode: Map<string, ActionDef[]>;
   commandPaletteActions: ActionDef[];
   commandPaletteActionsByMode: Map<WorkspaceMode, ActionDef[]>;
   keyBindingActions: ActionDef[];
+  keyBindingActionsByMode: Map<WorkspaceMode, ActionDef[]>;
   toolActions: Map<DrawTool, ActionDef>;
   toolStripActions: Map<ToolStripSlot, ActionDef[]>;
 }
@@ -30,7 +56,7 @@ let derivedCache: DerivedActionsCache | null = null;
 
 function buildDerivedCache(revision: number): DerivedActionsCache {
   const defs = getActionDefs();
-  const menus = new Set<string>();
+  const menus = new Set<ActionMenuId>();
   const toolActions = new Map<DrawTool, ActionDef>();
   for (const action of defs) {
     if (action.menu) menus.add(action.menu);
@@ -47,6 +73,7 @@ function buildDerivedCache(revision: number): DerivedActionsCache {
     commandPaletteActions: defs.filter((a) => a.inCommandPalette),
     commandPaletteActionsByMode: new Map(),
     keyBindingActions: defs.filter((a) => a.keybinding),
+    keyBindingActionsByMode: new Map(),
     toolActions,
     toolStripActions: new Map(),
   };
@@ -63,7 +90,7 @@ export function getActionMap(): Map<ActionDef['id'], ActionDef> {
   return getDerivedCache().actionMap;
 }
 
-export function getMenuActions(menu: string): ActionDef[] {
+export function getMenuActions(menu: ActionMenuId): ActionDef[] {
   const cache = getDerivedCache();
   const cached = cache.menuActions.get(menu);
   if (cached) return cached;
@@ -74,7 +101,7 @@ export function getMenuActions(menu: string): ActionDef[] {
   return actions;
 }
 
-export function getMenuActionsForMode(menu: string, mode: WorkspaceMode): ActionDef[] {
+export function getMenuActionsForMode(menu: ActionMenuId, mode: WorkspaceMode): ActionDef[] {
   const cache = getDerivedCache();
   const key = `${menu}\0${mode}`;
   const cached = cache.menuActionsByMode.get(key);
@@ -84,7 +111,7 @@ export function getMenuActionsForMode(menu: string, mode: WorkspaceMode): Action
   return actions;
 }
 
-export function getMenuNames(): string[] {
+export function getMenuNames(): ActionMenuId[] {
   return getDerivedCache().menuNames;
 }
 
@@ -107,6 +134,17 @@ export function getKeyBindingActions(): ActionDef[] {
   return getDerivedCache().keyBindingActions;
 }
 
+export function getKeyBindingActionsForMode(mode: WorkspaceMode): ActionDef[] {
+  const cache = getDerivedCache();
+  const cached = cache.keyBindingActionsByMode.get(mode);
+  if (cached) return cached;
+  const actions = cache.keyBindingActions.filter((action) =>
+    isActionAvailableForMode(action, mode),
+  );
+  cache.keyBindingActionsByMode.set(mode, actions);
+  return actions;
+}
+
 export function getToolAction(drawTool: DrawTool): ActionDef | undefined {
   return getDerivedCache().toolActions.get(drawTool);
 }
@@ -123,6 +161,7 @@ export function getToolStripSlotActions(slot: ToolStripSlot): ActionDef[] {
 }
 
 function isActionAvailableForMode(action: ActionDef, mode: WorkspaceMode): boolean {
+  if (action.modes && !action.modes.includes(mode)) return false;
   if (!isWorkspaceViewActionId(action.id)) return true;
   return Boolean(getWorkspaceViewByActionId(action.id, mode));
 }

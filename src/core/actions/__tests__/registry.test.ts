@@ -9,6 +9,7 @@ import {
   getCommandPaletteActions,
   getCommandPaletteActionsForMode,
   getKeyBindingActions,
+  getKeyBindingActionsForMode,
   getMenuNames,
   getToolAction,
   getToolStripSlotActions,
@@ -18,7 +19,7 @@ import {
 import { _resetIsMacCache } from '../registry/helpers';
 import type { DrawTool } from '@/core/fsm/editorMachine';
 import { getSidebarViewsByPlacement, getWorkspaceViewDefs } from '@/core/workspaceViews';
-import type { KeyBindingEvent } from '../registry';
+import type { ActionDef, KeyBindingEvent } from '../registry';
 
 registerBuiltinWorkspaceContributions();
 
@@ -31,9 +32,9 @@ describe('Action Registry', () => {
     expect(unique.size).toBe(ids.length);
   });
 
-  it('every action has a non-empty label', () => {
+  it('every action has a non-empty label key', () => {
     for (const a of getActionDefs()) {
-      expect(a.label.length).toBeGreaterThan(0);
+      expect(a.labelKey.length).toBeGreaterThan(0);
     }
   });
 
@@ -78,25 +79,28 @@ describe('Action Registry', () => {
     }
   });
 
-  it('no duplicate keybindings', () => {
+  it('no duplicate keybindings within the same stage', () => {
     const kbActions = getKeyBindingActions();
-    const seen = new Map<string, string>();
+    const seen = new Map<string, ActionDef>();
 
     for (const a of kbActions) {
       const kb = a.keybinding!;
       const key = `${kb.ctrl ? 'C' : ''}${kb.shift ? 'S' : ''}${kb.alt ? 'A' : ''}+${kb.key}`;
-      if (seen.has(key)) {
-        // ctrl+g and 'g' alone are different, only flag exact duplicates
-        throw new Error(`Duplicate keybinding "${key}": ${seen.get(key)} and ${a.id}`);
+      const previous = seen.get(key);
+      if (previous) {
+        const previousModes = previous.modes ?? (['drawing', 'scene'] as const);
+        const currentModes = a.modes ?? (['drawing', 'scene'] as const);
+        const sharedMode = previousModes.some((mode) => currentModes.includes(mode));
+        expect(sharedMode, `Duplicate keybinding "${key}": ${previous.id} and ${a.id}`).toBe(false);
       }
-      seen.set(key, a.id);
+      seen.set(key, a);
     }
   });
 
   // ── Menu coverage ───────────────────────────────────────
 
   it('File menu has Apollo import/export and settings', () => {
-    const fileActions = getMenuActions('File');
+    const fileActions = getMenuActions('file');
     const ids = fileActions.map((a) => a.id);
     expect(ids).toContain('importApollo');
     expect(ids).toContain('exportApolloBin');
@@ -107,7 +111,7 @@ describe('Action Registry', () => {
   });
 
   it('Edit menu has undo, redo, copy, paste, and delete', () => {
-    const editActions = getMenuActions('Edit');
+    const editActions = getMenuActions('edit');
     const ids = editActions.map((a) => a.id);
     expect(ids).toContain('undo');
     expect(ids).toContain('redo');
@@ -118,14 +122,14 @@ describe('Action Registry', () => {
   });
 
   it('View menu has grid and snap toggles', () => {
-    const viewActions = getMenuActions('View');
+    const viewActions = getMenuActions('view');
     const ids = viewActions.map((a) => a.id);
     expect(ids).toContain('toggleGrid');
     expect(ids).toContain('toggleSnap');
   });
 
   it('View menu exposes workspace panels', () => {
-    const viewActions = getMenuActions('View');
+    const viewActions = getMenuActions('view');
     const ids = viewActions.map((a) => a.id);
     for (const view of getWorkspaceViewDefs()) {
       expect(ids).toContain(view.actionId);
@@ -133,8 +137,8 @@ describe('Action Registry', () => {
   });
 
   it('View menu filters mode-scoped workspace panels', () => {
-    const drawingIds = getMenuActionsForMode('View', 'drawing').map((a) => a.id);
-    const sceneIds = getMenuActionsForMode('View', 'scene').map((a) => a.id);
+    const drawingIds = getMenuActionsForMode('view', 'drawing').map((a) => a.id);
+    const sceneIds = getMenuActionsForMode('view', 'scene').map((a) => a.id);
     expect(drawingIds).toContain('resetLayout');
     expect(sceneIds).toContain('resetLayout');
     expect(drawingIds).not.toContain('view:timeline');
@@ -143,27 +147,49 @@ describe('Action Registry', () => {
     expect(sceneIds).toContain('view:scenarios');
   });
 
-  it('returns only always-available non-workspace actions for a missing menu mode filter', () => {
-    expect(getMenuActionsForMode('Tools', 'drawing')).toEqual([]);
-    expect(getMenuActionsForMode('File', 'scene').map((a) => a.id)).toEqual(
-      getMenuActions('File').map((a) => a.id),
-    );
-  });
-
-  it('collects menu names from actions that declare menus', () => {
-    expect(getMenuNames()).toEqual(['File', 'Edit', 'View', 'About']);
-  });
-
-  it('keeps the top-level menu action contracts stable by mode', () => {
-    expect(getMenuActionsForMode('File', 'drawing').map((a) => a.id)).toEqual([
+  it('filters File menu actions by workflow stage', () => {
+    expect(getMenuActionsForMode('file', 'drawing').map((a) => a.id)).toEqual([
       'importApollo',
+      'newScenario',
+      'openScenario',
       'exportApolloBin',
       'exportApolloText',
       'exportApolloSimMap',
       'exportApolloRoutingMap',
       'settings',
     ]);
-    expect(getMenuActionsForMode('Edit', 'drawing').map((a) => a.id)).toEqual([
+    expect(getMenuActionsForMode('file', 'scene').map((a) => a.id)).toEqual([
+      'importApollo',
+      'newScenario',
+      'openScenario',
+      'exportScenario',
+      'settings',
+    ]);
+  });
+
+  it('collects menu names from actions that declare menus', () => {
+    expect(getMenuNames()).toEqual(['file', 'edit', 'view', 'about']);
+  });
+
+  it('keeps the top-level menu action contracts stable by mode', () => {
+    expect(getMenuActionsForMode('file', 'drawing').map((a) => a.id)).toEqual([
+      'importApollo',
+      'newScenario',
+      'openScenario',
+      'exportApolloBin',
+      'exportApolloText',
+      'exportApolloSimMap',
+      'exportApolloRoutingMap',
+      'settings',
+    ]);
+    expect(getMenuActionsForMode('file', 'scene').map((a) => a.id)).toEqual([
+      'importApollo',
+      'newScenario',
+      'openScenario',
+      'exportScenario',
+      'settings',
+    ]);
+    expect(getMenuActionsForMode('edit', 'drawing').map((a) => a.id)).toEqual([
       'undo',
       'redo',
       'copySelection',
@@ -172,7 +198,7 @@ describe('Action Registry', () => {
       'connectLanes',
       'boundaryBrush',
     ]);
-    expect(getMenuActionsForMode('View', 'drawing').map((a) => a.id)).toEqual([
+    expect(getMenuActionsForMode('view', 'drawing').map((a) => a.id)).toEqual([
       'resetLayout',
       'view:mapEditor',
       'view:outline',
@@ -183,7 +209,7 @@ describe('Action Registry', () => {
       'toggleGrid',
       'toggleSnap',
     ]);
-    expect(getMenuActionsForMode('View', 'scene').map((a) => a.id)).toEqual([
+    expect(getMenuActionsForMode('view', 'scene').map((a) => a.id)).toEqual([
       'resetLayout',
       'view:mapEditor',
       'view:outline',
@@ -196,13 +222,13 @@ describe('Action Registry', () => {
       'toggleGrid',
       'toggleSnap',
     ]);
-    expect(getMenuActionsForMode('About', 'drawing').map((a) => a.id)).toEqual([
+    expect(getMenuActionsForMode('about', 'drawing').map((a) => a.id)).toEqual([
       'about',
       'openHelp',
     ]);
   });
 
-  it('command palette filters mode-scoped workspace panels', () => {
+  it('command palette filters mode-scoped workspace panels and file actions', () => {
     const drawingIds = getCommandPaletteActionsForMode('drawing').map((a) => a.id);
     const sceneIds = getCommandPaletteActionsForMode('scene').map((a) => a.id);
     expect(drawingIds).toContain('undo');
@@ -211,6 +237,35 @@ describe('Action Registry', () => {
     expect(drawingIds).not.toContain('view:scenarios');
     expect(sceneIds).toContain('view:timeline');
     expect(sceneIds).toContain('view:scenarios');
+    expect(drawingIds).toEqual(expect.arrayContaining(['newScenario', 'openScenario']));
+    expect(drawingIds).not.toContain('exportScenario');
+    expect(drawingIds).toContain('exportApolloSimMap');
+    expect(sceneIds).toEqual(
+      expect.arrayContaining(['newScenario', 'openScenario', 'exportScenario']),
+    );
+    expect(sceneIds).not.toContain('exportApolloBin');
+    expect(sceneIds).not.toContain('exportApolloSimMap');
+  });
+
+  it('resolves ⌘S to the export action of the active stage', () => {
+    const drawingCtrlS = getKeyBindingActionsForMode('drawing')
+      .filter(
+        (action) =>
+          action.keybinding?.key.toLowerCase() === 's' &&
+          action.keybinding.ctrl === true &&
+          !action.keybinding.shift,
+      )
+      .map((action) => action.id);
+    const sceneCtrlS = getKeyBindingActionsForMode('scene')
+      .filter(
+        (action) =>
+          action.keybinding?.key.toLowerCase() === 's' &&
+          action.keybinding.ctrl === true &&
+          !action.keybinding.shift,
+      )
+      .map((action) => action.id);
+    expect(drawingCtrlS).toEqual(['exportApolloBin']);
+    expect(sceneCtrlS).toEqual(['exportScenario']);
   });
 
   it('resolves workspace actions after contributions are bootstrapped', () => {
@@ -229,10 +284,10 @@ describe('Action Registry', () => {
       expect(action, view.actionId).toBeDefined();
       expect(action).toMatchObject({
         id: view.actionId,
-        label: view.label,
+        labelKey: view.labelKey,
         category: 'view',
         inCommandPalette: true,
-        menu: 'View',
+        menu: 'view',
         menuOrder: view.menuOrder,
         isToggle: true,
       });
@@ -248,14 +303,14 @@ describe('Action Registry', () => {
   });
 
   it('About menu has version information and help documentation', () => {
-    const aboutActions = getMenuActions('About');
+    const aboutActions = getMenuActions('about');
     const ids = aboutActions.map((a) => a.id);
     expect(ids).toContain('about');
     expect(ids).toContain('openHelp');
   });
 
   it('menu actions are sorted by menuOrder', () => {
-    for (const menu of ['File', 'Edit', 'View', 'About']) {
+    for (const menu of ['file', 'edit', 'view', 'about'] as const) {
       const actions = getMenuActions(menu);
       for (let i = 1; i < actions.length; i++) {
         const prev = actions[i - 1]!;
@@ -314,6 +369,7 @@ describe('Action Registry', () => {
     expect(globalShortcutIds).toEqual([
       'exportApolloBin',
       'exportApolloText',
+      'exportScenario',
       'undo',
       'redo',
       'toggleGrid',

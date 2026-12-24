@@ -10,7 +10,7 @@ export function registerWorkspaceContribution(): void {
     {
       id: 'inspector',
       actionId: 'view:inspector',
-      label: 'Inspector',
+      labelKey: 'workspace.view.inspector',
       icon: FaTableColumns,
       menuOrder: 24,
       panelId: 'inspector',

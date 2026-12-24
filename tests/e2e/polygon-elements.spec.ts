@@ -26,13 +26,13 @@ const POLYGON_CASES: readonly PolygonCase[] = [
     element: 'pncJunction',
     expectedId: 'PNCJ_1',
     groupLabel: 'PNC Junctions',
-    inspectorTitle: 'PncJunction',
+    inspectorTitle: 'PNC Junction',
   },
   {
     element: 'parkingSpace',
     expectedId: 'parkingspace_1',
     groupLabel: 'Parking Spaces',
-    inspectorTitle: 'ParkingSpace',
+    inspectorTitle: 'Parking Space',
   },
   {
     element: 'crosswalk',
@@ -44,7 +44,7 @@ const POLYGON_CASES: readonly PolygonCase[] = [
     element: 'clearArea',
     expectedId: 'cleararea_1',
     groupLabel: 'Clear Areas',
-    inspectorTitle: 'ClearArea',
+    inspectorTitle: 'Clear Area',
   },
   {
     element: 'area',
@@ -70,7 +70,7 @@ test.describe('Apollo polygon element drawing', () => {
     await gotoWorkspace(page);
     await expect(page.getByTestId('workspace-layout')).toBeVisible();
     await expect(page.getByTestId('workspace-panel-map')).toBeVisible();
-    await expect(page.getByTestId('status-app-mode')).toHaveText('绘图');
+    await expect(page.getByTestId('status-app-mode')).toHaveText('Drawing');
     await expect(page.getByTestId('status-editor-mode')).toHaveText('Idle');
     await expect(page.getByTestId('status-entity-count')).toHaveText('0');
     await expect(page.getByTestId('license-status')).toContainText(/trial|activated/i);

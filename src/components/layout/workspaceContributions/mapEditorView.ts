@@ -10,7 +10,7 @@ export function registerWorkspaceContribution(): void {
     {
       id: 'mapEditor',
       actionId: 'view:mapEditor',
-      label: 'Map Editor',
+      labelKey: 'workspace.view.mapEditor',
       icon: FaTableColumns,
       menuOrder: 20,
       panelId: 'map',

@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { interpolate, t, translate, useI18nStore } from '@/i18n';
+import { getLocale, setLocale, t, translate } from '@/i18n';
 import { en, zhCN } from '@/i18n/messages';
 
 afterEach(() => {
-  useI18nStore.setState({ locale: 'en' });
+  setLocale('en');
 });
 
 describe('i18n catalogs', () => {
@@ -15,20 +15,23 @@ describe('i18n catalogs', () => {
     }
   });
 
-  it('interpolates named placeholders and leaves unknown ones intact', () => {
-    expect(interpolate('{count} of {total}', { count: 2, total: 5 })).toBe('2 of 5');
-    expect(interpolate('{missing}', {})).toBe('{missing}');
-    expect(interpolate('no params')).toBe('no params');
+  it('interpolates named placeholders through i18next', () => {
+    expect(
+      translate('en', 'scenario.editor.fieldCount', { count: 3, path: '$.scenario.road' }),
+    ).toBe('3 fields · $.scenario.road');
+    expect(translate('zh-CN', 'layout.search.matchMany', { count: 2 })).toBe('2 个匹配');
   });
 
   it('translates by explicit locale and updates active locale for t()', () => {
     expect(translate('en', 'common.close')).toBe('Close');
     expect(translate('zh-CN', 'common.close')).toBe('关闭');
 
-    useI18nStore.setState({ locale: 'zh-CN' });
+    setLocale('zh-CN');
+    expect(getLocale()).toBe('zh-CN');
     expect(t('common.cancel')).toBe('取消');
 
-    useI18nStore.setState({ locale: 'en' });
+    setLocale('en');
+    expect(getLocale()).toBe('en');
     expect(t('common.cancel')).toBe('Cancel');
   });
 });

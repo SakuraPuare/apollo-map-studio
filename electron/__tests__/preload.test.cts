@@ -110,6 +110,7 @@ test('apolloMapStudio routes through the expected app IPC channels', async () =>
     minimizeWindow(): Promise<unknown>;
     toggleMaximizeWindow(): Promise<unknown>;
     closeWindow(): Promise<unknown>;
+    setLocale(locale: string): Promise<void>;
     onWindowStateChange(handler: (state: unknown) => void): () => void;
     onNativeMenuAction(handler: (actionId: string) => void): () => void;
   };
@@ -120,6 +121,7 @@ test('apolloMapStudio routes through the expected app IPC channels', async () =>
   await api.minimizeWindow();
   await api.toggleMaximizeWindow();
   await api.closeWindow();
+  await api.setLocale('zh-CN');
 
   assert.deepEqual(invokeRecords, [
     { channel: 'app:get-info', args: [] },
@@ -128,6 +130,7 @@ test('apolloMapStudio routes through the expected app IPC channels', async () =>
     { channel: 'app:window-minimize', args: [] },
     { channel: 'app:window-toggle-maximize', args: [] },
     { channel: 'app:window-close', args: [] },
+    { channel: 'app:set-locale', args: ['zh-CN'] },
   ]);
 
   const unsubWindow = api.onWindowStateChange(() => nextCallbackId());

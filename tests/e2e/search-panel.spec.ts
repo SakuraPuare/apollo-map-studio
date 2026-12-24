@@ -74,7 +74,7 @@ test.describe('SearchPanel E2E', () => {
 
     await searchInput(page).fill('rsu');
     await expectSelected(resultRow(page, 'RSU_1'));
-    await expect(page.getByTestId('inspector-title')).toHaveText('Rsu');
+    await expect(page.getByTestId('inspector-title')).toHaveText('RSU');
     await expect(page.getByTestId('inspector-entity-id')).toHaveAttribute('title', 'RSU_1');
   });
 });

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getLocale, setLocale } from '@/i18n';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useUIStore } from '@/store/uiStore';
 import { registerBuiltinSettingsTabs } from '../builtinSettingsTabs';
@@ -96,7 +97,7 @@ describe('settingsRegistry', () => {
 
     const replacement = {
       ...originalGeneral,
-      label: 'General replacement',
+      labelKey: 'settings.tab.general' as const,
       sections: originalGeneral.sections,
     };
 
@@ -157,18 +158,18 @@ describe('settingsRegistry', () => {
     expect(entries.some((entry) => entry.kind === 'action')).toBe(true);
   });
 
-  it('publishes labels, notes, ranges, and step metadata consumed by the settings panel', () => {
+  it('publishes label keys, notes, ranges, and step metadata consumed by the settings panel', () => {
     expect(numberEntry('historyLimit')).toMatchObject({
-      label: 'History limit',
+      labelKey: 'settings.entry.historyLimit',
       min: 10,
       max: 1000,
     });
     expect(numberEntry('laneHalfWidth')).toMatchObject({
-      label: 'Default half-width (m)',
+      labelKey: 'settings.entry.laneHalfWidth',
       step: 0.25,
     });
     expect(numberEntry('laneSpeedLimit')).toMatchObject({
-      label: 'Default speed limit (km/h)',
+      labelKey: 'settings.entry.laneSpeedLimit',
       step: 5,
     });
     expect(numberEntry('laneArrowSpacing')).toMatchObject({ step: 10 });
@@ -178,10 +179,35 @@ describe('settingsRegistry', () => {
     const sections = getSettingsTabs().flatMap((tab) => tab.sections);
     expect(sections).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ id: 'undo', note: 'Applies after restart' }),
-        expect.objectContaining({ id: 'viewport', note: 'Applies after restart' }),
+        expect.objectContaining({ id: 'undo', noteKey: 'settings.section.undo.note' }),
+        expect.objectContaining({ id: 'viewport', noteKey: 'settings.section.viewport.note' }),
       ]),
     );
+    expect(getSettingsTabs().map((tab) => tab.labelKey)).toEqual([
+      'settings.tab.general',
+      'settings.tab.map',
+      'settings.tab.editing',
+      'settings.tab.rendering',
+    ]);
+  });
+
+  it('exposes a language selector backed by i18next', () => {
+    const entry = selectEntry('language');
+    const previous = getLocale();
+    try {
+      expect(entry.options).toEqual([
+        { value: 'en', label: 'English' },
+        { value: 'zh-CN', label: '简体中文' },
+      ]);
+      expect(entry.value(fakeSettings())).toBe(previous);
+
+      entry.commit(fakeSettings(), 'zh-CN');
+      expect(getLocale()).toBe('zh-CN');
+      expect(entry.value(fakeSettings())).toBe('zh-CN');
+    } finally {
+      setLocale(previous);
+    }
+    expect(getLocale()).toBe(previous);
   });
 
   it('formats and commits lane speed limit with one km/h conversion', () => {
@@ -242,9 +268,9 @@ describe('settingsRegistry', () => {
     expect(settings.setClickThreshold).toHaveBeenCalledWith(5);
     expect(settings.setHitBboxPadding).toHaveBeenCalledWith(9);
     expect(settings.setHitTestRadius).toHaveBeenCalledWith(11);
+    expect(selectEntry('laneBoundaryType').enumCategory).toBe('boundaryType');
     expect(selectEntry('laneBoundaryType').options).toContainEqual({
       value: 'SOLID_WHITE',
-      label: 'Solid White',
     });
   });
 

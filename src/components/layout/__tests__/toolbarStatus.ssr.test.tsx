@@ -114,8 +114,8 @@ describe('toolbar/status SSR interaction coverage', () => {
       /<button\b(?=[^>]*\bdata-testid="mode-drawing")(?=[^>]*\baria-pressed="true")[^>]*>/,
     );
     expect(drawingToolbar).toMatch(buttonPattern('Map Elements', false));
-    expect(drawingToolbar).not.toMatch(buttonPattern('放置车辆'));
-    expect(drawingStatus).toMatch(statusFieldPattern('status-app-mode', '绘图'));
+    expect(drawingToolbar).not.toMatch(buttonPattern('Place Vehicle'));
+    expect(drawingStatus).toMatch(statusFieldPattern('status-app-mode', 'Drawing'));
 
     useUIStore.getState().toggleConnectMode();
     useUIStore.getState().toggleBoundaryBrush();
@@ -130,9 +130,9 @@ describe('toolbar/status SSR interaction coverage', () => {
     expect(sceneMenu).toMatch(
       /<button\b(?=[^>]*\bdata-testid="mode-scene")(?=[^>]*\baria-pressed="true")[^>]*>/,
     );
-    expect(sceneToolbar).toMatch(buttonPattern('放置车辆', false));
+    expect(sceneToolbar).toMatch(buttonPattern('Place Vehicle', false));
     expect(sceneToolbar).not.toMatch(buttonPattern('Map Elements'));
-    expect(sceneStatus).toMatch(statusFieldPattern('status-app-mode', '场景'));
+    expect(sceneStatus).toMatch(statusFieldPattern('status-app-mode', 'Scene'));
     expect(useUIStore.getState().connectMode.active).toBe(false);
     expect(useUIStore.getState().boundaryBrush.active).toBe(false);
   });
@@ -149,9 +149,9 @@ describe('toolbar/status SSR interaction coverage', () => {
     expect(html).toMatch(buttonPattern('Map Elements', true));
     expect(html).toMatch(buttonPattern('Connect Lanes', false));
     expect(html).toMatch(buttonPattern('Boundary Brush', false));
-    expect(html).toMatch(buttonPattern('车道', true));
-    expect(html).toMatch(buttonPattern('车道 · Draw Bezier', true));
-    expect(html).toMatch(buttonPattern('车道 · Draw Arc', false));
+    expect(html).toMatch(buttonPattern('Lane', true));
+    expect(html).toMatch(buttonPattern('Lane · Draw Bezier', true));
+    expect(html).toMatch(buttonPattern('Lane · Draw Arc', false));
     expect(html).toMatch(buttonPattern('Toggle Grid', true));
     expect(html).toMatch(buttonPattern('Toggle Snap', false));
     expect(html).toMatch(buttonPattern('Command Palette'));
@@ -165,15 +165,15 @@ describe('toolbar/status SSR interaction coverage', () => {
 
     const html = renderToolStrip();
 
-    expect(html).toMatch(buttonPattern('选择', false));
-    expect(html).toMatch(buttonPattern('放置车辆', true));
-    expect(html).toMatch(buttonPattern('画轨迹（双击/Enter 结束）', false));
-    expect(html).toMatch(buttonPattern('设置主车起点', false));
+    expect(html).toMatch(buttonPattern('Select', false));
+    expect(html).toMatch(buttonPattern('Place Vehicle', true));
+    expect(html).toMatch(buttonPattern('Draw Trajectory (double-click/Enter to finish)', false));
+    expect(html).toMatch(buttonPattern('Set Ego Start', false));
     expect(html).not.toMatch(buttonPattern('Map Elements'));
     expect(html).not.toMatch(buttonPattern('Connect Lanes'));
     expect(html).not.toMatch(buttonPattern('Boundary Brush'));
-    expect(html).not.toMatch(buttonPattern('车道'));
-    expect(html).not.toMatch(buttonPattern('车道 · Draw Bezier'));
+    expect(html).not.toMatch(buttonPattern('Lane'));
+    expect(html).not.toMatch(buttonPattern('Lane · Draw Bezier'));
     expect(html).toMatch(buttonPattern('Toggle Grid', false));
     expect(html).toMatch(buttonPattern('Toggle Snap', false));
   });
@@ -189,7 +189,7 @@ describe('toolbar/status SSR interaction coverage', () => {
 
     const html = render(<StatusBar mode="drawPolyline" entityCount={3} />);
 
-    expect(html).toMatch(statusFieldPattern('status-app-mode', '场景'));
+    expect(html).toMatch(statusFieldPattern('status-app-mode', 'Scene'));
     expect(html).toMatch(statusFieldPattern('status-editor-mode', 'Scene'));
     expect(html).toMatch(statusFieldPattern('status-entity-count', '3'));
     expect(html).toMatch(statusTogglePattern('Grid', false));

@@ -4,8 +4,10 @@ import { stopSignSchema, stopSignTypeOptions } from '@/lib/schemas';
 import type { StopSignEntity } from '@/types/apollo';
 import { useEntityForm } from './formSync';
 import { applyStopSignFormValuesToEntity, stopSignFormValuesFromEntity } from './stopSignFormModel';
+import { useTranslation } from '@/i18n';
 
 export function StopSignForm({ entity }: { entity: StopSignEntity }) {
+  const { t } = useTranslation();
   const { methods } = useEntityForm({
     entity,
     validation: stopSignSchema,
@@ -16,16 +18,16 @@ export function StopSignForm({ entity }: { entity: StopSignEntity }) {
   return (
     <FormProvider {...methods}>
       <form>
-        <Section title="Attributes">
-          <Value label="ID" value={entity.id} />
+        <Section title={t('common.attributes')}>
+          <Value label={t('common.id')} value={entity.id} />
           <Select
             name="type"
-            label="Type"
+            label={t('common.type')}
             options={stopSignTypeOptions}
             enumCategory="stopSignType"
           />
-          <Value label="Stop Lines" value={entity.stopLines.length || '—'} />
-          <Value label="Overlaps" value={entity.overlapIds.length || '—'} />
+          <Value label={t('common.stopLines')} value={entity.stopLines.length || '—'} />
+          <Value label={t('common.overlaps')} value={entity.overlapIds.length || '—'} />
         </Section>
       </form>
     </FormProvider>

@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import type { ActivationResult, LicenseState } from './license-bridge';
 
 const WEB_LICENSE_KEY = 'ams.webLicense.v1';
@@ -108,8 +109,8 @@ function buildTrialState(record: StoredWebLicense, now = nowMs()): LicenseState 
     license: null,
     checkedAt: now,
     reason: expired
-      ? 'Web trial expired. Activate this browser session to keep editing.'
-      : 'Web trial is managed locally in this browser.',
+      ? t('editor.webLicense.reason.trialExpired')
+      : t('editor.webLicense.reason.trialManaged'),
   };
 }
 
@@ -133,8 +134,8 @@ function buildActivatedState(record: StoredWebLicense, now = nowMs()): LicenseSt
     license: activation.license,
     checkedAt: now,
     reason: expired
-      ? 'Web license expired. Renew to continue editing.'
-      : 'Web license activated for this browser.',
+      ? t('editor.webLicense.reason.licenseExpired')
+      : t('editor.webLicense.reason.licenseActivated'),
   };
 }
 
@@ -143,7 +144,7 @@ async function requestWebActivation(code: string): Promise<WebActivationResponse
     return {
       ok: false,
       errorCode: 'unknown',
-      errorMessage: 'Web activation endpoint is not configured. Set VITE_AMS_WEB_LICENSE_ENDPOINT.',
+      errorMessage: t('editor.webLicense.error.endpointMissing'),
     };
   }
 
@@ -159,7 +160,7 @@ async function requestWebActivation(code: string): Promise<WebActivationResponse
     return {
       ok: false,
       errorCode: 'unknown',
-      errorMessage: `Activation request failed: ${message}`,
+      errorMessage: t('editor.webLicense.error.requestFailed', { message }),
     };
   }
 
@@ -167,7 +168,7 @@ async function requestWebActivation(code: string): Promise<WebActivationResponse
     return {
       ok: false,
       errorCode: 'unknown',
-      errorMessage: `Activation server returned ${response.status}.`,
+      errorMessage: t('editor.webLicense.error.serverStatus', { status: response.status }),
     };
   }
 
@@ -177,7 +178,7 @@ async function requestWebActivation(code: string): Promise<WebActivationResponse
       return {
         ok: false,
         errorCode: 'unknown',
-        errorMessage: 'Activation server returned an invalid response.',
+        errorMessage: t('editor.webLicense.error.invalidResponse'),
       };
     }
     return body as WebActivationResponse;
@@ -185,7 +186,7 @@ async function requestWebActivation(code: string): Promise<WebActivationResponse
     return {
       ok: false,
       errorCode: 'unknown',
-      errorMessage: 'Activation server returned invalid JSON.',
+      errorMessage: t('editor.webLicense.error.invalidJson'),
     };
   }
 }
@@ -208,7 +209,7 @@ export const webLicenseProvider = {
         ok: false,
         state: resolveState(record),
         errorCode: result.errorCode ?? 'unknown',
-        errorMessage: result.errorMessage ?? 'Activation failed.',
+        errorMessage: result.errorMessage ?? t('editor.webLicense.error.activationFailed'),
       };
     }
 
@@ -228,7 +229,7 @@ export const webLicenseProvider = {
         ok: false,
         state: resolveState(record),
         errorCode: 'storage_error',
-        errorMessage: 'Could not persist the web license in browser storage.',
+        errorMessage: t('editor.webLicense.error.persistFailed'),
       };
     }
     const state = resolveState(next);

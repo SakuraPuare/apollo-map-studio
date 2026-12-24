@@ -1,6 +1,7 @@
 import type { MouseEvent } from 'react';
 import { FaLink, FaTrash } from 'react-icons/fa6';
 import { clsx } from 'clsx';
+import { useTranslation } from '@/i18n';
 
 export function EntityActions({
   disabled,
@@ -11,6 +12,7 @@ export function EntityActions({
   onUnparent: (e: MouseEvent) => void;
   onDelete: (e: MouseEvent) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <>
       <button
@@ -18,7 +20,7 @@ export function EntityActions({
         disabled={disabled}
         onClick={onUnparent}
         className={clsx('p-0.5 rounded', disabled ? 'cursor-not-allowed' : 'hover:bg-white/10')}
-        title={disabled ? 'Layer is locked' : 'Detach from parent'}
+        title={disabled ? t('tree.layerLocked') : t('tree.detachFromParent')}
       >
         <FaLink
           className={clsx(
@@ -32,7 +34,7 @@ export function EntityActions({
         disabled={disabled}
         onClick={onDelete}
         className={clsx('p-0.5 rounded', disabled ? 'cursor-not-allowed' : 'hover:bg-red-500/20')}
-        title={disabled ? 'Layer is locked' : 'Delete entity'}
+        title={disabled ? t('tree.layerLocked') : t('tree.deleteEntity')}
       >
         <FaTrash
           className={clsx(

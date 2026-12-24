@@ -1,5 +1,8 @@
-import { create } from 'zustand';
-import { getCatalog, type TranslationKey } from './messages';
+import { useCallback } from 'react';
+import i18next from 'i18next';
+import LanguageDetector from 'i18next-browser-languagedetector';
+import { initReactI18next, useTranslation as useI18nextTranslation } from 'react-i18next';
+import { en, zhCN, type TranslationKey } from './messages';
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type Locale, type TranslationParams } from './types';
 
 export { LOCALE_LABELS, SUPPORTED_LOCALES, DEFAULT_LOCALE } from './types';
@@ -8,38 +11,8 @@ export type { TranslationKey } from './messages';
 
 const LOCALE_STORAGE_KEY = 'apollo-map-studio:locale';
 
-function isLocale(value: unknown): value is Locale {
-  return typeof value === 'string' && (SUPPORTED_LOCALES as readonly string[]).includes(value);
-}
-
-function readStoredLocale(): Locale | null {
-  try {
-    if (typeof localStorage === 'undefined') return null;
-    const raw = localStorage.getItem(LOCALE_STORAGE_KEY);
-    return isLocale(raw) ? raw : null;
-  } catch {
-    return null;
-  }
-}
-
-function persistLocale(locale: Locale): void {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(LOCALE_STORAGE_KEY, locale);
-  } catch {
-    /* storage unavailable (private mode / SSR) */
-  }
-}
-
-function detectBrowserLocale(): Locale {
-  if (typeof navigator === 'undefined') return DEFAULT_LOCALE;
-  const languages = navigator.languages?.length ? navigator.languages : [navigator.language];
-  for (const language of languages) {
-    if (typeof language === 'string' && language.toLowerCase().startsWith('zh')) {
-      return 'zh-CN';
-    }
-  }
-  return DEFAULT_LOCALE;
+function normalizeLocale(value: string | undefined): Locale {
+  return value?.toLowerCase().startsWith('zh') ? 'zh-CN' : DEFAULT_LOCALE;
 }
 
 function syncDocumentLocale(locale: Locale): void {
@@ -55,71 +28,84 @@ function syncDesktopLocale(locale: Locale): void {
   void bridge?.setLocale?.(locale);
 }
 
-let activeLocale: Locale = readStoredLocale() ?? detectBrowserLocale();
+void i18next
+  .use(LanguageDetector)
+  .use(initReactI18next)
+  .init({
+    resources: {
+      en: { translation: en },
+      'zh-CN': { translation: zhCN },
+    },
+    fallbackLng: DEFAULT_LOCALE,
+    supportedLngs: [...SUPPORTED_LOCALES],
+    load: 'currentOnly',
+    keySeparator: false,
+    nsSeparator: false,
+    interpolation: {
+      escapeValue: false,
+      prefix: '{',
+      suffix: '}',
+    },
+    detection: {
+      order: ['localStorage', 'navigator'],
+      lookupLocalStorage: LOCALE_STORAGE_KEY,
+      caches: ['localStorage'],
+      convertDetectedLanguage: (language) => normalizeLocale(language),
+    },
+    initAsync: false,
+    react: {
+      useSuspense: false,
+    },
+  });
 
-interface I18nStore {
-  locale: Locale;
-  setLocale(locale: Locale): void;
-}
-
-export const useI18nStore = create<I18nStore>((set) => ({
-  locale: activeLocale,
-  setLocale(locale) {
-    if (!isLocale(locale)) return;
-    activeLocale = locale;
-    persistLocale(locale);
-    syncDocumentLocale(locale);
-    syncDesktopLocale(locale);
-    set({ locale });
-  },
-}));
-
-useI18nStore.subscribe((state) => {
-  activeLocale = state.locale;
-  syncDocumentLocale(state.locale);
-  syncDesktopLocale(state.locale);
+i18next.on('languageChanged', (language) => {
+  const locale = normalizeLocale(language);
+  syncDocumentLocale(locale);
+  syncDesktopLocale(locale);
 });
 
-syncDocumentLocale(activeLocale);
-syncDesktopLocale(activeLocale);
+syncDocumentLocale(getLocale());
+syncDesktopLocale(getLocale());
 
-export function interpolate(template: string, params?: TranslationParams): string {
-  if (!params) return template;
-  return template.replace(/\{(\w+)\}/g, (match, name: string) => {
-    const value = params[name];
-    return value === undefined ? match : String(value);
-  });
-}
-
-export function translate(locale: Locale, key: TranslationKey, params?: TranslationParams): string {
-  const catalog = getCatalog(locale);
-  const template = catalog[key] ?? getCatalog(DEFAULT_LOCALE)[key] ?? key;
-  return interpolate(template, params);
-}
+export type TranslateFn = (key: TranslationKey, params?: TranslationParams) => string;
 
 /** Translate outside React. Components should call `useTranslation()` to subscribe. */
-export function t(key: TranslationKey, params?: TranslationParams): string {
-  return translate(activeLocale, key, params);
+export const t: TranslateFn = (key, params) =>
+  (params ? i18next.t(key, params) : i18next.t(key)) as string;
+
+export function translate(locale: Locale, key: TranslationKey, params?: TranslationParams): string {
+  const translator = i18next.getFixedT(locale);
+  return (params ? translator(key, params) : translator(key)) as string;
 }
 
 export function getLocale(): Locale {
-  return activeLocale;
+  return normalizeLocale(i18next.resolvedLanguage ?? i18next.language);
 }
 
 export function setLocale(locale: Locale): void {
-  useI18nStore.getState().setLocale(locale);
+  if (!(SUPPORTED_LOCALES as readonly string[]).includes(locale)) return;
+  void i18next.changeLanguage(locale);
 }
 
-export function useTranslation() {
-  const locale = useI18nStore((s) => s.locale);
-  return { t, locale, setLocale };
+export function useTranslation(): {
+  t: TranslateFn;
+  locale: Locale;
+  setLocale: (locale: Locale) => void;
+} {
+  const { t: i18nextT, i18n } = useI18nextTranslation();
+  const locale = normalizeLocale(i18n.resolvedLanguage ?? i18n.language);
+  const translateKey = useCallback<TranslateFn>(
+    (key, params) => (params ? i18nextT(key, params) : i18nextT(key)) as string,
+    [i18nextT],
+  );
+  return { t: translateKey, locale, setLocale };
 }
 
 export function formatNumber(value: number, options?: Intl.NumberFormatOptions): string {
-  return new Intl.NumberFormat(activeLocale, options).format(value);
+  return new Intl.NumberFormat(getLocale(), options).format(value);
 }
 
 export function formatDateTime(value: number | Date, options?: Intl.DateTimeFormatOptions): string {
   const date = value instanceof Date ? value : new Date(value);
-  return date.toLocaleString(activeLocale, options);
+  return date.toLocaleString(getLocale(), options);
 }

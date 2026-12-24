@@ -1,4 +1,5 @@
 import type { ScenarioDoc, ScenarioEvent, ScenarioObstacle } from '@/types/scenario';
+import type { LoadedScenario } from './scenarioStore';
 import { setAtPath, unsetAtPath } from '@/io/scenario/schema';
 import type { ScenarioActions, ScenarioStore } from './scenarioStore';
 import { mutateScenarioDoc, mutateScenarioRaw } from './scenarioDraftSync';
@@ -14,13 +15,15 @@ type SessionActionKey =
   | 'selectObstacle'
   | 'selectTrafficLight'
   | 'selectEgo'
+  | 'markActiveSaved'
+  | 'setNotice'
   | 'newScenario';
 
 type EditActionKeys = Exclude<keyof ScenarioActions, SessionActionKey>;
 
-function activeDoc(state: ScenarioStore): ScenarioDoc | null {
+function activeEntry(state: ScenarioStore): LoadedScenario | null {
   if (!state.activeKey) return null;
-  return state.loaded.find((l) => l.key === state.activeKey)?.doc ?? null;
+  return state.loaded.find((l) => l.key === state.activeKey) ?? null;
 }
 
 /** 重派生后若选中实体已不存在（raw 删除/语义删除），清理对应选中态。 */
@@ -40,10 +43,13 @@ function pruneSelection(s: ScenarioStore, doc: ScenarioDoc): void {
 
 /** 对 active doc 做语义编辑并写回 raw/重派生；返回是否真的改了东西。 */
 function editDoc(s: ScenarioStore, run: (doc: ScenarioDoc) => boolean): boolean {
-  const doc = activeDoc(s);
-  if (!doc) return false;
-  const changed = mutateScenarioDoc(doc, run);
-  if (changed) pruneSelection(s, doc);
+  const entry = activeEntry(s);
+  if (!entry) return false;
+  const changed = mutateScenarioDoc(entry.doc, run);
+  if (changed) {
+    entry.dirty = true;
+    pruneSelection(s, entry.doc);
+  }
   return changed;
 }
 
@@ -171,18 +177,24 @@ export function createEditActions(set: SetFn): Pick<ScenarioActions, EditActionK
     ...createEventActions(set),
     setDocumentValue(path, value) {
       set((s) => {
-        const doc = activeDoc(s);
-        if (!doc) return;
-        const changed = mutateScenarioRaw(doc, (raw) => setAtPath(raw, path, value));
-        if (changed) pruneSelection(s, doc);
+        const entry = activeEntry(s);
+        if (!entry) return;
+        const changed = mutateScenarioRaw(entry.doc, (raw) => setAtPath(raw, path, value));
+        if (changed) {
+          entry.dirty = true;
+          pruneSelection(s, entry.doc);
+        }
       });
     },
     deleteDocumentValue(path) {
       set((s) => {
-        const doc = activeDoc(s);
-        if (!doc) return;
-        const changed = mutateScenarioRaw(doc, (raw) => unsetAtPath(raw, path));
-        if (changed) pruneSelection(s, doc);
+        const entry = activeEntry(s);
+        if (!entry) return;
+        const changed = mutateScenarioRaw(entry.doc, (raw) => unsetAtPath(raw, path));
+        if (changed) {
+          entry.dirty = true;
+          pruneSelection(s, entry.doc);
+        }
       });
     },
   };

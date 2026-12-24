@@ -9,7 +9,7 @@ export function registerWorkspaceContribution(): void {
   registerSidebarView(
     {
       id: 'settings',
-      label: 'Settings',
+      labelKey: 'workspace.sidebar.settings',
       icon: FaGear,
       placement: 'bottom',
       order: 100,

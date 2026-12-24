@@ -11,6 +11,7 @@ import { useOpenDriveStore } from '@/store/openDriveStore';
 import { useProjDialogStore } from '@/store/projDialogStore';
 import type { ScenarioFormat } from '@/types/scenario';
 import type { ScenarioReadOptions } from '@/io/scenario/scenarioFileIO';
+import type { TranslationKey, TranslationParams } from '@/i18n';
 
 export interface LoadScenariosResult {
   loaded: number;
@@ -60,6 +61,44 @@ export async function loadScenariosFromPicker(): Promise<LoadScenariosResult | n
   return result;
 }
 
+type ScenarioTranslate = (key: TranslationKey, params?: TranslationParams) => string;
+
+/** 把一次导入结果拼成与 ScenarioBrowser 一致的状态文案。 */
+export function formatLoadScenariosMessage(
+  result: LoadScenariosResult,
+  translate: ScenarioTranslate,
+): string {
+  const parts = [
+    translate(
+      result.loaded === 1
+        ? 'panels.scenarioBrowser.message.loadedOne'
+        : 'panels.scenarioBrowser.message.loadedMany',
+      { loaded: result.loaded },
+    ),
+  ];
+  if (result.failed.length > 0) {
+    parts.push(
+      translate(
+        result.failed.length === 1
+          ? 'panels.scenarioBrowser.message.failedOne'
+          : 'panels.scenarioBrowser.message.failedMany',
+        { failed: result.failed.length },
+      ),
+    );
+  }
+  if (result.diagnostics > 0) {
+    parts.push(
+      translate(
+        result.diagnostics === 1
+          ? 'panels.scenarioBrowser.message.diagnosticsOne'
+          : 'panels.scenarioBrowser.message.diagnosticsMany',
+        { diagnostics: result.diagnostics },
+      ),
+    );
+  }
+  return parts.join(translate('panels.scenarioBrowser.message.separator'));
+}
+
 type LoadScenarioFileResult = { entry: LoadedScenario } | { failed: ScenarioFileFailure };
 
 async function loadScenarioFile(
@@ -100,6 +139,7 @@ export function saveActiveScenario(): boolean {
     ? entry.filename.replace(/\.(xosc|xml)$/i, '.json')
     : entry.filename;
   downloadScenarioDocument(filename, entry.doc);
+  state.markActiveSaved();
   return true;
 }
 

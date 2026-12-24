@@ -30,6 +30,8 @@ export interface LoadedScenario {
   diagnostics?: ScenarioDiagnostic[];
   /** 来源类型（JSON 场景文件或 .xosc 导入）。 */
   sourceKind?: 'json' | 'xosc';
+  /** 自加载/上次导出以来是否有未保存编辑。 */
+  dirty?: boolean;
 }
 
 /** 当前选中实体的类别（驱动 Inspector 分发）。 */
@@ -48,6 +50,8 @@ interface ScenarioState {
   selectedTrafficLightUid: string | null;
   /** 当前选中实体类别。 */
   selectedKind: SelectedKind;
+  /** 最近一次文件级操作的结果提示（菜单/命令面板触发时展示）。 */
+  notice: string | null;
 }
 
 export interface ScenarioActions {
@@ -59,6 +63,10 @@ export interface ScenarioActions {
   selectObstacle(uid: string | null): void;
   selectTrafficLight(uid: string | null): void;
   selectEgo(): void;
+  /** 标记当前激活场景已保存（导出后清除未保存标记）。 */
+  markActiveSaved(): void;
+  /** 写入/清除文件级操作提示。 */
+  setNotice(message: string | null): void;
   // 新建
   newScenario(format: ScenarioFormat, opts?: BlankScenarioOptions & { filename?: string }): void;
   // editing — all operate on the active doc
@@ -104,6 +112,8 @@ function createSessionActions(
   | 'selectObstacle'
   | 'selectTrafficLight'
   | 'selectEgo'
+  | 'markActiveSaved'
+  | 'setNotice'
   | 'newScenario'
 > {
   return {
@@ -114,22 +124,26 @@ function createSessionActions(
     },
     addLoaded(entry) {
       set((s) => {
+        const cleanEntry: LoadedScenario = { ...entry, dirty: false };
         const existing = s.loaded.findIndex((l) => l.key === entry.key);
-        if (existing >= 0) s.loaded[existing] = entry;
-        else s.loaded.push(entry);
+        if (existing >= 0) s.loaded[existing] = cleanEntry;
+        else s.loaded.push(cleanEntry);
         s.activeKey = entry.key;
+        s.notice = null;
         clearSelection(s);
       });
     },
     setActive(key) {
       set((s) => {
         s.activeKey = key;
+        s.notice = null;
         clearSelection(s);
       });
     },
     removeLoaded(key) {
       set((s) => {
         s.loaded = s.loaded.filter((l) => l.key !== key);
+        s.notice = null;
         if (s.activeKey === key) {
           s.activeKey = s.loaded[0]?.key ?? null;
           clearSelection(s);
@@ -140,6 +154,7 @@ function createSessionActions(
       set((s) => {
         s.loaded = [];
         s.activeKey = null;
+        s.notice = null;
         clearSelection(s);
       });
     },
@@ -162,13 +177,25 @@ function createSessionActions(
         s.selectedKind = 'ego';
       });
     },
+    markActiveSaved() {
+      set((s) => {
+        const entry = s.loaded.find((l) => l.key === s.activeKey);
+        if (entry) entry.dirty = false;
+      });
+    },
+    setNotice(message) {
+      set((s) => {
+        s.notice = message;
+      });
+    },
     newScenario(format, opts) {
       set((s) => {
         const doc = makeBlankScenario(format, opts);
         const filename = opts?.filename ?? `untitled-${format}.json`;
-        const entry: LoadedScenario = { key: nanoid(), filename, doc };
+        const entry: LoadedScenario = { key: nanoid(), filename, doc, dirty: true };
         s.loaded.push(entry);
         s.activeKey = entry.key;
+        s.notice = null;
         clearSelection(s);
       });
     },
@@ -197,6 +224,7 @@ export const useScenarioStore = create<ScenarioStore>()(
       selectedObstacleUid: null,
       selectedTrafficLightUid: null,
       selectedKind: null,
+      notice: null,
       ...createSessionActions(set),
       ...createEditActions(set),
     })),

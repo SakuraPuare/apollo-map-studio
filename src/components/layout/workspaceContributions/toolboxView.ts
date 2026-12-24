@@ -10,7 +10,7 @@ export function registerWorkspaceContribution(): void {
     {
       id: 'toolbox',
       actionId: 'view:toolbox',
-      label: 'Toolbox',
+      labelKey: 'workspace.view.toolbox',
       icon: FaToolbox,
       menuOrder: 26,
       panelId: 'toolbox',

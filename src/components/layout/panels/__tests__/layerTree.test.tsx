@@ -500,8 +500,8 @@ describe('LayerTree panel SSR rendering', () => {
 
     const html = renderToStaticMarkup(<LayerTree selectedId="lane-a" />);
 
-    expect(html).toContain('新建 Road');
-    expect(html).toContain('新建 RSU');
+    expect(html).toContain('New Road');
+    expect(html).toContain('New RSU');
     expect(html).toContain('min-h-0 flex-1');
     expect(html).not.toContain('No entities yet. Start drawing!');
   });

@@ -4,8 +4,10 @@ import { junctionSchema, junctionTypeOptions } from '@/lib/schemas';
 import type { JunctionEntity } from '@/types/apollo';
 import { useEntityForm } from './formSync';
 import { applyJunctionFormValuesToEntity, junctionFormValuesFromEntity } from './junctionFormModel';
+import { useTranslation } from '@/i18n';
 
 export function JunctionForm({ entity }: { entity: JunctionEntity }) {
+  const { t } = useTranslation();
   const { methods } = useEntityForm({
     entity,
     validation: junctionSchema,
@@ -16,15 +18,15 @@ export function JunctionForm({ entity }: { entity: JunctionEntity }) {
   return (
     <FormProvider {...methods}>
       <form>
-        <Section title="Attributes">
-          <Value label="ID" value={entity.id} />
+        <Section title={t('common.attributes')}>
+          <Value label={t('common.id')} value={entity.id} />
           <Select
             name="type"
-            label="Type"
+            label={t('common.type')}
             options={junctionTypeOptions}
             enumCategory="junctionType"
           />
-          <Value label="Overlaps" value={entity.overlapIds.length || '—'} />
+          <Value label={t('common.overlaps')} value={entity.overlapIds.length || '—'} />
         </Section>
       </form>
     </FormProvider>

@@ -1,18 +1,28 @@
 import { useState, useRef, useEffect, useEffectEvent } from 'react';
+import { FaCarTunnel, FaMap } from 'react-icons/fa6';
+import { clsx } from 'clsx';
 import {
   formatShortcut,
   getMenuActionsForMode,
+  getMenuLabelKey,
   getMenuNames,
   isMacPlatform,
   type ActionDef,
   type ActionId,
 } from '@/core/actions/registry';
+import { useTranslation } from '@/i18n';
 import logoUrl from '@/assets/logo.svg';
+import { useApolloMapStore } from '@/store/apolloMapStore';
+import { useMapStore } from '@/store/mapStore';
+import { useScenarioStore } from '@/store/scenarioStore';
 import { useUIStore, type AppMode } from '@/store/uiStore';
+
+type MenuId = ReturnType<typeof getMenuNames>[number];
 
 // ─── Single Menu ───────────────────────────────────────────
 
 function Menu({
+  menuId,
   label,
   actions,
   isOpen,
@@ -21,6 +31,7 @@ function Menu({
   onExecute,
   getToggleState,
 }: {
+  menuId: MenuId;
   label: string;
   actions: ActionDef[];
   isOpen: boolean;
@@ -30,6 +41,7 @@ function Menu({
   getToggleState: (id: ActionId) => boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const { t } = useTranslation();
 
   const onCloseEvent = useEffectEvent(onClose);
 
@@ -51,7 +63,7 @@ function Menu({
       <button
         type="button"
         onClick={onOpen}
-        data-testid={`menu-${label.toLowerCase().replace(/\s+/g, '-')}`}
+        data-testid={`menu-${menuId}`}
         className={`px-3 py-1 text-xs transition-colors rounded ${
           isOpen
             ? 'text-zinc-200 bg-white/10'
@@ -83,7 +95,7 @@ function Menu({
                 <span className="text-center text-[11px] leading-none text-zinc-300">
                   {item.isToggle && getToggleState(item.id) ? '✓' : ''}
                 </span>
-                <span>{item.label}</span>
+                <span>{t(item.labelKey)}</span>
                 <MenuShortcut shortcut={item.shortcut} />
               </button>
             ),
@@ -161,44 +173,88 @@ export interface MenuBarProps {
 function ModeToggle() {
   const appMode = useUIStore((s) => s.appMode);
   const setAppMode = useUIStore((s) => s.setAppMode);
+  const mapEntityCount = useMapStore((s) => s.entities.size);
+  const mapInfo = useApolloMapStore((s) => s.info);
+  const hasMap = mapEntityCount > 0 || Boolean(mapInfo);
+  const hasScenario = useScenarioStore((s) => s.loaded.length > 0);
+  const { t } = useTranslation();
 
   const makeBtnClass = (mode: AppMode) =>
-    `px-3 py-1 text-[11px] font-medium transition-colors ${
+    `flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium transition-colors ${
       appMode === mode
         ? 'bg-cyan-500/20 text-cyan-300'
         : 'text-zinc-500 hover:text-zinc-300 hover:bg-white/5'
     }`;
 
   return (
-    <div className="flex items-center rounded border border-white/10 overflow-hidden mr-2">
+    <div
+      className="flex items-center rounded border border-white/10 overflow-hidden mr-2"
+      aria-label={t('layout.mode.pipelineAria')}
+      data-testid="stage-switcher"
+    >
       <button
         type="button"
         onClick={() => setAppMode('drawing')}
+        aria-label={t('layout.mode.drawing')}
         aria-pressed={appMode === 'drawing'}
         className={makeBtnClass('drawing')}
-        title="绘图模式 — Drawing Mode"
+        title={t('layout.mode.drawingTooltip')}
         data-testid="mode-drawing"
       >
-        绘图
+        <span
+          aria-hidden="true"
+          className={clsx(
+            'flex size-4 items-center justify-center rounded font-mono text-[9px]',
+            appMode === 'drawing'
+              ? 'bg-cyan-500/30 text-cyan-200'
+              : 'bg-white/[0.06] text-zinc-500',
+          )}
+        >
+          1
+        </span>
+        <FaMap aria-hidden="true" className="size-3" />
+        <span>{t('layout.mode.drawing')}</span>
+        <span
+          aria-hidden="true"
+          title={hasMap ? t('layout.mode.hasMap') : t('layout.mode.emptyStage')}
+          className={clsx('size-1.5 rounded-full', hasMap ? 'bg-emerald-400' : 'bg-zinc-700')}
+        />
       </button>
-      <div className="w-px h-4 bg-white/10" />
+      <div aria-hidden="true" className="w-px h-4 bg-white/10" />
       <button
         type="button"
         onClick={() => setAppMode('scene')}
+        aria-label={t('layout.mode.scene')}
         aria-pressed={appMode === 'scene'}
         className={makeBtnClass('scene')}
-        title="场景模式 — Scene Mode"
+        title={t('layout.mode.sceneTooltip')}
         data-testid="mode-scene"
       >
-        场景
+        <span
+          aria-hidden="true"
+          className={clsx(
+            'flex size-4 items-center justify-center rounded font-mono text-[9px]',
+            appMode === 'scene' ? 'bg-cyan-500/30 text-cyan-200' : 'bg-white/[0.06] text-zinc-500',
+          )}
+        >
+          2
+        </span>
+        <FaCarTunnel aria-hidden="true" className="size-3" />
+        <span>{t('layout.mode.scene')}</span>
+        <span
+          aria-hidden="true"
+          title={hasScenario ? t('layout.mode.hasScenario') : t('layout.mode.emptyStage')}
+          className={clsx('size-1.5 rounded-full', hasScenario ? 'bg-emerald-400' : 'bg-zinc-700')}
+        />
       </button>
     </div>
   );
 }
 
 export function MenuBar({ onExecute, getToggleState, showBrand = true }: MenuBarProps) {
-  const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const [openMenu, setOpenMenu] = useState<MenuId | null>(null);
   const appMode = useUIStore((s) => s.appMode);
+  const { t } = useTranslation();
 
   const menuNames = getMenuNames();
 
@@ -216,7 +272,8 @@ export function MenuBar({ onExecute, getToggleState, showBrand = true }: MenuBar
         {menuNames.map((name) => (
           <Menu
             key={name}
-            label={name}
+            menuId={name}
+            label={t(getMenuLabelKey(name))}
             actions={getMenuActionsForMode(name, appMode)}
             isOpen={openMenu === name}
             onOpen={() => setOpenMenu(openMenu === name ? null : name)}

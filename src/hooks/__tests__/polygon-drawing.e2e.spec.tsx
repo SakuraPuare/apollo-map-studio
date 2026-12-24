@@ -59,10 +59,10 @@ type PolygonApolloEntity = Extract<ApolloEntity, { entityType: PolygonElementTyp
 const POLYGON_ELEMENTS: readonly PolygonElementCase[] = [
   {
     element: 'junction',
-    label: '路口',
+    label: 'Junction',
     pluralLabel: 'Junctions',
-    outlineSection: '路网结构',
-    outlineLabel: '路口',
+    outlineSection: 'Road Network',
+    outlineLabel: 'Junction',
     protoField: 'junction',
     expectedId: 'J_1',
     inspectorTitle: 'Junction',
@@ -70,32 +70,32 @@ const POLYGON_ELEMENTS: readonly PolygonElementCase[] = [
   },
   {
     element: 'pncJunction',
-    label: 'PNC 路口',
+    label: 'PNC Junction',
     pluralLabel: 'PNC Junctions',
-    outlineSection: '区域与设施',
-    outlineLabel: 'PNC 路口',
+    outlineSection: 'Areas &amp; Facilities',
+    outlineLabel: 'PNC Junction',
     protoField: 'pnc_junction',
     expectedId: 'PNCJ_1',
-    inspectorTitle: 'PncJunction',
+    inspectorTitle: 'PNC Junction',
     extraInspectorText: ['Passage Groups', 'no groups yet', '+ Passage Group'],
   },
   {
     element: 'parkingSpace',
-    label: '车位',
+    label: 'Parking Space',
     pluralLabel: 'Parking Spaces',
-    outlineSection: '区域与设施',
-    outlineLabel: '车位',
+    outlineSection: 'Areas &amp; Facilities',
+    outlineLabel: 'Parking Space',
     protoField: 'parking_space',
     expectedId: 'parkingspace_1',
-    inspectorTitle: 'ParkingSpace',
+    inspectorTitle: 'Parking Space',
     extraInspectorText: ['Heading (°)', 'type="number"', 'name="heading"'],
   },
   {
     element: 'crosswalk',
-    label: '人行横道',
+    label: 'Crosswalk',
     pluralLabel: 'Crosswalks',
-    outlineSection: '区域与设施',
-    outlineLabel: '人行横道',
+    outlineSection: 'Areas &amp; Facilities',
+    outlineLabel: 'Crosswalk',
     protoField: 'crosswalk',
     expectedId: 'CW_1',
     inspectorTitle: 'Crosswalk',
@@ -103,21 +103,21 @@ const POLYGON_ELEMENTS: readonly PolygonElementCase[] = [
   },
   {
     element: 'clearArea',
-    label: '禁停区',
+    label: 'Clear Area',
     pluralLabel: 'Clear Areas',
-    outlineSection: '区域与设施',
-    outlineLabel: '禁停区',
+    outlineSection: 'Areas &amp; Facilities',
+    outlineLabel: 'Clear Area',
     protoField: 'clear_area',
     expectedId: 'cleararea_1',
-    inspectorTitle: 'ClearArea',
+    inspectorTitle: 'Clear Area',
     extraInspectorText: ['Vertices'],
   },
   {
     element: 'area',
-    label: '区域',
+    label: 'Area',
     pluralLabel: 'Areas',
-    outlineSection: '区域与设施',
-    outlineLabel: '区域',
+    outlineSection: 'Areas &amp; Facilities',
+    outlineLabel: 'Area',
     protoField: 'ad_area',
     expectedId: 'area_1',
     inspectorTitle: 'Area',
@@ -316,8 +316,8 @@ function assertLayerTree(entity: PolygonApolloEntity, testCase: PolygonElementCa
 
   const panelHtml = render(<LayerTree selectedId={entity.id} />);
   expect(panelHtml).toContain('data-testid="layer-tree"');
-  expect(panelHtml).toContain('新建 Road');
-  expect(panelHtml).toContain('新建 RSU');
+  expect(panelHtml).toContain('New Road');
+  expect(panelHtml).toContain('New RSU');
   expect(panelHtml).toContain('min-h-0 flex-1');
   expect(panelHtml).not.toContain('No entities yet. Start drawing!');
 
@@ -397,13 +397,13 @@ function assertEntityDefaults(entity: PolygonApolloEntity) {
 
 function assertOutlineAndStatus(testCase: PolygonElementCase) {
   const statsHtml = render(<MapOutline />);
-  expectLabeledValue(statsHtml, '地图', 1);
-  expectLabeledValue(statsHtml, '草图', 0);
-  expectLabeledValue(statsHtml, '检查', 0);
+  expectLabeledValue(statsHtml, 'Map', 1);
+  expectLabeledValue(statsHtml, 'Sketch', 0);
+  expectLabeledValue(statsHtml, 'Check', 0);
   expect(statsHtml).toContain(testCase.outlineSection);
   expectLabeledValue(statsHtml, testCase.outlineLabel, 1);
-  expect(statsHtml).toContain('结构检查');
-  expect(statsHtml).toContain('正常');
+  expect(statsHtml).toContain('Structural Checks');
+  expect(statsHtml).toContain('OK');
 
   const statusHtml = render(
     <StatusBar mode="selected" entityCount={useMapStore.getState().entities.size} />,

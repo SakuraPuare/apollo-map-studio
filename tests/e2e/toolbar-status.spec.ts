@@ -26,7 +26,7 @@ test.describe('ToolStrip and StatusBar interactions', () => {
 
     await expect(drawingMode).toHaveAttribute('aria-pressed', 'true');
     await expect(sceneMode).toHaveAttribute('aria-pressed', 'false');
-    await expectStatusField(page, 'app-mode', '绘图');
+    await expectStatusField(page, 'app-mode', 'Drawing');
     await expect(page.locator(selectors.toolbar.action('defaultMode'))).toBeVisible();
     await expect(page.locator(selectors.toolbar.sceneTool('placeVehicle'))).toHaveCount(0);
 
@@ -34,7 +34,7 @@ test.describe('ToolStrip and StatusBar interactions', () => {
 
     await expect(sceneMode).toHaveAttribute('aria-pressed', 'true');
     await expect(drawingMode).toHaveAttribute('aria-pressed', 'false');
-    await expectStatusField(page, 'app-mode', '场景');
+    await expectStatusField(page, 'app-mode', 'Scene');
     await expectStatusField(page, 'editor-mode', 'Scene');
     await expect(page.locator(selectors.toolbar.sceneTool('placeVehicle'))).toBeVisible();
     await expect(page.locator(selectors.toolbar.action('defaultMode'))).toHaveCount(0);
@@ -42,7 +42,7 @@ test.describe('ToolStrip and StatusBar interactions', () => {
     await drawingMode.click();
 
     await expect(drawingMode).toHaveAttribute('aria-pressed', 'true');
-    await expectStatusField(page, 'app-mode', '绘图');
+    await expectStatusField(page, 'app-mode', 'Drawing');
     await expect(page.locator(selectors.toolbar.action('defaultMode'))).toBeVisible();
     await expect(page.locator(selectors.toolbar.sceneTool('placeVehicle'))).toHaveCount(0);
   });
@@ -74,7 +74,7 @@ test.describe('ToolStrip and StatusBar interactions', () => {
 
     await page.locator(selectors.mode.button('scene')).click();
 
-    await expectStatusField(page, 'app-mode', '场景');
+    await expectStatusField(page, 'app-mode', 'Scene');
     await expectStatusField(page, 'editor-mode', 'Scene');
     await expect(page.locator(selectors.toolbar.sceneTool('placeVehicle'))).toBeVisible();
     await expect(page.locator(selectors.toolbar.drawTool('lane', 'drawArc'))).toHaveCount(0);

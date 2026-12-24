@@ -3,6 +3,7 @@ import { Tree, type NodeApi, type TreeApi } from 'react-arborist';
 import { FaPlus } from 'react-icons/fa6';
 import { clsx } from 'clsx';
 import { scrollAreaClassName } from '@/components/ui/scroll-area-classes';
+import { getEntityLabel } from '@/core/entityRegistry';
 import { useMapStore } from '@/store/mapStore';
 import { isEntityTypeLocked, useUIStore } from '@/store/uiStore';
 import { Node } from './LayerTree/Node';
@@ -16,6 +17,7 @@ import {
 } from './LayerTree/model';
 import { buildTree } from './LayerTree/treeBuilder';
 import type { TreeNode } from './LayerTree/types';
+import { useTranslation } from '@/i18n';
 
 interface LayerTreeProps {
   onSelect?: (entityId: string | null) => void;
@@ -23,13 +25,16 @@ interface LayerTreeProps {
 }
 
 export function LayerTree({ onSelect, selectedId }: LayerTreeProps) {
+  const { locale } = useTranslation();
   const entities = useMapStore((s) => s.entities);
   const reparentEntity = useMapStore((s) => s.reparentEntity);
   const addEntity = useMapStore((s) => s.addEntity);
   const layerStates = useUIStore((s) => s.layerStates);
   const treeRef = useRef<TreeApi<TreeNode>>(null);
 
-  const treeData = useMemo(() => buildTree(entities), [entities]);
+  // buildTree reads localized group/section labels; locale forces re-translation.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- locale is the re-translation signal
+  const treeData = useMemo(() => buildTree(entities), [entities, locale]);
 
   const createRoad = useCallback(() => {
     createLayerTreeRoad(entities, layerStates, addEntity, onSelect);
@@ -103,6 +108,7 @@ const LayerTreeActions = memo(function LayerTreeActions({
   onCreateRoad: () => void;
   onCreateRSU: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="flex shrink-0 items-center gap-1 px-2 py-1 border-b border-zinc-800/60">
       <button
@@ -110,22 +116,18 @@ const LayerTreeActions = memo(function LayerTreeActions({
         disabled={roadLocked}
         onClick={onCreateRoad}
         className={createButtonClass(roadLocked)}
-        title={
-          roadLocked ? 'Road layer is locked' : '新建 Road（之后拖 lane 进 Section 完成 assign）'
-        }
+        title={roadLocked ? t('tree.roadLocked') : t('tree.createRoadTitle')}
       >
-        <FaPlus className="size-2.5" /> Road
+        <FaPlus className="size-2.5" /> {getEntityLabel('road')}
       </button>
       <button
         type="button"
         disabled={rsuLocked}
         onClick={onCreateRSU}
         className={createButtonClass(rsuLocked)}
-        title={
-          rsuLocked ? 'RSU layer is locked' : '新建 RSU（之后拖到某个 Junction 下完成 assign）'
-        }
+        title={rsuLocked ? t('tree.rsuLocked') : t('tree.createRsuTitle')}
       >
-        <FaPlus className="size-2.5" /> RSU
+        <FaPlus className="size-2.5" /> {getEntityLabel('rsu')}
       </button>
     </div>
   );
@@ -141,9 +143,10 @@ function createButtonClass(disabled: boolean) {
 }
 
 const LayerTreeEmpty = memo(function LayerTreeEmpty() {
+  const { t } = useTranslation();
   return (
     <div className="flex items-center justify-center h-32 text-zinc-600 text-xs">
-      No entities yet. Start drawing!
+      {t('tree.empty')}
     </div>
   );
 });

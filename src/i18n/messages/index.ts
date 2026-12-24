@@ -1,4 +1,3 @@
-import type { Locale } from '../types';
 import { actionsMessages } from './actions';
 import { commonMessages } from './common';
 import { dialogsMessages } from './dialogs';
@@ -46,12 +45,3 @@ export const zhCN = {
 } as const;
 
 export type TranslationKey = keyof typeof en;
-
-const catalogs: Record<Locale, Record<TranslationKey, string>> = {
-  en,
-  'zh-CN': zhCN,
-};
-
-export function getCatalog(locale: Locale): Record<TranslationKey, string> {
-  return catalogs[locale];
-}

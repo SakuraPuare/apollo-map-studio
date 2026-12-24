@@ -1,12 +1,15 @@
 export { getActionDefs } from './registry/definitions';
 export {
   formatShortcut,
+  getActionCategoryLabelKey,
   getActionMap,
   getCommandPaletteActions,
   getCommandPaletteActionsForMode,
   getKeyBindingActions,
+  getKeyBindingActionsForMode,
   getMenuActions,
   getMenuActionsForMode,
+  getMenuLabelKey,
   getMenuNames,
   getToolAction,
   getToolStripSlotActions,
@@ -14,5 +17,11 @@ export {
   matchesKeybinding,
 } from './registry/helpers';
 export type { KeyBindingEvent } from './registry/helpers';
-export type { ActionDef, ActionId, KeyBinding } from './registry/types';
+export type {
+  ActionCategory,
+  ActionDef,
+  ActionId,
+  ActionMenuId,
+  KeyBinding,
+} from './registry/types';
 export type { WorkspaceViewActionId } from '@/core/workspaceViews';

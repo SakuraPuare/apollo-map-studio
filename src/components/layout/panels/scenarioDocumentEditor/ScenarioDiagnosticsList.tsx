@@ -1,3 +1,5 @@
+import { useTranslation, type TranslationKey } from '@/i18n';
+
 export interface ScenarioDiagnosticEntry {
   severity: 'error' | 'warning' | 'info';
   code: string;
@@ -5,15 +7,22 @@ export interface ScenarioDiagnosticEntry {
   message: string;
 }
 
+const SEVERITY_LABEL_KEYS: Record<ScenarioDiagnosticEntry['severity'], TranslationKey> = {
+  error: 'scenario.editor.severity.error',
+  warning: 'scenario.editor.severity.warning',
+  info: 'scenario.editor.severity.info',
+};
+
 export function ScenarioDiagnosticsList({
   diagnostics,
 }: {
   diagnostics: readonly ScenarioDiagnosticEntry[];
 }) {
+  const { t } = useTranslation();
   if (diagnostics.length === 0) {
     return (
       <div data-testid="scenario-diagnostics" className="text-[10px] text-zinc-500">
-        无校验问题
+        {t('scenario.editor.noIssues')}
       </div>
     );
   }
@@ -33,7 +42,9 @@ export function ScenarioDiagnosticsList({
             }`}
           >
             <div className="flex flex-wrap items-center gap-1">
-              <span className="font-medium uppercase">{diagnostic.severity}</span>
+              <span className="font-medium uppercase">
+                {t(SEVERITY_LABEL_KEYS[diagnostic.severity])}
+              </span>
               <span className="text-zinc-400">{diagnostic.code}</span>
               <span className="font-mono text-zinc-500">{diagnostic.path}</span>
             </div>

@@ -60,7 +60,7 @@ const LINE_CASES: LineCase[] = [
     tool: 'drawBezier',
     expectedId: 'stopsign_1',
     groupLabel: 'Stop Signs',
-    inspectorTitle: 'StopSign',
+    inspectorTitle: 'Stop Sign',
     rawSelects: { type: 'ONE_WAY' },
     inspectorTexts: ['Stop Lines'],
   },
@@ -70,7 +70,7 @@ const LINE_CASES: LineCase[] = [
     tool: 'drawBezier',
     expectedId: 'yieldsign_1',
     groupLabel: 'Yield Signs',
-    inspectorTitle: 'YieldSign',
+    inspectorTitle: 'Yield Sign',
     inspectorTexts: ['Stop Lines', 'Segments'],
   },
   {
@@ -79,7 +79,7 @@ const LINE_CASES: LineCase[] = [
     tool: 'drawBezier',
     expectedId: 'speedbump_1',
     groupLabel: 'Speed Bumps',
-    inspectorTitle: 'SpeedBump',
+    inspectorTitle: 'Speed Bump',
     inspectorTexts: ['Position Curves', 'Segments'],
   },
   {
@@ -88,7 +88,7 @@ const LINE_CASES: LineCase[] = [
     tool: 'drawBezier',
     expectedId: 'barriergate_1',
     groupLabel: 'Barrier Gates',
-    inspectorTitle: 'BarrierGate',
+    inspectorTitle: 'Barrier Gate',
     rawSelects: { type: 'ROD' },
     inspectorTexts: ['Stop Lines'],
   },
@@ -116,7 +116,7 @@ test.describe('Apollo line drawing', () => {
     await page.goto('/');
     await expect(page.getByTestId('workspace-layout')).toBeVisible();
     await expect(page.getByTestId('workspace-panel-map')).toBeVisible();
-    await expect(page.getByTestId('status-app-mode')).toHaveText('绘图');
+    await expect(page.getByTestId('status-app-mode')).toHaveText('Drawing');
     await expect(page.getByTestId('status-editor-mode')).toHaveText('Idle');
     await expect(page.getByTestId('status-entity-count')).toHaveText('0');
     await expect(page.getByTestId('license-status')).toContainText(/trial|activated/i);

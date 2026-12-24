@@ -9,30 +9,28 @@ import {
 } from 'react-icons/fa6';
 import logoUrl from '@/assets/logo.svg';
 import { appBridge, isDesktopRuntime, type DesktopWindowState } from '@/lib/app-bridge';
-import type { LicenseState } from '@/lib/license-bridge';
+import { formatLicenseShortStatus } from '@/lib/licenseDisplay';
 import { useLicenseStore } from '@/store/licenseStore';
+import { useTranslation, type TranslationKey } from '@/i18n';
 
 interface DesktopTitleBarProps {
   windowState: DesktopWindowState | null;
 }
 
-function platformLabel(platform: string | undefined): string {
-  if (!platform) return 'Web';
-  if (platform === 'darwin') return 'macOS';
-  if (platform === 'win32') return 'Windows';
-  if (platform === 'linux') return 'Linux';
-  return platform;
-}
+type Translate = (key: TranslationKey) => string;
 
-function licenseLabel(state: LicenseState) {
-  if (state.status === 'activated') return 'Licensed';
-  if (state.status === 'trial') return `Trial ${state.daysRemaining ?? 0}d`;
-  return 'Read-only';
+function platformLabel(platform: string | undefined, t: Translate): string {
+  if (!platform) return t('layout.titlebar.platformWeb');
+  if (platform === 'darwin') return t('layout.titlebar.platformMacos');
+  if (platform === 'win32') return t('layout.titlebar.platformWindows');
+  if (platform === 'linux') return t('layout.titlebar.platformLinux');
+  return platform;
 }
 
 function LicenseChip() {
   const state = useLicenseStore((s) => s.state);
   const promptActivation = useLicenseStore((s) => s.promptActivation);
+  useTranslation();
   const ok = state.canEdit;
   const Icon = ok ? FaShield : FaTriangleExclamation;
 
@@ -49,12 +47,13 @@ function LicenseChip() {
       title={state.reason}
     >
       <Icon className="size-3" />
-      {licenseLabel(state)}
+      {formatLicenseShortStatus(state)}
     </button>
   );
 }
 
 function WindowControls({ state }: { state: DesktopWindowState }) {
+  const { t } = useTranslation();
   if (state.platform === 'darwin') return <div className="w-[78px] shrink-0" />;
 
   const buttonClass =
@@ -65,8 +64,8 @@ function WindowControls({ state }: { state: DesktopWindowState }) {
       <button
         type="button"
         className={buttonClass}
-        title="Minimize"
-        aria-label="Minimize"
+        title={t('layout.titlebar.minimize')}
+        aria-label={t('layout.titlebar.minimize')}
         data-testid="window-minimize"
         onClick={() => void appBridge.minimizeWindow()}
       >
@@ -75,8 +74,10 @@ function WindowControls({ state }: { state: DesktopWindowState }) {
       <button
         type="button"
         className={buttonClass}
-        title={state.isMaximized ? 'Restore' : 'Maximize'}
-        aria-label={state.isMaximized ? 'Restore' : 'Maximize'}
+        title={state.isMaximized ? t('layout.titlebar.restore') : t('layout.titlebar.maximize')}
+        aria-label={
+          state.isMaximized ? t('layout.titlebar.restore') : t('layout.titlebar.maximize')
+        }
         data-testid="window-maximize-toggle"
         onClick={() => void appBridge.toggleMaximizeWindow()}
       >
@@ -85,8 +86,8 @@ function WindowControls({ state }: { state: DesktopWindowState }) {
       <button
         type="button"
         className={`${buttonClass} hover:bg-red-500/80 hover:text-white`}
-        title="Close"
-        aria-label="Close"
+        title={t('layout.titlebar.close')}
+        aria-label={t('layout.titlebar.close')}
         data-testid="window-close"
         onClick={() => void appBridge.closeWindow()}
       >
@@ -97,6 +98,7 @@ function WindowControls({ state }: { state: DesktopWindowState }) {
 }
 
 export function DesktopTitleBar({ windowState }: DesktopTitleBarProps) {
+  const { t } = useTranslation();
   const desktop = isDesktopRuntime();
   if (!desktop) return null;
 
@@ -122,11 +124,11 @@ export function DesktopTitleBar({ windowState }: DesktopTitleBarProps) {
         <div className="flex min-w-0 flex-1 items-center gap-2 text-[11px]">
           <span className="inline-flex items-center gap-1 rounded border border-white/10 px-2 py-0.5 text-zinc-500">
             <PlatformIcon className="size-3" />
-            {platformLabel(platform)}
+            {platformLabel(platform, t)}
           </span>
           {windowState?.isFullscreen ? (
             <span className="rounded border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-cyan-200">
-              Fullscreen
+              {t('layout.titlebar.fullscreen')}
             </span>
           ) : null}
         </div>

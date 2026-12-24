@@ -110,7 +110,7 @@ describe('panel SSR smoke coverage', () => {
   });
 
   it('renders map outline empty state and imported metadata', () => {
-    expect(render(<MapOutline />)).toContain('当前地图还没有实体');
+    expect(render(<MapOutline />)).toContain('The map has no entities yet');
 
     useMapStore.setState({
       entities: new Map<string, MapEntity>([
@@ -138,11 +138,11 @@ describe('panel SSR smoke coverage', () => {
 
     const html = render(<MapOutline />);
 
-    expect(html).toContain('路网结构');
-    expect(html).toContain('道路');
-    expect(html).toContain('车道');
-    expect(html).toContain('临时绘制对象');
-    expect(html).toContain('未归属车道');
+    expect(html).toContain('Road Network');
+    expect(html).toContain('Road');
+    expect(html).toContain('Lane');
+    expect(html).toContain('Temporary Drawing Objects');
+    expect(html).toContain('Unassigned Lanes');
     expect(html).toContain('apollo_map.bin');
     expect(html).toContain('test-district');
   });
@@ -154,13 +154,13 @@ describe('panel SSR smoke coverage', () => {
 
     const html = render(<ToolboxPanel />);
 
-    expect(html).toContain('工具箱');
-    expect(html).toContain('实体');
-    expect(html).toContain('曲线');
-    expect(html).toContain('点数');
-    expect(html).toContain('应用下采样');
-    expect(html).toContain('重算派生字段');
-    expect(html).toContain('重算 Overlap');
+    expect(html).toContain('Toolbox');
+    expect(html).toContain('Entities');
+    expect(html).toContain('Curves');
+    expect(html).toContain('Points');
+    expect(html).toContain('Apply simplification');
+    expect(html).toContain('Recompute derived fields');
+    expect(html).toContain('Recompute Overlap');
   });
 
   it('renders search panel and layer tree empty states through their providers', () => {

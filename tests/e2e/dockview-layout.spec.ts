@@ -257,7 +257,7 @@ async function switchMode(
   await page.locator(selectors.mode.button(mode)).click();
   await expect(page.locator(selectors.mode.button(mode))).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator(selectors.status.field('app-mode'))).toHaveText(
-    mode === 'scene' ? '场景' : '绘图',
+    mode === 'scene' ? 'Scene' : 'Drawing',
   );
   await expect(page.locator(selectors.workspace.dockview)).toBeVisible();
   if (mode === 'scene' && options.timeline !== 'closed') {

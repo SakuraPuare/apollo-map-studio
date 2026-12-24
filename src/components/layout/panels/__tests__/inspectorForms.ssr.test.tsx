@@ -163,13 +163,13 @@ const testSchema = {
     kind: z.enum(['CITY_DRIVING', 'BIKING']),
     width: z.number(),
   }),
-  sectionOrder: ['Main', 'Computed'],
+  sectionOrder: ['common.attributes', 'inspector.section.boundaries'],
   fields: [
     {
       kind: 'enum',
       name: 'kind',
-      label: 'Kind',
-      section: 'Main',
+      labelKey: 'common.type',
+      sectionKey: 'common.attributes',
       options: ['CITY_DRIVING', 'BIKING'],
       read: (e: LaneEntity) => (e.type === 'BIKING' ? 'BIKING' : 'CITY_DRIVING'),
       write: (e: LaneEntity, v: 'CITY_DRIVING' | 'BIKING') => ({ ...e, type: v }),
@@ -177,8 +177,8 @@ const testSchema = {
     {
       kind: 'number',
       name: 'width',
-      label: 'Width',
-      section: 'Computed',
+      labelKey: 'inspector.lane.leftWidth',
+      sectionKey: 'inspector.section.boundaries',
       min: 0,
       max: 10,
       step: 0.1,
@@ -189,20 +189,20 @@ const testSchema = {
   readonly: [
     {
       kind: 'readonly',
-      label: 'Identifier',
-      section: 'Main',
+      labelKey: 'common.id',
+      sectionKey: 'common.attributes',
       compute: (e: LaneEntity) => e.id,
     },
     {
       kind: 'readonly',
-      label: 'Length',
-      section: 'Computed',
+      labelKey: 'inspector.lane.length',
+      sectionKey: 'inspector.section.boundaries',
       compute: (e: LaneEntity) => `${e.length ?? 0}m`,
     },
     {
       kind: 'readonly',
-      label: 'Fallback',
-      section: 'Unlisted',
+      labelKey: 'inspector.section.topology',
+      sectionKey: 'inspector.section.topology',
       compute: () => 'after ordered sections',
     },
   ],
@@ -641,12 +641,12 @@ describe('SchemaForm SSR rendering', () => {
   it('renders schema fields, read-only rows, and explicit section ordering', () => {
     const html = render(<SchemaForm schema={testSchema} entity={lane()} />);
 
-    expect(html.indexOf('Main')).toBeLessThan(html.indexOf('Computed'));
-    expect(html.indexOf('Computed')).toBeLessThan(html.indexOf('Unlisted'));
-    expect(html).toContain('Kind');
-    expect(html).toContain('Width');
+    expect(html.indexOf('Attributes')).toBeLessThan(html.indexOf('Boundaries'));
+    expect(html.indexOf('Boundaries')).toBeLessThan(html.indexOf('Topology'));
+    expect(html).toContain('Type');
+    expect(html).toContain('Left Width (m)');
     expect(html).toContain('Length');
-    expect(html).toContain('Fallback');
+    expect(html).toContain('after ordered sections');
     expect(html).toContain('lane_0000000001');
   });
 });
@@ -1075,38 +1075,38 @@ describe('Scenario inspector form SSR rendering', () => {
   it('renders ego start, end, motion, and waypoint sections', () => {
     const html = render(<ScenarioEgoForm ego={scenarioEgo()} />);
 
-    expect(html).toContain('起点 (世界米)');
-    expect(html).toContain('终点 (世界米)');
-    expect(html).toContain('运动');
-    expect(html).toContain('初速 (m/s)');
-    expect(html).toContain('初加速度');
-    expect(html).toContain('途经点 (世界米)');
-    expect(html).toContain('点 1 X');
-    expect(html).toContain('点 1 Y');
-    expect(html).toContain('删除点 1');
-    expect(html).toContain('添加途经点');
+    expect(html).toContain('Start (world meters)');
+    expect(html).toContain('End (world meters)');
+    expect(html).toContain('Movement');
+    expect(html).toContain('Initial speed (m/s)');
+    expect(html).toContain('Initial acceleration');
+    expect(html).toContain('Waypoints (world meters)');
+    expect(html).toContain('Point 1 X');
+    expect(html).toContain('Point 1 Y');
+    expect(html).toContain('Remove point 1');
+    expect(html).toContain('Add waypoint');
   });
 
   it('renders obstacle identity, geometry, trajectory, and both event action branches', () => {
     const html = render(<ScenarioObstacleForm obstacle={scenarioObstacle()} />);
 
-    expect(html).toContain('标识');
+    expect(html).toContain('Identity');
     expect(html).toContain('npc_vehicle_1');
     expect(html).toContain('Apollo ID');
-    expect(html).toContain('位置 (世界米)');
-    expect(html).toContain('尺寸 (米)');
-    expect(html).toContain('轨迹顶点 (世界米)');
-    expect(html).toContain('点 1 X');
-    expect(html).toContain('点 2 Y');
-    expect(html).toContain('删除点 2');
-    expect(html).toContain('动态事件');
-    expect(html).toContain('事件 #1');
-    expect(html).toContain('事件 #2');
-    expect(html).toContain('目标速度');
-    expect(html).toContain('相对车道');
-    expect(html).toContain('添加顶点');
-    expect(html).toContain('添加事件');
-    expect(html).toContain('删除障碍物');
+    expect(html).toContain('Position (world meters)');
+    expect(html).toContain('Dimensions (meters)');
+    expect(html).toContain('Trajectory vertices (world meters)');
+    expect(html).toContain('Point 1 X');
+    expect(html).toContain('Point 2 Y');
+    expect(html).toContain('Remove point 2');
+    expect(html).toContain('Dynamic events');
+    expect(html).toContain('Event #1');
+    expect(html).toContain('Event #2');
+    expect(html).toContain('Target speed');
+    expect(html).toContain('Relative lane');
+    expect(html).toContain('Add vertex');
+    expect(html).toContain('Add event');
+    expect(html).toContain('Delete obstacle');
   });
 
   it('renders traffic light identity, trigger, and timing rows', () => {
@@ -1114,22 +1114,22 @@ describe('Scenario inspector form SSR rendering', () => {
 
     expect(html).toContain('Signal ID');
     expect(html).toContain('signal_0000000001');
-    expect(html).toContain('位置 (世界米)');
-    expect(html).toContain('颜色');
-    expect(html).toContain('触发');
+    expect(html).toContain('Position (world meters)');
+    expect(html).toContain('Color');
+    expect(html).toContain('Trigger');
     expect(html).toContain('YELLOW');
     expect(html).toContain('TIME');
     expect(html).toContain('DISTANCE');
     expect(html).toContain('NA');
-    expect(html).toContain('初始状态');
-    expect(html).toContain('配时方案');
-    expect(html).toContain('阶段 1 颜色');
-    expect(html).toContain('阶段 2 保持秒数');
-    expect(html).toContain('删除阶段 1');
+    expect(html).toContain('Initial state');
+    expect(html).toContain('Timing scheme');
+    expect(html).toContain('Phase 1 color');
+    expect(html).toContain('Phase 2 keep seconds');
+    expect(html).toContain('Remove phase 1');
     expect(html).toContain('RED');
     expect(html).toContain('GREEN');
-    expect(html).toContain('添加阶段');
-    expect(html).toContain('删除红绿灯');
+    expect(html).toContain('Add phase');
+    expect(html).toContain('Delete traffic light');
   });
 
   it('renders traffic light timing editor with no states', () => {
@@ -1137,10 +1137,10 @@ describe('Scenario inspector form SSR rendering', () => {
       <ScenarioTrafficLightForm light={{ ...scenarioTrafficLight(), stateGroup: [] }} />,
     );
 
-    expect(html).toContain('配时方案');
-    expect(html).toContain('添加阶段');
-    expect(html).not.toContain('阶段 1 颜色');
-    expect(html).not.toContain('删除阶段 1');
+    expect(html).toContain('Timing scheme');
+    expect(html).toContain('Add phase');
+    expect(html).not.toContain('Phase 1 color');
+    expect(html).not.toContain('Remove phase 1');
   });
 
   it('renders point editors directly for empty waypoint and trajectory arrays', () => {
@@ -1149,10 +1149,10 @@ describe('Scenario inspector form SSR rendering', () => {
       <TrajectoryEditor obstacle={{ ...scenarioObstacle(), trajectory: [] }} />,
     );
 
-    expect(egoHtml).toContain('添加途经点');
-    expect(egoHtml).not.toContain('点 1 X');
-    expect(obstacleHtml).toContain('添加顶点');
-    expect(obstacleHtml).not.toContain('点 1 X');
+    expect(egoHtml).toContain('Add waypoint');
+    expect(egoHtml).not.toContain('Point 1 X');
+    expect(obstacleHtml).toContain('Add vertex');
+    expect(obstacleHtml).not.toContain('Point 1 X');
   });
 
   it('invokes ego numeric and waypoint handlers against the scenario store', () => {
@@ -1162,22 +1162,22 @@ describe('Scenario inspector form SSR rendering', () => {
     changeCapturedInput(capturedInputByLabel('X'), '101');
     expect(activeScenarioDoc().ego.start.x).toBe(101);
 
-    changeCapturedInput(capturedInputByLabel('朝向 (rad)'), '1.5');
+    changeCapturedInput(capturedInputByLabel('Heading (rad)'), '1.5');
     expect(activeScenarioDoc().ego.start.h).toBe(1.5);
 
-    changeCapturedInput(capturedInputByLabel('初速 (m/s)'), '8.25');
+    changeCapturedInput(capturedInputByLabel('Initial speed (m/s)'), '8.25');
     expect(activeScenarioDoc().ego.startVelocity).toBe(8.25);
 
-    changeCapturedInput(capturedInputByLabel('点 1 X'), '55');
+    changeCapturedInput(capturedInputByLabel('Point 1 X'), '55');
     expect(activeScenarioDoc().ego.waypoints[0]?.x).toBe(55);
 
-    changeCapturedInput(capturedInputByLabel('点 1 Y'), 'bad');
+    changeCapturedInput(capturedInputByLabel('Point 1 Y'), 'bad');
     expect(activeScenarioDoc().ego.waypoints[0]?.y).toBe(6);
 
-    clickCapturedButton(capturedButtonByText('添加途经点'));
+    clickCapturedButton(capturedButtonByText('Add waypoint'));
     expect(activeScenarioDoc().ego.waypoints.at(-1)).toEqual({ x: 10, y: 11 });
 
-    clickCapturedButton(capturedButtonByLabel('删除点 1'));
+    clickCapturedButton(capturedButtonByLabel('Remove point 1'));
     expect(activeScenarioDoc().ego.waypoints[0]).toEqual({ x: 10, y: 11 });
   });
 
@@ -1185,53 +1185,53 @@ describe('Scenario inspector form SSR rendering', () => {
     seedActiveScenarioFixture();
     renderForCapture(<ScenarioObstacleForm obstacle={activeScenarioDoc().obstacles[0]!} />);
 
-    changeCapturedSelect(capturedSelectByLabel('类型'), 'pedestrian');
+    changeCapturedSelect(capturedSelectByLabel('Type'), 'pedestrian');
     expect(activeScenarioDoc().obstacles[0]?.kind).toBe('pedestrian');
 
     changeCapturedInput(capturedInputByLabel('X'), '31');
     expect(activeScenarioDoc().obstacles[0]?.position.x).toBe(31);
 
-    changeCapturedInput(capturedInputByLabel('长'), '6.2');
+    changeCapturedInput(capturedInputByLabel('Length'), '6.2');
     expect(activeScenarioDoc().obstacles[0]?.dimensions.length).toBe(6.2);
 
-    changeCapturedInput(capturedInputByLabel('初速 (m/s)'), '4.75');
+    changeCapturedInput(capturedInputByLabel('Initial speed (m/s)'), '4.75');
     expect(activeScenarioDoc().obstacles[0]?.initialSpeed).toBe(4.75);
 
-    changeCapturedInput(capturedInputByLabel('点 1 X'), '13');
+    changeCapturedInput(capturedInputByLabel('Point 1 X'), '13');
     expect(activeScenarioDoc().obstacles[0]?.trajectory[0]?.x).toBe(13);
 
-    clickCapturedButton(capturedButtonByText('添加顶点'));
+    clickCapturedButton(capturedButtonByText('Add vertex'));
     expect(activeScenarioDoc().obstacles[0]?.trajectory.at(-1)).toEqual({ x: 25, y: 27 });
 
-    changeCapturedSelect(capturedSelectByLabel('触发类型'), 'relativeDistance');
+    changeCapturedSelect(capturedSelectByLabel('Trigger type'), 'relativeDistance');
     expect(activeScenarioDoc().obstacles[0]?.events[0]?.trigger).toMatchObject({
       kind: 'relativeDistance',
       rule: 'greaterOrEqual',
       value: 5,
     });
 
-    changeCapturedInput(capturedInputByLabel('触发值'), '12');
+    changeCapturedInput(capturedInputByLabel('Trigger value'), '12');
     expect(activeScenarioDoc().obstacles[0]?.events[0]?.trigger).toMatchObject({ value: 12 });
 
-    changeCapturedSelect(capturedSelectByLabel('动作类型'), 'laneChange');
+    changeCapturedSelect(capturedSelectByLabel('Action type'), 'laneChange');
     expect(activeScenarioDoc().obstacles[0]?.events[0]?.action).toMatchObject({
       kind: 'laneChange',
       relativeTargetLane: 1,
     });
 
-    changeCapturedInput(capturedInputByLabel('相对目标车道'), '-2');
+    changeCapturedInput(capturedInputByLabel('Relative target lane'), '-2');
     expect(activeScenarioDoc().obstacles[0]?.events[1]?.action).toMatchObject({
       kind: 'laneChange',
       relativeTargetLane: -2,
     });
 
-    clickCapturedButton(capturedButtonByText('添加事件'));
+    clickCapturedButton(capturedButtonByText('Add event'));
     expect(activeScenarioDoc().obstacles[0]?.events).toHaveLength(3);
 
-    clickCapturedButton(capturedButtonByLabel('删除事件 1'));
+    clickCapturedButton(capturedButtonByLabel('Delete event 1'));
     expect(activeScenarioDoc().obstacles[0]?.events[0]?.uid).toBe('event_lane_1');
 
-    clickCapturedButton(capturedButtonByText('删除障碍物'));
+    clickCapturedButton(capturedButtonByText('Delete obstacle'));
     expect(activeScenarioDoc().obstacles).toEqual([]);
   });
 
@@ -1245,37 +1245,37 @@ describe('Scenario inspector form SSR rendering', () => {
     changeCapturedInput(capturedInputByLabel('X'), '110');
     expect(activeScenarioDoc().trafficLights[0]?.location.x).toBe(110);
 
-    changeCapturedSelect(capturedSelectByLabel('颜色'), 'GREEN');
+    changeCapturedSelect(capturedSelectByLabel('Color'), 'GREEN');
     expect(activeScenarioDoc().trafficLights[0]?.initialColor).toBe('GREEN');
 
-    changeCapturedSelect(capturedSelectByLabel('触发'), 'TIME');
+    changeCapturedSelect(capturedSelectByLabel('Trigger'), 'TIME');
     expect(activeScenarioDoc().trafficLights[0]?.triggerType).toBe('TIME');
 
-    changeCapturedInput(capturedInputByLabel('触发值'), '44');
+    changeCapturedInput(capturedInputByLabel('Trigger value'), '44');
     expect(activeScenarioDoc().trafficLights[0]?.triggerValue).toBe(44);
 
-    changeCapturedSelect(capturedSelectByLabel('阶段 1 颜色'), 'YELLOW');
+    changeCapturedSelect(capturedSelectByLabel('Phase 1 color'), 'YELLOW');
     expect(activeScenarioDoc().trafficLights[0]?.stateGroup[0]?.color).toBe('YELLOW');
 
-    changeCapturedInput(capturedInputByLabel('阶段 1 保持秒数'), '15.5');
+    changeCapturedInput(capturedInputByLabel('Phase 1 keep seconds'), '15.5');
     expect(activeScenarioDoc().trafficLights[0]?.stateGroup[0]?.keepTime).toBe(15.5);
 
-    changeCapturedInput(capturedInputByLabel('阶段 1 保持秒数'), 'not-number');
+    changeCapturedInput(capturedInputByLabel('Phase 1 keep seconds'), 'not-number');
     expect(activeScenarioDoc().trafficLights[0]?.stateGroup[0]?.keepTime).toBe(15.5);
 
-    clickCapturedButton(capturedButtonByText('添加阶段'));
+    clickCapturedButton(capturedButtonByText('Add phase'));
     expect(activeScenarioDoc().trafficLights[0]?.stateGroup.at(-1)).toEqual({
       color: 'GREEN',
       keepTime: 10,
     });
 
-    clickCapturedButton(capturedButtonByLabel('删除阶段 1'));
+    clickCapturedButton(capturedButtonByLabel('Remove phase 1'));
     expect(activeScenarioDoc().trafficLights[0]?.stateGroup[0]).toEqual({
       color: 'GREEN',
       keepTime: 8,
     });
 
-    clickCapturedButton(capturedButtonByText('删除红绿灯'));
+    clickCapturedButton(capturedButtonByText('Delete traffic light'));
     expect(activeScenarioDoc().trafficLights).toEqual([]);
   });
 });

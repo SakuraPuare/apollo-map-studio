@@ -4,8 +4,10 @@ import { areaSchema, areaTypeOptions } from '@/lib/schemas';
 import type { AreaEntity } from '@/types/apollo';
 import { applyAreaFormValuesToEntity, areaFormValuesFromEntity } from './areaFormModel';
 import { useEntityForm } from './formSync';
+import { useTranslation } from '@/i18n';
 
 export function AreaForm({ entity }: { entity: AreaEntity }) {
+  const { t } = useTranslation();
   const { methods } = useEntityForm({
     entity,
     validation: areaSchema,
@@ -16,11 +18,16 @@ export function AreaForm({ entity }: { entity: AreaEntity }) {
   return (
     <FormProvider {...methods}>
       <form>
-        <Section title="Attributes">
-          <Value label="ID" value={entity.id} />
-          <Select name="type" label="Type" options={areaTypeOptions} enumCategory="areaType" />
-          <Input name="name" label="Name" />
-          <Value label="Overlaps" value={entity.overlapIds.length || '—'} />
+        <Section title={t('common.attributes')}>
+          <Value label={t('common.id')} value={entity.id} />
+          <Select
+            name="type"
+            label={t('common.type')}
+            options={areaTypeOptions}
+            enumCategory="areaType"
+          />
+          <Input name="name" label={t('common.name')} />
+          <Value label={t('common.overlaps')} value={entity.overlapIds.length || '—'} />
         </Section>
       </form>
     </FormProvider>

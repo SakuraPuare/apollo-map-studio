@@ -5,12 +5,13 @@
  * are the source of truth on the wire and in zod schemas. The UI
  * needs human-readable labels per language. This module is the
  * single funnel: components call `getEnumLabel(category, value)`
- * and a future i18n layer only has to swap the dictionary.
+ * and the active locale selects the matching message.
  *
  * Categories match the proto message that owns the enum, not the
  * form-field name, so the same boundary type used by Lane.left and
  * Lane.right shares one entry.
  */
+import { t, type TranslationKey } from '@/i18n';
 import type {
   LaneType,
   LaneTurn,
@@ -42,114 +43,112 @@ export type EnumCategory =
   | 'areaType'
   | 'barrierGateType';
 
-type Dict<V extends string> = Readonly<Record<V, string>>;
+const laneType = {
+  NONE: 'enums.laneType.NONE',
+  CITY_DRIVING: 'enums.laneType.CITY_DRIVING',
+  BIKING: 'enums.laneType.BIKING',
+  SIDEWALK: 'enums.laneType.SIDEWALK',
+  PARKING: 'enums.laneType.PARKING',
+  SHOULDER: 'enums.laneType.SHOULDER',
+  SHARED: 'enums.laneType.SHARED',
+} as const satisfies Record<LaneType, TranslationKey>;
 
-const laneType: Dict<LaneType> = {
-  NONE: 'None',
-  CITY_DRIVING: 'City Driving',
-  BIKING: 'Biking',
-  SIDEWALK: 'Sidewalk',
-  PARKING: 'Parking',
-  SHOULDER: 'Shoulder',
-  SHARED: 'Shared',
-};
+const laneTurn = {
+  NO_TURN: 'enums.laneTurn.NO_TURN',
+  LEFT_TURN: 'enums.laneTurn.LEFT_TURN',
+  RIGHT_TURN: 'enums.laneTurn.RIGHT_TURN',
+  U_TURN: 'enums.laneTurn.U_TURN',
+} as const satisfies Record<LaneTurn, TranslationKey>;
 
-const laneTurn: Dict<LaneTurn> = {
-  NO_TURN: 'No Turn',
-  LEFT_TURN: 'Left Turn',
-  RIGHT_TURN: 'Right Turn',
-  U_TURN: 'U-Turn',
-};
+const laneDirection = {
+  FORWARD: 'enums.laneDirection.FORWARD',
+  BACKWARD: 'enums.laneDirection.BACKWARD',
+  BIDIRECTION: 'enums.laneDirection.BIDIRECTION',
+} as const satisfies Record<LaneDirection, TranslationKey>;
 
-const laneDirection: Dict<LaneDirection> = {
-  FORWARD: 'Forward',
-  BACKWARD: 'Backward',
-  BIDIRECTION: 'Bidirectional',
-};
+const boundaryType = {
+  UNKNOWN: 'enums.boundaryType.UNKNOWN',
+  DOTTED_YELLOW: 'enums.boundaryType.DOTTED_YELLOW',
+  DOTTED_WHITE: 'enums.boundaryType.DOTTED_WHITE',
+  SOLID_YELLOW: 'enums.boundaryType.SOLID_YELLOW',
+  SOLID_WHITE: 'enums.boundaryType.SOLID_WHITE',
+  DOUBLE_YELLOW: 'enums.boundaryType.DOUBLE_YELLOW',
+  CURB: 'enums.boundaryType.CURB',
+} as const satisfies Record<BoundaryLineType, TranslationKey>;
 
-const boundaryType: Dict<BoundaryLineType> = {
-  UNKNOWN: 'Unknown',
-  DOTTED_YELLOW: 'Dotted Yellow',
-  DOTTED_WHITE: 'Dotted White',
-  SOLID_YELLOW: 'Solid Yellow',
-  SOLID_WHITE: 'Solid White',
-  DOUBLE_YELLOW: 'Double Yellow',
-  CURB: 'Curb',
-};
+const junctionType = {
+  UNKNOWN: 'enums.junctionType.UNKNOWN',
+  IN_ROAD: 'enums.junctionType.IN_ROAD',
+  CROSS_ROAD: 'enums.junctionType.CROSS_ROAD',
+  FORK_ROAD: 'enums.junctionType.FORK_ROAD',
+  MAIN_SIDE: 'enums.junctionType.MAIN_SIDE',
+  DEAD_END: 'enums.junctionType.DEAD_END',
+} as const satisfies Record<JunctionType, TranslationKey>;
 
-const junctionType: Dict<JunctionType> = {
-  UNKNOWN: 'Unknown',
-  IN_ROAD: 'In-Road',
-  CROSS_ROAD: 'Crossroad',
-  FORK_ROAD: 'Fork',
-  MAIN_SIDE: 'Main / Side',
-  DEAD_END: 'Dead End',
-};
+const signalType = {
+  UNKNOWN_SIGNAL: 'enums.signalType.UNKNOWN_SIGNAL',
+  MIX_2_HORIZONTAL: 'enums.signalType.MIX_2_HORIZONTAL',
+  MIX_2_VERTICAL: 'enums.signalType.MIX_2_VERTICAL',
+  MIX_3_HORIZONTAL: 'enums.signalType.MIX_3_HORIZONTAL',
+  MIX_3_VERTICAL: 'enums.signalType.MIX_3_VERTICAL',
+  SINGLE: 'enums.signalType.SINGLE',
+} as const satisfies Record<SignalType, TranslationKey>;
 
-const signalType: Dict<SignalType> = {
-  UNKNOWN_SIGNAL: 'Unknown',
-  MIX_2_HORIZONTAL: '2-Light Horizontal',
-  MIX_2_VERTICAL: '2-Light Vertical',
-  MIX_3_HORIZONTAL: '3-Light Horizontal',
-  MIX_3_VERTICAL: '3-Light Vertical',
-  SINGLE: 'Single',
-};
+const signInfoType = {
+  NO_RIGHT_TURN_ON_RED: 'enums.signInfoType.NO_RIGHT_TURN_ON_RED',
+  None: 'enums.signInfoType.None',
+} as const satisfies Record<SignInfoType, TranslationKey>;
 
-const signInfoType: Dict<SignInfoType> = {
-  NO_RIGHT_TURN_ON_RED: 'No Right Turn on Red',
-  None: 'None',
-};
+const subsignalType = {
+  UNKNOWN_SUBSIGNAL: 'enums.subsignalType.UNKNOWN_SUBSIGNAL',
+  CIRCLE: 'enums.subsignalType.CIRCLE',
+  ARROW_LEFT: 'enums.subsignalType.ARROW_LEFT',
+  ARROW_FORWARD: 'enums.subsignalType.ARROW_FORWARD',
+  ARROW_RIGHT: 'enums.subsignalType.ARROW_RIGHT',
+  ARROW_LEFT_AND_FORWARD: 'enums.subsignalType.ARROW_LEFT_AND_FORWARD',
+  ARROW_RIGHT_AND_FORWARD: 'enums.subsignalType.ARROW_RIGHT_AND_FORWARD',
+  ARROW_U_TURN: 'enums.subsignalType.ARROW_U_TURN',
+} as const satisfies Record<SubsignalType, TranslationKey>;
 
-const subsignalType: Dict<SubsignalType> = {
-  UNKNOWN_SUBSIGNAL: 'Unknown',
-  CIRCLE: 'Circle',
-  ARROW_LEFT: 'Arrow Left',
-  ARROW_FORWARD: 'Arrow Forward',
-  ARROW_RIGHT: 'Arrow Right',
-  ARROW_LEFT_AND_FORWARD: 'Arrow Left+Forward',
-  ARROW_RIGHT_AND_FORWARD: 'Arrow Right+Forward',
-  ARROW_U_TURN: 'Arrow U-Turn',
-};
+const stopSignType = {
+  UNKNOWN_STOP_SIGN: 'enums.stopSignType.UNKNOWN_STOP_SIGN',
+  ONE_WAY: 'enums.stopSignType.ONE_WAY',
+  TWO_WAY: 'enums.stopSignType.TWO_WAY',
+  THREE_WAY: 'enums.stopSignType.THREE_WAY',
+  FOUR_WAY: 'enums.stopSignType.FOUR_WAY',
+  ALL_WAY: 'enums.stopSignType.ALL_WAY',
+} as const satisfies Record<StopSignType, TranslationKey>;
 
-const stopSignType: Dict<StopSignType> = {
-  UNKNOWN_STOP_SIGN: 'Unknown',
-  ONE_WAY: 'One-Way',
-  TWO_WAY: 'Two-Way',
-  THREE_WAY: 'Three-Way',
-  FOUR_WAY: 'Four-Way',
-  ALL_WAY: 'All-Way',
-};
+const roadType = {
+  UNKNOWN_ROAD: 'enums.roadType.UNKNOWN_ROAD',
+  HIGHWAY: 'enums.roadType.HIGHWAY',
+  CITY_ROAD: 'enums.roadType.CITY_ROAD',
+  PARK: 'enums.roadType.PARK',
+} as const satisfies Record<RoadType, TranslationKey>;
 
-const roadType: Dict<RoadType> = {
-  UNKNOWN_ROAD: 'Unknown',
-  HIGHWAY: 'Highway',
-  CITY_ROAD: 'City Road',
-  PARK: 'Park',
-};
+const passageType = {
+  UNKNOWN_PASSAGE: 'enums.passageType.UNKNOWN_PASSAGE',
+  ENTRANCE: 'enums.passageType.ENTRANCE',
+  EXIT: 'enums.passageType.EXIT',
+} as const satisfies Record<PassageType, TranslationKey>;
 
-const passageType: Dict<PassageType> = {
-  UNKNOWN_PASSAGE: 'Unknown',
-  ENTRANCE: 'Entrance',
-  EXIT: 'Exit',
-};
+const areaType = {
+  Driveable: 'enums.areaType.Driveable',
+  UnDriveable: 'enums.areaType.UnDriveable',
+  Custom1: 'enums.areaType.Custom1',
+  Custom2: 'enums.areaType.Custom2',
+  Custom3: 'enums.areaType.Custom3',
+} as const satisfies Record<AreaType, TranslationKey>;
 
-const areaType: Dict<AreaType> = {
-  Driveable: 'Driveable',
-  UnDriveable: 'Undriveable',
-  Custom1: 'Custom 1',
-  Custom2: 'Custom 2',
-  Custom3: 'Custom 3',
-};
+const barrierGateType = {
+  ROD: 'enums.barrierGateType.ROD',
+  FENCE: 'enums.barrierGateType.FENCE',
+  ADVERTISING: 'enums.barrierGateType.ADVERTISING',
+  TELESCOPIC: 'enums.barrierGateType.TELESCOPIC',
+  OTHER: 'enums.barrierGateType.OTHER',
+} as const satisfies Record<BarrierGateType, TranslationKey>;
 
-const barrierGateType: Dict<BarrierGateType> = {
-  ROD: 'Rod',
-  FENCE: 'Fence',
-  ADVERTISING: 'Advertising',
-  TELESCOPIC: 'Telescopic',
-  OTHER: 'Other',
-};
-
-const REGISTRY: Record<EnumCategory, Readonly<Record<string, string>>> = {
+const REGISTRY: Record<EnumCategory, Readonly<Record<string, TranslationKey>>> = {
   laneType,
   laneTurn,
   laneDirection,
@@ -167,11 +166,11 @@ const REGISTRY: Record<EnumCategory, Readonly<Record<string, string>>> = {
 
 /**
  * Resolve a display label for an enum value. Falls back to the raw
- * value (so a missing entry never blanks out the UI). Future i18n
- * swaps only the dictionary — call sites do not change.
+ * value (so a missing entry never blanks out the UI).
  */
 export function getEnumLabel(category: EnumCategory, value: string): string {
-  return REGISTRY[category][value] ?? value;
+  const key = REGISTRY[category][value];
+  return key ? t(key) : value;
 }
 
 /** Build a Select-friendly `{ value, label }[]` from an option list. */

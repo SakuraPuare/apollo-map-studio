@@ -26,6 +26,7 @@ export default defineConfig({
   outputDir: '.tmp/playwright-results',
   use: {
     baseURL,
+    locale: 'en-US',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',

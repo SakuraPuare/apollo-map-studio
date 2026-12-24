@@ -1,3 +1,4 @@
+import { useTranslation } from '@/i18n';
 import { resolveSchemaNode } from '@/io/scenario/schema';
 import { ScenarioAnyEditor } from './ScenarioAnyEditor';
 import { ScenarioArrayEditor } from './ScenarioArrayEditor';
@@ -17,6 +18,7 @@ export function ScenarioNodeEditor({
   depth,
   handlers,
 }: ScenarioNodeEditorProps) {
+  const { t } = useTranslation();
   const resolved = resolveSchemaNode(node, handlers.registry);
 
   if (!resolved) {
@@ -25,7 +27,7 @@ export function ScenarioNodeEditor({
         data-testid={`scenario-unresolved-${formatPath(path)}`}
         className="rounded border border-red-500/30 bg-red-500/10 px-2 py-1 text-[10px] text-red-300"
       >
-        无法解析 schema 节点
+        {t('scenario.editor.unresolvedNode')}
       </div>
     );
   }

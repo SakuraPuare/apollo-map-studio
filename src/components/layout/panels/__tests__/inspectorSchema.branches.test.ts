@@ -225,7 +225,7 @@ describe('LaneInspectorSchema uncovered branches', () => {
   });
 
   it('computes every read-only row across topology and boundary display branches', () => {
-    const rows = new Map(LaneInspectorSchema.readonly.map((row) => [row.label, row]));
+    const rows = new Map(LaneInspectorSchema.readonly.map((row) => [row.labelKey, row]));
     const lane = makeLane({
       id: 'lane_topology',
       length: 12.345,
@@ -242,26 +242,28 @@ describe('LaneInspectorSchema uncovered branches', () => {
       overlapIds: ['overlap_1'],
     });
 
-    expect(rows.get('ID')?.compute(lane)).toBe('lane_topology');
-    expect(rows.get('Length')?.compute(lane)).toBe('12.35 m');
-    expect(rows.get('Length')?.compute(makeLane({ length: undefined }))).toBe('0.00 m');
-    expect(rows.get('L Virtual')?.compute(lane)).toBe('Yes');
-    expect(rows.get('L Virtual')?.compute(makeLane())).toBe('No');
-    expect(rows.get('R Virtual')?.compute(lane)).toBe('No');
-    expect(rows.get('R Virtual')?.compute(makeLane())).toBe('Yes');
+    expect(rows.get('common.id')?.compute(lane)).toBe('lane_topology');
+    expect(rows.get('inspector.lane.length')?.compute(lane)).toBe('12.35 m');
+    expect(rows.get('inspector.lane.length')?.compute(makeLane({ length: undefined }))).toBe(
+      '0.00 m',
+    );
+    expect(rows.get('inspector.lane.leftVirtual')?.compute(lane)).toBe('Yes');
+    expect(rows.get('inspector.lane.leftVirtual')?.compute(makeLane())).toBe('No');
+    expect(rows.get('inspector.lane.rightVirtual')?.compute(lane)).toBe('No');
+    expect(rows.get('inspector.lane.rightVirtual')?.compute(makeLane())).toBe('Yes');
 
-    for (const label of [
-      'Junction',
-      'Predecessors',
-      'Successors',
-      'L Neighbors (fwd)',
-      'R Neighbors (fwd)',
-      'L Neighbors (rev)',
-      'R Neighbors (rev)',
-      'Self-Reverse',
-      'Overlaps',
-    ]) {
-      expect(isValidElement(rows.get(label)?.compute(lane))).toBe(true);
+    for (const labelKey of [
+      'common.junction',
+      'inspector.lane.predecessors',
+      'inspector.lane.successors',
+      'inspector.lane.leftNeighborsForward',
+      'inspector.lane.rightNeighborsForward',
+      'inspector.lane.leftNeighborsReverse',
+      'inspector.lane.rightNeighborsReverse',
+      'inspector.lane.selfReverse',
+      'common.overlaps',
+    ] as const) {
+      expect(isValidElement(rows.get(labelKey)?.compute(lane))).toBe(true);
     }
   });
 });

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from '@/i18n';
 import type { SchemaAnyNode } from '@/io/scenario/schema';
 import { formatPath, INPUT_CLASS, parseJsonInput, stringifyJsonValue } from './model';
 import type { ScenarioTypedNodeProps } from './types';
@@ -9,6 +10,7 @@ export function ScenarioAnyEditor({
   path,
   handlers,
 }: ScenarioTypedNodeProps<SchemaAnyNode>) {
+  const { t } = useTranslation();
   const pathKey = formatPath(path);
   const externalText = stringifyJsonValue(value);
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +41,7 @@ export function ScenarioAnyEditor({
       />
       {error && (
         <div data-testid={`scenario-any-error-${pathKey}`} className="text-[10px] text-red-300">
-          JSON 无效：{error}
+          {t('scenario.editor.invalidJson', { error })}
         </div>
       )}
     </div>

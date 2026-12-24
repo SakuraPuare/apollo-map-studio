@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import {
   FaCarSide,
   FaFolderOpen,
@@ -6,10 +6,15 @@ import {
   FaTrash,
   FaTrafficLight,
   FaFileCirclePlus,
+  FaMap,
 } from 'react-icons/fa6';
 import { clsx } from 'clsx';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { useTranslation } from '@/i18n';
+import { useApolloMapStore } from '@/store/apolloMapStore';
+import { useOpenDriveStore } from '@/store/openDriveStore';
 import { useScenarioStore } from '@/store/scenarioStore';
+import { pickAndImportApollo } from '@/application/mapIO';
 import {
   loadScenariosFromPicker,
   saveActiveScenario,
@@ -19,6 +24,80 @@ import { obstacleColor } from '@/io/scenario/scenarioFeatures';
 import { ScenarioDocumentEditor } from './scenarioDocumentEditor/ScenarioDocumentEditor';
 import { ScenarioDiagnosticsList } from './scenarioDocumentEditor/ScenarioDiagnosticsList';
 import type { ScenarioFormat } from '@/types/scenario';
+
+function ReferenceMapBar() {
+  const { t } = useTranslation();
+  const apolloInfo = useApolloMapStore((s) => s.info);
+  const openDriveFilename = useOpenDriveStore((s) => s.filename);
+  const openDriveProj = useOpenDriveStore((s) => s.projString);
+  const projString = useScenarioStore((s) => s.projString);
+  const setProjString = useScenarioStore((s) => s.setProjString);
+  const [importing, setImporting] = useState(false);
+  const mapName = apolloInfo?.filename ?? openDriveFilename;
+  const mapProj = apolloInfo?.projString ?? openDriveProj;
+
+  // Keep scenario rendering aligned when a reference map arrives after a manual projection pick.
+  useEffect(() => {
+    if (!projString && mapProj) setProjString(mapProj);
+  }, [projString, mapProj, setProjString]);
+
+  const handleImport = useCallback(async () => {
+    setImporting(true);
+    try {
+      await pickAndImportApollo();
+    } finally {
+      setImporting(false);
+    }
+  }, []);
+
+  return (
+    <div
+      className="flex items-center gap-1.5 border-b border-white/[0.07] px-3 py-1.5 text-[10px] text-zinc-400"
+      data-testid="scenario-reference-map"
+    >
+      <FaMap className="size-3 shrink-0 text-cyan-400/80" aria-hidden="true" />
+      {mapName ? (
+        <>
+          <span className="shrink-0 text-zinc-500">
+            {t('panels.scenarioBrowser.referenceMap.label')}
+          </span>
+          <span
+            className="min-w-0 flex-1 truncate text-zinc-300"
+            title={
+              projString
+                ? t('panels.scenarioBrowser.referenceMap.projTitle', { proj: projString })
+                : mapName
+            }
+            data-testid="scenario-reference-map-name"
+          >
+            {mapName}
+          </span>
+          {projString && (
+            <span className="shrink-0 rounded bg-cyan-500/10 px-1 text-[9px] text-cyan-300">
+              PROJ
+            </span>
+          )}
+        </>
+      ) : (
+        <>
+          <span className="min-w-0 flex-1 truncate text-zinc-500">
+            {t('panels.scenarioBrowser.referenceMap.none')}
+            {projString && ` · ${t('panels.scenarioBrowser.referenceMap.manualProj')}`}
+          </span>
+          <button
+            type="button"
+            onClick={() => void handleImport()}
+            disabled={importing}
+            title={t('panels.scenarioBrowser.referenceMap.importTitle')}
+            className="shrink-0 rounded border border-white/10 px-1.5 py-0.5 text-[10px] text-zinc-300 hover:bg-white/10 disabled:opacity-40"
+          >
+            {t('panels.scenarioBrowser.referenceMap.import')}
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
 
 function Toolbar({
   busy,
@@ -37,50 +116,60 @@ function Toolbar({
   onLoad: () => void;
   onSave: () => void;
 }) {
+  const { t } = useTranslation();
   return (
-    <div className="flex items-center gap-1.5 border-b border-white/[0.07] p-2">
-      <button
-        type="button"
-        onClick={onNew}
-        className="flex items-center gap-1.5 rounded bg-white/10 px-2 py-1 text-[11px] hover:bg-white/15"
-        title="新建空场景"
-      >
-        <FaFileCirclePlus className="size-3" />
-        新建
-      </button>
-      <select
-        aria-label="新建场景格式"
-        value={newFormat}
-        onChange={(e) => onNewFormat(e.target.value as ScenarioFormat)}
-        className="rounded border border-white/10 bg-zinc-800/50 p-1 text-[10px] text-zinc-300 focus:border-cyan-500/50 focus:outline-none"
-        title="新建场景格式"
-      >
-        <option value="openscenario">openscenario</option>
-        <option value="classic">classic</option>
-      </select>
-      <button
-        type="button"
-        onClick={onLoad}
-        disabled={busy}
-        className="flex items-center gap-1.5 rounded bg-cyan-600/80 px-2 py-1 text-[11px] font-medium text-white hover:bg-cyan-600 disabled:opacity-50"
-      >
-        <FaFolderOpen className="size-3" />
-        {busy ? '加载中...' : '打开场景'}
-      </button>
-      <button
-        type="button"
-        onClick={onSave}
-        disabled={!hasActive}
-        className="flex items-center gap-1.5 rounded bg-white/10 px-2 py-1 text-[11px] hover:bg-white/15 disabled:opacity-40"
-      >
-        <FaFloppyDisk className="size-3" />
-        导出
-      </button>
+    <div className="flex flex-col gap-1.5 border-b border-white/[0.07] p-2">
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={onLoad}
+          disabled={busy}
+          className="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded bg-cyan-600/80 px-2 py-1 text-[11px] font-medium text-white hover:bg-cyan-600 disabled:opacity-50"
+        >
+          <FaFolderOpen className="size-3 shrink-0" />
+          <span className="truncate">
+            {busy
+              ? t('panels.scenarioBrowser.toolbar.loading')
+              : t('panels.scenarioBrowser.toolbar.openScenario')}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={onSave}
+          disabled={!hasActive}
+          className="flex shrink-0 items-center gap-1.5 rounded bg-white/10 px-2 py-1 text-[11px] hover:bg-white/15 disabled:opacity-40"
+        >
+          <FaFloppyDisk className="size-3" />
+          {t('panels.scenarioBrowser.toolbar.export')}
+        </button>
+      </div>
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={onNew}
+          className="flex shrink-0 items-center gap-1.5 rounded bg-white/10 px-2 py-1 text-[11px] hover:bg-white/15"
+          title={t('panels.scenarioBrowser.toolbar.newTitle')}
+        >
+          <FaFileCirclePlus className="size-3" />
+          {t('panels.scenarioBrowser.toolbar.new')}
+        </button>
+        <select
+          aria-label={t('panels.scenarioBrowser.toolbar.formatLabel')}
+          value={newFormat}
+          onChange={(e) => onNewFormat(e.target.value as ScenarioFormat)}
+          className="min-w-0 flex-1 rounded border border-white/10 bg-zinc-800/50 p-1 text-[10px] text-zinc-300 focus:border-cyan-500/50 focus:outline-none"
+          title={t('panels.scenarioBrowser.toolbar.formatLabel')}
+        >
+          <option value="openscenario">openscenario</option>
+          <option value="classic">classic</option>
+        </select>
+      </div>
     </div>
   );
 }
 
 export function ScenarioBrowser() {
+  const { t } = useTranslation();
   const loaded = useScenarioStore((s) => s.loaded);
   const activeKey = useScenarioStore((s) => s.activeKey);
   const setActive = useScenarioStore((s) => s.setActive);
@@ -89,6 +178,8 @@ export function ScenarioBrowser() {
   const [message, setMessage] = useState<string | null>(null);
   const [newFormat, setNewFormat] = useState<ScenarioFormat>('openscenario');
   const [view, setView] = useState<'list' | 'document'>('list');
+  const notice = useScenarioStore((s) => s.notice);
+  const setNotice = useScenarioStore((s) => s.setNotice);
   const setDocumentValue = useScenarioStore((s) => s.setDocumentValue);
   const deleteDocumentValue = useScenarioStore((s) => s.deleteDocumentValue);
   const activeEntry = loaded.find((l) => l.key === activeKey);
@@ -96,36 +187,71 @@ export function ScenarioBrowser() {
   const handleLoad = useCallback(async () => {
     setBusy(true);
     setMessage(null);
+    setNotice(null);
     try {
       const result = await loadScenariosFromPicker();
       if (!result) return;
-      const parts = [`已加载 ${result.loaded} 个场景`];
-      if (result.failed.length > 0) parts.push(`${result.failed.length} 个失败`);
-      if (result.diagnostics > 0) parts.push(`${result.diagnostics} 条诊断`);
-      setMessage(parts.join('，'));
+      const parts = [
+        t(
+          result.loaded === 1
+            ? 'panels.scenarioBrowser.message.loadedOne'
+            : 'panels.scenarioBrowser.message.loadedMany',
+          { loaded: result.loaded },
+        ),
+      ];
+      if (result.failed.length > 0) {
+        parts.push(
+          t(
+            result.failed.length === 1
+              ? 'panels.scenarioBrowser.message.failedOne'
+              : 'panels.scenarioBrowser.message.failedMany',
+            { failed: result.failed.length },
+          ),
+        );
+      }
+      if (result.diagnostics > 0) {
+        parts.push(
+          t(
+            result.diagnostics === 1
+              ? 'panels.scenarioBrowser.message.diagnosticsOne'
+              : 'panels.scenarioBrowser.message.diagnosticsMany',
+            { diagnostics: result.diagnostics },
+          ),
+        );
+      }
+      setMessage(parts.join(t('panels.scenarioBrowser.message.separator')));
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : '加载失败');
+      setMessage(err instanceof Error ? err.message : t('panels.scenarioBrowser.error.loadFailed'));
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [setNotice, t]);
 
   const handleNew = useCallback(async () => {
     setMessage(null);
+    setNotice(null);
     try {
-      if (await newScenarioFromUI(newFormat)) setMessage(`已新建空场景（${newFormat}）`);
+      if (await newScenarioFromUI(newFormat)) {
+        setMessage(t('panels.scenarioBrowser.message.created', { format: newFormat }));
+      }
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : '新建失败');
+      setMessage(
+        err instanceof Error ? err.message : t('panels.scenarioBrowser.error.createFailed'),
+      );
     }
-  }, [newFormat]);
+  }, [newFormat, setNotice, t]);
 
   const handleSave = useCallback(() => {
-    if (saveActiveScenario()) setMessage('已导出当前场景');
-    else setMessage('没有可保存的场景');
-  }, []);
+    setNotice(null);
+    if (saveActiveScenario()) setMessage(t('panels.scenarioBrowser.message.exported'));
+    else setMessage(t('panels.scenarioBrowser.message.nothingToExport'));
+  }, [setNotice, t]);
+
+  const displayedMessage = message ?? notice;
 
   return (
     <div className="flex h-full flex-col bg-zinc-950/60 text-xs text-zinc-300">
+      <ReferenceMapBar />
       <Toolbar
         busy={busy}
         hasActive={!!activeKey}
@@ -136,16 +262,21 @@ export function ScenarioBrowser() {
         onSave={handleSave}
       />
 
-      {message && (
-        <div className="border-b border-white/[0.07] px-3 py-1.5 text-[10px] text-zinc-400">
-          {message}
+      {displayedMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="scenario-notice"
+          className="border-b border-white/[0.07] px-3 py-1.5 text-[10px] text-zinc-400"
+        >
+          {displayedMessage}
         </div>
       )}
 
       <div
         className="flex border-b border-white/[0.07] text-[10px]"
         role="tablist"
-        aria-label="场景视图"
+        aria-label={t('panels.scenarioBrowser.tabs.aria')}
       >
         <button
           type="button"
@@ -159,7 +290,7 @@ export function ScenarioBrowser() {
               : 'text-zinc-400 hover:bg-white/[0.04]',
           )}
         >
-          列表
+          {t('panels.scenarioBrowser.tabs.list')}
         </button>
         <button
           type="button"
@@ -174,7 +305,7 @@ export function ScenarioBrowser() {
               : 'text-zinc-400 hover:bg-white/[0.04]',
           )}
         >
-          文档
+          {t('panels.scenarioBrowser.tabs.document')}
         </button>
       </div>
 
@@ -183,7 +314,9 @@ export function ScenarioBrowser() {
           {activeEntry.diagnostics && activeEntry.diagnostics.length > 0 && (
             <div className="max-h-40 overflow-auto border-b border-white/[0.07] p-2">
               <div className="mb-1 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
-                导入诊断 ({activeEntry.diagnostics.length})
+                {t('panels.scenarioBrowser.diagnostics.heading', {
+                  count: activeEntry.diagnostics.length,
+                })}
               </div>
               <ScenarioDiagnosticsList diagnostics={activeEntry.diagnostics} />
             </div>
@@ -200,7 +333,10 @@ export function ScenarioBrowser() {
         <ScrollArea className="flex-1">
           {loaded.length === 0 ? (
             <div className="px-3 py-8 text-center text-[11px] text-zinc-600">
-              选择 Apollo 场景 JSON / OpenSCENARIO .xosc 文件以加载
+              <div>{t('panels.scenarioBrowser.emptyHint')}</div>
+              <div className="mt-2 text-[10px] text-zinc-700">
+                {t('panels.scenarioBrowser.emptyHintSecondary')}
+              </div>
             </div>
           ) : (
             <ul className="py-1">
@@ -214,6 +350,7 @@ export function ScenarioBrowser() {
                   trafficLightCount={entry.doc.trafficLights.length}
                   diagnosticCount={entry.diagnostics?.length ?? 0}
                   sourceKind={entry.sourceKind}
+                  dirty={entry.dirty}
                   onSelect={setActive}
                   onRemove={removeLoaded}
                 />
@@ -235,6 +372,7 @@ interface ScenarioRowProps {
   trafficLightCount: number;
   diagnosticCount: number;
   sourceKind?: 'json' | 'xosc';
+  dirty?: boolean;
   onSelect: (key: string) => void;
   onRemove: (key: string) => void;
 }
@@ -247,9 +385,11 @@ function ScenarioRow({
   trafficLightCount,
   diagnosticCount,
   sourceKind,
+  dirty,
   onSelect,
   onRemove,
 }: ScenarioRowProps) {
+  const { t } = useTranslation();
   return (
     <li
       className={clsx(
@@ -260,9 +400,18 @@ function ScenarioRow({
       <button
         type="button"
         aria-current={active}
+        data-dirty={dirty ? 'true' : 'false'}
         onClick={() => onSelect(entryKey)}
         className="flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400/60"
       >
+        {dirty && (
+          <span
+            aria-hidden="true"
+            title={t('panels.scenarioBrowser.dirty.title')}
+            data-testid="scenario-dirty-dot"
+            className="size-1.5 shrink-0 rounded-full bg-amber-400"
+          />
+        )}
         <span
           className={clsx('truncate text-[11px]', active ? 'text-cyan-300' : 'text-zinc-300')}
           title={filename}
@@ -276,7 +425,7 @@ function ScenarioRow({
           {diagnosticCount > 0 && (
             <span
               className="rounded bg-amber-500/20 px-1 text-[9px] text-amber-300"
-              title="导入诊断"
+              title={t('panels.scenarioBrowser.diagnostics.badgeTitle')}
             >
               {diagnosticCount}
             </span>
@@ -291,8 +440,8 @@ function ScenarioRow({
         type="button"
         onClick={() => onRemove(entryKey)}
         className="opacity-0 transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-red-400/60 group-hover:opacity-100"
-        title="移除"
-        aria-label={`移除 ${filename}`}
+        title={t('panels.scenarioBrowser.remove.title')}
+        aria-label={t('panels.scenarioBrowser.remove.aria', { filename })}
       >
         <FaTrash className="size-2.5 text-zinc-500 hover:text-red-400" />
       </button>
@@ -301,6 +450,7 @@ function ScenarioRow({
 }
 
 function ObstacleList() {
+  const { t } = useTranslation();
   const activeKey = useScenarioStore((s) => s.activeKey);
   const loaded = useScenarioStore((s) => s.loaded);
   const selectedUid = useScenarioStore((s) => s.selectedObstacleUid);
@@ -311,7 +461,7 @@ function ObstacleList() {
   return (
     <div className="border-t border-white/[0.07]">
       <div className="px-3 py-1.5 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
-        障碍物 ({doc.obstacles.length})
+        {t('panels.scenarioBrowser.obstacles.heading', { count: doc.obstacles.length })}
       </div>
       <ul className="pb-2">
         {doc.obstacles.map((ob) => (
@@ -333,7 +483,11 @@ function ObstacleList() {
               <span className="truncate text-[11px]">
                 {ob.name} · {ob.kind}
               </span>
-              {ob.moving && <span className="ml-auto text-[9px] text-zinc-600">动</span>}
+              {ob.moving && (
+                <span className="ml-auto text-[9px] text-zinc-600">
+                  {t('panels.scenarioBrowser.movingBadge')}
+                </span>
+              )}
             </button>
           </li>
         ))}

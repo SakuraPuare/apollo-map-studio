@@ -26,8 +26,10 @@ import {
   shortId,
 } from './overlapModel';
 import { REGION_OVERLAPS_OVERRIDE_PATH } from './overlapOverrides';
+import { useTranslation } from '@/i18n';
 
 export function OverlapForm({ entity }: { entity: OverlapEntity }) {
+  const { t } = useTranslation();
   const updateEntity = useMapStore((s) => s.updateEntity);
 
   const overridePathFor = laneIsMergeOverridePath;
@@ -48,10 +50,10 @@ export function OverlapForm({ entity }: { entity: OverlapEntity }) {
   }
   return (
     <form>
-      <Section title="Overlap">
-        <Value label="ID" value={entity.id} />
-        <Value label="Objects" value={entity.objects.length || '—'} />
-        <Value label="Regions" value={entity.regionOverlaps.length || '—'} />
+      <Section title={t('inspector.overlap.title')}>
+        <Value label={t('common.id')} value={entity.id} />
+        <Value label={t('inspector.overlap.objects')} value={entity.objects.length || '—'} />
+        <Value label={t('inspector.overlap.regions')} value={entity.regionOverlaps.length || '—'} />
       </Section>
 
       <ParticipantsSection objects={entity.objects} />
@@ -75,10 +77,13 @@ export function OverlapForm({ entity }: { entity: OverlapEntity }) {
 }
 
 function ParticipantsSection({ objects }: { objects: ObjectOverlapInfo[] }) {
+  const { t } = useTranslation();
   return (
-    <Section title="Participants">
+    <Section title={t('inspector.overlap.participants')}>
       {objects.length === 0 && (
-        <div className="text-[10px] text-zinc-600 italic py-1">no objects</div>
+        <div className="text-[10px] text-zinc-600 italic py-1">
+          {t('inspector.overlap.noObjects')}
+        </div>
       )}
       {objects.map((o, i) => (
         <Value key={`${o.objectType}:${o.objectId}`} label={`#${i}`} value={describeObject(o)} />
@@ -100,13 +105,16 @@ function LaneSemanticsSection({
   onMergeChange,
   onUnpin,
 }: LaneSemanticsSectionProps) {
+  const { t } = useTranslation();
   if (laneObjects.length < 2) return null;
 
   return (
-    <Section title="Lane × Lane Semantics">
+    <Section title={t('inspector.overlap.laneSemantics')}>
       {laneObjects.map(({ o, i }) => (
         <div key={`merge-${o.objectId}`} className="flex items-center gap-2 py-1">
-          <span className="text-[11px] text-zinc-500 w-24 shrink-0">Lane #{i} merge</span>
+          <span className="text-[11px] text-zinc-500 w-24 shrink-0">
+            {t('inspector.overlap.laneMergeLabel', { index: i })}
+          </span>
           <label className="flex items-center gap-1 text-[11px] text-zinc-300 cursor-pointer">
             <input
               type="checkbox"
@@ -114,19 +122,23 @@ function LaneSemanticsSection({
               onChange={(e) => onMergeChange(i, e.target.checked)}
               className="cursor-pointer"
             />
-            <span>{o.laneOverlapInfo.isMerge ? 'merge' : 'no merge'}</span>
+            <span>
+              {o.laneOverlapInfo.isMerge
+                ? t('inspector.overlap.merge')
+                : t('inspector.overlap.noMerge')}
+            </span>
           </label>
           {isPinned(i) ? (
             <button
               type="button"
               onClick={() => onUnpin(i)}
               className="text-[10px] text-cyan-300 hover:text-red-400 px-1.5 py-0.5 rounded border border-cyan-500/20 hover:border-red-400/40"
-              title="Release pin → reconcile may override on next geometry change"
+              title={t('inspector.overlap.releasePinLaneTitle')}
             >
-              pinned ×
+              {t('inspector.overlap.pinnedRelease')}
             </button>
           ) : (
-            <span className="text-[10px] text-zinc-600 italic">auto</span>
+            <span className="text-[10px] text-zinc-600 italic">{t('inspector.overlap.auto')}</span>
           )}
         </div>
       ))}
@@ -141,34 +153,37 @@ interface RegionOverlapsSectionProps {
 }
 
 function RegionOverlapsSection({ entity, onPin, onUnpin }: RegionOverlapsSectionProps) {
+  const { t } = useTranslation();
   const pinned = (entity._userOverrides ?? []).includes(REGION_OVERLAPS_OVERRIDE_PATH);
 
   return (
-    <Section title="Region Overlaps">
+    <Section title={t('inspector.overlap.regionOverlaps')}>
       <div className="flex items-center gap-2 py-1">
-        <span className="text-[11px] text-zinc-500 w-24 shrink-0">geometry</span>
+        <span className="text-[11px] text-zinc-500 w-24 shrink-0">
+          {t('inspector.overlap.geometry')}
+        </span>
         {pinned ? (
           <>
-            <span className="text-[11px] text-cyan-300">pinned</span>
+            <span className="text-[11px] text-cyan-300">{t('inspector.overlap.pinned')}</span>
             <button
               type="button"
               onClick={onUnpin}
               className="text-[10px] text-cyan-300 hover:text-red-400 px-1.5 py-0.5 rounded border border-cyan-500/20 hover:border-red-400/40"
-              title="Release pin → reconcile recomputes region polygons from lane corridor × secondary on next geometry change"
+              title={t('inspector.overlap.releasePinRegionTitle')}
             >
-              pinned ×
+              {t('inspector.overlap.pinnedRelease')}
             </button>
           </>
         ) : (
           <>
-            <span className="text-[11px] text-zinc-300">auto-derived</span>
+            <span className="text-[11px] text-zinc-300">{t('inspector.overlap.autoDerived')}</span>
             <button
               type="button"
               onClick={onPin}
               className="text-[10px] text-zinc-400 hover:text-cyan-300 px-1.5 py-0.5 rounded border border-zinc-700 hover:border-cyan-500/40"
-              title="Pin → freeze current region polygons + their id references against future reconcile"
+              title={t('inspector.overlap.pinRegionTitle')}
             >
-              pin
+              {t('inspector.overlap.pin')}
             </button>
           </>
         )}
@@ -180,7 +195,11 @@ function RegionOverlapsSection({ entity, onPin, onUnpin }: RegionOverlapsSection
           <Value
             key={`region-${r.id}`}
             label={`#${i}`}
-            value={`${shortId(r.id)} · ${r.polygons.length} ring · ${pointCount} pt`}
+            value={t('inspector.overlap.ringSummary', {
+              id: shortId(r.id),
+              rings: r.polygons.length,
+              points: pointCount,
+            })}
           />
         );
       })}

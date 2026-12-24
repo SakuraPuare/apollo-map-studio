@@ -45,8 +45,8 @@ describe('MapMetadataForm SSR rendering', () => {
   it('renders the no-import notice when metadata is absent', () => {
     const html = renderToStaticMarkup(<MapMetadataForm />);
 
-    expect(html).toContain('导入 Apollo 地图后');
-    expect(html).not.toContain('来源信息');
+    expect(html).toContain('Import an Apollo map');
+    expect(html).not.toContain('Source Info');
   });
 
   it('renders source info, decoded bytes, camel-case revisions, and numeric bounds', () => {
@@ -68,10 +68,10 @@ describe('MapMetadataForm SSR rendering', () => {
 
     const html = renderToStaticMarkup(<MapMetadataForm />);
 
-    expect(html).toContain('来源信息');
+    expect(html).toContain('Source Info');
     expect(html).toContain('apollo_map.bin');
     expect(html).toContain('+proj=utm +zone=10');
-    expect(html).toContain('头部信息');
+    expect(html).toContain('Header Info');
     expect(html).toContain('v1.5');
     expect(html).toContain('2026-06-08');
     expect(html).toContain('sunnyvale');

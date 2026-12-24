@@ -24,6 +24,7 @@ import { BiShapePolygon } from 'react-icons/bi';
 import { PiWarningDiamondFill } from 'react-icons/pi';
 import type { DrawTool } from '@/core/fsm/editorMachine';
 import type { MapEntity } from '@/types/entities';
+import type { TranslationKey } from '@/i18n';
 import { elementColor } from './elementColors';
 
 type EntityType = MapEntity['entityType'];
@@ -45,8 +46,8 @@ export type MapElementType =
 
 interface ElementDescriptorBase {
   type: EntityType;
-  label: string;
-  pluralLabel: string;
+  labelKey: TranslationKey;
+  pluralLabelKey: TranslationKey;
   icon: IconType;
   color: string;
   topLevelOrder: number;
@@ -77,16 +78,16 @@ type ElementDescriptorConfig =
 const ELEMENT_DESCRIPTOR_CONFIG = [
   {
     type: 'road',
-    label: '道路',
-    pluralLabel: 'Roads',
+    labelKey: 'elements.road.label',
+    pluralLabelKey: 'elements.road.plural',
     icon: FaRoad,
     topLevelOrder: 10,
     drawable: false,
   },
   {
     type: 'junction',
-    label: '路口',
-    pluralLabel: 'Junctions',
+    labelKey: 'elements.junction.label',
+    pluralLabelKey: 'elements.junction.plural',
     icon: BsFillSignIntersectionFill,
     topLevelOrder: 20,
     drawable: true,
@@ -97,8 +98,8 @@ const ELEMENT_DESCRIPTOR_CONFIG = [
   },
   {
     type: 'lane',
-    label: '车道',
-    pluralLabel: 'Lanes',
+    labelKey: 'elements.lane.label',
+    pluralLabelKey: 'elements.lane.plural',
     icon: FaRoad,
     topLevelOrder: 30,
     drawable: true,
@@ -109,8 +110,8 @@ const ELEMENT_DESCRIPTOR_CONFIG = [
   },
   {
     type: 'signal',
-    label: '信号灯',
-    pluralLabel: 'Signals',
+    labelKey: 'elements.signal.label',
+    pluralLabelKey: 'elements.signal.plural',
     icon: FaTrafficLight,
     topLevelOrder: 40,
     drawable: true,
@@ -121,8 +122,8 @@ const ELEMENT_DESCRIPTOR_CONFIG = [
   },
   {
     type: 'crosswalk',
-    label: '人行横道',
-    pluralLabel: 'Crosswalks',
+    labelKey: 'elements.crosswalk.label',
+    pluralLabelKey: 'elements.crosswalk.plural',
     icon: FaPersonWalking,
     topLevelOrder: 50,
     drawable: true,
@@ -133,8 +134,8 @@ const ELEMENT_DESCRIPTOR_CONFIG = [
   },
   {
     type: 'stopSign',
-    label: '停车标志',
-    pluralLabel: 'Stop Signs',
+    labelKey: 'elements.stopSign.label',
+    pluralLabelKey: 'elements.stopSign.plural',
     icon: BsSignStop,
     topLevelOrder: 60,
     drawable: true,
@@ -145,8 +146,8 @@ const ELEMENT_DESCRIPTOR_CONFIG = [
   },
   {
     type: 'yieldSign',
-    label: '让行标志',
-    pluralLabel: 'Yield Signs',
+    labelKey: 'elements.yieldSign.label',
+    pluralLabelKey: 'elements.yieldSign.plural',
     icon: BsSignYieldFill,
     topLevelOrder: 70,
     drawable: true,
@@ -157,8 +158,8 @@ const ELEMENT_DESCRIPTOR_CONFIG = [
   },
   {
     type: 'speedBump',
-    label: '减速带',
-    pluralLabel: 'Speed Bumps',
+    labelKey: 'elements.speedBump.label',
+    pluralLabelKey: 'elements.speedBump.plural',
     icon: PiWarningDiamondFill,
     topLevelOrder: 80,
     drawable: true,
@@ -169,8 +170,8 @@ const ELEMENT_DESCRIPTOR_CONFIG = [
   },
   {
     type: 'clearArea',
-    label: '禁停区',
-    pluralLabel: 'Clear Areas',
+    labelKey: 'elements.clearArea.label',
+    pluralLabelKey: 'elements.clearArea.plural',
     icon: FaBan,
     topLevelOrder: 90,
     drawable: true,
@@ -181,8 +182,8 @@ const ELEMENT_DESCRIPTOR_CONFIG = [
   },
   {
     type: 'parkingSpace',
-    label: '车位',
-    pluralLabel: 'Parking Spaces',
+    labelKey: 'elements.parkingSpace.label',
+    pluralLabelKey: 'elements.parkingSpace.plural',
     icon: FaSquareParking,
     topLevelOrder: 100,
     drawable: true,
@@ -193,16 +194,16 @@ const ELEMENT_DESCRIPTOR_CONFIG = [
   },
   {
     type: 'parkingLot',
-    label: '停车场',
-    pluralLabel: 'Parking Lots',
+    labelKey: 'elements.parkingLot.label',
+    pluralLabelKey: 'elements.parkingLot.plural',
     icon: FaSquareParking,
     topLevelOrder: 110,
     drawable: false,
   },
   {
     type: 'pncJunction',
-    label: 'PNC 路口',
-    pluralLabel: 'PNC Junctions',
+    labelKey: 'elements.pncJunction.label',
+    pluralLabelKey: 'elements.pncJunction.plural',
     icon: BsFillSignIntersectionFill,
     topLevelOrder: 120,
     drawable: true,
@@ -213,16 +214,16 @@ const ELEMENT_DESCRIPTOR_CONFIG = [
   },
   {
     type: 'rsu',
-    label: 'RSU',
-    pluralLabel: 'RSUs',
+    labelKey: 'elements.rsu.label',
+    pluralLabelKey: 'elements.rsu.plural',
     icon: FaSatelliteDish,
     topLevelOrder: 130,
     drawable: false,
   },
   {
     type: 'area',
-    label: '区域',
-    pluralLabel: 'Areas',
+    labelKey: 'elements.area.label',
+    pluralLabelKey: 'elements.area.plural',
     icon: BiShapePolygon,
     topLevelOrder: 140,
     drawable: true,
@@ -233,8 +234,8 @@ const ELEMENT_DESCRIPTOR_CONFIG = [
   },
   {
     type: 'barrierGate',
-    label: '道闸',
-    pluralLabel: 'Barrier Gates',
+    labelKey: 'elements.barrierGate.label',
+    pluralLabelKey: 'elements.barrierGate.plural',
     icon: FaRoadBarrier,
     topLevelOrder: 150,
     drawable: true,
@@ -245,64 +246,64 @@ const ELEMENT_DESCRIPTOR_CONFIG = [
   },
   {
     type: 'overlap',
-    label: 'Overlap',
-    pluralLabel: 'Overlaps',
+    labelKey: 'elements.overlap.label',
+    pluralLabelKey: 'elements.overlap.plural',
     icon: BsIntersect,
     topLevelOrder: 160,
     drawable: false,
   },
   {
     type: 'speedControl',
-    label: '限速',
-    pluralLabel: 'Speed Controls',
+    labelKey: 'elements.speedControl.label',
+    pluralLabelKey: 'elements.speedControl.plural',
     icon: FaCircleNodes,
     topLevelOrder: 170,
     drawable: false,
   },
   {
     type: 'polyline',
-    label: '折线',
-    pluralLabel: 'Polylines',
+    labelKey: 'elements.polyline.label',
+    pluralLabelKey: 'elements.polyline.plural',
     icon: FaVectorSquare,
     topLevelOrder: 180,
     drawable: false,
   },
   {
     type: 'bezier',
-    label: '贝塞尔曲线',
-    pluralLabel: 'Bezier Curves',
+    labelKey: 'elements.bezier.label',
+    pluralLabelKey: 'elements.bezier.plural',
     icon: FaBezierCurve,
     topLevelOrder: 190,
     drawable: false,
   },
   {
     type: 'arc',
-    label: '圆弧',
-    pluralLabel: 'Arcs',
+    labelKey: 'elements.arc.label',
+    pluralLabelKey: 'elements.arc.plural',
     icon: FaRegCircle,
     topLevelOrder: 200,
     drawable: false,
   },
   {
     type: 'rect',
-    label: '矩形',
-    pluralLabel: 'Rectangles',
+    labelKey: 'elements.rect.label',
+    pluralLabelKey: 'elements.rect.plural',
     icon: FaRegSquare,
     topLevelOrder: 210,
     drawable: false,
   },
   {
     type: 'polygon',
-    label: '多边形',
-    pluralLabel: 'Polygons',
+    labelKey: 'elements.polygon.label',
+    pluralLabelKey: 'elements.polygon.plural',
     icon: FaDrawPolygon,
     topLevelOrder: 220,
     drawable: false,
   },
   {
     type: 'catmullRom',
-    label: 'CatmullRom 曲线',
-    pluralLabel: 'CatmullRom Curves',
+    labelKey: 'elements.catmullRom.label',
+    pluralLabelKey: 'elements.catmullRom.plural',
     icon: FaBezierCurve,
     topLevelOrder: 230,
     drawable: false,

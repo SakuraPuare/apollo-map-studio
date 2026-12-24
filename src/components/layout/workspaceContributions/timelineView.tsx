@@ -12,7 +12,7 @@ export function registerWorkspaceContribution(): void {
     {
       id: 'timelinePanel',
       actionId: 'view:timeline',
-      label: 'Timeline',
+      labelKey: 'workspace.view.timeline',
       icon: FaClock,
       menuOrder: 25,
       panelId: 'timeline',

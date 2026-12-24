@@ -15,6 +15,13 @@ Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
 });
 
+async function loadProvider() {
+  const { setLocale } = await import('@/i18n');
+  setLocale('en');
+  const { webLicenseProvider: provider } = await import('../web-license-provider');
+  return provider;
+}
+
 describe('webLicenseProvider', () => {
   beforeEach(() => {
     storage.clear();
@@ -174,7 +181,7 @@ describe('webLicenseProvider', () => {
         status: 503,
       }),
     );
-    const { webLicenseProvider: provider } = await import('../web-license-provider');
+    const provider = await loadProvider();
 
     const result = await provider.activate('CODE');
 
@@ -207,7 +214,7 @@ describe('webLicenseProvider', () => {
         }),
       }),
     );
-    const { webLicenseProvider: provider } = await import('../web-license-provider');
+    const provider = await loadProvider();
 
     const result = await provider.activate('CODE');
 
@@ -231,7 +238,7 @@ describe('webLicenseProvider', () => {
         json: vi.fn().mockResolvedValue({ ok: true }),
       }),
     );
-    const { webLicenseProvider: provider } = await import('../web-license-provider');
+    const provider = await loadProvider();
 
     const result = await provider.activate('CODE');
 
@@ -260,7 +267,7 @@ describe('webLicenseProvider', () => {
         }),
       }),
     );
-    const { webLicenseProvider: provider } = await import('../web-license-provider');
+    const provider = await loadProvider();
 
     const result = await provider.activate('CODE');
 
@@ -303,7 +310,7 @@ describe('webLicenseProvider', () => {
         }),
       }),
     );
-    const { webLicenseProvider: provider } = await import('../web-license-provider');
+    const provider = await loadProvider();
     const states: string[] = [];
     const unsubscribe = provider.onChange((state) => states.push(state.status));
 
@@ -320,7 +327,7 @@ describe('webLicenseProvider', () => {
     vi.stubEnv('VITE_AMS_WEB_LICENSE_ENDPOINT', 'https://license.example/activate');
     vi.resetModules();
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network down')));
-    const { webLicenseProvider: failingProvider } = await import('../web-license-provider');
+    const failingProvider = await loadProvider();
 
     const networkFailure = await failingProvider.activate('CODE');
 
@@ -337,7 +344,7 @@ describe('webLicenseProvider', () => {
         json: vi.fn().mockRejectedValue(new SyntaxError('bad json')),
       }),
     );
-    const { webLicenseProvider: invalidJsonProvider } = await import('../web-license-provider');
+    const invalidJsonProvider = await loadProvider();
 
     const invalidJson = await invalidJsonProvider.activate('CODE');
 
@@ -364,7 +371,7 @@ describe('webLicenseProvider', () => {
         }),
       }),
     );
-    const { webLicenseProvider: provider } = await import('../web-license-provider');
+    const provider = await loadProvider();
 
     const result = await provider.activate('CODE');
 

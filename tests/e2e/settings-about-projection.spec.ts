@@ -219,7 +219,7 @@ test.describe('Settings, About, and projection picker dialogs', () => {
 
   test('shows web license UI for activated, trial, and read-only states', async ({ page }) => {
     await setWebLicenseScenario(page, 'activated');
-    await expect(page.getByTestId('license-status')).toContainText('activated');
+    await expect(page.getByTestId('license-status')).toHaveText('Activated');
     await expect(page.getByText(/Licensed .* 5d remaining/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Manage license' })).toBeVisible();
     await openAboutFromMenu(page);
@@ -232,18 +232,18 @@ test.describe('Settings, About, and projection picker dialogs', () => {
     });
     await aboutDialog(page).getByRole('button', { name: 'Manage License' }).click();
     await expect(page.getByTestId('activation-dialog')).toBeVisible();
-    await expect(page.getByTestId('activation-status')).toContainText('status: activated');
+    await expect(page.getByTestId('activation-status')).toContainText('status: Activated');
     await expect(page.getByTestId('activation-dialog')).toContainText(
       'Activated · E2E Activated License',
     );
     await page.getByTestId('activation-close').click();
 
     await setWebLicenseScenario(page, 'trial');
-    await expect(page.getByTestId('license-status')).toContainText('trial');
+    await expect(page.getByTestId('license-status')).toHaveText('Trial');
     await expect(page.getByText(/Trial: 2d remaining/)).toBeVisible();
     await page.getByRole('button', { name: 'Activate' }).click();
     await expect(page.getByTestId('activation-dialog')).toBeVisible();
-    await expect(page.getByTestId('activation-status')).toContainText('status: trial');
+    await expect(page.getByTestId('activation-status')).toContainText('status: Trial');
     await page.getByTestId('activation-close').click();
     await openAboutFromMenu(page);
     await expectAboutLicenseRows(page, {
@@ -254,13 +254,13 @@ test.describe('Settings, About, and projection picker dialogs', () => {
     await aboutDialog(page).getByTestId('about-close-header').click();
 
     await setWebLicenseScenario(page, 'expired_trial');
-    await expect(page.getByTestId('license-status')).toContainText('expired_trial');
+    await expect(page.getByTestId('license-status')).toHaveText('Trial expired');
     await expect(
       page.getByText('Trial expired — read-only mode. Activate to continue editing.'),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Activate' }).click();
     await expect(page.getByTestId('activation-dialog')).toBeVisible();
-    await expect(page.getByTestId('activation-status')).toContainText('status: expired_trial');
+    await expect(page.getByTestId('activation-status')).toContainText('status: Trial expired');
     await page.getByTestId('activation-close').click();
     await openAboutFromMenu(page);
     await expectAboutLicenseRows(page, {

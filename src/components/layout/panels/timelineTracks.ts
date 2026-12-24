@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import type { ScenarioDoc } from '@/types/scenario';
 import { obstacleColor } from '@/io/scenario/scenarioFeatures';
 
@@ -33,11 +34,11 @@ export function buildTimelineTracks(doc: ScenarioDoc, duration: number): Timelin
   // ego
   tracks.push({
     id: 'ego',
-    name: 'Ego',
+    name: t('panels.timeline.track.ego'),
     color: EGO_COLOR,
     keyframes: [
-      { time: 0, label: 'start' },
-      { time: duration, label: 'end' },
+      { time: 0, label: t('panels.timeline.keyframe.start') },
+      { time: duration, label: t('panels.timeline.keyframe.end') },
     ],
   });
 
@@ -46,15 +47,24 @@ export function buildTimelineTracks(doc: ScenarioDoc, duration: number): Timelin
     const kfs: TimelineKeyframe[] = [];
     const start =
       ob.triggerType === 'TIME' && typeof ob.triggerValue === 'number' ? ob.triggerValue : 0;
-    kfs.push({ time: start, label: ob.moving ? 'move' : 'spawn' });
+    kfs.push({
+      time: start,
+      label: ob.moving ? t('panels.timeline.keyframe.move') : t('panels.timeline.keyframe.spawn'),
+    });
     for (const ev of ob.events) {
       if (ev.trigger?.kind === 'simulationTime') {
-        kfs.push({ time: ev.trigger.value, label: ev.action.kind });
+        kfs.push({
+          time: ev.trigger.value,
+          label:
+            ev.action.kind === 'speed'
+              ? t('panels.timeline.keyframe.speed')
+              : t('panels.timeline.keyframe.laneChange'),
+        });
       }
     }
     tracks.push({
       id: `ob-${ob.uid}`,
-      name: `${ob.name} · ${ob.kind}`,
+      name: t('panels.timeline.track.obstacle', { name: ob.name, kind: ob.kind }),
       color: obstacleColor(ob.kind),
       keyframes: kfs.sort((a, b) => a.time - b.time),
     });
@@ -63,15 +73,16 @@ export function buildTimelineTracks(doc: ScenarioDoc, duration: number): Timelin
   // 红绿灯
   for (const tl of doc.trafficLights) {
     const kfs: TimelineKeyframe[] = [];
-    let t = tl.triggerType === 'TIME' && typeof tl.triggerValue === 'number' ? tl.triggerValue : 0;
+    let time =
+      tl.triggerType === 'TIME' && typeof tl.triggerValue === 'number' ? tl.triggerValue : 0;
     for (const st of tl.stateGroup) {
-      kfs.push({ time: t, label: st.color });
-      if (typeof st.keepTime === 'number' && st.keepTime > 0) t += st.keepTime;
+      kfs.push({ time, label: st.color });
+      if (typeof st.keepTime === 'number' && st.keepTime > 0) time += st.keepTime;
     }
     if (kfs.length === 0) kfs.push({ time: 0, label: tl.initialColor });
     tracks.push({
       id: `tl-${tl.uid}`,
-      name: `Signal ${tl.signalId}`,
+      name: t('panels.timeline.track.signal', { id: tl.signalId }),
       color: TL_TRACK_COLOR,
       keyframes: kfs,
     });

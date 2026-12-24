@@ -1,6 +1,7 @@
 import { useFormContext, Controller } from 'react-hook-form';
 import { clsx } from 'clsx';
 import { getEnumLabel, type EnumCategory } from '@/lib/enumLabels';
+import { useTranslation } from '@/i18n';
 
 // ─── Form Field Wrapper ────────────────────────────────────
 
@@ -77,6 +78,8 @@ interface SelectProps {
 }
 
 export function Select({ name, label, options, enumCategory }: SelectProps) {
+  // Subscribe to locale changes so enum option labels re-render.
+  useTranslation();
   const { control } = useFormContext();
 
   return (

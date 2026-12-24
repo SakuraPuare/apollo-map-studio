@@ -30,7 +30,7 @@ describe('MAP_ELEMENTS', () => {
       }
       expect(element).toEqual({
         type: descriptor.type,
-        label: descriptor.label,
+        labelKey: descriptor.labelKey,
         tools: descriptor.tools,
         defaultTool: descriptor.defaultTool,
         color: descriptor.color,
@@ -85,7 +85,7 @@ describe('MAP_ELEMENTS', () => {
     for (const element of MAP_ELEMENTS) {
       expect(ELEMENT_MAP.get(element.type)).toBe(element);
       expect(element.tools).toContain(element.defaultTool);
-      expect(element.label).toBeTruthy();
+      expect(element.labelKey).toBeTruthy();
       expect(element.color).toMatch(/^#/);
       expect(typeof element.icon).toBe('function');
       expect(elementColor(element.type)).toBe(element.color);
@@ -95,10 +95,14 @@ describe('MAP_ELEMENTS', () => {
 
   it('defines the drawing tool palette used by the tool strip', () => {
     expect(ALL_DRAW_TOOLS).toEqual([
-      { tool: 'drawBezier', label: '贝塞尔', color: 'bg-pink-500' },
-      { tool: 'drawArc', label: '圆弧', color: 'bg-amber-500' },
-      { tool: 'drawRotatedRect', label: '矩形', color: 'bg-red-500' },
-      { tool: 'drawPolygon', label: '多边形', color: 'bg-purple-500' },
+      { tool: 'drawBezier', labelKey: 'elements.drawTool.drawBezier', color: 'bg-pink-500' },
+      { tool: 'drawArc', labelKey: 'elements.drawTool.drawArc', color: 'bg-amber-500' },
+      {
+        tool: 'drawRotatedRect',
+        labelKey: 'elements.drawTool.drawRotatedRect',
+        color: 'bg-red-500',
+      },
+      { tool: 'drawPolygon', labelKey: 'elements.drawTool.drawPolygon', color: 'bg-purple-500' },
     ]);
   });
 

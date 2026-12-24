@@ -4,6 +4,7 @@
  */
 import type { IconType } from 'react-icons';
 import type { DrawTool } from '@/core/fsm/editorMachine';
+import type { TranslationKey } from '@/i18n';
 import {
   DRAWABLE_ELEMENT_DESCRIPTORS,
   type DrawableElementDescriptor,
@@ -14,7 +15,7 @@ export type { MapElementType } from './elementDescriptors';
 
 export interface MapElementDef {
   type: MapElementType;
-  label: string;
+  labelKey: TranslationKey;
   /** 允许的绘制工具列表 */
   tools: DrawTool[];
   /** 默认绘制工具 */
@@ -30,7 +31,7 @@ export interface MapElementDef {
 function toMapElementDef(descriptor: DrawableElementDescriptor): MapElementDef {
   return {
     type: descriptor.type,
-    label: descriptor.label,
+    labelKey: descriptor.labelKey,
     tools: descriptor.tools,
     defaultTool: descriptor.defaultTool,
     color: descriptor.color,
@@ -42,11 +43,11 @@ function toMapElementDef(descriptor: DrawableElementDescriptor): MapElementDef {
 export const MAP_ELEMENTS: MapElementDef[] = DRAWABLE_ELEMENT_DESCRIPTORS.map(toMapElementDef);
 
 /** 全部绘制工具定义（drawRect 已统一为 drawRotatedRect，旧项目原本就只有一种矩形） */
-export const ALL_DRAW_TOOLS: { tool: DrawTool; label: string; color: string }[] = [
-  { tool: 'drawBezier', label: '贝塞尔', color: 'bg-pink-500' },
-  { tool: 'drawArc', label: '圆弧', color: 'bg-amber-500' },
-  { tool: 'drawRotatedRect', label: '矩形', color: 'bg-red-500' },
-  { tool: 'drawPolygon', label: '多边形', color: 'bg-purple-500' },
+export const ALL_DRAW_TOOLS: { tool: DrawTool; labelKey: TranslationKey; color: string }[] = [
+  { tool: 'drawBezier', labelKey: 'elements.drawTool.drawBezier', color: 'bg-pink-500' },
+  { tool: 'drawArc', labelKey: 'elements.drawTool.drawArc', color: 'bg-amber-500' },
+  { tool: 'drawRotatedRect', labelKey: 'elements.drawTool.drawRotatedRect', color: 'bg-red-500' },
+  { tool: 'drawPolygon', labelKey: 'elements.drawTool.drawPolygon', color: 'bg-purple-500' },
 ];
 
 export const ELEMENT_MAP = new Map(MAP_ELEMENTS.map((e) => [e.type, e]));

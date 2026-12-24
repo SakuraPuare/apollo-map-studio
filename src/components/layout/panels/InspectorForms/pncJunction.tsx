@@ -14,6 +14,7 @@ import {
   updatePassageInGroup,
   type AvailablePassageRefs,
 } from './pncJunctionModel';
+import { useTranslation } from '@/i18n';
 
 const PASSAGE_TYPES: readonly PassageType[] = ['UNKNOWN_PASSAGE', 'ENTRANCE', 'EXIT'];
 
@@ -42,9 +43,12 @@ function SelectedRefChips({
   currentIds: string[];
   onChange: (next: string[]) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <>
-      {currentIds.length === 0 && <span className="text-[10px] text-zinc-600 italic">none</span>}
+      {currentIds.length === 0 && (
+        <span className="text-[10px] text-zinc-600 italic">{t('common.none')}</span>
+      )}
       {currentIds.map((id) => (
         <span
           key={id}
@@ -56,7 +60,7 @@ function SelectedRefChips({
             type="button"
             onClick={() => onChange(currentIds.filter((x) => x !== id))}
             className="hover:text-red-400 leading-none"
-            aria-label={`Remove ${id}`}
+            aria-label={t('inspector.pnc.removeRef', { id })}
           >
             ×
           </button>
@@ -81,9 +85,14 @@ function RefChoiceMenu({
   query: string;
   onAdd: (id: string) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="absolute left-0 z-20 mt-1 w-64 rounded border border-white/10 bg-zinc-900 p-1 shadow-xl">
-      <ul id={listId} aria-label={`${label} references`} className="max-h-48 overflow-y-auto">
+      <ul
+        id={listId}
+        aria-label={t('inspector.pnc.refListAria', { label })}
+        className="max-h-48 overflow-y-auto"
+      >
         {visible.map((id) => (
           <li key={id}>
             <button
@@ -100,22 +109,25 @@ function RefChoiceMenu({
       </ul>
       {total > visible.length && (
         <div className="px-1.5 py-1 text-[10px] text-zinc-500">
-          Showing {visible.length} of {total} — keep typing to narrow
+          {t('inspector.pnc.showingRefs', { visible: visible.length, total })}
         </div>
       )}
       {total === 0 && query.trim().length > 0 && (
         <div className="px-1.5 py-1 text-[10px] text-zinc-500">
-          Press Enter to add “{query.trim()}”
+          {t('inspector.pnc.enterToAdd', { query: query.trim() })}
         </div>
       )}
       {total === 0 && query.trim().length === 0 && (
-        <div className="px-1.5 py-1 text-[10px] text-zinc-600 italic">No available references</div>
+        <div className="px-1.5 py-1 text-[10px] text-zinc-600 italic">
+          {t('inspector.pnc.noRefs')}
+        </div>
       )}
     </div>
   );
 }
 
 function IdMultiSelect({ label, currentIds, availableIds, onChange }: IdMultiSelectProps) {
+  const { t } = useTranslation();
   const listId = useId();
   const { query, setQuery, open, setOpen, currentSet, visible, total } = usePassageRefChoices(
     availableIds,
@@ -147,10 +159,10 @@ function IdMultiSelect({ label, currentIds, availableIds, onChange }: IdMultiSel
         <div className="relative">
           <input
             type="text"
-            aria-label={`Add ${label}`}
+            aria-label={t('inspector.pnc.addRef', { label })}
             aria-controls={open ? listId : undefined}
             aria-autocomplete="list"
-            placeholder="+ add"
+            placeholder={t('inspector.pnc.addPlaceholder')}
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
@@ -193,6 +205,7 @@ interface PassageBlockProps {
 }
 
 function PassageBlock({ passage, available, onChange, onRemove }: PassageBlockProps) {
+  const { t } = useTranslation();
   return (
     <div className="border border-white/5 rounded p-2 mb-2 bg-zinc-900/30">
       <div className="flex items-center gap-2 mb-1">
@@ -214,31 +227,31 @@ function PassageBlock({ passage, available, onChange, onRemove }: PassageBlockPr
           type="button"
           onClick={onRemove}
           className="text-[11px] text-zinc-600 hover:text-red-400 px-1"
-          title="Delete passage"
+          title={t('inspector.pnc.deletePassage')}
         >
           ×
         </button>
       </div>
       <IdMultiSelect
-        label="Lanes"
+        label={t('inspector.pnc.lanes')}
         currentIds={passage.laneIds}
         availableIds={available.lane}
         onChange={(laneIds) => onChange({ ...passage, laneIds })}
       />
       <IdMultiSelect
-        label="Signals"
+        label={t('inspector.pnc.signals')}
         currentIds={passage.signalIds}
         availableIds={available.signal}
         onChange={(signalIds) => onChange({ ...passage, signalIds })}
       />
       <IdMultiSelect
-        label="Stop"
+        label={t('inspector.pnc.stop')}
         currentIds={passage.stopSignIds}
         availableIds={available.stopSign}
         onChange={(stopSignIds) => onChange({ ...passage, stopSignIds })}
       />
       <IdMultiSelect
-        label="Yield"
+        label={t('inspector.pnc.yield')}
         currentIds={passage.yieldIds}
         availableIds={available.yieldSign}
         onChange={(yieldIds) => onChange({ ...passage, yieldIds })}
@@ -254,6 +267,7 @@ interface PassageGroupsSectionProps {
 }
 
 function PassageGroupsSection({ groups, available, onGroupsChange }: PassageGroupsSectionProps) {
+  const { t } = useTranslation();
   const updatePassage = (gid: string, next: Passage) =>
     onGroupsChange(updatePassageInGroup(groups, gid, next));
   const addPassage = (gid: string) => onGroupsChange(addPassageToGroup(groups, gid));
@@ -261,9 +275,9 @@ function PassageGroupsSection({ groups, available, onGroupsChange }: PassageGrou
     onGroupsChange(removePassageFromGroup(groups, gid, pid));
 
   return (
-    <Section title="Passage Groups">
+    <Section title={t('inspector.pnc.passageGroups')}>
       {groups.length === 0 && (
-        <div className="text-[10px] text-zinc-600 italic py-1">no groups yet</div>
+        <div className="text-[10px] text-zinc-600 italic py-1">{t('inspector.pnc.noGroups')}</div>
       )}
       {groups.map((group) => (
         <div key={group.id} className="border border-white/10 rounded p-2 mb-2 bg-zinc-900/40">
@@ -285,7 +299,7 @@ function PassageGroupsSection({ groups, available, onGroupsChange }: PassageGrou
             onClick={() => addPassage(group.id)}
             className="text-[10px] text-zinc-400 hover:text-cyan-300 px-2 py-0.5 rounded hover:bg-white/5 w-full text-left"
           >
-            + Passage
+            {t('inspector.pnc.addPassage')}
           </button>
         </div>
       ))}
@@ -294,24 +308,25 @@ function PassageGroupsSection({ groups, available, onGroupsChange }: PassageGrou
         onClick={() => onGroupsChange(addPassageGroup(groups))}
         className="text-[11px] text-zinc-300 hover:text-cyan-300 px-2 py-1 rounded hover:bg-white/5 w-full text-left border border-dashed border-white/10"
       >
-        + Passage Group
+        {t('inspector.pnc.addPassageGroup')}
       </button>
     </Section>
   );
 }
 
 function PassageGroupHeader({ group, onRemove }: { group: PassageGroup; onRemove: () => void }) {
+  const { t } = useTranslation();
   return (
     <div className="flex items-center gap-2 mb-2">
       <span className="text-[10px] font-mono text-zinc-400 flex-1 truncate" title={group.id}>
-        Group {shortId(group.id)}
+        {t('inspector.pnc.group', { id: shortId(group.id) })}
       </span>
       <span className="text-[10px] text-zinc-600">{group.passages.length}</span>
       <button
         type="button"
         onClick={onRemove}
         className="text-[11px] text-zinc-600 hover:text-red-400 px-1"
-        title="Delete group"
+        title={t('inspector.pnc.deleteGroup')}
       >
         ×
       </button>
@@ -320,6 +335,7 @@ function PassageGroupHeader({ group, onRemove }: { group: PassageGroup; onRemove
 }
 
 export function PNCJunctionForm({ entity }: { entity: PNCJunctionEntity }) {
+  const { t } = useTranslation();
   const updateEntity = useMapStore((s) => s.updateEntity);
   const entities = useMapStore((s) => s.entities);
   const available = useMemo(() => collectPassageRefIds(entities), [entities]);
@@ -329,10 +345,10 @@ export function PNCJunctionForm({ entity }: { entity: PNCJunctionEntity }) {
 
   return (
     <form>
-      <Section title="Attributes">
-        <Value label="ID" value={entity.id} />
-        <Value label="Vertices" value={entity.polygon.points.length || '—'} />
-        <Value label="Overlaps" value={entity.overlapIds.length || '—'} />
+      <Section title={t('common.attributes')}>
+        <Value label={t('common.id')} value={entity.id} />
+        <Value label={t('common.vertices')} value={entity.polygon.points.length || '—'} />
+        <Value label={t('common.overlaps')} value={entity.overlapIds.length || '—'} />
       </Section>
       <PassageGroupsSection
         groups={entity.passageGroups}

@@ -66,7 +66,7 @@ async function expectWorkspaceReady(page: Page): Promise<void> {
   await expect(page.locator(selectors.workspace.main)).toBeVisible();
   await expect(page.locator(selectors.workspace.dockview)).toBeVisible();
   await expect(page.locator(selectors.status.bar)).toBeVisible();
-  await expect(page.locator(selectors.status.field('app-mode'))).toHaveText('绘图');
+  await expect(page.locator(selectors.status.field('app-mode'))).toHaveText('Drawing');
   await expect(page.locator(selectors.status.field('editor-mode'))).toHaveText('Idle');
   await expect(page.locator(selectors.status.field('entity-count'))).toHaveText('0');
   await expect(page.getByTestId('license-status')).toContainText(/trial|activated/i);

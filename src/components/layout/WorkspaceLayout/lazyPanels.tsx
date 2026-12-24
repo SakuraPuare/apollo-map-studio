@@ -5,6 +5,8 @@ import { useEditorActor } from '@/context/EditorContext';
 import { useMapStore } from '@/store/mapStore';
 import { useUIStore } from '@/store/uiStore';
 import { useScenarioStore } from '@/store/scenarioStore';
+import { getEntityLabel } from '@/core/entityRegistry';
+import { useTranslation } from '@/i18n';
 
 const LazyMapCanvas = lazy(async () => {
   const module = await import('@/components/map/MapCanvas');
@@ -79,9 +81,10 @@ export function OverlayFallback({ label }: { label: string }) {
 
 export function MapPanelContent() {
   const actorRef = useEditorActor();
+  const { t } = useTranslation();
   return (
     <div className="w-full h-full" data-testid="workspace-panel-map">
-      <Suspense fallback={<PanelFallback label="Loading map..." />}>
+      <Suspense fallback={<PanelFallback label={t('workspace.loading.map')} />}>
         <LazyMapCanvas actorRef={actorRef} />
       </Suspense>
     </div>
@@ -90,9 +93,10 @@ export function MapPanelContent() {
 
 export function makeSidebarPanel(onOpenSettings: () => void) {
   return function SidebarSlot() {
+    const { t } = useTranslation();
     return (
       <div className="h-full w-full" data-testid="workspace-panel-sidebar">
-        <Suspense fallback={<PanelFallback label="Loading sidebar..." />}>
+        <Suspense fallback={<PanelFallback label={t('workspace.loading.sidebar')} />}>
           <LazySidebarPanel onOpenSettings={onOpenSettings} />
         </Suspense>
       </div>
@@ -110,6 +114,7 @@ export function InspectorPanelContent() {
 }
 
 function ScenarioInspectorContent() {
+  const { t } = useTranslation();
   const selectedKind = useScenarioStore((s) => s.selectedKind);
   const selectedObstacleUid = useScenarioStore((s) => s.selectedObstacleUid);
   const selectedTrafficLightUid = useScenarioStore((s) => s.selectedTrafficLightUid);
@@ -132,20 +137,23 @@ function ScenarioInspectorContent() {
     return (
       <ScrollArea className="h-full bg-zinc-900/50">
         <div className="py-8 text-center text-zinc-600 text-xs">
-          选择障碍物 / 红绿灯 / 主车以查看属性
+          {t('layout.inspector.scenarioEmpty')}
         </div>
       </ScrollArea>
     );
   }
   return (
     <ScrollArea className="h-full bg-zinc-900/50">
-      <Suspense fallback={<PanelFallback label="Loading inspector..." />}>{body}</Suspense>
+      <Suspense fallback={<PanelFallback label={t('workspace.loading.inspector')} />}>
+        {body}
+      </Suspense>
     </ScrollArea>
   );
 }
 
 function MapEntityInspectorContent() {
   const actorRef = useEditorActor();
+  const { t } = useTranslation();
   const selectedId = useSelector(actorRef, (s) => s.context.selectedEntityId);
   const entity = useMapStore((s) => (selectedId ? s.entities.get(selectedId) : undefined));
 
@@ -156,7 +164,7 @@ function MapEntityInspectorContent() {
           <>
             <div className="flex items-center justify-between mb-3 pb-2 border-b border-white/10">
               <span className="font-medium text-sm text-cyan-400" data-testid="inspector-title">
-                {entity.entityType.charAt(0).toUpperCase() + entity.entityType.slice(1)}
+                {getEntityLabel(entity.entityType)}
               </span>
               <span
                 className="text-[10px] font-mono text-zinc-600"
@@ -166,13 +174,13 @@ function MapEntityInspectorContent() {
                 {entity.id.length > 16 ? `...${entity.id.slice(-12)}` : entity.id}
               </span>
             </div>
-            <Suspense fallback={<PanelFallback label="Loading inspector..." />}>
+            <Suspense fallback={<PanelFallback label={t('workspace.loading.inspector')} />}>
               <LazyEntityForm entity={entity} />
             </Suspense>
           </>
         ) : (
           <div className="py-8 text-center text-zinc-600 text-xs">
-            Select an entity to view properties
+            {t('layout.inspector.selectEntity')}
           </div>
         )}
       </div>
@@ -181,9 +189,10 @@ function MapEntityInspectorContent() {
 }
 
 export function TimelinePanelContent() {
+  const { t } = useTranslation();
   return (
     <div className="h-full w-full" data-testid="workspace-panel-timeline">
-      <Suspense fallback={<PanelFallback label="Loading timeline..." />}>
+      <Suspense fallback={<PanelFallback label={t('workspace.loading.timeline')} />}>
         <LazyTimelinePanel />
       </Suspense>
     </div>
@@ -191,9 +200,10 @@ export function TimelinePanelContent() {
 }
 
 export function ToolboxPanelContent() {
+  const { t } = useTranslation();
   return (
     <div className="h-full w-full" data-testid="workspace-panel-toolbox">
-      <Suspense fallback={<PanelFallback label="Loading toolbox..." />}>
+      <Suspense fallback={<PanelFallback label={t('workspace.loading.toolbox')} />}>
         <LazyToolboxPanel />
       </Suspense>
     </div>

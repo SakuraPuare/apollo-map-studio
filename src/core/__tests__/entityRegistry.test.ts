@@ -7,6 +7,7 @@ import {
   getEntityLabel,
   getEntityPluralLabel,
 } from '../entityRegistry';
+import { t } from '@/i18n';
 import { ELEMENT_DESCRIPTORS, getElementDescriptor } from '../elementDescriptors';
 
 describe('entityRegistry', () => {
@@ -15,15 +16,15 @@ describe('entityRegistry', () => {
       expect(getElementDescriptor(descriptor.type)).toBe(descriptor);
       expect(getEntityEntry(descriptor.type)).toMatchObject({
         type: descriptor.type,
-        label: descriptor.label,
-        pluralLabel: descriptor.pluralLabel,
+        labelKey: descriptor.labelKey,
+        pluralLabelKey: descriptor.pluralLabelKey,
         icon: descriptor.icon,
         color: descriptor.color,
         topLevelOrder: descriptor.topLevelOrder,
       });
       expect(getEntityIcon(descriptor.type)).toBe(descriptor.icon);
-      expect(getEntityLabel(descriptor.type)).toBe(descriptor.label);
-      expect(getEntityPluralLabel(descriptor.type)).toBe(descriptor.pluralLabel);
+      expect(getEntityLabel(descriptor.type)).toBe(t(descriptor.labelKey));
+      expect(getEntityPluralLabel(descriptor.type)).toBe(t(descriptor.pluralLabelKey));
       expect(getEntityColor(descriptor.type)).toBe(descriptor.color);
     }
 
@@ -67,12 +68,12 @@ describe('entityRegistry', () => {
     expect(getElementDescriptor('lane')).toMatchObject({ type: 'lane', color: '#4a9eff' });
     expect(getEntityEntry('lane')).toMatchObject({
       type: 'lane',
-      label: '车道',
-      pluralLabel: 'Lanes',
+      labelKey: 'elements.lane.label',
+      pluralLabelKey: 'elements.lane.plural',
       color: '#4a9eff',
     });
     expect(getEntityIcon('lane')).toBe(getEntityEntry('lane')!.icon);
-    expect(getEntityLabel('parkingSpace')).toBe('车位');
+    expect(getEntityLabel('parkingSpace')).toBe('Parking Space');
     expect(getEntityPluralLabel('parkingSpace')).toBe('Parking Spaces');
     expect(getEntityColor('parkingSpace')).toBe('#7c5cbf');
   });

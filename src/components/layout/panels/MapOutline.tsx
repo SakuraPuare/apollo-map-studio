@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { getEntityColor, getEntityIcon, getEntityLabel } from '@/core/entityRegistry';
+import { useTranslation, type TranslationKey } from '@/i18n';
 import { useMapStore } from '@/store/mapStore';
 import { MapMetadataForm } from './MapMetadataForm';
 import { computeStats } from './panelData';
@@ -11,15 +12,15 @@ import { computeStats } from './panelData';
 
 const OUTLINE_GROUPS = [
   {
-    title: '路网结构',
+    titleKey: 'panels.outline.group.roadNetwork',
     types: ['road', 'junction', 'lane'],
   },
   {
-    title: '交通控制',
+    titleKey: 'panels.outline.group.trafficControl',
     types: ['signal', 'stopSign', 'yieldSign', 'speedControl', 'barrierGate', 'rsu'],
   },
   {
-    title: '区域与设施',
+    titleKey: 'panels.outline.group.areasFacilities',
     types: [
       'crosswalk',
       'parkingSpace',
@@ -31,12 +32,13 @@ const OUTLINE_GROUPS = [
     ],
   },
   {
-    title: '关联关系',
+    titleKey: 'panels.outline.group.relationships',
     types: ['overlap'],
   },
-] satisfies ReadonlyArray<{ title: string; types: readonly string[] }>;
+] satisfies ReadonlyArray<{ titleKey: TranslationKey; types: readonly string[] }>;
 
 export function MapOutline() {
+  const { t } = useTranslation();
   const entities = useMapStore((s) => s.entities);
   const stats = useMemo(() => computeStats(entities), [entities]);
   const apolloTotal = useMemo(
@@ -51,9 +53,13 @@ export function MapOutline() {
     <ScrollArea className="h-full text-xs text-zinc-300">
       <div className="p-3 border-b border-white/[0.07]">
         <div className="grid grid-cols-3 gap-1.5">
-          <SummaryMetric label="地图" value={apolloTotal} />
-          <SummaryMetric label="草图" value={stats.drawingCount} />
-          <SummaryMetric label="检查" value={issueCount} tone={issueCount > 0 ? 'warn' : 'ok'} />
+          <SummaryMetric label={t('panels.outline.summary.map')} value={apolloTotal} />
+          <SummaryMetric label={t('panels.outline.summary.sketch')} value={stats.drawingCount} />
+          <SummaryMetric
+            label={t('panels.outline.summary.check')}
+            value={issueCount}
+            tone={issueCount > 0 ? 'warn' : 'ok'}
+          />
         </div>
       </div>
 
@@ -64,31 +70,34 @@ export function MapOutline() {
           <>
             {OUTLINE_GROUPS.map((group) => (
               <EntitySection
-                key={group.title}
-                title={group.title}
+                key={group.titleKey}
+                title={t(group.titleKey)}
                 types={group.types}
                 counts={stats.apolloCounts}
               />
             ))}
 
             {stats.drawingCount > 0 && (
-              <Section title="草图元素">
-                <Row label="临时绘制对象" value={stats.drawingCount} />
+              <Section title={t('panels.outline.section.sketchElements')}>
+                <Row
+                  label={t('panels.outline.row.temporaryDrawingObjects')}
+                  value={stats.drawingCount}
+                />
               </Section>
             )}
 
-            <Section title="结构检查">
+            <Section title={t('panels.outline.section.structuralChecks')}>
               {issueCount === 0 ? (
                 <CheckPassed />
               ) : (
                 <>
                   <Row
-                    label="未归属车道"
+                    label={t('panels.outline.row.unassignedLanes')}
                     value={stats.unparentedLanes}
                     warn={stats.unparentedLanes > 0}
                   />
                   <Row
-                    label="失效路口引用"
+                    label={t('panels.outline.row.invalidJunctionReferences')}
                     value={stats.orphanedJunctionRefs}
                     warn={stats.orphanedJunctionRefs > 0}
                   />
@@ -115,6 +124,7 @@ function SummaryMetric({
   value: number;
   tone?: 'default' | 'ok' | 'warn';
 }) {
+  useTranslation();
   const valueClass =
     tone === 'warn' ? 'text-amber-300' : tone === 'ok' ? 'text-emerald-300' : 'text-cyan-300';
 
@@ -127,9 +137,10 @@ function SummaryMetric({
 }
 
 function EmptyState() {
+  const { t } = useTranslation();
   return (
     <div className="rounded border border-dashed border-white/[0.08] bg-white/[0.02] px-3 py-4 text-[11px] leading-5 text-zinc-500">
-      当前地图还没有实体。导入 Apollo 地图或开始绘制后，这里会显示路网、交通设施和结构检查。
+      {t('panels.outline.empty')}
     </div>
   );
 }
@@ -143,6 +154,7 @@ function EntitySection({
   types: readonly string[];
   counts: ReadonlyMap<string, number>;
 }) {
+  useTranslation();
   const rows: { type: string; count: number }[] = [];
   for (const type of types) {
     const count = counts.get(type) ?? 0;
@@ -161,6 +173,7 @@ function EntitySection({
 }
 
 function EntityRow({ type, value }: { type: string; value: number }) {
+  useTranslation();
   const Icon = getEntityIcon(type);
   const color = getEntityColor(type) ?? '#a1a1aa';
 
@@ -176,15 +189,17 @@ function EntityRow({ type, value }: { type: string; value: number }) {
 }
 
 function CheckPassed() {
+  const { t } = useTranslation();
   return (
     <div className="flex items-center justify-between rounded px-1.5 py-1 text-[11px]">
-      <span className="text-zinc-500">车道归属与路口引用</span>
-      <span className="text-emerald-300">正常</span>
+      <span className="text-zinc-500">{t('panels.outline.check.laneOwnership')}</span>
+      <span className="text-emerald-300">{t('panels.outline.check.ok')}</span>
     </div>
   );
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  useTranslation();
   return (
     <div className="mb-4 last:mb-0">
       <div className="mb-1.5 flex items-center gap-2">
@@ -197,6 +212,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function Row({ label, value, warn }: { label: string; value: number; warn?: boolean }) {
+  useTranslation();
   return (
     <div className="flex items-center justify-between rounded px-1.5 py-1 hover:bg-white/[0.04]">
       <span className="text-zinc-400">{label}</span>

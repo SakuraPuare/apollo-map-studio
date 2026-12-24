@@ -24,7 +24,7 @@ test.describe('menubar, command palette, and shortcuts', () => {
     );
 
     await ams.gotoWorkspace();
-    await expect(page.locator(selectors.status.field('app-mode'))).toHaveText('绘图');
+    await expect(page.locator(selectors.status.field('app-mode'))).toHaveText('Drawing');
     await expectDefaultDrawingPanels(page);
     await expectGridSnapState(page, { grid: true, snap: false });
   });
@@ -33,6 +33,8 @@ test.describe('menubar, command palette, and shortcuts', () => {
     await openMenu(page, 'File', 'importApollo');
     await expectMenuActions(page, [
       'importApollo',
+      'newScenario',
+      'openScenario',
       'exportApolloBin',
       'exportApolloText',
       'exportApolloSimMap',
@@ -116,7 +118,7 @@ test.describe('menubar, command palette, and shortcuts', () => {
     await expect(page.getByTestId('layer-tree')).toBeVisible();
     await openMenu(page, 'View', 'view:outline');
     await clickMenuAction(page, 'view:outline');
-    await expectSidebarText(page, '当前地图还没有实体。');
+    await expectSidebarText(page, 'The map has no entities yet.');
     await openMenu(page, 'View', 'view:search');
     await clickMenuAction(page, 'view:search');
     await expect(searchBox(page)).toBeVisible();
@@ -139,6 +141,14 @@ test.describe('menubar, command palette, and shortcuts', () => {
     await expectDefaultDrawingPanels(page);
 
     await switchToSceneMode(page);
+    await openMenu(page, 'File', 'exportScenario');
+    await expectMenuActions(page, [
+      'importApollo',
+      'newScenario',
+      'openScenario',
+      'exportScenario',
+      'settings',
+    ]);
     await openMenu(page, 'View', 'resetLayout');
     await expectMenuActions(page, [
       'resetLayout',
@@ -157,7 +167,7 @@ test.describe('menubar, command palette, and shortcuts', () => {
     await expect(expectPanel(page, 'timeline')).toBeHidden();
     await openMenu(page, 'View', 'view:scenarios');
     await clickMenuAction(page, 'view:scenarios');
-    await expect(page.getByRole('combobox', { name: '新建场景格式' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'New scenario format' })).toBeVisible();
 
     await openMenu(page, 'About', 'about');
     await expectMenuActions(page, ['about', 'openHelp']);
@@ -230,7 +240,7 @@ test.describe('menubar, command palette, and shortcuts', () => {
     await runCommand(page, 'layers', /^Layers\b/);
     await expect(page.getByTestId('layer-tree')).toBeVisible();
     await runCommand(page, 'outline', /^Outline\b/);
-    await expectSidebarText(page, '当前地图还没有实体。');
+    await expectSidebarText(page, 'The map has no entities yet.');
     await runCommand(page, 'outline', /^Outline\b/);
     await expect(expectPanel(page, 'sidebar')).toBeHidden();
 
@@ -260,7 +270,7 @@ test.describe('menubar, command palette, and shortcuts', () => {
     await runCommand(page, 'timeline', /^Timeline\b/);
     await expect(expectPanel(page, 'timeline')).toBeVisible();
     await runCommand(page, 'scenarios', /^Scenarios\b/);
-    await expect(page.getByRole('combobox', { name: '新建场景格式' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'New scenario format' })).toBeVisible();
     await runCommand(page, 'scenarios', /^Scenarios\b/);
     await expect(expectPanel(page, 'sidebar')).toBeHidden();
   });
@@ -539,8 +549,8 @@ async function expectGridSnapState(
 }
 
 async function switchToSceneMode(page: Page): Promise<void> {
-  await page.getByRole('button', { name: '场景' }).click();
-  await expect(page.locator(selectors.status.field('app-mode'))).toHaveText('场景');
+  await page.getByRole('button', { name: 'Scene' }).click();
+  await expect(page.locator(selectors.status.field('app-mode'))).toHaveText('Scene');
   await expectDefaultScenePanels(page);
 }
 

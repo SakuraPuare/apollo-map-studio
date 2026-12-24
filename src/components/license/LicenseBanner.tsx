@@ -1,4 +1,5 @@
 import { FaTriangleExclamation, FaShield, FaClock, FaKey } from 'react-icons/fa6';
+import { t, useTranslation } from '@/i18n';
 import { useLicenseStore } from '@/store/licenseStore';
 import type { LicenseState } from '@/lib/license-bridge';
 
@@ -78,24 +79,24 @@ function bannerMessage(state: LicenseState): string {
   switch (state.status) {
     case 'trial':
       return state.hoursRemaining !== null && state.hoursRemaining <= 24
-        ? `Trial ends in ${state.hoursRemaining}h — activate to keep editing`
-        : `Trial: ${state.daysRemaining}d remaining`;
+        ? t('license.banner.trialEndsHours', { hours: state.hoursRemaining })
+        : t('license.banner.trialDays', { days: state.daysRemaining ?? 0 });
     case 'activated':
       return state.daysRemaining !== null
-        ? `Licensed · ${state.daysRemaining}d remaining`
-        : 'Licensed · perpetual';
+        ? t('license.banner.licensedDays', { days: state.daysRemaining })
+        : t('license.banner.licensedPerpetual');
     case 'expired_trial':
-      return 'Trial expired — read-only mode. Activate to continue editing.';
+      return t('license.banner.expiredTrial');
     case 'expired_license':
-      return 'License expired — read-only mode. Renew to continue editing.';
+      return t('license.banner.expiredLicense');
     case 'machine_mismatch':
-      return 'License is bound to a different machine — read-only mode.';
+      return t('license.banner.machineMismatch');
     case 'tampered':
-      return 'Tampering detected — read-only mode. Re-activation required.';
+      return t('license.banner.tampered');
     case 'invalid':
-      return 'License signature failed verification — read-only mode.';
+      return t('license.banner.invalid');
     case 'not_started':
-      return 'License pending — read-only mode.';
+      return t('license.banner.notStarted');
     default:
       return state.reason;
   }
@@ -106,6 +107,7 @@ function shouldShowAction(state: LicenseState): boolean {
 }
 
 export function LicenseBanner() {
+  useTranslation();
   const state = useLicenseStore((s) => s.state);
   const promptActivation = useLicenseStore((s) => s.promptActivation);
 
@@ -130,7 +132,9 @@ export function LicenseBanner() {
           className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded border border-white/20 hover:bg-white/10"
         >
           <FaKey className="size-3" />
-          {state.status === 'activated' ? 'Manage license' : 'Activate'}
+          {state.status === 'activated'
+            ? t('license.banner.manageLicense')
+            : t('license.banner.activate')}
         </button>
       ) : null}
     </div>

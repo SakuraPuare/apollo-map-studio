@@ -68,13 +68,13 @@ const schema = {
     kind: z.enum(['CITY_DRIVING', 'BIKING']),
     width: z.number().min(0.5).max(5),
   }),
-  sectionOrder: ['Editable', 'Computed'],
+  sectionOrder: ['common.attributes', 'inspector.section.boundaries'],
   fields: [
     {
       kind: 'enum',
       name: 'kind',
-      label: 'Kind',
-      section: 'Editable',
+      labelKey: 'common.type',
+      sectionKey: 'common.attributes',
       options: ['CITY_DRIVING', 'BIKING'],
       read: (entity: LaneEntity) => (entity.type === 'BIKING' ? 'BIKING' : 'CITY_DRIVING'),
       write: (entity: LaneEntity, kind: 'CITY_DRIVING' | 'BIKING') => ({
@@ -85,8 +85,8 @@ const schema = {
     {
       kind: 'number',
       name: 'width',
-      label: 'Width',
-      section: 'Editable',
+      labelKey: 'inspector.lane.leftWidth',
+      sectionKey: 'common.attributes',
       min: 0.5,
       max: 5,
       step: 0.25,
@@ -100,14 +100,14 @@ const schema = {
   readonly: [
     {
       kind: 'readonly',
-      label: 'ID',
-      section: 'Computed',
+      labelKey: 'common.id',
+      sectionKey: 'inspector.section.boundaries',
       compute: (entity: LaneEntity) => entity.id,
     },
     {
       kind: 'readonly',
-      label: 'Length',
-      section: 'Computed',
+      labelKey: 'inspector.lane.length',
+      sectionKey: 'inspector.section.boundaries',
       compute: (entity: LaneEntity) => `${(entity.length ?? 0).toFixed(2)} m`,
     },
   ],
@@ -184,12 +184,12 @@ describe('SchemaForm SSR rendering details', () => {
   it('renders enum and number fields with SSR-stable labels and input attributes', () => {
     const html = render(<SchemaForm schema={schema} entity={lane()} />);
 
-    expect(html).toContain('Editable');
-    expect(html).toContain('Kind');
+    expect(html).toContain('Attributes');
+    expect(html).toContain('Type');
     expect(html).toContain('name="kind"');
     expect(html).toMatch(/<option value="CITY_DRIVING"[^>]*>CITY_DRIVING<\/option>/);
     expect(html).toMatch(/<option value="BIKING"[^>]*>BIKING<\/option>/);
-    expect(html).toContain('Width');
+    expect(html).toContain('Left Width (m)');
     expect(html).toContain('type="number"');
     expect(html).toContain('min="0.5"');
     expect(html).toContain('max="5"');
@@ -200,7 +200,7 @@ describe('SchemaForm SSR rendering details', () => {
   it('renders read-only schema rows as values instead of form controls', () => {
     const html = render(<SchemaForm schema={schema} entity={lane()} />);
 
-    expect(html.indexOf('Editable')).toBeLessThan(html.indexOf('Computed'));
+    expect(html.indexOf('Attributes')).toBeLessThan(html.indexOf('Boundaries'));
     expect(html).toContain('ID');
     expect(html).toContain('lane_schema_ssr');
     expect(html).toContain('Length');

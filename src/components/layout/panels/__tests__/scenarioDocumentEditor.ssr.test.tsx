@@ -291,11 +291,11 @@ describe('ScenarioDiagnosticsList', () => {
     );
 
     expect(html).toContain('data-testid="scenario-diagnostics"');
-    expect(html).toContain('error');
+    expect(html).toContain('Error');
     expect(html).toContain('type-mismatch');
     expect(html).toContain('$.id');
     expect(html).toContain('Expected string, got number');
-    expect(html).toContain('warning');
+    expect(html).toContain('Warning');
     expect(html).toContain('unknown-key');
     expect(html).toContain('$.scenario.foo');
     expect(html).toContain('Unknown field &quot;foo&quot;');
@@ -304,7 +304,7 @@ describe('ScenarioDiagnosticsList', () => {
   it('renders an empty-state message when there are no diagnostics', () => {
     const html = renderToStaticMarkup(<ScenarioDiagnosticsList diagnostics={[]} />);
     expect(html).toContain('data-testid="scenario-diagnostics"');
-    expect(html).toContain('无校验问题');
+    expect(html).toContain('No validation issues');
   });
 
   it('surfaces validateApolloScenarioFile diagnostics inside the editor', () => {

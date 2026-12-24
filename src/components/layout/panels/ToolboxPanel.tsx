@@ -7,6 +7,7 @@ import {
   FaTriangleExclamation,
 } from 'react-icons/fa6';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { formatNumber, t, useTranslation } from '@/i18n';
 import {
   collectGeometryStats,
   rederiveEditableGeometry,
@@ -69,6 +70,7 @@ export function ToolboxPanelView({
   onRederive,
   onOverlap,
 }: ToolboxPanelViewProps) {
+  const { t } = useTranslation();
   const parsedTolerance = Number(toleranceMeters);
   const toleranceValid = Number.isFinite(parsedTolerance) && parsedTolerance > 0;
   const disabled = busyTool !== null;
@@ -77,10 +79,12 @@ export function ToolboxPanelView({
     <ScrollArea className="h-full bg-zinc-950/60 text-xs text-zinc-300">
       <ToolboxStatsHeader stats={stats} />
 
-      <ToolSection title="道路点数下采样">
+      <ToolSection title={t('panels.toolbox.section.simplify')}>
         <div className="grid grid-cols-[minmax(0,1fr)_5.5rem] items-end gap-2">
           <label className="min-w-0">
-            <span className="mb-1 block text-[10px] text-zinc-500">误差范围 m</span>
+            <span className="mb-1 block text-[10px] text-zinc-500">
+              {t('panels.toolbox.tolerance.label')}
+            </span>
             <input
               type="range"
               min="0.01"
@@ -94,7 +98,7 @@ export function ToolboxPanelView({
           </label>
           <input
             type="number"
-            aria-label="误差范围（米）"
+            aria-label={t('panels.toolbox.tolerance.aria')}
             min="0.01"
             max="100"
             step="0.05"
@@ -106,23 +110,35 @@ export function ToolboxPanelView({
         </div>
         <ToolButton
           icon={<FaCompress className="size-3.5" />}
-          label={busyTool === 'simplify' ? '处理中' : '应用下采样'}
+          label={
+            busyTool === 'simplify'
+              ? t('panels.toolbox.action.processing')
+              : t('panels.toolbox.action.applySimplify')
+          }
           disabled={disabled || !toleranceValid}
           onClick={() => onSimplify(parsedTolerance)}
         />
       </ToolSection>
 
-      <ToolSection title="几何维护">
+      <ToolSection title={t('panels.toolbox.section.geometry')}>
         <div className="grid grid-cols-1 gap-2">
           <ToolButton
             icon={<FaRotate className="size-3.5" />}
-            label={busyTool === 'derive' ? '处理中' : '重算派生字段'}
+            label={
+              busyTool === 'derive'
+                ? t('panels.toolbox.action.processing')
+                : t('panels.toolbox.action.rederive')
+            }
             disabled={disabled}
             onClick={onRederive}
           />
           <ToolButton
             icon={<FaArrowsRotate className="size-3.5" />}
-            label={busyTool === 'overlap' ? '处理中' : '重算 Overlap'}
+            label={
+              busyTool === 'overlap'
+                ? t('panels.toolbox.action.processing')
+                : t('panels.toolbox.action.overlap')
+            }
             disabled={disabled}
             onClick={onOverlap}
           />
@@ -139,33 +155,36 @@ export function ToolboxPanelView({
 }
 
 function ToolboxStatsHeader({ stats }: { stats: ToolboxPanelViewProps['stats'] }) {
+  const { t } = useTranslation();
   return (
     <div className="border-b border-white/[0.07] p-3">
       <div className="mb-2 flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
         <FaChartSimple className="size-3.5" />
-        <span>工具箱</span>
+        <span>{t('panels.toolbox.title')}</span>
       </div>
       <div className="grid grid-cols-3 gap-1.5">
-        <Metric label="实体" value={stats.entityCount} />
-        <Metric label="曲线" value={stats.curveCount} />
-        <Metric label="点数" value={stats.pointCount} />
+        <Metric label={t('panels.toolbox.metric.entities')} value={stats.entityCount} />
+        <Metric label={t('panels.toolbox.metric.curves')} value={stats.curveCount} />
+        <Metric label={t('panels.toolbox.metric.points')} value={stats.pointCount} />
       </div>
     </div>
   );
 }
 
 function Metric({ label, value }: { label: string; value: number }) {
+  useTranslation();
   return (
     <div className="min-w-0 rounded border border-white/[0.07] bg-white/[0.03] px-2 py-1.5">
       <div className="mb-1 text-[10px] leading-none text-zinc-500">{label}</div>
       <div className="truncate font-mono text-sm leading-none text-cyan-300">
-        {value.toLocaleString()}
+        {formatNumber(value)}
       </div>
     </div>
   );
 }
 
 function ToolSection({ title, children }: { title: string; children: React.ReactNode }) {
+  useTranslation();
   return (
     <section className="border-b border-white/[0.07] p-3">
       <div className="mb-2 text-[10px] font-mono uppercase tracking-widest text-zinc-500">
@@ -187,6 +206,7 @@ function ToolButton({
   disabled?: boolean;
   onClick: () => void;
 }) {
+  useTranslation();
   return (
     // text-zinc-600 only applies in the disabled state, where the background
     // is also overridden to bg-white/[0.03] — the gray text never sits on the
@@ -205,6 +225,7 @@ function ToolButton({
 }
 
 function ResultStrip({ message }: { message: ToolResultMessage }) {
+  useTranslation();
   const toneClass =
     message.tone === 'error'
       ? 'border-red-400/20 bg-red-400/10 text-red-200'
@@ -232,7 +253,7 @@ async function runSimplify(
     const entities = useMapStore.getState().entities;
     const result = simplifyRoadGeometry(entities, { toleranceMeters });
     const changed = useMapStore.getState().updateEntities(result.changes);
-    return formatGeometryResult('道路点数下采样', result, changed);
+    return formatGeometryResult(t('panels.toolbox.result.simplifyTitle'), result, changed);
   });
 }
 
@@ -246,8 +267,11 @@ async function runRederive(
     const changed = useMapStore.getState().updateEntities(result.changes);
     return {
       tone: changed > 0 ? 'ok' : 'warn',
-      title: '派生字段重算',
-      detail: changed > 0 ? `已更新 ${changed.toLocaleString()} 个实体` : '没有需要更新的实体',
+      title: t('panels.toolbox.result.deriveTitle'),
+      detail:
+        changed > 0
+          ? t('panels.toolbox.result.deriveUpdated', { entities: formatNumber(changed) })
+          : t('panels.toolbox.result.deriveNoChanges'),
     };
   });
 }
@@ -259,12 +283,21 @@ async function runOverlap(
   await runTool('overlap', setBusyTool, setResult, async () => {
     const stats = await useMapStore.getState().recomputeOverlapsAsync();
     if (!stats) {
-      return { tone: 'warn', title: 'Overlap 重算', detail: '当前地图没有实体' };
+      return {
+        tone: 'warn',
+        title: t('panels.toolbox.result.overlapTitle'),
+        detail: t('panels.toolbox.result.overlapNoEntities'),
+      };
     }
     return {
       tone: 'ok',
-      title: 'Overlap 重算',
-      detail: `配对 ${stats.pairsTested.toLocaleString()}，命中 ${stats.pairsMatched.toLocaleString()}，新增 ${stats.overlapsCreated.toLocaleString()}，移除 ${stats.overlapsRemoved.toLocaleString()}`,
+      title: t('panels.toolbox.result.overlapTitle'),
+      detail: t('panels.toolbox.result.overlapStats', {
+        tested: formatNumber(stats.pairsTested),
+        matched: formatNumber(stats.pairsMatched),
+        created: formatNumber(stats.overlapsCreated),
+        removed: formatNumber(stats.overlapsRemoved),
+      }),
     };
   });
 }
@@ -279,7 +312,7 @@ async function runTool(
   setBusyTool(tool);
   useTaskProgressStore.getState().beginTask({
     id: taskId,
-    label: '工具箱处理中',
+    label: t('panels.toolbox.task.progressLabel'),
     progress: null,
     visibleAfterMs: 300,
   });
@@ -289,7 +322,7 @@ async function runTool(
   } catch (error) {
     setResult({
       tone: 'error',
-      title: '工具执行失败',
+      title: t('panels.toolbox.result.errorTitle'),
       detail: error instanceof Error ? error.message : String(error),
     });
   } finally {
@@ -305,12 +338,16 @@ function formatGeometryResult(
 ): ToolResultMessage {
   const removedPoints = result.before.pointCount - result.after.pointCount;
   if (changedEntities === 0 || removedPoints <= 0) {
-    return { tone: 'warn', title, detail: '没有可下采样的道路或车道点' };
+    return { tone: 'warn', title, detail: t('panels.toolbox.result.noPointsToSimplify') };
   }
   return {
     tone: 'ok',
     title,
-    detail: `已更新 ${changedEntities.toLocaleString()} 个实体，点数 ${result.before.pointCount.toLocaleString()} → ${result.after.pointCount.toLocaleString()}`,
+    detail: t('panels.toolbox.result.simplifyUpdated', {
+      entities: formatNumber(changedEntities),
+      before: formatNumber(result.before.pointCount),
+      after: formatNumber(result.after.pointCount),
+    }),
   };
 }
 

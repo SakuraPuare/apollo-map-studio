@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { readMapCenter, readMapZoom, useSettingsStore } from '@/store/settingsStore';
+import { t } from '@/i18n';
 import { DARK_STYLE } from './mapLibreInit/assets';
 import { addEditorLayers } from './mapLibreInit/layers';
 
@@ -23,7 +24,7 @@ export function useMapLibreInit(containerRef: React.RefObject<HTMLDivElement | n
     const canvas = map.getCanvas();
     canvas.dataset.testid = 'maplibre-canvas';
     canvas.dataset.mapReady = 'false';
-    canvas.ariaLabel = 'MapLibre canvas';
+    canvas.ariaLabel = t('layout.mapCanvas.maplibreAria');
 
     const onLoad = () => {
       if (mapLoadedRef.current) return;

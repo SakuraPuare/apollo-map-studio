@@ -8,6 +8,7 @@
  */
 
 import { create } from 'zustand';
+import { t } from '@/i18n';
 import { licenseBridge, type LicenseState } from '@/lib/license-bridge';
 
 type LicenseStateSource = 'hydrate' | 'push';
@@ -33,7 +34,7 @@ const initial: LicenseState = {
   hoursRemaining: 0,
   license: null,
   checkedAt: 0,
-  reason: 'License state is loading.',
+  reason: t('editor.license.loadingReason'),
 };
 
 export const useLicenseStore = create<LicenseStoreState>((set, get) => {
@@ -63,7 +64,7 @@ export const useLicenseStore = create<LicenseStoreState>((set, get) => {
             {
               ...initial,
               checkedAt: Date.now(),
-              reason: error instanceof Error ? error.message : 'Failed to read license state.',
+              reason: error instanceof Error ? error.message : t('editor.license.readFailed'),
             },
             'hydrate',
           );

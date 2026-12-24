@@ -30,6 +30,7 @@ interface ApolloMapStudioApi {
   minimizeWindow?: () => Promise<void>;
   toggleMaximizeWindow?: () => Promise<void>;
   closeWindow?: () => Promise<void>;
+  setLocale?: (locale: string) => Promise<void>;
   onWindowStateChange?: (handler: (state: DesktopWindowState) => void) => () => void;
   onNativeMenuAction?: (handler: (actionId: string) => void) => () => void;
 }
@@ -110,6 +111,10 @@ export const appBridge = {
 
   async closeWindow(): Promise<void> {
     await window.apolloMapStudio?.closeWindow?.();
+  },
+
+  async setLocale(locale: string): Promise<void> {
+    await window.apolloMapStudio?.setLocale?.(locale);
   },
 
   onWindowStateChange(handler: (state: DesktopWindowState) => void): () => void {

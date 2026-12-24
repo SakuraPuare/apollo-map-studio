@@ -153,6 +153,6 @@ describe('WorkspaceLayout lazy panel SSR wrappers', () => {
 
     const html = renderWithEditor(<InspectorPanelContent />);
 
-    expect(html).toContain('选择障碍物 / 红绿灯 / 主车以查看属性');
+    expect(html).toContain('Select an obstacle / traffic light / ego vehicle to view properties');
   });
 });

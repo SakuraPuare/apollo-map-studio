@@ -1,4 +1,5 @@
 import { FaTrash, FaPlus } from 'react-icons/fa6';
+import { useTranslation } from '@/i18n';
 import { useScenarioStore } from '@/store/scenarioStore';
 import type { ScenarioObstacle, ScenarioEgo, WorldPoint } from '@/types/scenario';
 import { Row, inputCls } from './scenarioFormRows';
@@ -26,34 +27,35 @@ function PointRow({
   onChange: (key: 'x' | 'y', value: number) => void;
   onRemove: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <Row label={`#${index + 1}`}>
       <div className="flex items-center gap-1">
         <input
           type="number"
-          aria-label={`点 ${index + 1} X`}
+          aria-label={t('scenario.points.xAria', { index: index + 1 })}
           value={Number.isFinite(point.x) ? point.x : 0}
           onChange={(e) => {
             const v = Number(e.target.value);
             if (Number.isFinite(v)) onChange('x', v);
           }}
           className={inputCls}
-          title="X (世界米)"
+          title={t('scenario.points.xTitle')}
         />
         <input
           type="number"
-          aria-label={`点 ${index + 1} Y`}
+          aria-label={t('scenario.points.yAria', { index: index + 1 })}
           value={Number.isFinite(point.y) ? point.y : 0}
           onChange={(e) => {
             const v = Number(e.target.value);
             if (Number.isFinite(v)) onChange('y', v);
           }}
           className={inputCls}
-          title="Y (世界米)"
+          title={t('scenario.points.yTitle')}
         />
         <button
           type="button"
-          aria-label={`删除点 ${index + 1}`}
+          aria-label={t('scenario.points.remove', { index: index + 1 })}
           onClick={onRemove}
           className="shrink-0 rounded p-1 text-red-300/70 hover:bg-red-500/15 hover:text-red-200"
         >
@@ -79,6 +81,7 @@ function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
 
 /** 障碍物轨迹顶点编辑。新增点默认落在末点附近（+5,+5）。 */
 export function TrajectoryEditor({ obstacle }: { obstacle: ScenarioObstacle }) {
+  const { t } = useTranslation();
   const update = useScenarioStore((s) => s.updateTrajectoryVertex);
   const remove = useScenarioStore((s) => s.removeTrajectoryVertex);
   const add = useScenarioStore((s) => s.addTrajectoryVertex);
@@ -101,7 +104,7 @@ export function TrajectoryEditor({ obstacle }: { obstacle: ScenarioObstacle }) {
         />
       ))}
       <AddButton
-        label="添加顶点"
+        label={t('scenario.points.addVertex')}
         onClick={() =>
           add(obstacle.uid, {
             x: (last?.x ?? obstacle.position.x) + 5,
@@ -115,6 +118,7 @@ export function TrajectoryEditor({ obstacle }: { obstacle: ScenarioObstacle }) {
 
 /** ego 途经点编辑。 */
 export function WaypointEditor({ ego }: { ego: ScenarioEgo }) {
+  const { t } = useTranslation();
   const update = useScenarioStore((s) => s.updateEgoWaypoint);
   const remove = useScenarioStore((s) => s.removeEgoWaypoint);
   const add = useScenarioStore((s) => s.addEgoWaypoint);
@@ -133,7 +137,7 @@ export function WaypointEditor({ ego }: { ego: ScenarioEgo }) {
         />
       ))}
       <AddButton
-        label="添加途经点"
+        label={t('scenario.points.addWaypoint')}
         onClick={() => add({ x: (last?.x ?? ego.start.x) + 5, y: (last?.y ?? ego.start.y) + 5 })}
       />
     </>

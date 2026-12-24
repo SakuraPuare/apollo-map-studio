@@ -1,3 +1,4 @@
+import { useTranslation } from '@/i18n';
 import type { SchemaObjectNode } from '@/io/scenario/schema';
 import { ScenarioFieldList } from './ScenarioFieldList';
 import { formatPath } from './model';
@@ -10,6 +11,7 @@ export function ScenarioObjectEditor({
   depth,
   handlers,
 }: ScenarioContainerNodeProps<SchemaObjectNode>) {
+  const { t } = useTranslation();
   const pathKey = formatPath(path);
   const fieldCount = Object.keys(node.fields).length;
 
@@ -34,7 +36,7 @@ export function ScenarioObjectEditor({
       className="rounded border border-white/[0.07] bg-white/[0.02]"
     >
       <summary className="cursor-pointer select-none px-1.5 py-1 text-[10px] text-zinc-500">
-        {fieldCount} 个字段 · {pathKey}
+        {t('scenario.editor.fieldCount', { count: fieldCount, path: pathKey })}
       </summary>
       <div className="border-t border-white/[0.07] p-1.5">
         <ScenarioFieldList

@@ -252,23 +252,20 @@ test.describe('ScenarioBrowser scene E2E', () => {
     await expect(page.getByTestId('action-defaultMode')).toHaveCount(0);
     await expect(page.getByTestId('action-connectLanes')).toHaveCount(0);
     await expect(page.getByTestId('action-boundaryBrush')).toHaveCount(0);
-    await page.getByTestId('scene-tool-placeVehicle').click();
-    await expect(page.getByTestId('scene-tool-placeVehicle')).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await expect(page.getByTestId('scene-tool-select')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByTestId('scene-tool-placeVehicle')).toBeDisabled();
+    await expect(page.getByTestId('scene-tool-select')).toBeEnabled();
+    await expect(page.getByTestId('scene-tools-empty-hint')).toBeVisible();
     await assertViewMenuItem(page, 'view:timeline', true);
     await assertViewMenuItem(page, 'view:scenarios', true);
 
     const browser = await openScenarioBrowser(ams);
-    const tabs = browser.getByRole('tablist', { name: '场景视图' });
-    await expect(tabs.getByRole('tab', { name: '列表' })).toHaveAttribute('aria-selected', 'true');
-    await expect(tabs.getByRole('tab', { name: '文档' })).toBeDisabled();
+    const tabs = browser.getByRole('tablist', { name: 'Scenario view' });
+    await expect(tabs.getByRole('tab', { name: 'List' })).toHaveAttribute('aria-selected', 'true');
+    await expect(tabs.getByRole('tab', { name: 'Document' })).toBeDisabled();
     await expect(
-      browser.getByText('选择 Apollo 场景 JSON / OpenSCENARIO .xosc 文件以加载'),
+      browser.getByText('Choose Apollo scenario JSON / OpenSCENARIO .xosc files to load'),
     ).toBeVisible();
-    await expect(browser.getByRole('button', { name: /^导出$/ })).toBeDisabled();
+    await expect(browser.getByRole('button', { name: /^Export$/ })).toBeDisabled();
 
     await switchAppMode(ams, 'drawing');
     await expect(page.locator(selectors.mode.button('drawing'))).toHaveAttribute(
@@ -282,7 +279,7 @@ test.describe('ScenarioBrowser scene E2E', () => {
     await expect(page.getByTestId('scene-tool-placeVehicle')).toHaveCount(0);
     await expect(page.getByTestId('scene-tool-drawTrajectory')).toHaveCount(0);
     await expect(page.getByTestId('scene-tool-setEgoStart')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /^打开场景$/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Open Scenario$/ })).toHaveCount(0);
     await assertViewMenuItem(page, 'view:timeline', false);
     await assertViewMenuItem(page, 'view:scenarios', false);
   });
@@ -291,17 +288,19 @@ test.describe('ScenarioBrowser scene E2E', () => {
     ams,
   }) => {
     const browser = await openScenarioBrowser(ams);
-    const format = browser.getByRole('combobox', { name: '新建场景格式' });
+    const format = browser.getByRole('combobox', { name: 'New scenario format' });
 
     await expect(format).toHaveValue('openscenario');
-    await browser.getByRole('button', { name: /^新建$/ }).click();
+    await browser.getByRole('button', { name: /^New$/ }).click();
     await chooseDefaultProjection(ams.page);
-    await expect(browser.getByText('已新建空场景（openscenario）')).toBeVisible();
+    await expect(browser.getByText('Created empty scenario (openscenario)')).toBeVisible();
     await expectScenarioRow(browser, 'untitled-openscenario.json', { active: true, counts: '0 0' });
-    await expect(browser.getByRole('button', { name: /^导出$/ })).toBeEnabled();
+    await expect(browser.getByRole('button', { name: /^Export$/ })).toBeEnabled();
+    await expect(ams.page.getByTestId('scene-tool-placeVehicle')).toBeEnabled();
+    await expect(ams.page.getByTestId('scene-tools-empty-hint')).toHaveCount(0);
 
-    await browser.getByRole('button', { name: /^导出$/ }).click();
-    await expect(browser.getByText('已导出当前场景')).toBeVisible();
+    await browser.getByRole('button', { name: /^Export$/ }).click();
+    await expect(browser.getByText('Exported current scenario')).toBeVisible();
     await expectDownloads(ams, ['untitled-openscenario.json']);
     const openScenarioDownloads = await expectDownloadTexts(ams.page, [
       'untitled-openscenario.json',
@@ -311,16 +310,16 @@ test.describe('ScenarioBrowser scene E2E', () => {
     await format.selectOption('classic');
     await expect(format).toHaveValue('classic');
     await expectScenarioRow(browser, 'untitled-openscenario.json', { active: true, counts: '0 0' });
-    await browser.getByRole('button', { name: /^新建$/ }).click();
-    await expect(browser.getByText('已新建空场景（classic）')).toBeVisible();
+    await browser.getByRole('button', { name: /^New$/ }).click();
+    await expect(browser.getByText('Created empty scenario (classic)')).toBeVisible();
     await expectScenarioRow(browser, 'untitled-openscenario.json', {
       active: false,
       counts: '0 0',
     });
     await expectScenarioRow(browser, 'untitled-classic.json', { active: true, counts: '0 0' });
 
-    await browser.getByRole('button', { name: /^导出$/ }).click();
-    await expect(browser.getByText('已导出当前场景')).toBeVisible();
+    await browser.getByRole('button', { name: /^Export$/ }).click();
+    await expect(browser.getByText('Exported current scenario')).toBeVisible();
     await expectDownloads(ams, ['untitled-openscenario.json', 'untitled-classic.json']);
     const newScenarioDownloads = await expectDownloadTexts(ams.page, [
       'untitled-openscenario.json',
@@ -329,12 +328,39 @@ test.describe('ScenarioBrowser scene E2E', () => {
     expectClassicExport(newScenarioDownloads[1]!.text);
   });
 
+  test('starts scenario authoring from the File menu and saves with the stage shortcut', async ({
+    ams,
+  }) => {
+    const { page } = ams;
+    await expect(page.locator(selectors.status.field('app-mode'))).toHaveText('Drawing');
+
+    await page.getByRole('button', { name: 'File', exact: true }).click();
+    await page.locator(selectors.menu.item('newScenario')).click();
+
+    await expect(page.locator(selectors.status.field('app-mode'))).toHaveText('Scene');
+    await chooseDefaultProjection(page);
+
+    const browser = scenarioBrowser(page);
+    await expect(browser.getByRole('combobox', { name: 'New scenario format' })).toBeVisible();
+    await expectScenarioRow(browser, 'untitled-openscenario.json', { active: true, counts: '0 0' });
+    await expect(browser.getByText('Created empty scenario (openscenario)')).toBeVisible();
+    const row = scenarioRow(browser, 'untitled-openscenario.json');
+    await expect(row).toHaveAttribute('data-dirty', 'true');
+    await expect(page.getByTestId('status-scenario-dirty')).toBeVisible();
+
+    await page.keyboard.press('Control+s');
+    await expect(browser.getByText('Exported current scenario')).toBeVisible();
+    await expectDownloads(ams, ['untitled-openscenario.json']);
+    await expect(row).toHaveAttribute('data-dirty', 'false');
+    await expect(page.getByTestId('status-scenario-dirty')).toHaveCount(0);
+  });
+
   test('loads scenario fixtures, switches active scenario, removes rows, and exports', async ({
     ams,
   }) => {
     const browser = await openScenarioBrowser(ams);
 
-    await browser.getByRole('button', { name: /^新建$/ }).click();
+    await browser.getByRole('button', { name: /^New$/ }).click();
     await chooseDefaultProjection(ams.page);
     await expectScenarioRow(browser, 'untitled-openscenario.json', {
       active: true,
@@ -346,9 +372,9 @@ test.describe('ScenarioBrowser scene E2E', () => {
       scenarioFile('classic-fixture.json', CLASSIC_SCENARIO),
       { name: 'malformed-fixture.json', mimeType: 'application/json', text: '{' },
     ]);
-    await browser.getByRole('button', { name: /^打开场景$/ }).click();
+    await browser.getByRole('button', { name: /^Open Scenario$/ }).click();
 
-    await expect(browser.getByText('已加载 2 个场景，1 个失败')).toBeVisible();
+    await expect(browser.getByText('Loaded 2 scenarios, 1 failed')).toBeVisible();
     await expectPickerRequests(ams, [
       {
         accept: 'application/json,.json,application/xml,.xosc,.xml,text/xml',
@@ -363,26 +389,28 @@ test.describe('ScenarioBrowser scene E2E', () => {
       active: false,
       counts: '0 0',
     });
-    await expect(browser.getByText('障碍物 (1)', { exact: true })).toBeVisible();
-    await expect(browser.getByRole('button', { name: /^202 · vehicle\s+动$/ })).toBeVisible();
+    await expect(browser.getByText('Obstacles (1)', { exact: true })).toBeVisible();
+    await expect(browser.getByRole('button', { name: /^202 · vehicle\s+moving$/ })).toBeVisible();
     await expect(timelinePanel(ams.page)).toContainText('00:45.00');
 
     await scenarioRow(browser, 'open-fixture.json').click();
     await expectScenarioRow(browser, 'open-fixture.json', { active: true, counts: '2 1' });
     await expectScenarioRow(browser, 'classic-fixture.json', { active: false, counts: '1 0' });
-    await expect(browser.getByText('障碍物 (2)', { exact: true })).toBeVisible();
-    await expect(browser.getByRole('button', { name: /^car_alpha · vehicle\s+动$/ })).toBeVisible();
+    await expect(browser.getByText('Obstacles (2)', { exact: true })).toBeVisible();
+    await expect(
+      browser.getByRole('button', { name: /^car_alpha · vehicle\s+moving$/ }),
+    ).toBeVisible();
     await expect(browser.getByRole('button', { name: /^person_beta · pedestrian$/ })).toBeVisible();
     await expect(browser.getByText('signal_main')).toHaveCount(0);
     await expect(timelinePanel(ams.page)).toContainText('00:30.00');
 
-    await browser.getByRole('button', { name: /^导出$/ }).click();
-    await expect(browser.getByText('已导出当前场景')).toBeVisible();
+    await browser.getByRole('button', { name: /^Export$/ }).click();
+    await expect(browser.getByText('Exported current scenario')).toBeVisible();
     await expectDownloads(ams, ['open-fixture.json']);
     const [download] = await expectDownloadTexts(ams.page, ['open-fixture.json']);
     expectOpenScenarioExport(download!.text);
 
-    await browser.getByRole('button', { name: /^移除 open-fixture\.json$/ }).click();
+    await browser.getByRole('button', { name: /^Remove open-fixture\.json$/ }).click();
     await expect(scenarioRow(browser, 'open-fixture.json')).toHaveCount(0);
     await expectScenarioRow(browser, 'untitled-openscenario.json', {
       active: true,
@@ -390,11 +418,11 @@ test.describe('ScenarioBrowser scene E2E', () => {
     });
     await expectScenarioRow(browser, 'classic-fixture.json', { active: false, counts: '1 0' });
 
-    await browser.getByRole('button', { name: /^移除 untitled-openscenario\.json$/ }).click();
+    await browser.getByRole('button', { name: /^Remove untitled-openscenario\.json$/ }).click();
     await expectScenarioRow(browser, 'classic-fixture.json', { active: true, counts: '1 0' });
 
-    await browser.getByRole('button', { name: /^导出$/ }).click();
-    await expect(browser.getByText('已导出当前场景')).toBeVisible();
+    await browser.getByRole('button', { name: /^Export$/ }).click();
+    await expect(browser.getByText('Exported current scenario')).toBeVisible();
     await expectDownloads(ams, ['open-fixture.json', 'classic-fixture.json']);
     const downloads = await expectDownloadTexts(ams.page, [
       'open-fixture.json',
@@ -402,28 +430,28 @@ test.describe('ScenarioBrowser scene E2E', () => {
     ]);
     expectLoadedClassicExport(downloads[1]!.text);
 
-    await browser.getByRole('button', { name: /^移除 classic-fixture\.json$/ }).click();
+    await browser.getByRole('button', { name: /^Remove classic-fixture\.json$/ }).click();
     await expect(scenarioRow(browser, 'classic-fixture.json')).toHaveCount(0);
     await expect(
-      browser.getByText('选择 Apollo 场景 JSON / OpenSCENARIO .xosc 文件以加载'),
+      browser.getByText('Choose Apollo scenario JSON / OpenSCENARIO .xosc files to load'),
     ).toBeVisible();
-    await expect(browser.getByRole('button', { name: /^导出$/ })).toBeDisabled();
+    await expect(browser.getByRole('button', { name: /^Export$/ })).toBeDisabled();
   });
 
   test('covers picker cancel, projection cancel, and load error paths', async ({ ams }) => {
     const browser = await openScenarioBrowser(ams);
-    const load = browser.getByRole('button', { name: /^打开场景$/ });
-    const create = browser.getByRole('button', { name: /^新建$/ });
+    const load = browser.getByRole('button', { name: /^Open Scenario$/ });
+    const create = browser.getByRole('button', { name: /^New$/ });
 
     await ams.setNextPickerFiles([]);
     await load.click();
     await expect(
-      browser.getByText('选择 Apollo 场景 JSON / OpenSCENARIO .xosc 文件以加载'),
+      browser.getByText('Choose Apollo scenario JSON / OpenSCENARIO .xosc files to load'),
     ).toBeVisible();
     await expect(load).toBeEnabled();
-    await expect(load).toHaveText(/打开场景/);
+    await expect(load).toHaveText(/Open Scenario/);
     await expect(ams.page.getByRole('dialog', { name: /Choose Coordinate System/ })).toHaveCount(0);
-    await expect(browser.getByRole('button', { name: /^导出$/ })).toBeDisabled();
+    await expect(browser.getByRole('button', { name: /^Export$/ })).toBeDisabled();
     await expect(browser.getByRole('button', { name: /json/ })).toHaveCount(0);
     await expectPickerRequests(ams, [
       {
@@ -437,7 +465,7 @@ test.describe('ScenarioBrowser scene E2E', () => {
     await create.click();
     await cancelProjection(ams.page);
     await expect(scenarioRow(browser, 'untitled-openscenario.json')).toHaveCount(0);
-    await expect(browser.getByRole('button', { name: /^导出$/ })).toBeDisabled();
+    await expect(browser.getByRole('button', { name: /^Export$/ })).toBeDisabled();
 
     await ams.setNextPickerFiles([scenarioFile('cancelled-open-fixture.json', OPEN_SCENARIO)]);
     await load.click();
@@ -456,9 +484,9 @@ test.describe('ScenarioBrowser scene E2E', () => {
     await cancelProjection(ams.page);
     await expect(scenarioRow(browser, 'cancelled-open-fixture.json')).toHaveCount(0);
     await expect(
-      browser.getByText('选择 Apollo 场景 JSON / OpenSCENARIO .xosc 文件以加载'),
+      browser.getByText('Choose Apollo scenario JSON / OpenSCENARIO .xosc files to load'),
     ).toBeVisible();
-    await expect(browser.getByRole('button', { name: /^导出$/ })).toBeDisabled();
+    await expect(browser.getByRole('button', { name: /^Export$/ })).toBeDisabled();
 
     await ams.setNextPickerFiles([
       {
@@ -470,14 +498,14 @@ test.describe('ScenarioBrowser scene E2E', () => {
     ]);
     await load.click();
     await chooseDefaultProjection(ams.page);
-    await expect(browser.getByText('已加载 0 个场景，2 个失败')).toBeVisible();
+    await expect(browser.getByText('Loaded 0 scenarios, 2 failed')).toBeVisible();
     await expect(
-      browser.getByText('选择 Apollo 场景 JSON / OpenSCENARIO .xosc 文件以加载'),
+      browser.getByText('Choose Apollo scenario JSON / OpenSCENARIO .xosc files to load'),
     ).toBeVisible();
     await expect(scenarioRow(browser, 'unknown-scenario.json')).toHaveCount(0);
     await expect(scenarioRow(browser, 'bad-json.json')).toHaveCount(0);
-    await expect(browser.getByText(/障碍物 \(/)).toHaveCount(0);
-    await expect(browser.getByRole('button', { name: /^导出$/ })).toBeDisabled();
+    await expect(browser.getByText(/Obstacles \(/)).toHaveCount(0);
+    await expect(browser.getByRole('button', { name: /^Export$/ })).toBeDisabled();
     await expectPickerRequests(ams, [
       {
         accept: 'application/json,.json,application/xml,.xosc,.xml,text/xml',
@@ -502,13 +530,13 @@ test.describe('ScenarioBrowser scene E2E', () => {
     ams,
   }) => {
     const browser = await openScenarioBrowser(ams);
-    const docTab = browser.getByRole('tab', { name: '文档' });
+    const docTab = browser.getByRole('tab', { name: 'Document' });
     await expect(docTab).toBeDisabled();
 
     await ams.setNextPickerFiles([scenarioFile('open-fixture.json', OPEN_SCENARIO)]);
-    await browser.getByRole('button', { name: /^打开场景$/ }).click();
+    await browser.getByRole('button', { name: /^Open Scenario$/ }).click();
     await chooseDefaultProjection(ams.page);
-    await expect(browser.getByText('已加载 1 个场景')).toBeVisible();
+    await expect(browser.getByText('Loaded 1 scenario')).toBeVisible();
     await expectScenarioRow(browser, 'open-fixture.json', { active: true, counts: '2 1' });
 
     await docTab.click();
@@ -526,16 +554,16 @@ test.describe('ScenarioBrowser scene E2E', () => {
     await expect(
       editor.getByTestId('scenario-input-scenario.entities.scenarioObjects[0].name'),
     ).toHaveValue('car_alpha');
-    await expect(editor.getByTestId('scenario-validation')).toContainText('无校验问题');
+    await expect(editor.getByTestId('scenario-validation')).toContainText('No validation issues');
 
     const startX = editor.getByTestId('scenario-input-scenario.autoCarInfo.start.x');
     await expect(startX).toHaveValue('0');
     await startX.fill('12.5');
     await expect(startX).toHaveValue('12.5');
-    await expect(editor.getByTestId('scenario-validation')).toContainText('无校验问题');
+    await expect(editor.getByTestId('scenario-validation')).toContainText('No validation issues');
 
-    await browser.getByRole('button', { name: /^导出$/ }).click();
-    await expect(browser.getByText('已导出当前场景')).toBeVisible();
+    await browser.getByRole('button', { name: /^Export$/ }).click();
+    await expect(browser.getByText('Exported current scenario')).toBeVisible();
     const [download] = await expectDownloadTexts(ams.page, ['open-fixture.json']);
     const exported = record(JSON.parse(download!.text));
     const scenario = record(exported.scenario);
@@ -551,22 +579,22 @@ test.describe('ScenarioBrowser scene E2E', () => {
     await ams.setNextPickerFiles([
       scenarioFile('missing-road-network.json', MISSING_ROADNETWORK_SCENARIO),
     ]);
-    await browser.getByRole('button', { name: /^打开场景$/ }).click();
+    await browser.getByRole('button', { name: /^Open Scenario$/ }).click();
     await chooseDefaultProjection(ams.page);
-    await expect(browser.getByText('已加载 1 个场景')).toBeVisible();
+    await expect(browser.getByText('Loaded 1 scenario')).toBeVisible();
 
-    await browser.getByRole('tab', { name: '文档' }).click();
+    await browser.getByRole('tab', { name: 'Document' }).click();
     const editor = browser.getByTestId('scenario-document-editor');
     const validation = editor.getByTestId('scenario-validation');
-    await expect(validation).toContainText('校验 (1)');
+    await expect(validation).toContainText('Validation (1)');
     await expect(validation).toContainText('missing-required');
     await expect(validation).toContainText('$.scenario.roadNetwork');
     await expect(editor.getByTestId('scenario-field-scenario.roadNetwork')).toHaveCount(0);
 
     await editor.getByTestId('scenario-add-field-scenario').selectOption('roadNetwork');
     await expect(editor.getByTestId('scenario-field-scenario.roadNetwork')).toBeVisible();
-    await expect(validation).toContainText('校验 (0)');
-    await expect(validation).toContainText('无校验问题');
+    await expect(validation).toContainText('Validation (0)');
+    await expect(validation).toContainText('No validation issues');
   });
 
   test('loads a .xosc file, shows import diagnostics, and renders the document tab', async ({
@@ -580,23 +608,23 @@ test.describe('ScenarioBrowser scene E2E', () => {
         text: FOLLOW_LEADING_VEHICLE_XOSC,
       },
     ]);
-    await browser.getByRole('button', { name: /^打开场景$/ }).click();
+    await browser.getByRole('button', { name: /^Open Scenario$/ }).click();
     await chooseDefaultProjection(ams.page);
 
-    await expect(browser.getByText(/^已加载 1 个场景，[1-9]\d* 条诊断$/)).toBeVisible();
+    await expect(browser.getByText(/^Loaded 1 scenario, [1-9]\d* diagnostics?$/)).toBeVisible();
     const row = scenarioRow(browser, 'FollowLeadingVehicle.xosc');
     await expect(row).toBeVisible();
     await expect(row).toHaveAccessibleName(
       /^FollowLeadingVehicle\.xosc\s+xosc\s+[1-9]\d*\s+1\s+0$/,
     );
     await expect(row).toHaveAttribute('aria-current', 'true');
-    await expect(browser.getByText('障碍物 (1)', { exact: true })).toBeVisible();
+    await expect(browser.getByText('Obstacles (1)', { exact: true })).toBeVisible();
     await expect(browser.getByRole('button', { name: /^adversary · vehicle/ })).toBeVisible();
 
-    await browser.getByRole('tab', { name: '文档' }).click();
+    await browser.getByRole('tab', { name: 'Document' }).click();
     const editor = browser.getByTestId('scenario-document-editor');
     await expect(editor).toBeVisible();
-    await expect(browser.getByText(/^导入诊断 \(\d+\)$/)).toBeVisible();
+    await expect(browser.getByText(/^Import diagnostics \(\d+\)$/)).toBeVisible();
     const importDiagnostics = browser.getByTestId('scenario-diagnostics').first();
     await expect(importDiagnostics).toBeVisible();
     await expect(importDiagnostics.getByTestId('scenario-diagnostic-0')).toBeVisible();
@@ -606,8 +634,8 @@ test.describe('ScenarioBrowser scene E2E', () => {
     await expect(editor.getByTestId('scenario-object-scenario.storyboard')).toBeVisible();
     await expect(editor.getByTestId('scenario-validation')).toBeVisible();
 
-    await browser.getByRole('button', { name: /^导出$/ }).click();
-    await expect(browser.getByText('已导出当前场景')).toBeVisible();
+    await browser.getByRole('button', { name: /^Export$/ }).click();
+    await expect(browser.getByText('Exported current scenario')).toBeVisible();
     const [download] = await expectDownloadTexts(ams.page, ['FollowLeadingVehicle.json']);
     const exported = record(JSON.parse(download!.text));
     expect(exported.id).toBe('FollowLeadingVehicle');
@@ -622,12 +650,12 @@ async function openScenarioBrowser(ams: AmsE2EApp): Promise<Locator> {
   await expect(ams.page.locator(selectors.activity.button('scenarios'))).toBeVisible();
   await ams.openActivityPanel('scenarios');
   const browser = scenarioBrowser(ams.page);
-  await expect(browser.getByRole('button', { name: /^打开场景$/ })).toBeVisible();
+  await expect(browser.getByRole('button', { name: /^Open Scenario$/ })).toBeVisible();
   return browser;
 }
 
 async function switchAppMode(ams: AmsE2EApp, mode: 'drawing' | 'scene'): Promise<void> {
-  const expected = mode === 'scene' ? '场景' : '绘图';
+  const expected = mode === 'scene' ? 'Scene' : 'Drawing';
   await expect
     .poll(
       async () => {

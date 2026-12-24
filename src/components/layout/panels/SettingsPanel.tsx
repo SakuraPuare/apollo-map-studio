@@ -1,6 +1,8 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { FaXmark } from 'react-icons/fa6';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { useTranslation } from '@/i18n';
+import { getEnumLabel } from '@/lib/enumLabels';
 import { cn } from '@/lib/utils';
 import { useSettingsStore } from '@/store/settingsStore';
 import { registerBuiltinSettingsTabs } from './builtinSettingsTabs';
@@ -12,6 +14,7 @@ import {
   type SelectSettingEntryDef,
   type SettingsEntryDef,
   type SettingsSectionDef,
+  type SettingsStoreSnapshot,
   type SettingsTabDef,
 } from './settingsRegistry';
 
@@ -28,10 +31,7 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
-function buildInitialDrafts(
-  tabs: readonly SettingsTabDef[],
-  settings: ReturnType<typeof useSettingsStore.getState>,
-) {
+function buildInitialDrafts(tabs: readonly SettingsTabDef[], settings: SettingsStoreSnapshot) {
   const drafts: Record<string, string> = {};
   for (const tab of tabs) {
     for (const section of tab.sections) {
@@ -99,6 +99,7 @@ const TabButton = memo(function TabButton({
   active: boolean;
   onSelect: (tabId: string) => void;
 }) {
+  const { t } = useTranslation();
   const Icon = tab.icon;
   return (
     <button
@@ -112,7 +113,7 @@ const TabButton = memo(function TabButton({
       )}
     >
       <Icon className="size-3.5 shrink-0" />
-      <span className="min-w-0 truncate">{tab.label}</span>
+      <span className="min-w-0 truncate">{t(tab.labelKey)}</span>
     </button>
   );
 });
@@ -126,15 +127,16 @@ function SettingsSection({
   section: SettingsSectionDef;
   drafts: Record<string, string>;
   setDraft: (key: string, value: string) => void;
-  settings: ReturnType<typeof useSettingsStore.getState>;
+  settings: SettingsStoreSnapshot;
 }) {
+  const { t } = useTranslation();
   return (
     <section>
       <div className="mb-2 flex items-baseline justify-between gap-3">
         <h3 className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">
-          {section.title}
+          {t(section.titleKey)}
         </h3>
-        {section.note && <span className="text-[10px] text-zinc-600">{section.note}</span>}
+        {section.noteKey && <span className="text-[10px] text-zinc-600">{t(section.noteKey)}</span>}
       </div>
       <div className="space-y-3">{section.entries.map((entry) => renderEntry(entry))}</div>
     </section>
@@ -171,21 +173,25 @@ function NumberSetting({
   entry: NumberSettingEntryDef;
   draftValue: string;
   setDraft: (key: string, value: string) => void;
-  settings: ReturnType<typeof useSettingsStore.getState>;
+  settings: SettingsStoreSnapshot;
 }) {
+  const { t } = useTranslation();
   const draftKey = entry.id;
   const currentValue = entry.value(settings);
-  const rangeLabel = entry.rangeLabel ?? `Range: ${entry.min}-${entry.max}`;
+  const label = t(entry.labelKey);
+  const rangeLabel = entry.rangeLabelKey
+    ? t(entry.rangeLabelKey)
+    : t('settings.range', { min: entry.min, max: entry.max });
 
   return (
     <div className="grid grid-cols-[minmax(7rem,0.9fr)_minmax(8rem,1fr)] items-start gap-3">
       <label htmlFor={`setting-${entry.id}`} className="pt-1.5 text-xs text-zinc-400">
-        {entry.label}
+        {label}
       </label>
       <div>
         <NumInput
           id={`setting-${entry.id}`}
-          ariaLabel={entry.label}
+          ariaLabel={label}
           value={draftValue}
           onChange={(value) => setDraft(draftKey, value)}
           min={entry.min}
@@ -209,18 +215,20 @@ function BooleanSetting({
   settings,
 }: {
   entry: BooleanSettingEntryDef;
-  settings: ReturnType<typeof useSettingsStore.getState>;
+  settings: SettingsStoreSnapshot;
 }) {
+  const { t } = useTranslation();
   const checked = entry.value(settings);
+  const label = t(entry.labelKey);
   return (
     <div className="grid grid-cols-[minmax(7rem,0.9fr)_minmax(8rem,1fr)] items-center gap-3">
       <label htmlFor={`setting-${entry.id}`} className="text-xs text-zinc-400">
-        {entry.label}
+        {label}
       </label>
       <input
         id={`setting-${entry.id}`}
         type="checkbox"
-        aria-label={entry.label}
+        aria-label={label}
         checked={checked}
         onChange={(event) => entry.commit(settings, event.target.checked)}
         className="size-4 accent-cyan-500"
@@ -234,12 +242,13 @@ function SelectSetting({
   settings,
 }: {
   entry: SelectSettingEntryDef;
-  settings: ReturnType<typeof useSettingsStore.getState>;
+  settings: SettingsStoreSnapshot;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="grid grid-cols-[minmax(7rem,0.9fr)_minmax(8rem,1fr)] items-start gap-3">
       <label htmlFor={`setting-${entry.id}`} className="pt-1.5 text-xs text-zinc-400">
-        {entry.label}
+        {t(entry.labelKey)}
       </label>
       <select
         id={`setting-${entry.id}`}
@@ -249,7 +258,11 @@ function SelectSetting({
       >
         {entry.options.map((option) => (
           <option key={option.value} value={option.value} className="bg-zinc-900">
-            {option.label}
+            {option.labelKey
+              ? t(option.labelKey)
+              : entry.enumCategory
+                ? getEnumLabel(entry.enumCategory, option.value)
+                : (option.label ?? option.value)}
           </option>
         ))}
       </select>
@@ -258,6 +271,7 @@ function SelectSetting({
 }
 
 const ActionSetting = memo(function ActionSetting({ entry }: { entry: ActionSettingEntryDef }) {
+  const { t } = useTranslation();
   return (
     <button
       type="button"
@@ -269,7 +283,7 @@ const ActionSetting = memo(function ActionSetting({ entry }: { entry: ActionSett
           : 'border-white/10 bg-zinc-800/50 text-zinc-400 hover:bg-zinc-700/50 hover:text-zinc-200',
       )}
     >
-      {entry.label}
+      {t(entry.labelKey)}
     </button>
   );
 });
@@ -281,6 +295,7 @@ const SettingsPanelHeader = memo(function SettingsPanelHeader({
   label: string;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="flex h-12 items-center justify-between border-b border-white/10 px-5">
       <div>
@@ -290,7 +305,7 @@ const SettingsPanelHeader = memo(function SettingsPanelHeader({
         type="button"
         onClick={onClose}
         className="rounded p-1 text-zinc-500 transition-colors hover:bg-white/10 hover:text-zinc-300"
-        aria-label="Close settings"
+        aria-label={t('settings.close')}
       >
         <FaXmark className="size-4" />
       </button>
@@ -306,6 +321,7 @@ export function SettingsPanel({ open, onClose }: SettingsPanelProps) {
 }
 
 function SettingsPanelBody({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
   const [tabs] = useState(() => {
     registerBuiltinSettingsTabs();
     return getSettingsTabs();
@@ -348,12 +364,12 @@ function SettingsPanelBody({ onClose }: { onClose: () => void }) {
         tabIndex={-1}
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"
         onClick={onClose}
-        aria-label="Dismiss settings"
+        aria-label={t('settings.dismiss')}
       />
       <div className="relative grid h-[min(34rem,82vh)] w-[min(44rem,calc(100vw-2rem))] grid-cols-[10rem_minmax(0,1fr)] overflow-hidden rounded-xl border border-white/10 bg-zinc-900 shadow-2xl">
         <aside className="border-r border-white/10 bg-zinc-950/40 px-2 py-3">
           <div id="settings-dialog-title" className="mb-3 px-2 text-sm font-medium text-zinc-200">
-            Settings
+            {t('settings.title')}
           </div>
           <div className="space-y-1">
             {tabs.map((tab) => (
@@ -368,7 +384,7 @@ function SettingsPanelBody({ onClose }: { onClose: () => void }) {
         </aside>
 
         <div className="min-w-0">
-          <SettingsPanelHeader label={activeTab.label} onClose={onClose} />
+          <SettingsPanelHeader label={t(activeTab.labelKey)} onClose={onClose} />
 
           <ScrollArea className="h-[calc(min(34rem,82vh)-3rem)]" viewportClassName="px-5 py-4">
             <div className="space-y-6">

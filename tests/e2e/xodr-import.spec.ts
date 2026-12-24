@@ -59,9 +59,9 @@ test.describe('OpenDRIVE (.xodr) map import', () => {
 
     await ams.page.getByTestId('activity-outline').click();
     const panel = ams.page.locator(selectors.workspace.panel('sidebar'));
-    await expect(panel.getByText('路网结构', { exact: true })).toBeVisible();
-    await expectOutlineRowCount(panel, '车道', '2');
-    await expectOutlineRowCount(panel, '道路', '1');
+    await expect(panel.getByText('Road Network', { exact: true })).toBeVisible();
+    await expectOutlineRowCount(panel, 'Lane', '2');
+    await expectOutlineRowCount(panel, 'Road', '1');
   });
 });
 

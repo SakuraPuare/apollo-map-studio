@@ -1,12 +1,15 @@
 import type { DockviewApi } from 'dockview-react';
 import type { AppMode } from '@/store/uiStore';
 import {
+  getSidebarViewDef,
   getWorkspacePanelDefs,
   getWorkspacePanelDef,
   isWorkspacePanelId,
   isWorkspacePanelAvailable,
+  type SidebarViewId,
   type WorkspacePanelId,
 } from '@/core/workspaceViews';
+import { t } from '@/i18n';
 
 const LAYOUT_KEY_BY_MODE: Record<AppMode, string> = {
   drawing: 'apollo-map-studio:layout:drawing',
@@ -64,7 +67,7 @@ export function createDefaultLayout(api: DockviewApi, mode: AppMode) {
   const editorPanel = api.addPanel({
     id: editorDef.id,
     component: editorDef.component,
-    title: editorDef.defaultTitle,
+    title: t(editorDef.defaultTitleKey),
   });
   applyPanelDefaultSize(editorPanel, editorDef.defaultSize);
 
@@ -72,7 +75,7 @@ export function createDefaultLayout(api: DockviewApi, mode: AppMode) {
     const dockPanel = api.addPanel({
       id: panel.id,
       component: panel.component,
-      title: panel.defaultTitle,
+      title: t(panel.defaultTitleKey),
       position: {
         referencePanel: editorPanel,
         direction: getPanelDirection(panel),
@@ -141,7 +144,7 @@ export function openWorkspacePanel(
 
   const def = getWorkspacePanelDef(panelId);
   if (!isWorkspacePanelAvailable(def, options.mode)) return undefined;
-  const title = options.title ?? def.defaultTitle;
+  const title = options.title ?? t(def.defaultTitleKey);
   const referencePanel = getReferencePanel(api, panelId);
   const position = referencePanel
     ? { referencePanel, direction: getPanelDirection(def) }
@@ -163,6 +166,23 @@ export function closeWorkspacePanel(api: DockviewApi, panelId: WorkspacePanelId)
   if (!panel) return false;
   api.removePanel(panel);
   return true;
+}
+
+/**
+ * Re-apply localized titles to every open workspace panel. Saved layouts
+ * persist titles in their serialized form, so titles must be refreshed when
+ * the locale changes or the active sidebar tab switches.
+ */
+export function syncWorkspacePanelTitles(api: DockviewApi, activeSidebarTab?: SidebarViewId) {
+  for (const def of getWorkspacePanelDefs()) {
+    api.getPanel(def.id)?.api.setTitle(t(def.defaultTitleKey));
+  }
+  if (activeSidebarTab) {
+    const sidebar = api.getPanel('sidebar');
+    if (!sidebar) return;
+    const view = getSidebarViewDef(activeSidebarTab);
+    sidebar.api.setTitle(view ? t(view.labelKey) : t('workspace.panel.sidebar'));
+  }
 }
 
 function getReferencePanel(api: DockviewApi, panelId: WorkspacePanelId) {

@@ -19,7 +19,7 @@ test.describe('Selection and editing', () => {
     await page.goto('/');
     await expect(page.getByTestId('workspace-layout')).toBeVisible();
     await expect(page.getByTestId('workspace-panel-map')).toBeVisible();
-    await expect(page.getByTestId('status-app-mode')).toHaveText('绘图');
+    await expect(page.getByTestId('status-app-mode')).toHaveText('Drawing');
     await expectIdleEmptySelection(page, '0');
     await expect(canvas(page)).toBeVisible();
     await waitForCanvasReady(page);

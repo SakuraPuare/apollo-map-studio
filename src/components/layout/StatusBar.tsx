@@ -7,34 +7,39 @@ import {
   FaShield,
   FaTriangleExclamation,
   FaDesktop,
+  FaCarTunnel,
 } from 'react-icons/fa6';
 import { useDesktopWindowState } from '@/hooks/useDesktopWindowState';
 import { isDesktopRuntime } from '@/lib/app-bridge';
 import { useUIStore } from '@/store/uiStore';
 import { useApolloMapStore } from '@/store/apolloMapStore';
 import { useLicenseStore } from '@/store/licenseStore';
+import { useScenarioStore } from '@/store/scenarioStore';
 import type { ApolloMapImportInfo } from '@/types/apollo';
 import type { LicenseState } from '@/lib/license-bridge';
+import { getLicenseStatusLabel } from '@/lib/licenseDisplay';
 import type { LngLat } from '@/core/geometry/interpolate';
+import { useTranslation, type TranslationKey } from '@/i18n';
 
 interface StatusBarProps {
   mode?: string;
   entityCount?: number;
 }
 
-const MODE_LABELS: Record<string, string> = {
-  idle: 'Idle',
-  selected: 'Selected',
-  editingPoint: 'Dragging',
-  drawPolyline: 'Draw: Polyline',
-  drawCatmullRom: 'Draw: CatmullRom',
-  drawBezier: 'Draw: Bezier',
-  drawArc: 'Draw: Arc',
-  drawRotatedRect: 'Draw: Rectangle',
-  drawPolygon: 'Draw: Polygon',
+const MODE_LABEL_KEYS: Record<string, TranslationKey> = {
+  idle: 'layout.status.mode.idle',
+  selected: 'layout.status.mode.selected',
+  editingPoint: 'layout.status.mode.editingPoint',
+  drawPolyline: 'layout.status.mode.drawPolyline',
+  drawCatmullRom: 'layout.status.mode.drawCatmullRom',
+  drawBezier: 'layout.status.mode.drawBezier',
+  drawArc: 'layout.status.mode.drawArc',
+  drawRotatedRect: 'layout.status.mode.drawRotatedRect',
+  drawPolygon: 'layout.status.mode.drawPolygon',
 };
 
 export function StatusBar({ mode = 'idle', entityCount = 0 }: StatusBarProps) {
+  const { t } = useTranslation();
   const cursorLngLat = useUIStore((s) => s.cursorLngLat);
   const currentZoom = useUIStore((s) => s.currentZoom);
   const gridEnabled = useUIStore((s) => s.gridEnabled);
@@ -44,14 +49,15 @@ export function StatusBar({ mode = 'idle', entityCount = 0 }: StatusBarProps) {
   const licenseState = useLicenseStore((s) => s.state);
   const windowState = useDesktopWindowState();
 
-  const modeLabel = appMode === 'scene' ? 'Scene' : (MODE_LABELS[mode] ?? mode);
+  const modeKey = MODE_LABEL_KEYS[mode];
+  const modeLabel = appMode === 'scene' ? t('layout.mode.scene') : modeKey ? t(modeKey) : mode;
   const isDrawing = appMode === 'drawing' && mode.startsWith('draw');
 
   return (
     <fieldset
       className="m-0 min-w-0 h-6 bg-ams-bg-base border-x-0 border-b-0 border-t border-ams-border-subtle p-0 flex items-center px-2 text-[10px] text-ams-text-muted shrink-0"
       data-testid="status-bar"
-      aria-label="Application status"
+      aria-label={t('layout.status.aria')}
     >
       <StatusLeft
         appMode={appMode}
@@ -92,16 +98,17 @@ function StatusLeft({
   apolloInfo,
   licenseState,
 }: StatusLeftProps) {
+  const { t } = useTranslation();
   return (
     <div className="flex items-center gap-3 min-w-0">
       <div className="flex items-center gap-1">
-        <span className="text-ams-text-disabled">Mode:</span>
+        <span className="text-ams-text-disabled">{t('layout.status.modePrefix')}</span>
         <span
           className="text-ams-accent font-medium"
           data-testid="status-app-mode"
           data-status-field="app-mode"
         >
-          {appMode === 'drawing' ? '绘图' : '场景'}
+          {appMode === 'drawing' ? t('layout.mode.drawing') : t('layout.mode.scene')}
         </span>
       </div>
 
@@ -122,7 +129,7 @@ function StatusLeft({
       </div>
 
       <div className="flex items-center gap-1">
-        <span className="text-ams-text-disabled">Entities:</span>
+        <span className="text-ams-text-disabled">{t('layout.status.entitiesPrefix')}</span>
         <span
           className="font-mono text-ams-text-secondary"
           data-testid="status-entity-count"
@@ -134,26 +141,85 @@ function StatusLeft({
 
       {apolloInfo && <ApolloMapStatus info={apolloInfo} />}
 
+      {appMode === 'scene' && <ScenarioStatus />}
+
       <LicenseStatusPill state={licenseState} />
     </div>
   );
 }
 
+function ScenarioStatus() {
+  const { t } = useTranslation();
+  const loaded = useScenarioStore((s) => s.loaded);
+  const activeKey = useScenarioStore((s) => s.activeKey);
+  const entry = loaded.find((candidate) => candidate.key === activeKey);
+
+  if (!entry) {
+    return (
+      <>
+        <div className="w-px h-3 bg-ams-border-strong" />
+        <div className="flex items-center gap-1.5" data-testid="status-active-scenario">
+          <FaCarTunnel className="size-3 text-ams-text-disabled" />
+          <span className="text-ams-text-disabled">{t('layout.status.noScenario')}</span>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <div className="w-px h-3 bg-ams-border-strong" />
+      <div
+        className="flex min-w-0 items-center gap-1.5"
+        data-testid="status-active-scenario"
+        title={entry.filename}
+      >
+        <FaCarTunnel className="size-3 text-cyan-300" />
+        <span
+          className="max-w-[220px] truncate text-ams-text-secondary"
+          data-testid="status-scenario-filename"
+        >
+          {entry.filename}
+        </span>
+        <span className="shrink-0 font-mono text-ams-text-disabled">
+          {t('layout.status.scenarioCounts', {
+            obstacles: entry.doc.obstacles.length,
+            lights: entry.doc.trafficLights.length,
+          })}
+        </span>
+        {entry.dirty && (
+          <span
+            className="shrink-0 rounded bg-amber-500/15 px-1 text-amber-300"
+            data-testid="status-scenario-dirty"
+            title={t('layout.status.unsaved')}
+          >
+            {t('layout.status.unsaved')}
+          </span>
+        )}
+      </div>
+    </>
+  );
+}
+
 function ApolloMapStatus({ info }: { info: ApolloMapImportInfo }) {
+  const { t } = useTranslation();
   return (
     <>
       <div className="w-px h-3 bg-ams-border-strong" />
       <div
         className="flex items-center gap-1.5"
         data-testid="status-apollo-map"
-        title={`PROJ: ${info.projString}`}
+        title={t('layout.status.projTooltip', { proj: info.projString })}
       >
         <FaMap className="size-3 text-ams-accent" />
         <span className="text-ams-text-secondary" data-testid="status-apollo-filename">
           {info.filename}
         </span>
         <span className="text-ams-text-disabled font-mono">
-          lane={info.counts.lane ?? 0} road={info.counts.road ?? 0}
+          {t('layout.status.laneRoadCounts', {
+            lane: info.counts.lane ?? 0,
+            road: info.counts.road ?? 0,
+          })}
         </span>
       </div>
     </>
@@ -175,19 +241,32 @@ function StatusRight({
   currentZoom,
   windowState,
 }: StatusRightProps) {
+  const { t } = useTranslation();
   return (
     <div className="flex items-center gap-4">
       {isDesktopRuntime() && windowState ? (
         <div className="flex items-center gap-1 text-ams-text-secondary">
           <FaDesktop className="size-3" />
           <span className="font-mono">{windowState.platform}</span>
-          {windowState.isMaximized ? <span className="text-ams-text-disabled">max</span> : null}
+          {windowState.isMaximized ? (
+            <span className="text-ams-text-disabled">{t('layout.status.maximizedShort')}</span>
+          ) : null}
         </div>
       ) : null}
 
       <div className="flex items-center gap-2">
-        <StatusToggle enabled={gridEnabled} icon={FaTableCells} label="Grid" />
-        <StatusToggle enabled={snapEnabled} icon={FaMagnet} label="Snap" />
+        <StatusToggle
+          id="grid"
+          enabled={gridEnabled}
+          icon={FaTableCells}
+          label={t('layout.status.grid')}
+        />
+        <StatusToggle
+          id="snap"
+          enabled={snapEnabled}
+          icon={FaMagnet}
+          label={t('layout.status.snap')}
+        />
       </div>
 
       {cursorLngLat && (
@@ -208,6 +287,7 @@ function StatusRight({
 }
 
 function LicenseStatusPill({ state }: { state: LicenseState }) {
+  useTranslation();
   const ok = state.canEdit;
   const Icon = ok ? FaShield : FaTriangleExclamation;
   return (
@@ -219,25 +299,31 @@ function LicenseStatusPill({ state }: { state: LicenseState }) {
       title={state.reason}
     >
       <Icon className="size-3" />
-      <span>{state.status}</span>
+      <span>{getLicenseStatusLabel(state)}</span>
     </div>
   );
 }
 
 function StatusToggle({
+  id,
   enabled,
   icon: Icon,
   label,
 }: {
+  id: string;
   enabled: boolean;
   icon: React.ElementType;
   label: string;
 }) {
+  const { t } = useTranslation();
   return (
     <div
-      aria-label={`${label} ${enabled ? 'enabled' : 'disabled'}`}
-      data-testid={`status-toggle-${label.toLowerCase()}`}
-      data-status-toggle={label.toLowerCase()}
+      aria-label={t('layout.status.toggleAria', {
+        label,
+        state: enabled ? t('layout.status.enabled') : t('layout.status.disabled'),
+      })}
+      data-testid={`status-toggle-${id}`}
+      data-status-toggle={id}
       data-enabled={enabled}
       className={`flex items-center gap-1 ${enabled ? 'text-ams-accent' : 'text-ams-text-disabled'}`}
     >

@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { isRecord } from '@/io/scenario/detect';
 import {
   defaultValueFor,
@@ -105,7 +106,7 @@ export function parseJsonInput(text: string): JsonParseResult {
   } catch (error) {
     return {
       ok: false,
-      error: error instanceof Error ? error.message : '无效的 JSON',
+      error: error instanceof Error ? error.message : t('scenario.editor.invalidJsonFallback'),
     };
   }
 }

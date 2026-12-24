@@ -414,23 +414,23 @@ describe('Toolbox E2E', () => {
 
     const html = renderToolboxForCapture();
 
-    expect(html).toContain('工具箱');
-    expectMetric(html, '实体', '2');
-    expectMetric(html, '曲线', '4');
-    expectMetric(html, '点数', '36');
-    expect(html).toContain('道路点数下采样');
+    expect(html).toContain('Toolbox');
+    expectMetric(html, 'Entities', '2');
+    expectMetric(html, 'Curves', '4');
+    expectMetric(html, 'Points', '36');
+    expect(html).toContain('Road point simplification');
     expect(html).toContain('type="range"');
     expect(html).toContain('min="0.01"');
     expect(html).toContain('max="5"');
     expect(html).toContain('step="0.01"');
-    expect(html).toContain('aria-label="误差范围（米）"');
+    expect(html).toContain('aria-label="Tolerance (m)"');
     expect(html).toContain('value="0.25"');
-    expect(html).toContain('应用下采样');
-    expect(html).toContain('重算派生字段');
-    expect(html).toContain('重算 Overlap');
+    expect(html).toContain('Apply simplification');
+    expect(html).toContain('Recompute derived fields');
+    expect(html).toContain('Recompute Overlap');
 
     const rangeInput = capturedInput((props) => props.type === 'range');
-    const numberInput = capturedInput((props) => props['aria-label'] === '误差范围（米）');
+    const numberInput = capturedInput((props) => props['aria-label'] === 'Tolerance (m)');
     expect(rangeInput.props).toMatchObject({
       min: '0.01',
       max: '5',
@@ -446,7 +446,7 @@ describe('Toolbox E2E', () => {
       value: '0.25',
       disabled: false,
     });
-    expect(capturedButton('应用下采样').props.disabled).toBe(false);
+    expect(capturedButton('Apply simplification').props.disabled).toBe(false);
     expect(numberInput.props.onChange).toEqual(expect.any(Function));
     expect(rangeInput.props.onChange).toEqual(expect.any(Function));
   });
@@ -458,10 +458,10 @@ describe('Toolbox E2E', () => {
     const simplifyBeforeSize = entities().size;
     renderToolboxForCapture();
 
-    clickCapturedButton('应用下采样');
+    clickCapturedButton('Apply simplification');
     expect(useTaskProgressStore.getState().activeTask).toMatchObject({
       id: 'toolbox:simplify',
-      label: '工具箱处理中',
+      label: 'Running toolbox operation',
       progress: null,
       visibleAfterMs: 300,
     });
@@ -475,7 +475,7 @@ describe('Toolbox E2E', () => {
       expect(entities().size).toBe(simplifyBeforeSize);
       expect(useTaskProgressStore.getState().activeTask).toBeNull();
     });
-    expectMetric(renderToolboxForCapture(), '点数', '8');
+    expectMetric(renderToolboxForCapture(), 'Points', '8');
 
     const staleLane = makeLane(
       'lane_action_derive',
@@ -487,10 +487,10 @@ describe('Toolbox E2E', () => {
     const deriveBeforeSize = entities().size;
     renderToolboxForCapture();
 
-    clickCapturedButton('重算派生字段');
+    clickCapturedButton('Recompute derived fields');
     expect(useTaskProgressStore.getState().activeTask).toMatchObject({
       id: 'toolbox:derive',
-      label: '工具箱处理中',
+      label: 'Running toolbox operation',
       progress: null,
       visibleAfterMs: 300,
     });
@@ -509,10 +509,10 @@ describe('Toolbox E2E', () => {
     const overlapBeforeSize = entities().size;
     renderToolboxForCapture();
 
-    clickCapturedButton('重算 Overlap');
+    clickCapturedButton('Recompute Overlap');
     expect(useTaskProgressStore.getState().activeTask).toMatchObject({
       id: 'toolbox:overlap',
-      label: '工具箱处理中',
+      label: 'Running toolbox operation',
       progress: null,
       visibleAfterMs: 300,
     });
@@ -638,9 +638,9 @@ describe('Toolbox E2E', () => {
     const overlapStats = await useMapStore.getState().recomputeOverlapsAsync();
 
     expect(useLicenseStore.getState().state.canEdit).toBe(false);
-    expect(html).toContain('应用下采样');
-    expect(html).toContain('重算派生字段');
-    expect(html).toContain('重算 Overlap');
+    expect(html).toContain('Apply simplification');
+    expect(html).toContain('Recompute derived fields');
+    expect(html).toContain('Recompute Overlap');
     expect(simplifyResult.changes.size).toBeGreaterThan(0);
     expect(deriveResult.changes.size).toBeGreaterThan(0);
     expect(simplifyChanged).toBe(0);
@@ -698,7 +698,7 @@ describe('Toolbox E2E', () => {
     seedEntities(lane, road);
     const simplifyBeforeSize = entities().size;
     renderToolboxForCapture();
-    clickCapturedButton('应用下采样');
+    clickCapturedButton('Apply simplification');
     await vi.waitFor(() => {
       expect(collectGeometryStats(entities())).toEqual({
         entityCount: 2,
@@ -719,7 +719,7 @@ describe('Toolbox E2E', () => {
     const deriveBeforeStats = collectGeometryStats(entities());
     const deriveBeforeSize = entities().size;
     renderToolboxForCapture();
-    clickCapturedButton('重算派生字段');
+    clickCapturedButton('Recompute derived fields');
     await vi.waitFor(() => {
       expect(laneEntity(staleLane.id).length).not.toBe(999);
       expect(collectGeometryStats(entities())).toEqual(deriveBeforeStats);
@@ -734,7 +734,7 @@ describe('Toolbox E2E', () => {
     const overlapBeforeStats = collectGeometryStats(entities());
     const overlapBeforeSize = entities().size;
     renderToolboxForCapture();
-    clickCapturedButton('重算 Overlap');
+    clickCapturedButton('Recompute Overlap');
     await vi.waitFor(() => {
       expect(entity(overlapId).entityType).toBe('overlap');
       expect(collectGeometryStats(entities())).toEqual(overlapBeforeStats);

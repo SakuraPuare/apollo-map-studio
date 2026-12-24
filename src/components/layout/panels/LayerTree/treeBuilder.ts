@@ -3,6 +3,7 @@ import type { LaneEntity, RoadEntity, RSUEntity } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
 import { TOP_LEVEL_ENTITY_TYPES, entityDisplayId, getEntityPluralLabel } from './constants';
 import type { DropKind, TreeNode } from './types';
+import { t } from '@/i18n';
 
 export interface LayerTreeEntityIndex {
   junctions: ReadonlyMap<string, MapEntity>;
@@ -152,7 +153,7 @@ function baseEntityNode(entity: MapEntity, extra: Partial<TreeNode>): TreeNode {
 function sectionNode(ctx: BuildContext, road: RoadEntity, sectionId: string): TreeNode {
   return {
     id: `section:${road.id}:${sectionId}`,
-    name: `Section ${sectionId}`,
+    name: t('tree.section', { id: sectionId }),
     kind: 'section',
     dropKind: 'roadSection',
     parentTarget: { kind: 'roadSection', roadId: road.id, sectionId },

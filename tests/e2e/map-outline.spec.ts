@@ -4,8 +4,9 @@ import { expect, test } from './fixtures/app';
 const APOLLO_IMPORT_ACCEPT =
   '.bin,.txt,.pb.txt,.xodr,application/octet-stream,text/plain,application/xml,text/xml';
 const EMPTY_OUTLINE_TEXT =
-  '当前地图还没有实体。导入 Apollo 地图或开始绘制后，这里会显示路网、交通设施和结构检查。';
-const NO_METADATA_TEXT = '导入 Apollo 地图后，这里会显示源文件和地图头部信息。';
+  'The map has no entities yet. Import an Apollo map or start drawing to see the road network, traffic facilities, and structural checks here.';
+const NO_METADATA_TEXT =
+  'Import an Apollo map to see the source file and map header metadata here.';
 const SANITIZED_PROJECTION =
   '+proj=tmerc +lat_0=37.413082 +lon_0=-122.013332 +k=0.9999999996 +ellps=WGS84 +no_defs';
 const RAW_HEADER_PROJECTION =
@@ -93,17 +94,23 @@ test.describe('MapOutline and MapMetadata', () => {
     const panel = await openOutline(ams.page);
     await switchAwayAndBackToOutline(ams.page);
 
-    await expectSummaryMetric(panel, '地图', '0');
-    await expectSummaryMetric(panel, '草图', '0');
-    await expectSummaryMetric(panel, '检查', '0');
+    await expectSummaryMetric(panel, 'Map', '0');
+    await expectSummaryMetric(panel, 'Sketch', '0');
+    await expectSummaryMetric(panel, 'Check', '0');
     await expect(panel.getByText(EMPTY_OUTLINE_TEXT, { exact: true })).toBeVisible();
     await expect(panel.getByText(NO_METADATA_TEXT, { exact: true })).toBeVisible();
-    await expect(sectionTitle(panel, '来源信息')).toHaveCount(0);
+    await expect(sectionTitle(panel, 'Source Info')).toHaveCount(0);
 
-    for (const title of ['路网结构', '交通控制', '区域与设施', '关联关系', '草图元素']) {
+    for (const title of [
+      'Road Network',
+      'Traffic Control',
+      'Areas & Facilities',
+      'Relationships',
+      'Sketch Elements',
+    ]) {
       await expect(panel.getByText(title, { exact: true })).toHaveCount(0);
     }
-    await expect(sectionTitle(panel, '结构检查')).toHaveCount(0);
+    await expect(sectionTitle(panel, 'Structural Checks')).toHaveCount(0);
   });
 
   test('shows imported Apollo stats and metadata from a text map', async ({ ams }) => {
@@ -135,30 +142,30 @@ test.describe('MapOutline and MapMetadata', () => {
     await switchAwayAndBackToOutline(ams.page);
 
     await expect(panel.getByText(NO_METADATA_TEXT, { exact: true })).toHaveCount(0);
-    await expectSummaryMetric(panel, '地图', '2');
-    await expectSummaryMetric(panel, '草图', '0');
-    await expectSummaryMetric(panel, '检查', '1');
-    await expectOutlineRowCount(panel, '路网结构', '车道', '1');
-    await expectOutlineRowCount(panel, '交通控制', '停车标志', '1');
-    await expectOutlineRowCount(panel, '结构检查', '未归属车道', '1');
-    await expectOutlineRowCount(panel, '结构检查', '失效路口引用', '0');
+    await expectSummaryMetric(panel, 'Map', '2');
+    await expectSummaryMetric(panel, 'Sketch', '0');
+    await expectSummaryMetric(panel, 'Check', '1');
+    await expectOutlineRowCount(panel, 'Road Network', 'Lane', '1');
+    await expectOutlineRowCount(panel, 'Traffic Control', 'Stop Sign', '1');
+    await expectOutlineRowCount(panel, 'Structural Checks', 'Unassigned Lanes', '1');
+    await expectOutlineRowCount(panel, 'Structural Checks', 'Invalid Junction References', '0');
 
-    await expect(sectionTitle(panel, '来源信息')).toHaveCount(1);
-    await expectMetadataValue(panel, '文件', 'outline-small-map.txt');
+    await expect(sectionTitle(panel, 'Source Info')).toHaveCount(1);
+    await expectMetadataValue(panel, 'File', 'outline-small-map.txt');
     await expectImportTimeWithin(panel, ams.page, beforeImport, afterImport);
-    await expectMetadataValue(panel, '坐标投影', SANITIZED_PROJECTION);
-    await expectMetadataValue(panel, '版本', 'outline-e2e-v1');
-    await expectMetadataValue(panel, '日期', '20260609');
-    await expectMetadataValue(panel, '投影', RAW_HEADER_PROJECTION);
-    await expectMetadataValue(panel, '区域', 'sunnyvale');
-    await expectMetadataValue(panel, '生成方式', 'e2e');
-    await expectMetadataValue(panel, '主版本', '9');
-    await expectMetadataValue(panel, '次版本', '2');
-    await expectMetadataValue(panel, '供应方', 'Apollo');
-    await expectMetadataValue(panel, '左边界', '586381.000000');
-    await expectMetadataValue(panel, '上边界', '4140680.000000');
-    await expectMetadataValue(panel, '右边界', '586395.000000');
-    await expectMetadataValue(panel, '下边界', '4140670.000000');
+    await expectMetadataValue(panel, 'Coordinate Projection', SANITIZED_PROJECTION);
+    await expectMetadataValue(panel, 'Version', 'outline-e2e-v1');
+    await expectMetadataValue(panel, 'Date', '20260609');
+    await expectMetadataValue(panel, 'Projection', RAW_HEADER_PROJECTION);
+    await expectMetadataValue(panel, 'District', 'sunnyvale');
+    await expectMetadataValue(panel, 'Generation', 'e2e');
+    await expectMetadataValue(panel, 'Major', '9');
+    await expectMetadataValue(panel, 'Minor', '2');
+    await expectMetadataValue(panel, 'Vendor', 'Apollo');
+    await expectMetadataValue(panel, 'Left Bounds', '586381.000000');
+    await expectMetadataValue(panel, 'Top Bounds', '4140680.000000');
+    await expectMetadataValue(panel, 'Right Bounds', '586395.000000');
+    await expectMetadataValue(panel, 'Bottom Bounds', '4140670.000000');
   });
 
   test('updates outline stats after drawing a lane', async ({ page, ams }) => {
@@ -180,13 +187,13 @@ test.describe('MapOutline and MapMetadata', () => {
 
     const panel = await openOutline(page);
 
-    await expectSummaryMetric(panel, '地图', '1');
-    await expectSummaryMetric(panel, '草图', '0');
-    await expectSummaryMetric(panel, '检查', '1');
-    await expectOutlineRowCount(panel, '路网结构', '车道', '1');
-    await expectOutlineRowCount(panel, '结构检查', '未归属车道', '1');
-    await expectOutlineRowCount(panel, '结构检查', '失效路口引用', '0');
-    await expect(panel.getByText('正常', { exact: true })).toHaveCount(0);
+    await expectSummaryMetric(panel, 'Map', '1');
+    await expectSummaryMetric(panel, 'Sketch', '0');
+    await expectSummaryMetric(panel, 'Check', '1');
+    await expectOutlineRowCount(panel, 'Road Network', 'Lane', '1');
+    await expectOutlineRowCount(panel, 'Structural Checks', 'Unassigned Lanes', '1');
+    await expectOutlineRowCount(panel, 'Structural Checks', 'Invalid Junction References', '0');
+    await expect(panel.getByText('OK', { exact: true })).toHaveCount(0);
   });
 });
 
@@ -241,7 +248,7 @@ async function expectImportTimeWithin(
   beforeImport: number,
   afterImport: number,
 ): Promise<void> {
-  const displayed = (await metadataValue(panel, '导入时间').textContent())?.trim() ?? '';
+  const displayed = (await metadataValue(panel, 'Imported At').textContent())?.trim() ?? '';
   expect(displayed).not.toBe('');
   expect(displayed).not.toBe('—');
 

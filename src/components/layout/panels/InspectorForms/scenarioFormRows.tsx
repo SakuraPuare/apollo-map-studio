@@ -92,6 +92,8 @@ export function TextRow({
   );
 }
 
+export type SelectRowOption = string | { value: string; label: string };
+
 export function SelectRow({
   label,
   value,
@@ -100,7 +102,7 @@ export function SelectRow({
 }: {
   label: string;
   value: string;
-  options: readonly string[];
+  options: readonly SelectRowOption[];
   onChange: (v: string) => void;
 }) {
   const id = useId();
@@ -113,11 +115,15 @@ export function SelectRow({
         onChange={(e) => onChange(e.target.value)}
         className={inputCls}
       >
-        {options.map((o) => (
-          <option key={o} value={o}>
-            {o}
-          </option>
-        ))}
+        {options.map((o) => {
+          const optionValue = typeof o === 'string' ? o : o.value;
+          const optionLabel = typeof o === 'string' ? o : o.label;
+          return (
+            <option key={optionValue} value={optionValue}>
+              {optionLabel}
+            </option>
+          );
+        })}
       </select>
     </Row>
   );

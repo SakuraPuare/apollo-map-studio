@@ -1,4 +1,5 @@
 import type * as maplibregl from 'maplibre-gl';
+import { formatNumber, t } from '@/i18n';
 import type { GeoJSONFeatureId } from 'maplibre-gl';
 import { useMapStore } from '@/store/mapStore';
 import { useSettingsStore, type SettingsState } from '@/store/settingsStore';
@@ -187,8 +188,8 @@ export async function syncAllColdFeatures(
   if (entities.size > 0) {
     useTaskProgressStore.getState().beginTask({
       id: renderTaskId,
-      label: 'Rendering map layers',
-      detail: `${entities.size.toLocaleString()} entities`,
+      label: t('editor.coldSync.rendering'),
+      detail: t('editor.coldSync.entityCount', { count: formatNumber(entities.size) }),
       progress: null,
       visibleAfterMs: 1000,
     });

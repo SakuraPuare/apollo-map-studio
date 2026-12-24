@@ -609,6 +609,21 @@ describe('effect installers', () => {
     expect(execute).not.toHaveBeenCalled();
   });
 
+  it('routes Ctrl+S to the export action of the active stage', () => {
+    const execute = vi.fn();
+    const target = eventTargetStub();
+    installKeyboardShortcuts(execute, target as never);
+
+    useUIStore.setState({ appMode: 'scene' });
+    target.dispatch('keydown', fakeKeyboardEvent({ key: 's', ctrlKey: true }));
+    expect(execute).toHaveBeenLastCalledWith('exportScenario');
+
+    execute.mockClear();
+    useUIStore.setState({ appMode: 'drawing' });
+    target.dispatch('keydown', fakeKeyboardEvent({ key: 's', ctrlKey: true }));
+    expect(execute).toHaveBeenLastCalledWith('exportApolloBin');
+  });
+
   it('installs clipboard listeners for selected copy and in-memory paste', () => {
     const source = makePolyline('polyline_1');
     useMapStore.setState({ entities: new Map([[source.id, source]]) });
@@ -721,6 +736,9 @@ describe('real action dispatcher handler map', () => {
     const allowed: ActionId[] = [
       'copySelection',
       'importApollo',
+      'newScenario',
+      'openScenario',
+      'exportScenario',
       'exportApolloBin',
       'settings',
       'toggleGrid',

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { IconType } from 'react-icons';
+import type { TranslationKey } from '@/i18n';
 
 export type WorkspaceMode = 'drawing' | 'scene';
 export type WorkspacePanelId = string;
@@ -25,7 +26,7 @@ type SidebarViewRenderer = (props: SidebarViewRenderProps) => ReactNode;
 export interface WorkspacePanelDef {
   id: WorkspacePanelId;
   component: WorkspacePanelComponent;
-  defaultTitle: string;
+  defaultTitleKey: TranslationKey;
   zone: WorkbenchPanelZone;
   order: number;
   defaultSize?: { width?: number; height?: number };
@@ -35,7 +36,7 @@ export interface WorkspacePanelDef {
 interface WorkspaceViewActionBase {
   id: WorkspaceViewId;
   actionId: WorkspaceViewActionId;
-  label: string;
+  labelKey: TranslationKey;
   icon: IconType;
   menuOrder: number;
   when?: WorkspaceWhenClause;
@@ -61,7 +62,7 @@ interface SidebarViewActionDef {
 
 export interface SidebarViewDef {
   id: SidebarViewId;
-  label: string;
+  labelKey: TranslationKey;
   icon: IconType;
   placement: 'top' | 'bottom';
   order: number;
@@ -108,7 +109,7 @@ function getRegistrySnapshot(): RegistrySnapshot {
       sidebarWorkspaceViews.push({
         id: view.id,
         actionId: view.action.actionId,
-        label: view.label,
+        labelKey: view.labelKey,
         icon: view.icon,
         menuOrder: view.action.menuOrder,
         kind: 'sidebar',

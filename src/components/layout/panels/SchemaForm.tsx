@@ -35,6 +35,7 @@ import {
   applyFormValuesToEntity,
 } from './inspectorSchema';
 import type { MapEntity } from '@/types/entities';
+import { useTranslation, type TranslationKey } from '@/i18n';
 import { useEntityForm } from './InspectorForms/formSync';
 
 interface SchemaFormProps<TEntity extends MapEntity, TFormValues extends FieldValues> {
@@ -46,6 +47,7 @@ export function SchemaForm<TEntity extends MapEntity, TFormValues extends FieldV
   schema,
   entity,
 }: SchemaFormProps<TEntity, TFormValues>) {
+  const { t } = useTranslation();
   const valuesFromEntity = useCallback(
     (liveEntity: TEntity) => formValuesFromEntity(schema, liveEntity),
     [schema],
@@ -79,11 +81,15 @@ export function SchemaForm<TEntity extends MapEntity, TFormValues extends FieldV
   return (
     <FormProvider {...methods}>
       <form>
-        {sections.map(({ title, fields, readonly }) => (
-          <Section key={title} title={title}>
-            {fields.map((f) => renderField(f as AnyFieldDef<TEntity, TFormValues>))}
+        {sections.map(({ titleKey, fields, readonly }) => (
+          <Section key={titleKey} title={t(titleKey)}>
+            {fields.map((f) => renderField(f as AnyFieldDef<TEntity, TFormValues>, t))}
             {readonly.map((r) => (
-              <Value key={`${title}:${r.label}`} label={r.label} value={r.compute(entity)} />
+              <Value
+                key={`${titleKey}:${r.labelKey}`}
+                label={t(r.labelKey)}
+                value={r.compute(entity)}
+              />
             ))}
           </Section>
         ))}
@@ -96,13 +102,14 @@ export function SchemaForm<TEntity extends MapEntity, TFormValues extends FieldV
 
 function renderField<TEntity extends MapEntity, TFormValues extends Record<string, unknown>>(
   field: AnyFieldDef<TEntity, TFormValues>,
+  t: (key: TranslationKey) => string,
 ): React.ReactElement {
   if (field.kind === 'number') {
     return (
       <Input
         key={field.name as string}
         name={field.name as string}
-        label={field.label}
+        label={t(field.labelKey)}
         type="number"
         min={field.min}
         max={field.max}
@@ -115,7 +122,7 @@ function renderField<TEntity extends MapEntity, TFormValues extends Record<strin
     <Select
       key={field.name as string}
       name={field.name as string}
-      label={field.label}
+      label={t(field.labelKey)}
       options={field.options}
       enumCategory={field.enumCategory}
     />
@@ -123,7 +130,7 @@ function renderField<TEntity extends MapEntity, TFormValues extends Record<strin
 }
 
 interface SectionGroup<TEntity extends MapEntity, TFormValues extends Record<string, unknown>> {
-  title: string;
+  titleKey: TranslationKey;
   fields: ReadonlyArray<AnyFieldDef<TEntity, TFormValues>>;
   readonly: ReadonlyArray<ReadOnlyDef<TEntity>>;
 }
@@ -131,37 +138,37 @@ interface SectionGroup<TEntity extends MapEntity, TFormValues extends Record<str
 function groupBySections<TEntity extends MapEntity, TFormValues extends Record<string, unknown>>(
   schema: EntitySchema<TEntity, TFormValues>,
 ): Array<SectionGroup<TEntity, TFormValues>> {
-  // Bucket by title, preserving declaration order for any sections
+  // Bucket by section key, preserving declaration order for any sections
   // not listed in schema.sectionOrder.
-  const buckets = new Map<string, SectionGroup<TEntity, TFormValues>>();
-  const ensure = (title: string) => {
-    let g = buckets.get(title);
+  const buckets = new Map<TranslationKey, SectionGroup<TEntity, TFormValues>>();
+  const ensure = (titleKey: TranslationKey) => {
+    let g = buckets.get(titleKey);
     if (!g) {
-      g = { title, fields: [], readonly: [] };
-      buckets.set(title, g);
+      g = { titleKey, fields: [], readonly: [] };
+      buckets.set(titleKey, g);
     }
     return g;
   };
   for (const f of schema.fields) {
-    const g = ensure(f.section);
+    const g = ensure(f.sectionKey);
     (g.fields as AnyFieldDef<TEntity, TFormValues>[]).push(f);
   }
   for (const r of schema.readonly) {
-    const g = ensure(r.section);
+    const g = ensure(r.sectionKey);
     (g.readonly as ReadOnlyDef<TEntity>[]).push(r);
   }
   // Order: explicit sectionOrder first, then any leftovers.
   const ordered: Array<SectionGroup<TEntity, TFormValues>> = [];
-  const seen = new Set<string>();
-  for (const title of schema.sectionOrder) {
-    const g = buckets.get(title);
+  const seen = new Set<TranslationKey>();
+  for (const titleKey of schema.sectionOrder) {
+    const g = buckets.get(titleKey);
     if (g) {
       ordered.push(g);
-      seen.add(title);
+      seen.add(titleKey);
     }
   }
-  for (const [title, g] of buckets) {
-    if (!seen.has(title)) ordered.push(g);
+  for (const [titleKey, g] of buckets) {
+    if (!seen.has(titleKey)) ordered.push(g);
   }
   return ordered;
 }

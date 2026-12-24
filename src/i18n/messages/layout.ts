@@ -4,8 +4,13 @@ export const layoutMessages = defineMessages(
   {
     'layout.mode.drawing': 'Drawing',
     'layout.mode.scene': 'Scene',
-    'layout.mode.drawingTooltip': 'Drawing Mode',
-    'layout.mode.sceneTooltip': 'Scene Mode',
+    'layout.mode.drawingTooltip': 'Stage 1 · Map authoring: import, draw, and edit the HD map',
+    'layout.mode.sceneTooltip':
+      'Stage 2 · Scenario authoring: place ego, obstacles, and signals on the map',
+    'layout.mode.pipelineAria': 'Workflow stage',
+    'layout.mode.hasMap': 'Map loaded',
+    'layout.mode.hasScenario': 'Scenarios loaded',
+    'layout.mode.emptyStage': 'Empty stage',
 
     'layout.toolbar.commandPalette': 'Command Palette',
     'layout.toolbar.commandPaletteTooltip': 'Command Palette (⌘K)',
@@ -20,6 +25,8 @@ export const layoutMessages = defineMessages(
     'layout.sceneTool.setEgoStart': 'Set Ego Start',
     'layout.sceneTool.setEgoEnd': 'Set Ego End',
     'layout.sceneTool.addWaypoint': 'Add Ego Waypoint',
+    'layout.sceneTool.noScenarioHint': 'Open or create a scenario to enable scene tools',
+    'layout.sceneTool.disabledNoScenario': 'Open or create a scenario first',
 
     'layout.status.aria': 'Application status',
     'layout.status.modePrefix': 'Mode:',
@@ -35,6 +42,9 @@ export const layoutMessages = defineMessages(
     'layout.status.mode.drawPolygon': 'Draw: Polygon',
     'layout.status.projTooltip': 'PROJ: {proj}',
     'layout.status.laneRoadCounts': 'lane={lane} road={road}',
+    'layout.status.noScenario': 'No scenario',
+    'layout.status.scenarioCounts': 'obstacles={obstacles} lights={lights}',
+    'layout.status.unsaved': 'unsaved',
     'layout.status.maximizedShort': 'max',
     'layout.status.grid': 'Grid',
     'layout.status.snap': 'Snap',
@@ -85,8 +95,12 @@ export const layoutMessages = defineMessages(
   {
     'layout.mode.drawing': '绘图',
     'layout.mode.scene': '场景',
-    'layout.mode.drawingTooltip': '绘图模式',
-    'layout.mode.sceneTooltip': '场景模式',
+    'layout.mode.drawingTooltip': '阶段 1 · 地图制作：导入、绘制并编辑高精地图',
+    'layout.mode.sceneTooltip': '阶段 2 · 场景制作：在地图上布置主车、障碍物与信号灯',
+    'layout.mode.pipelineAria': '工作流阶段',
+    'layout.mode.hasMap': '已加载地图',
+    'layout.mode.hasScenario': '已加载场景',
+    'layout.mode.emptyStage': '空阶段',
 
     'layout.toolbar.commandPalette': '命令面板',
     'layout.toolbar.commandPaletteTooltip': '命令面板 (⌘K)',
@@ -101,6 +115,8 @@ export const layoutMessages = defineMessages(
     'layout.sceneTool.setEgoStart': '设置主车起点',
     'layout.sceneTool.setEgoEnd': '设置主车终点',
     'layout.sceneTool.addWaypoint': '添加主车途经点',
+    'layout.sceneTool.noScenarioHint': '请先打开或新建场景以启用场景工具',
+    'layout.sceneTool.disabledNoScenario': '请先打开或新建场景',
 
     'layout.status.aria': '应用状态',
     'layout.status.modePrefix': '模式：',
@@ -116,6 +132,9 @@ export const layoutMessages = defineMessages(
     'layout.status.mode.drawPolygon': '绘制：多边形',
     'layout.status.projTooltip': 'PROJ：{proj}',
     'layout.status.laneRoadCounts': '车道={lane} 道路={road}',
+    'layout.status.noScenario': '未打开场景',
+    'layout.status.scenarioCounts': '障碍物={obstacles} 信号灯={lights}',
+    'layout.status.unsaved': '未保存',
     'layout.status.maximizedShort': '最大化',
     'layout.status.grid': '网格',
     'layout.status.snap': '吸附',

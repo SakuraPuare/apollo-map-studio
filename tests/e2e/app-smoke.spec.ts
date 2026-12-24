@@ -39,11 +39,11 @@ test.describe('app startup smoke', () => {
     await expect(page.getByText('You are not authorized to use this application')).toHaveCount(0);
     await expect(page.getByText('Matched policy keyword')).toHaveCount(0);
 
-    await expect(page.getByTestId('status-app-mode')).toHaveText('绘图');
+    await expect(page.getByTestId('status-app-mode')).toHaveText('Drawing');
     await expect(page.getByTestId('status-editor-mode')).toHaveText('Idle');
     await expect(page.getByTestId('status-entity-count')).toHaveText('0');
     await expect(page.getByTestId('status-toggle-grid')).toHaveAttribute('data-enabled', 'true');
-    await expect(page.getByTestId('license-status')).toHaveText(/^(trial|activated)$/);
+    await expect(page.getByTestId('license-status')).toHaveText(/^(Trial|Activated)$/);
 
     await expectDefaultDockview(page);
     const initialCanvas = await waitForMapLibreCanvas(page, { requireWebGl: true });

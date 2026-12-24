@@ -208,9 +208,9 @@ function expectMetric(html: string, label: string, value: string) {
 }
 
 function expectToolboxActions(html: string) {
-  expect(html).toContain('应用下采样');
-  expect(html).toContain('重算派生字段');
-  expect(html).toContain('重算 Overlap');
+  expect(html).toContain('Apply simplification');
+  expect(html).toContain('Recompute derived fields');
+  expect(html).toContain('Recompute Overlap');
 }
 
 function textContent(value: unknown): string {
@@ -295,10 +295,10 @@ describe('ToolboxPanel SSR rendering', () => {
   it('renders empty map metrics and editable action controls', () => {
     const html = render(<ToolboxPanel />);
 
-    expect(html).toContain('工具箱');
-    expectMetric(html, '实体', '0');
-    expectMetric(html, '曲线', '0');
-    expectMetric(html, '点数', '0');
+    expect(html).toContain('Toolbox');
+    expectMetric(html, 'Entities', '0');
+    expectMetric(html, 'Curves', '0');
+    expectMetric(html, 'Points', '0');
     expectToolboxActions(html);
     expect(html.match(/<button/g) ?? []).toHaveLength(3);
     expect(html).not.toContain('disabled=""');
@@ -309,9 +309,9 @@ describe('ToolboxPanel SSR rendering', () => {
 
     const html = render(<ToolboxPanel />);
 
-    expectMetric(html, '实体', '2');
-    expectMetric(html, '曲线', '5');
-    expectMetric(html, '点数', '13');
+    expectMetric(html, 'Entities', '2');
+    expectMetric(html, 'Curves', '5');
+    expectMetric(html, 'Points', '13');
     expectToolboxActions(html);
   });
 
@@ -332,13 +332,13 @@ describe('ToolboxPanel SSR rendering', () => {
       }),
     );
 
-    expect(html).toContain('道路点数下采样');
-    expect(html).toContain('误差范围 m');
-    expect(html).toContain('aria-label="误差范围（米）"');
+    expect(html).toContain('Road point simplification');
+    expect(html).toContain('Tolerance (m)');
+    expect(html).toContain('aria-label="Tolerance (m)"');
     expectToolboxActions(html);
 
     const rangeInput = capturedInput((props) => props.type === 'range');
-    const numberInput = capturedInput((props) => props['aria-label'] === '误差范围（米）');
+    const numberInput = capturedInput((props) => props['aria-label'] === 'Tolerance (m)');
     expect(rangeInput).toMatchObject({
       min: '0.01',
       max: '5',
@@ -357,9 +357,9 @@ describe('ToolboxPanel SSR rendering', () => {
 
     changeCapturedInput(rangeInput, '2.25');
     changeCapturedInput(numberInput, '0.75');
-    clickCapturedButton('应用下采样');
-    clickCapturedButton('重算派生字段');
-    clickCapturedButton('重算 Overlap');
+    clickCapturedButton('Apply simplification');
+    clickCapturedButton('Recompute derived fields');
+    clickCapturedButton('Recompute Overlap');
 
     expect(onToleranceMetersChange).toHaveBeenNthCalledWith(1, '2.25');
     expect(onToleranceMetersChange).toHaveBeenNthCalledWith(2, '0.75');
@@ -375,25 +375,25 @@ describe('ToolboxPanel SSR rendering', () => {
       value: 0.25,
       disabled: false,
     });
-    expect(capturedInput((props) => props['aria-label'] === '误差范围（米）')).toMatchObject({
+    expect(capturedInput((props) => props['aria-label'] === 'Tolerance (m)')).toMatchObject({
       value: 'not-a-number',
       disabled: false,
     });
-    expect(capturedButton('应用下采样').disabled).toBe(true);
-    expect(capturedButton('重算派生字段').disabled).toBe(false);
-    expect(capturedButton('重算 Overlap').disabled).toBe(false);
+    expect(capturedButton('Apply simplification').disabled).toBe(true);
+    expect(capturedButton('Recompute derived fields').disabled).toBe(false);
+    expect(capturedButton('Recompute Overlap').disabled).toBe(false);
   });
 
   it.each([
-    ['simplify', '处理中'],
-    ['derive', '处理中'],
-    ['overlap', '处理中'],
+    ['simplify', 'Processing...'],
+    ['derive', 'Processing...'],
+    ['overlap', 'Processing...'],
   ] as const)('disables controls while %s is busy', (busyTool, busyLabel) => {
     const html = renderForCapture(toolboxView({ busyTool }));
 
     expect(html).toContain(busyLabel);
     expect(capturedInput((props) => props.type === 'range').disabled).toBe(true);
-    expect(capturedInput((props) => props['aria-label'] === '误差范围（米）').disabled).toBe(true);
+    expect(capturedInput((props) => props['aria-label'] === 'Tolerance (m)').disabled).toBe(true);
     expect(capturedButtons()).toHaveLength(3);
     for (const button of capturedButtons()) {
       expect(button.disabled).toBe(true);
@@ -405,8 +405,8 @@ describe('ToolboxPanel SSR rendering', () => {
       toolboxView({
         result: {
           tone: 'ok',
-          title: '道路点数下采样',
-          detail: '已更新 2 个实体，点数 13 -> 10',
+          title: 'Road point simplification',
+          detail: 'Updated 2 entities, points 13 -> 10',
         },
       }),
     );
@@ -414,8 +414,8 @@ describe('ToolboxPanel SSR rendering', () => {
       toolboxView({
         result: {
           tone: 'warn',
-          title: 'Overlap 重算',
-          detail: '当前地图没有实体',
+          title: 'Overlap recompute',
+          detail: 'The current map has no entities',
         },
       }),
     );
@@ -423,16 +423,16 @@ describe('ToolboxPanel SSR rendering', () => {
       toolboxView({
         result: {
           tone: 'error',
-          title: '工具执行失败',
+          title: 'Tool execution failed',
           detail: 'worker unavailable',
         },
       }),
     );
 
     expect(ok).toContain('border-emerald-400/20');
-    expect(ok).toContain('道路点数下采样');
+    expect(ok).toContain('Road point simplification');
     expect(warn).toContain('border-amber-400/20');
-    expect(warn).toContain('当前地图没有实体');
+    expect(warn).toContain('The current map has no entities');
     expect(error).toContain('border-red-400/20');
     expect(error).toContain('worker unavailable');
   });
@@ -498,7 +498,7 @@ describe('ToolboxPanel SSR rendering', () => {
 
     expect(useLicenseStore.getState().state.canEdit).toBe(false);
     expectToolboxActions(html);
-    expectMetric(html, '实体', '2');
+    expectMetric(html, 'Entities', '2');
     expect(simplifyResult.changes.size).toBeGreaterThan(0);
     expect(deriveResult.changes.size).toBeGreaterThan(0);
     expect(useMapStore.getState().updateEntities(simplifyResult.changes)).toBe(0);

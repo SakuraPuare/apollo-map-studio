@@ -20,7 +20,7 @@ test.describe('history and clipboard', () => {
     await page.goto('/');
     await expect(page.getByTestId('workspace-layout')).toBeVisible();
     await expect(page.getByTestId('workspace-panel-map')).toBeVisible();
-    await expect(page.getByTestId('status-app-mode')).toHaveText('绘图');
+    await expect(page.getByTestId('status-app-mode')).toHaveText('Drawing');
     await expectIdle(page, '0');
     await waitForMapLibreCanvas(page);
   });

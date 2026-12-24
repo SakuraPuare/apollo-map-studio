@@ -5,6 +5,8 @@ import { useMapStore } from '@/store/mapStore';
 import { useSidebar } from '@/context/SidebarContext';
 import { clsx } from 'clsx';
 import { getSearchIndex, searchEntityIndex } from './panelData';
+import { getEntityLabel } from '@/core/entityRegistry';
+import { useTranslation } from '@/i18n';
 
 interface SearchPanelProps {
   selectedId?: string | null;
@@ -16,6 +18,7 @@ interface SearchPanelProps {
 // can locate an entity regardless of where it sits in the layer tree.
 
 export function SearchPanel({ selectedId, onSelect }: SearchPanelProps) {
+  const { t } = useTranslation();
   const entities = useMapStore((s) => s.entities);
   const { searchQuery, setSearchQuery } = useSidebar();
 
@@ -33,6 +36,12 @@ export function SearchPanel({ selectedId, onSelect }: SearchPanelProps) {
     inputRef.current?.focus();
   }, []);
 
+  let resultSummary = t('layout.search.typeToSearch');
+  if (searchQuery) {
+    const key = results.length === 1 ? 'layout.search.matchOne' : 'layout.search.matchMany';
+    resultSummary = t(key, { count: results.length });
+  }
+
   return (
     <div className="h-full flex flex-col">
       <div className="p-2 border-b border-white/[0.07] shrink-0">
@@ -41,23 +50,19 @@ export function SearchPanel({ selectedId, onSelect }: SearchPanelProps) {
           <input
             ref={inputRef}
             type="search"
-            aria-label="Search entities by id or type"
+            aria-label={t('layout.search.aria')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search id or type…"
+            placeholder={t('layout.search.placeholder')}
             className="w-full bg-zinc-800/60 border border-white/[0.07] rounded pl-7 pr-2 py-1 text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-cyan-500/50"
           />
         </div>
-        <div className="text-[10px] text-zinc-600 mt-1 px-1">
-          {searchQuery
-            ? `${results.length} match${results.length === 1 ? '' : 'es'}`
-            : 'Type to search'}
-        </div>
+        <div className="text-[10px] text-zinc-600 mt-1 px-1">{resultSummary}</div>
       </div>
       <ScrollArea className="flex-1">
         {results.length === 0 ? (
           <div className="p-4 text-center text-zinc-600 text-xs">
-            {searchQuery ? 'No matches' : 'Search across all entity ids and types.'}
+            {searchQuery ? t('layout.search.noMatches') : t('layout.search.emptyHint')}
           </div>
         ) : (
           <ul className="py-1">
@@ -74,8 +79,8 @@ export function SearchPanel({ selectedId, onSelect }: SearchPanelProps) {
                   <span className="text-xs font-mono text-zinc-300 truncate" title={r.id}>
                     {r.id.length > 22 ? `…${r.id.slice(-18)}` : r.id}
                   </span>
-                  <span className="text-[10px] uppercase tracking-wider text-zinc-500 shrink-0">
-                    {r.entityType}
+                  <span className="text-[10px] tracking-wider text-zinc-500 shrink-0">
+                    {getEntityLabel(r.entityType)}
                   </span>
                 </button>
               </li>

@@ -1,3 +1,4 @@
+import { useTranslation } from '@/i18n';
 import { isRecord } from '@/io/scenario/detect';
 import type { SchemaNode } from '@/io/scenario/schema';
 import { ScenarioAnyEditor } from './ScenarioAnyEditor';
@@ -40,6 +41,7 @@ export function ScenarioFieldList({
   handlers,
   includeUnknown = true,
 }: ScenarioFieldListProps) {
+  const { t } = useTranslation();
   const record = isRecord(value) ? value : {};
   const pathKey = formatPath(path);
   const rendered: RenderedField[] = [];
@@ -82,7 +84,7 @@ export function ScenarioFieldList({
                 }
                 className="rounded bg-cyan-600/70 px-2 py-0.5 text-[10px] text-white hover:bg-cyan-600"
               >
-                初始化 {key}
+                {t('scenario.editor.initialize', { field: key })}
               </button>
             ) : (
               <ScenarioNodeEditor
@@ -99,7 +101,7 @@ export function ScenarioFieldList({
 
       {missingOptional.length > 0 && (
         <select
-          aria-label={`添加字段 ${pathKey}`}
+          aria-label={t('scenario.editor.addFieldAria', { path: pathKey })}
           data-testid={`scenario-add-field-${pathKey}`}
           value=""
           onChange={(event) => {
@@ -111,7 +113,7 @@ export function ScenarioFieldList({
           }}
           className={SELECT_CLASS}
         >
-          <option value="">+ 添加字段…</option>
+          <option value="">{t('scenario.editor.addFieldPlaceholder')}</option>
           {missingOptional.map((key) => (
             <option key={key} value={key}>
               {key}
@@ -122,16 +124,18 @@ export function ScenarioFieldList({
 
       {unknownKeys.length > 0 && (
         <div className="mt-1 space-y-1 border-t border-white/[0.07] pt-1">
-          <div className="text-[10px] uppercase tracking-wider text-zinc-600">未识别字段</div>
+          <div className="text-[10px] uppercase tracking-wider text-zinc-600">
+            {t('scenario.editor.unrecognizedFields')}
+          </div>
           {unknownKeys.map((key) => {
             const fieldPath = [...path, key];
             return (
               <ScenarioFieldRow
                 key={key}
-                label={`${key} (未识别)`}
+                label={t('scenario.editor.unrecognizedFieldLabel', { field: key })}
                 path={fieldPath}
                 required={false}
-                tooltip="不在 schema 中的原始字段，以 JSON 编辑"
+                tooltip={t('scenario.editor.unrecognizedFieldTooltip')}
                 onRemove={() => handlers.onDeleteValue(fieldPath)}
               >
                 <ScenarioAnyEditor

@@ -15,6 +15,7 @@ import {
 import type { MenuItemConstructorOptions } from 'electron';
 
 import { checkAccessGuardAccess } from './access-guard-runtime.cjs';
+import { isElectronLocale, setElectronLocale, tr } from './i18n.cjs';
 import { LicenseManager } from './license/manager.cjs';
 
 const APP_PROTOCOL = 'apollo-map-studio';
@@ -27,12 +28,16 @@ const APP_IPC = {
   WINDOW_TOGGLE_MAXIMIZE: 'app:window-toggle-maximize',
   WINDOW_CLOSE: 'app:window-close',
   NATIVE_MENU_ACTION: 'app:native-menu-action',
+  SET_LOCALE: 'app:set-locale',
 } as const;
 
 type NativeRendererActionId =
   | 'importApollo'
   | 'exportApolloBin'
   | 'exportApolloText'
+  | 'newScenario'
+  | 'openScenario'
+  | 'exportScenario'
   | 'settings'
   | 'undo'
   | 'redo'
@@ -270,45 +275,59 @@ function separator(): MenuItemConstructorOptions {
 function buildFileMenu(): MenuItemConstructorOptions {
   const submenu: MenuItemConstructorOptions[] = [
     rendererActionMenuItem({
-      label: 'Import Apollo Map...',
+      label: tr('menu.importApollo'),
       actionId: 'importApollo',
       accelerator: 'CmdOrCtrl+O',
     }),
     rendererActionMenuItem({
-      label: 'Export Apollo Map (.bin)',
+      label: tr('menu.exportApolloBin'),
       actionId: 'exportApolloBin',
-      accelerator: 'CmdOrCtrl+S',
     }),
     rendererActionMenuItem({
-      label: 'Export Apollo Map (.txt)',
+      label: tr('menu.exportApolloText'),
       actionId: 'exportApolloText',
-      accelerator: 'Shift+CmdOrCtrl+S',
+    }),
+    separator(),
+    rendererActionMenuItem({
+      label: tr('menu.newScenario'),
+      actionId: 'newScenario',
+    }),
+    rendererActionMenuItem({
+      label: tr('menu.openScenario'),
+      actionId: 'openScenario',
+    }),
+    rendererActionMenuItem({
+      label: tr('menu.exportScenario'),
+      actionId: 'exportScenario',
     }),
   ];
 
   if (process.platform !== 'darwin') {
-    submenu.push(separator(), rendererActionMenuItem({ label: 'Settings', actionId: 'settings' }));
+    submenu.push(
+      separator(),
+      rendererActionMenuItem({ label: tr('menu.settings'), actionId: 'settings' }),
+    );
   }
 
   submenu.push(separator(), { role: 'close' });
 
   return {
-    label: 'File',
+    label: tr('menu.file'),
     submenu,
   };
 }
 
 function buildEditMenu(): MenuItemConstructorOptions {
   return {
-    label: 'Edit',
+    label: tr('menu.edit'),
     submenu: [
       rendererActionMenuItem({
-        label: 'Undo',
+        label: tr('menu.undo'),
         actionId: 'undo',
         accelerator: 'CmdOrCtrl+Z',
       }),
       rendererActionMenuItem({
-        label: 'Redo',
+        label: tr('menu.redo'),
         actionId: 'redo',
         accelerator: 'Shift+CmdOrCtrl+Z',
       }),
@@ -318,33 +337,33 @@ function buildEditMenu(): MenuItemConstructorOptions {
       { role: 'paste' },
       { role: 'selectAll' },
       separator(),
-      rendererActionMenuItem({ label: 'Delete Selection', actionId: 'delete' }),
-      rendererActionMenuItem({ label: 'Default (Pan)', actionId: 'defaultMode' }),
-      rendererActionMenuItem({ label: 'Connect Lanes', actionId: 'connectLanes' }),
-      rendererActionMenuItem({ label: 'Boundary Brush', actionId: 'boundaryBrush' }),
+      rendererActionMenuItem({ label: tr('menu.deleteSelection'), actionId: 'delete' }),
+      rendererActionMenuItem({ label: tr('menu.defaultMode'), actionId: 'defaultMode' }),
+      rendererActionMenuItem({ label: tr('menu.connectLanes'), actionId: 'connectLanes' }),
+      rendererActionMenuItem({ label: tr('menu.boundaryBrush'), actionId: 'boundaryBrush' }),
     ],
   };
 }
 
 function buildViewMenu(): MenuItemConstructorOptions {
   const submenu: MenuItemConstructorOptions[] = [
-    rendererActionMenuItem({ label: 'Reset Layout', actionId: 'resetLayout' }),
-    rendererActionMenuItem({ label: 'Map Editor', actionId: 'view:mapEditor' }),
-    rendererActionMenuItem({ label: 'Outline', actionId: 'view:outline' }),
-    rendererActionMenuItem({ label: 'Layers', actionId: 'view:layers' }),
-    rendererActionMenuItem({ label: 'Search', actionId: 'view:search' }),
-    rendererActionMenuItem({ label: 'Inspector', actionId: 'view:inspector' }),
-    rendererActionMenuItem({ label: 'Timeline', actionId: 'view:timeline' }),
+    rendererActionMenuItem({ label: tr('menu.resetLayout'), actionId: 'resetLayout' }),
+    rendererActionMenuItem({ label: tr('menu.mapEditor'), actionId: 'view:mapEditor' }),
+    rendererActionMenuItem({ label: tr('menu.outline'), actionId: 'view:outline' }),
+    rendererActionMenuItem({ label: tr('menu.layers'), actionId: 'view:layers' }),
+    rendererActionMenuItem({ label: tr('menu.search'), actionId: 'view:search' }),
+    rendererActionMenuItem({ label: tr('menu.inspector'), actionId: 'view:inspector' }),
+    rendererActionMenuItem({ label: tr('menu.timeline'), actionId: 'view:timeline' }),
     separator(),
     rendererActionMenuItem({
-      label: 'Toggle Grid',
+      label: tr('menu.toggleGrid'),
       actionId: 'toggleGrid',
       accelerator: 'CmdOrCtrl+G',
     }),
-    rendererActionMenuItem({ label: 'Toggle Snap', actionId: 'toggleSnap' }),
+    rendererActionMenuItem({ label: tr('menu.toggleSnap'), actionId: 'toggleSnap' }),
     separator(),
     rendererActionMenuItem({
-      label: 'Command Palette',
+      label: tr('menu.commandPalette'),
       actionId: 'commandPalette',
       accelerator: 'CmdOrCtrl+K',
     }),
@@ -360,7 +379,7 @@ function buildViewMenu(): MenuItemConstructorOptions {
   }
 
   return {
-    label: 'View',
+    label: tr('menu.view'),
     submenu,
   };
 }
@@ -368,7 +387,7 @@ function buildViewMenu(): MenuItemConstructorOptions {
 function buildWindowMenu(): MenuItemConstructorOptions {
   if (process.platform === 'darwin') {
     return {
-      label: 'Window',
+      label: tr('menu.window'),
       submenu: [
         { role: 'minimize' },
         { role: 'zoom' },
@@ -381,7 +400,7 @@ function buildWindowMenu(): MenuItemConstructorOptions {
   }
 
   return {
-    label: 'Window',
+    label: tr('menu.window'),
     submenu: [{ role: 'minimize' }, { role: 'close' }],
   };
 }
@@ -389,7 +408,7 @@ function buildWindowMenu(): MenuItemConstructorOptions {
 function buildHelpMenu(): MenuItemConstructorOptions {
   const submenu: MenuItemConstructorOptions[] = [
     {
-      label: 'Help Documentation',
+      label: tr('menu.helpDocumentation'),
       click: () => {
         void safeOpenHelpWindow();
       },
@@ -399,12 +418,12 @@ function buildHelpMenu(): MenuItemConstructorOptions {
   if (process.platform !== 'darwin') {
     submenu.push(
       separator(),
-      rendererActionMenuItem({ label: 'About Apollo Map Studio', actionId: 'about' }),
+      rendererActionMenuItem({ label: tr('menu.about'), actionId: 'about' }),
     );
   }
 
   return {
-    label: 'Help',
+    label: tr('menu.help'),
     submenu,
   };
 }
@@ -416,9 +435,9 @@ function installApplicationMenu() {
     template.push({
       label: app.name,
       submenu: [
-        rendererActionMenuItem({ label: 'About Apollo Map Studio', actionId: 'about' }),
+        rendererActionMenuItem({ label: tr('menu.about'), actionId: 'about' }),
         rendererActionMenuItem({
-          label: 'Settings...',
+          label: tr('menu.settingsEllipsis'),
           actionId: 'settings',
           accelerator: 'CmdOrCtrl+,',
         }),
@@ -442,6 +461,19 @@ function installApplicationMenu() {
     buildHelpMenu(),
   );
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+function applyElectronLocale(locale: unknown): boolean {
+  if (!isElectronLocale(locale)) return false;
+
+  setElectronLocale(locale);
+  installApplicationMenu();
+
+  if (helpWindow && !helpWindow.isDestroyed()) {
+    helpWindow.setTitle(tr('window.helpTitle'));
+  }
+
+  return true;
 }
 
 function isHttpNavigationUrl(url: string) {
@@ -546,7 +578,7 @@ export const __mainTestInternals = {
 function safeCreateMainWindow(): void {
   createMainWindow().catch((error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
-    dialog.showErrorBox('Apollo Map Studio failed to start', message);
+    dialog.showErrorBox(tr('dialog.startFailedTitle'), message);
     app.quit();
   });
 }
@@ -565,7 +597,7 @@ function safeOpenHelpWindow(): Promise<boolean> {
       helpWindow.destroy();
     }
     helpWindow = null;
-    dialog.showErrorBox('Help documentation failed to open', message);
+    dialog.showErrorBox(tr('dialog.helpOpenFailedTitle'), message);
     return false;
   });
 }
@@ -574,10 +606,7 @@ async function openHelpWindow() {
   const docsIndexPath = getDocsIndexPath();
 
   if (!existsSync(docsIndexPath)) {
-    dialog.showErrorBox(
-      'Help documentation is unavailable',
-      'The packaged VitePress documentation was not found. Run `pnpm build` or `pnpm docs:build` before opening Help in the desktop shell.',
-    );
+    dialog.showErrorBox(tr('dialog.helpUnavailableTitle'), tr('dialog.helpUnavailableDetail'));
     return false;
   }
 
@@ -594,7 +623,7 @@ async function openHelpWindow() {
     height: 820,
     minWidth: 900,
     minHeight: 640,
-    title: 'Apollo Map Studio Help',
+    title: tr('window.helpTitle'),
     backgroundColor: '#ffffff',
     show: false,
     ...getWindowIconOptions(),
@@ -627,7 +656,7 @@ async function openDeniedWindow(denialHtml: string) {
     maximizable: false,
     fullscreenable: false,
     autoHideMenuBar: true,
-    title: 'Access Denied',
+    title: tr('window.accessDeniedTitle'),
     backgroundColor: '#1e1e1e',
     show: false,
     ...getWindowIconOptions(),
@@ -669,6 +698,9 @@ function registerAppIpc() {
   }));
 
   ipcMain.handle(APP_IPC.OPEN_HELP, () => safeOpenHelpWindow());
+  ipcMain.handle(APP_IPC.SET_LOCALE, (_event, locale: unknown) => {
+    applyElectronLocale(locale);
+  });
   ipcMain.handle(APP_IPC.GET_WINDOW_STATE, (event) => {
     const window = senderWindow(event);
     return window ? getWindowState(window) : null;

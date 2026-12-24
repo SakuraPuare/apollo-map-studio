@@ -7,8 +7,10 @@ import {
   applyBarrierGateFormValuesToEntity,
   barrierGateFormValuesFromEntity,
 } from './barrierGateFormModel';
+import { useTranslation } from '@/i18n';
 
 export function BarrierGateForm({ entity }: { entity: BarrierGateEntity }) {
+  const { t } = useTranslation();
   const { methods } = useEntityForm({
     entity,
     validation: barrierGateSchema,
@@ -19,16 +21,16 @@ export function BarrierGateForm({ entity }: { entity: BarrierGateEntity }) {
   return (
     <FormProvider {...methods}>
       <form>
-        <Section title="Attributes">
-          <Value label="ID" value={entity.id} />
+        <Section title={t('common.attributes')}>
+          <Value label={t('common.id')} value={entity.id} />
           <Select
             name="type"
-            label="Type"
+            label={t('common.type')}
             options={barrierGateTypeOptions}
             enumCategory="barrierGateType"
           />
-          <Value label="Stop Lines" value={entity.stopLines.length || '—'} />
-          <Value label="Overlaps" value={entity.overlapIds.length || '—'} />
+          <Value label={t('common.stopLines')} value={entity.stopLines.length || '—'} />
+          <Value label={t('common.overlaps')} value={entity.overlapIds.length || '—'} />
         </Section>
       </form>
     </FormProvider>

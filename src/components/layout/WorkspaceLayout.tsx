@@ -22,6 +22,7 @@ import { EditorProvider, useEditorActor } from '@/context/EditorContext';
 import { SidebarProvider, useSidebar } from '@/context/SidebarContext';
 import { useActionDispatcher } from '@/hooks/useActionDispatcher';
 import { useMapImportDrop } from '@/hooks/useMapImportDrop';
+import { t as translate, useTranslation } from '@/i18n';
 
 import { useActorRef, useSelector } from '@xstate/react';
 import { editorMachine } from '@/core/fsm/editorMachine';
@@ -35,6 +36,7 @@ import {
   loadLayout,
   openWorkspacePanel,
   saveLayout,
+  syncWorkspacePanelTitles,
   type WorkspacePanelId,
 } from './WorkspaceLayout/dockviewLayout';
 import {
@@ -69,6 +71,7 @@ function WorkspaceLayoutInner() {
   const activeElement = useSelector(actorRef, (s) => s.context.activeElement);
   const entityCount = useMapStore((s) => s.entities.size);
   const appMode = useUIStore((s) => s.appMode);
+  const { t, locale } = useTranslation();
 
   const { activeTab, setActiveTab } = useSidebar();
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
@@ -76,6 +79,10 @@ function WorkspaceLayoutInner() {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [openPanelIds, setOpenPanelIds] = useState<ReadonlySet<WorkspacePanelId>>(new Set());
   const apiRef = useRef<DockviewApi | null>(null);
+  /** Mode of the currently mounted Dockview instance (differs from store during mode switch). */
+  const dockviewModeRef = useRef<AppMode | null>(null);
+  /** Pending view reveal requested while the target mode's Dockview is still mounting. */
+  const pendingShowViewRef = useRef<WorkspaceViewActionId | null>(null);
 
   const openSettings = useCallback(() => setSettingsOpen(true), []);
   const openAbout = useCallback(() => setAboutOpen(true), []);
@@ -109,6 +116,45 @@ function WorkspaceLayoutInner() {
     refreshOpenPanels,
   });
 
+  const applyShowWorkspaceView = useCallback(
+    (api: DockviewApi, actionId: WorkspaceViewActionId, mode: AppMode) => {
+      const view = getWorkspaceViewByActionId(actionId, mode);
+      if (!view) return;
+      if (view.kind === 'sidebar') {
+        setActiveTab(view.sidebarViewId);
+        openWorkspacePanel(api, 'sidebar', { mode, title: translate(view.labelKey) });
+      } else {
+        openWorkspacePanel(api, view.panelId, { mode });
+      }
+      refreshOpenPanels(api);
+    },
+    [refreshOpenPanels, setActiveTab],
+  );
+
+  const handleShowWorkspaceView = useCallback(
+    (actionId: WorkspaceViewActionId) => {
+      pendingShowViewRef.current = actionId;
+      const mode = useUIStore.getState().appMode;
+      const api = apiRef.current;
+      if (!api || dockviewModeRef.current !== mode) return;
+      const pending = pendingShowViewRef.current;
+      pendingShowViewRef.current = null;
+      if (pending) applyShowWorkspaceView(api, pending, mode);
+    },
+    [applyShowWorkspaceView],
+  );
+
+  const handleDockviewLayoutReady = useCallback(
+    (api: DockviewApi) => {
+      dockviewModeRef.current = appMode;
+      const pending = pendingShowViewRef.current;
+      if (!pending) return;
+      pendingShowViewRef.current = null;
+      applyShowWorkspaceView(api, pending, appMode);
+    },
+    [appMode, applyShowWorkspaceView],
+  );
+
   const getWorkspaceViewState = useCallback(
     (actionId: WorkspaceViewActionId) => {
       const view = getWorkspaceViewByActionId(actionId, appMode);
@@ -129,25 +175,33 @@ function WorkspaceLayoutInner() {
     onOpenAbout: openAbout,
     onResetLayout: handleResetLayout,
     onToggleWorkspaceView: handleWorkspaceViewToggle,
+    onShowWorkspaceView: handleShowWorkspaceView,
     getWorkspaceViewState,
   });
 
   useEffect(() => {
-    apiRef.current?.getPanel('sidebar')?.api.setTitle(getSidebarTitle(activeTab));
-  }, [activeTab]);
+    const api = apiRef.current;
+    if (api) syncWorkspacePanelTitles(api, activeTab);
+  }, [locale, activeTab, appMode]);
 
   useEffect(() => {
     if (isSidebarViewAvailable(activeTab, appMode)) return;
     setActiveTab(getDefaultSidebarViewId(appMode));
   }, [activeTab, appMode, setActiveTab]);
 
-  const onReady = useDockviewReady(apiRef, appMode, activeTab, refreshOpenPanels);
+  const onReady = useDockviewReady(
+    apiRef,
+    appMode,
+    activeTab,
+    refreshOpenPanels,
+    handleDockviewLayoutReady,
+  );
 
   return (
     <div
       className="h-screen w-screen flex flex-col bg-zinc-950 text-zinc-100"
       data-testid="workspace-layout"
-      aria-label="Apollo Map Studio workspace"
+      aria-label={t('layout.workspace.ariaLabel')}
     >
       <DesktopTitleBar windowState={windowState} />
       <WorkspaceToolbar
@@ -192,16 +246,12 @@ function WorkspaceLayoutInner() {
     if (sidebarView?.kind === 'panel') {
       const api = apiRef.current;
       if (api) {
-        openWorkspacePanel(api, 'sidebar', { mode: appMode, title: sidebarView.label });
+        openWorkspacePanel(api, 'sidebar', { mode: appMode, title: t(sidebarView.labelKey) });
         refreshOpenPanels(api);
       }
     }
     setActiveTab(tab);
   }
-}
-
-function getSidebarTitle(tab: ActivityTab): string {
-  return getSidebarViewDef(tab)?.label ?? tab;
 }
 
 function useWorkspaceViewToggle({
@@ -232,7 +282,10 @@ function useWorkspaceViewToggle({
           closeWorkspacePanel(api, 'sidebar');
         } else {
           setActiveTab(tab);
-          openWorkspacePanel(api, 'sidebar', { mode: appMode, title: getSidebarTitle(tab) });
+          openWorkspacePanel(api, 'sidebar', {
+            mode: appMode,
+            title: translate(view.labelKey),
+          });
         }
         refreshOpenPanels(api);
         return;
@@ -296,10 +349,15 @@ function WorkspaceMainContent({
   onReady,
   onTabChange,
 }: WorkspaceMainContentProps) {
+  const { t } = useTranslation();
   return (
     <div className="flex-1 flex overflow-hidden" data-testid="workspace-main">
       <ActivityBar activeTab={activeTab} appMode={appMode} onTabChange={onTabChange} />
-      <div className="flex-1" data-testid="workspace-dockview" aria-label="Workspace panels">
+      <div
+        className="flex-1"
+        data-testid="workspace-dockview"
+        aria-label={t('layout.workspace.panelsAria')}
+      >
         <DockviewReact
           key={appMode}
           components={components}
@@ -326,19 +384,21 @@ function useDockviewReady(
   appMode: AppMode,
   activeTab: ActivityTab,
   refreshOpenPanels: (api: DockviewApi) => void,
+  onLayoutReady?: (api: DockviewApi) => void,
 ) {
   return useCallback(
     (event: DockviewReadyEvent) => {
       apiRef.current = event.api;
       if (!loadLayout(event.api, appMode)) createDefaultLayout(event.api, appMode);
-      event.api.getPanel('sidebar')?.api.setTitle(getSidebarTitle(activeTab));
+      syncWorkspacePanelTitles(event.api, activeTab);
       refreshOpenPanels(event.api);
+      onLayoutReady?.(event.api);
       event.api.onDidLayoutChange(() => {
         saveLayout(event.api, appMode);
         refreshOpenPanels(event.api);
       });
     },
-    [apiRef, appMode, activeTab, refreshOpenPanels],
+    [apiRef, appMode, activeTab, refreshOpenPanels, onLayoutReady],
   );
 }
 
@@ -363,10 +423,11 @@ function WorkspaceOverlays({
   onSettingsClose,
   onAboutClose,
 }: WorkspaceOverlaysProps) {
+  const { t } = useTranslation();
   return (
     <>
       {commandPaletteOpen && (
-        <Suspense fallback={<OverlayFallback label="Loading command palette..." />}>
+        <Suspense fallback={<OverlayFallback label={t('workspace.loading.commandPalette')} />}>
           <LazyCommandPalette
             open={commandPaletteOpen}
             onOpenChange={onCommandPaletteOpenChange}
@@ -376,7 +437,7 @@ function WorkspaceOverlays({
         </Suspense>
       )}
       {settingsOpen && (
-        <Suspense fallback={<OverlayFallback label="Loading settings..." />}>
+        <Suspense fallback={<OverlayFallback label={t('workspace.loading.settings')} />}>
           <LazySettingsPanel open={settingsOpen} onClose={onSettingsClose} />
         </Suspense>
       )}

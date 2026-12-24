@@ -81,7 +81,7 @@ Apollo Map Studio 是一个面向 **Apollo HD Map（高精地图）** 的浏览�
 | -------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | FR-01-01 | 支持 Web 模式与 Electron 桌面模式启动                                             | `pnpm dev` 可打开工作台；`pnpm electron:dev` 可启动桌面壳；页面无关键错误                                                                                          |
 | FR-01-02 | 顶部菜单栏提供 File / Edit / View / About 菜单                                    | 菜单项来自动作注册表；支持鼠标展开、点击外部关闭、快捷键展示                                                                                                       |
-| FR-01-03 | 顶部模式切换支持“绘图 / 场景”两种 `appMode`                                       | 点击切换生效；场景模式显示场景面板/时间轴；绘图模式显示元素绘制                                                                                                    |
+| FR-01-03 | 顶部阶段切换按“1 地图 → 2 场景”组织两种 `appMode`，并用圆点表示各阶段是否已有文档 | 点击切换生效；阶段编号/图标/hover 说明对应管线步骤；场景模式显示场景面板/时间轴；绘图模式显示元素绘制                                                              |
 | FR-01-04 | 左侧 Activity Bar 提供 Outline / Layers / Search / Scenarios / Settings 入口      | 点击切换侧栏视图；Settings 以模态对话框打开；横向/纵向分组正确                                                                                                     |
 | FR-01-05 | ToolStrip 提供：模式开关、可绘制元素槽、当前元素绘制工具槽、命令面板按钮、View 槽 | 选择元素后工具槽切换到该元素允许工具；默认工具正确；toggle 状态可见                                                                                                |
 | FR-01-06 | Dockview 布局支持面板拖拽、调整大小、显示/隐藏和布局恢复                          | 可拖动/缩放面板；刷新后保留布局；View 菜单可切换 Inspector/Toolbox/Timeline/Outline 等                                                                             |
@@ -252,19 +252,19 @@ Apollo Map Studio 是一个面向 **Apollo HD Map（高精地图）** 的浏览�
 
 ### FR-09 场景（Scenario）与时间轴
 
-| 编号     | 需求                                                                                                | 验收标准                                                            |
-| -------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| FR-09-01 | Scenarios 侧栏可新建空场景，格式可选 `openscenario` / `classic`                                     | 新建后 loaded 列表增加且 active；消息提示成功                       |
-| FR-09-02 | 可通过文件选择器加载多个 Apollo 场景 JSON 与 OpenSCENARIO `.xosc`；显示成功/失败/诊断数量           | 加载后显示场景列表；失败项与诊断可见                                |
-| FR-09-03 | 场景列表显示 filename、obstacle 数、traffic light 数、诊断数、来源类型；可选中/删除                 | 列表交互正确；active 高亮                                           |
-| FR-09-04 | 场景支持列表/文档视图切换；无 active 时文档 tab 禁用                                                | tab 状态正确；文档编辑器显示当前 raw 文档                           |
-| FR-09-05 | 场景文档编辑器支持嵌套 object/array/oneOf/enum/boolean/number/string 编辑与稳定 key；显示诊断/校验  | 编辑路径写回 raw；数组增删、嵌套对象正常；诊断更新                  |
-| FR-09-06 | 场景保存/导出当前 active 场景                                                                       | 触发下载/导出并消息提示；无 active 时提示不可保存                   |
-| FR-09-07 | 场景表单（Ego/Obstacle/TrafficLight/Events/Points）可编辑场景字段                                   | 表单修改回写场景文档；触发时间/速度/车道变更等字段生效              |
-| FR-09-08 | 场景模式显示 Timeline 面板；轨道包含 Ego、Obstacle、Traffic Light 及关键帧                          | 轨道名称/颜色/关键帧时刻与场景文档一致                              |
-| FR-09-09 | Timeline 播放控制：跳到前/后 1s、播放/暂停、停止、速度 0.25/0.5/1/2/4×、时间显示、时间尺与 playhead | 播放状态/速度/时间更新；playhead 与时间文本同步；不因每帧重渲染整树 |
-| FR-09-10 | 场景与地图共享 projString/OpenDRIVE resolver，可解析 xosc RoadPosition/LanePosition 等              | 带 OpenDRIVE resolver 的 xosc 位置解析短路/正确诊断                 |
-| FR-09-11 | 场景时间轴/文档编辑后，地图场景图层更新（ego/obstacle/traffic light）                               | 场景实体在地图上按当前时间显示；播放时位置变化                      |
+| 编号     | 需求                                                                                                | 验收标准                                                                |
+| -------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| FR-09-01 | Scenarios 侧栏可新建空场景，格式可选 `openscenario` / `classic`                                     | 新建后 loaded 列表增加且 active；消息提示成功                           |
+| FR-09-02 | 可通过文件选择器加载多个 Apollo 场景 JSON 与 OpenSCENARIO `.xosc`；显示成功/失败/诊断数量           | 加载后显示场景列表；失败项与诊断可见                                    |
+| FR-09-03 | 场景列表显示 filename、obstacle 数、traffic light 数、诊断数、来源类型；可选中/删除                 | 列表交互正确；active 高亮                                               |
+| FR-09-04 | 场景支持列表/文档视图切换；无 active 时文档 tab 禁用                                                | tab 状态正确；文档编辑器显示当前 raw 文档                               |
+| FR-09-05 | 场景文档编辑器支持嵌套 object/array/oneOf/enum/boolean/number/string 编辑与稳定 key；显示诊断/校验  | 编辑路径写回 raw；数组增删、嵌套对象正常；诊断更新                      |
+| FR-09-06 | 场景保存/导出当前 active 场景：Scenarios 工具栏 Export、File 菜单 Export Scenario、场景模式 `⌘S`    | 触发下载/导出并消息提示；无 active 时提示不可保存；导出后未保存标记清除 |
+| FR-09-07 | 场景表单（Ego/Obstacle/TrafficLight/Events/Points）可编辑场景字段                                   | 表单修改回写场景文档；触发时间/速度/车道变更等字段生效                  |
+| FR-09-08 | 场景模式显示 Timeline 面板；轨道包含 Ego、Obstacle、Traffic Light 及关键帧                          | 轨道名称/颜色/关键帧时刻与场景文档一致                                  |
+| FR-09-09 | Timeline 播放控制：跳到前/后 1s、播放/暂停、停止、速度 0.25/0.5/1/2/4×、时间显示、时间尺与 playhead | 播放状态/速度/时间更新；playhead 与时间文本同步；不因每帧重渲染整树     |
+| FR-09-10 | 场景与地图共享 projString/OpenDRIVE resolver，可解析 xosc RoadPosition/LanePosition 等              | 带 OpenDRIVE resolver 的 xosc 位置解析短路/正确诊断                     |
+| FR-09-11 | 场景时间轴/文档编辑后，地图场景图层更新（ego/obstacle/traffic light）                               | 场景实体在地图上按当前时间显示；播放时位置变化                          |
 
 ### FR-10 工具箱
 
@@ -310,17 +310,17 @@ Apollo Map Studio 是一个面向 **Apollo HD Map（高精地图）** 的浏览�
 
 ### FR-13 动作、菜单、命令面板、快捷键与可访问性
 
-| 编号     | 需求                                                                                                                          | 验收标准                                              |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| FR-13-01 | Action Registry 提供 id/label/category/icon/shortcut/keybinding/menu/menuOrder/isToggle/uiSlot/drawTool/inCommandPalette 字段 | 注册动作后菜单/命令面板/ToolStrip 自动反映            |
-| FR-13-02 | File 菜单：Import Apollo Map、Export base bin/txt、Export sim_map、Export routing_map、Settings                               | 顺序/分隔线/快捷键展示正确                            |
-| FR-13-03 | Edit 菜单：Undo、Redo、Copy、Paste、Delete、Connect Lanes、Boundary Brush 等                                                  | 可执行/禁用状态与选中/锁定态匹配                      |
-| FR-13-04 | View/About 菜单：workspace view toggle、Reset Layout、Command Palette、About、Help                                            | 菜单项与当前模式（drawing/scene）过滤正确             |
-| FR-13-05 | ToolStrip 快捷键：H 默认模式、C Connect、V Boundary Brush、P/B/A/R/G 绘制工具                                                 | 按键切换模式/工具；状态高亮同步                       |
-| FR-13-06 | 全局快捷键：⌘S 导出 bin、⇧⌘S 导出 txt、⌘Z/⇧⌘Z、⌘C/⌘V、Delete/Backspace、⌘G、⌘K、⌘,                                            | 按键平台映射正确；输入框中不误触                      |
-| FR-13-07 | Command Palette 展示可搜索命令、分组/排序、toggle 状态、快捷键                                                                | 搜索匹配 label/category/快捷键；回车执行；toggle 显示 |
-| FR-13-08 | 键盘/焦点可访问性：dialog 用原生 `<dialog>`，按钮有 aria-label/title/role，fieldset 用于组，表单标签可关联                    | 键盘 Tab/Enter/Esc 可操作；关键控件具备可读名称       |
-| FR-13-09 | 菜单/动作在绘图/场景模式按定义过滤                                                                                            | 场景模式只显示适用动作；视图 toggle 状态正确          |
+| 编号     | 需求                                                                                                                                                                                                    | 验收标准                                                                                                 |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| FR-13-01 | Action Registry 提供 id/label/category/icon/shortcut/keybinding/menu/menuOrder/isToggle/uiSlot/drawTool/inCommandPalette 字段                                                                           | 注册动作后菜单/命令面板/ToolStrip 自动反映                                                               |
+| FR-13-02 | File 菜单按阶段过滤：两阶段都有 Import Apollo Map / New Scenario / Open Scenario / Settings；绘图阶段另有 Export base bin/txt、Export sim_map、Export routing_map；场景阶段另有 Export Scenario（`⌘S`） | 顺序/分隔线/快捷键展示正确；New/Open Scenario 会切到场景阶段并显示 Scenarios 面板；`⌘S` 导出当前阶段产物 |
+| FR-13-03 | Edit 菜单：Undo、Redo、Copy、Paste、Delete、Connect Lanes、Boundary Brush 等                                                                                                                            | 可执行/禁用状态与选中/锁定态匹配                                                                         |
+| FR-13-04 | View/About 菜单：workspace view toggle、Reset Layout、Command Palette、About、Help                                                                                                                      | 菜单项与当前模式（drawing/scene）过滤正确                                                                |
+| FR-13-05 | ToolStrip 快捷键：H 默认模式、C Connect、V Boundary Brush、P/B/A/R/G 绘制工具                                                                                                                           | 按键切换模式/工具；状态高亮同步                                                                          |
+| FR-13-06 | 全局快捷键：⌘S 导出 bin、⇧⌘S 导出 txt、⌘Z/⇧⌘Z、⌘C/⌘V、Delete/Backspace、⌘G、⌘K、⌘,                                                                                                                      | 按键平台映射正确；输入框中不误触                                                                         |
+| FR-13-07 | Command Palette 展示可搜索命令、分组/排序、toggle 状态、快捷键                                                                                                                                          | 搜索匹配 label/category/快捷键；回车执行；toggle 显示                                                    |
+| FR-13-08 | 键盘/焦点可访问性：dialog 用原生 `<dialog>`，按钮有 aria-label/title/role，fieldset 用于组，表单标签可关联                                                                                              | 键盘 Tab/Enter/Esc 可操作；关键控件具备可读名称                                                          |
+| FR-13-09 | 菜单/动作在绘图/场景模式按定义过滤                                                                                                                                                                      | 场景模式只显示适用动作；视图 toggle 状态正确                                                             |
 
 ### FR-14 桌面端、许可证与安全
 

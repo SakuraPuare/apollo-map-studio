@@ -18,7 +18,10 @@ import { MAP_ELEMENTS, ALL_DRAW_TOOLS, ELEMENT_MAP } from '@/core/elements';
 import type { BoundaryLineType } from '@/types/apollo';
 import { useUIStore } from '@/store/uiStore';
 import { useSceneToolStore, type SceneTool } from '@/store/sceneToolStore';
+import { useScenarioStore } from '@/store/scenarioStore';
 import { boundaryTypeOptions } from '@/lib/schemas';
+import { getEnumLabel } from '@/lib/enumLabels';
+import { useTranslation, type TranslationKey } from '@/i18n';
 import {
   formatShortcut,
   getToolAction,
@@ -48,6 +51,7 @@ interface ToolButtonProps {
   active?: boolean;
   onClick?: () => void;
   disabled?: boolean;
+  disabledHint?: string;
   testId?: string;
 }
 
@@ -58,9 +62,16 @@ function ToolButton({
   active,
   onClick,
   disabled,
+  disabledHint,
   testId,
 }: ToolButtonProps) {
   const display = formatShortcut(shortcut);
+  const tooltip =
+    disabled && disabledHint
+      ? `${label} — ${disabledHint}`
+      : display
+        ? `${label} (${display})`
+        : label;
   return (
     <button
       type="button"
@@ -69,7 +80,7 @@ function ToolButton({
       aria-label={label}
       aria-pressed={active === undefined ? undefined : active}
       data-testid={testId}
-      title={display ? `${label} (${display})` : label}
+      title={tooltip}
       className={clsx(
         'relative h-7 px-2 flex items-center gap-1 rounded text-xs transition-all shrink-0',
         disabled && 'opacity-40 cursor-not-allowed',
@@ -105,29 +116,33 @@ function boundarySwatchStyle(type: BoundaryLineType): React.CSSProperties {
 function BoundaryBrushPalette() {
   const selectedType = useUIStore((s) => s.boundaryBrush.type);
   const setType = useUIStore((s) => s.setBoundaryBrushType);
+  useTranslation();
 
   return (
     <div className="flex items-center gap-0.5 shrink-0">
-      {boundaryTypeOptions.map((type) => (
-        <button
-          key={type}
-          type="button"
-          title={type}
-          aria-label={type}
-          onClick={() => setType(type)}
-          className={clsx(
-            'size-7 rounded flex items-center justify-center transition-all',
-            selectedType === type
-              ? 'bg-ams-surface-active text-ams-text-primary'
-              : 'text-ams-text-secondary hover:text-ams-text-primary hover:bg-ams-surface-hover',
-          )}
-        >
-          <span
-            className={clsx('block w-4 border-t-2', boundarySwatchClass(type))}
-            style={boundarySwatchStyle(type)}
-          />
-        </button>
-      ))}
+      {boundaryTypeOptions.map((type) => {
+        const label = getEnumLabel('boundaryType', type);
+        return (
+          <button
+            key={type}
+            type="button"
+            title={label}
+            aria-label={label}
+            onClick={() => setType(type)}
+            className={clsx(
+              'size-7 rounded flex items-center justify-center transition-all',
+              selectedType === type
+                ? 'bg-ams-surface-active text-ams-text-primary'
+                : 'text-ams-text-secondary hover:text-ams-text-primary hover:bg-ams-surface-hover',
+            )}
+          >
+            <span
+              className={clsx('block w-4 border-t-2', boundarySwatchClass(type))}
+              style={boundarySwatchStyle(type)}
+            />
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -140,20 +155,22 @@ interface ElementBarProps {
 }
 
 function ElementBar({ currentElement, onSelect }: ElementBarProps) {
+  const { t } = useTranslation();
   return (
     <div className="flex items-center gap-0.5 shrink-0">
       {MAP_ELEMENTS.map((el) => {
         const Icon = el.icon;
         const active = currentElement === el.type;
+        const label = t(el.labelKey);
         return (
           <button
             key={el.type}
             type="button"
             onClick={() => onSelect(el.type)}
-            aria-label={el.label}
+            aria-label={label}
             aria-pressed={active}
             data-testid={`element-${el.type}`}
-            title={el.label}
+            title={label}
             className={clsx(
               'size-7 flex items-center justify-center rounded text-xs transition-all shrink-0',
               active
@@ -180,6 +197,7 @@ export function ToolStrip({
   onExecuteAction,
   getToggleState,
 }: ToolStripProps) {
+  const { t } = useTranslation();
   const elementDef = currentElement ? ELEMENT_MAP.get(currentElement) : null;
   const appMode = useUIStore((s) => s.appMode);
   const connectModeActive = useUIStore((s) => s.connectMode.active);
@@ -204,7 +222,7 @@ export function ToolStrip({
             <MapElementSubtools
               currentTool={currentTool}
               currentElement={currentElement}
-              elementLabel={elementDef?.label ?? ''}
+              elementLabel={elementDef ? t(elementDef.labelKey) : ''}
               tools={
                 elementDef ? ALL_DRAW_TOOLS.filter((t) => elementDef.tools.includes(t.tool)) : []
               }
@@ -230,31 +248,44 @@ export function ToolStrip({
 interface SceneToolDef {
   tool: SceneTool;
   icon: React.ElementType;
-  label: string;
+  labelKey: TranslationKey;
   shortcut?: string;
 }
 
 /** scene 模式工具：选择 / 放置障碍物 / 红绿灯 / 画轨迹 / 设 ego。 */
 const SCENE_TOOLS: SceneToolDef[][] = [
-  [{ tool: 'select', icon: FaArrowPointer, label: '选择', shortcut: 'v' }],
+  [{ tool: 'select', icon: FaArrowPointer, labelKey: 'layout.sceneTool.select', shortcut: 'v' }],
   [
-    { tool: 'placeVehicle', icon: FaCar, label: '放置车辆' },
-    { tool: 'placePedestrian', icon: FaPersonWalking, label: '放置行人' },
-    { tool: 'placeBicycle', icon: FaBicycle, label: '放置自行车' },
-    { tool: 'placeStatic', icon: FaCube, label: '放置静态障碍物' },
-    { tool: 'placeTrafficLight', icon: FaTrafficLight, label: '放置红绿灯' },
+    { tool: 'placeVehicle', icon: FaCar, labelKey: 'layout.sceneTool.placeVehicle' },
+    {
+      tool: 'placePedestrian',
+      icon: FaPersonWalking,
+      labelKey: 'layout.sceneTool.placePedestrian',
+    },
+    { tool: 'placeBicycle', icon: FaBicycle, labelKey: 'layout.sceneTool.placeBicycle' },
+    { tool: 'placeStatic', icon: FaCube, labelKey: 'layout.sceneTool.placeStatic' },
+    {
+      tool: 'placeTrafficLight',
+      icon: FaTrafficLight,
+      labelKey: 'layout.sceneTool.placeTrafficLight',
+    },
   ],
-  [{ tool: 'drawTrajectory', icon: FaRoute, label: '画轨迹（双击/Enter 结束）' }],
+  [{ tool: 'drawTrajectory', icon: FaRoute, labelKey: 'layout.sceneTool.drawTrajectory' }],
   [
-    { tool: 'setEgoStart', icon: FaFlag, label: '设置主车起点' },
-    { tool: 'setEgoEnd', icon: FaFlagCheckered, label: '设置主车终点' },
-    { tool: 'addWaypoint', icon: FaLocationDot, label: '添加主车途经点' },
+    { tool: 'setEgoStart', icon: FaFlag, labelKey: 'layout.sceneTool.setEgoStart' },
+    { tool: 'setEgoEnd', icon: FaFlagCheckered, labelKey: 'layout.sceneTool.setEgoEnd' },
+    { tool: 'addWaypoint', icon: FaLocationDot, labelKey: 'layout.sceneTool.addWaypoint' },
   ],
 ];
 
 function SceneToolButtons() {
   const tool = useSceneToolStore((s) => s.tool);
   const setTool = useSceneToolStore((s) => s.setTool);
+  const activeKey = useScenarioStore((s) => s.activeKey);
+  const loaded = useScenarioStore((s) => s.loaded);
+  const { t } = useTranslation();
+  const hasScenario = Boolean(activeKey && loaded.some((entry) => entry.key === activeKey));
+  const disabledHint = hasScenario ? undefined : t('layout.sceneTool.disabledNoScenario');
   return (
     <>
       {SCENE_TOOLS.map((group, gi) => (
@@ -264,15 +295,25 @@ function SceneToolButtons() {
             <ToolButton
               key={def.tool}
               icon={def.icon}
-              label={def.label}
+              label={t(def.labelKey)}
               shortcut={def.shortcut}
               active={tool === def.tool}
+              disabled={!hasScenario && def.tool !== 'select'}
+              disabledHint={disabledHint}
               testId={`scene-tool-${def.tool}`}
               onClick={() => setTool(def.tool)}
             />
           ))}
         </div>
       ))}
+      {!hasScenario && (
+        <span
+          className="ml-2 truncate text-[10px] text-amber-300/80"
+          data-testid="scene-tools-empty-hint"
+        >
+          {t('layout.sceneTool.noScenarioHint')}
+        </span>
+      )}
     </>
   );
 }
@@ -284,6 +325,7 @@ interface ActionButtonGroupProps {
 
 function ModeActionButtons({ getToggleState, onExecuteAction }: ActionButtonGroupProps) {
   const actions = getToolStripSlotActions('selection');
+  const { t } = useTranslation();
   if (actions.length === 0) return null;
 
   return (
@@ -292,7 +334,7 @@ function ModeActionButtons({ getToggleState, onExecuteAction }: ActionButtonGrou
         <ToolButton
           key={action.id}
           icon={action.icon ?? FaMagnifyingGlass}
-          label={action.label}
+          label={t(action.labelKey)}
           shortcut={action.shortcut}
           active={getToggleState(action.id)}
           testId={`action-${action.id}`}
@@ -351,6 +393,7 @@ function DrawToolButtons({
   tools,
   onSelectTool,
 }: DrawToolButtonsProps) {
+  const { t } = useTranslation();
   if (tools.length === 0 || !currentElement) return null;
 
   return (
@@ -364,7 +407,7 @@ function DrawToolButtons({
             <ToolButton
               key={tool}
               icon={Icon}
-              label={`${elementLabel} · ${action?.label ?? tool}`}
+              label={`${elementLabel} · ${action ? t(action.labelKey) : tool}`}
               shortcut={action?.shortcut}
               active={currentTool === tool}
               testId={`draw-tool-${currentElement}-${tool}`}
@@ -378,14 +421,15 @@ function DrawToolButtons({
 }
 
 function CommandPaletteButton({ onOpen }: { onOpen?: () => void }) {
+  const { t } = useTranslation();
   return (
     <button
       type="button"
       onClick={onOpen}
-      aria-label="Command Palette"
+      aria-label={t('layout.toolbar.commandPalette')}
       aria-haspopup="dialog"
       aria-keyshortcuts="Meta+K Control+K"
-      title="Command Palette (⌘K)"
+      title={t('layout.toolbar.commandPaletteTooltip')}
       className="h-7 px-2 flex items-center gap-1.5 rounded text-xs text-ams-text-secondary hover:text-ams-text-primary hover:bg-ams-surface-hover shrink-0"
     >
       <FaTerminal className="size-3.5" />
@@ -395,13 +439,14 @@ function CommandPaletteButton({ onOpen }: { onOpen?: () => void }) {
 }
 
 function ViewActionButtons({ getToggleState, onExecuteAction }: ActionButtonGroupProps) {
+  const { t } = useTranslation();
   return getToolStripSlotActions('view').map((action) => {
     const Icon = action.icon ?? FaMagnifyingGlass;
     return (
       <ToolButton
         key={action.id}
         icon={Icon}
-        label={action.label}
+        label={t(action.labelKey)}
         shortcut={action.shortcut}
         active={action.isToggle ? getToggleState(action.id) : undefined}
         onClick={() => onExecuteAction(action.id)}

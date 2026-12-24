@@ -11,6 +11,7 @@ const APP_IPC = {
   WINDOW_TOGGLE_MAXIMIZE: 'app:window-toggle-maximize',
   WINDOW_CLOSE: 'app:window-close',
   NATIVE_MENU_ACTION: 'app:native-menu-action',
+  SET_LOCALE: 'app:set-locale',
 } as const;
 
 interface DesktopWindowState {
@@ -44,6 +45,9 @@ contextBridge.exposeInMainWorld('apolloMapStudio', {
   },
   closeWindow() {
     return ipcRenderer.invoke(APP_IPC.WINDOW_CLOSE);
+  },
+  setLocale(locale: string): Promise<void> {
+    return ipcRenderer.invoke(APP_IPC.SET_LOCALE, locale) as Promise<void>;
   },
   onWindowStateChange(handler: (state: DesktopWindowState) => void): () => void {
     const listener = (_evt: Electron.IpcRendererEvent, state: DesktopWindowState) => handler(state);

@@ -19,6 +19,7 @@ import type {
   YieldSignEntity,
 } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
+import { useTranslation } from '@/i18n';
 import { DrawingForm } from './InspectorForms/DrawingForm';
 import { LaneForm } from './InspectorForms/lane';
 import { OverlapForm } from './InspectorForms/overlap';
@@ -65,6 +66,7 @@ const FORM_RENDERERS: Partial<Record<MapEntity['entityType'], FormRenderer>> = {
 };
 
 export function EntityForm({ entity }: { entity: MapEntity }) {
+  const { t } = useTranslation();
   const locked = useUIStore((s) => isEntityTypeLocked(s.layerStates, entity.entityType));
   const renderForm = FORM_RENDERERS[entity.entityType];
   return (
@@ -72,7 +74,7 @@ export function EntityForm({ entity }: { entity: MapEntity }) {
       disabled={locked}
       aria-disabled={locked}
       className={clsx('m-0 min-w-0 border-0 p-0', locked && 'opacity-60')}
-      title={locked ? 'Layer is locked' : undefined}
+      title={locked ? t('inspector.layerLocked') : undefined}
     >
       {renderForm ? renderForm(entity) : <DrawingForm entity={entity} />}
     </fieldset>

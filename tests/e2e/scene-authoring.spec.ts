@@ -49,7 +49,7 @@ test.describe('scene authoring', () => {
   }) => {
     await ams.gotoWorkspace();
     await ams.switchMode('scene');
-    await ams.expectStatusField('app-mode', '场景');
+    await ams.expectStatusField('app-mode', 'Scene');
 
     const canvas = await CanvasClickHelper.create(page);
     await loadBlankScenario(ams);
@@ -125,7 +125,7 @@ test.describe('scene authoring', () => {
     const egoStartPoint = await setEgoPoint(page, canvas, 'setEgoStart', 0.42, 0.34);
     await setEgoPoint(page, canvas, 'setEgoEnd', 0.68, 0.34);
     await setEgoPoint(page, canvas, 'addWaypoint', 0.55, 0.3);
-    await selectSceneObjectAt(page, canvas, egoStartPoint, '起点 (世界米)');
+    await selectSceneObjectAt(page, canvas, egoStartPoint, 'Start (world meters)');
     const canvasEgoSnapshot = await expectEgoInspectorReflectsCanvasEdits(page);
 
     await installDownloadTextCapture(page);
@@ -154,7 +154,7 @@ test.describe('scene authoring', () => {
   }) => {
     await ams.gotoWorkspace();
     await ams.switchMode('scene');
-    await ams.expectStatusField('app-mode', '场景');
+    await ams.expectStatusField('app-mode', 'Scene');
 
     const canvas = await CanvasClickHelper.create(page);
     await loadBlankScenario(ams);
@@ -174,11 +174,11 @@ test.describe('scene authoring', () => {
 
     const panel = inspector(page);
     await expect(panel).toContainText('vehicle');
-    await expect(panel).toContainText('轨迹顶点 (世界米)');
-    await expect(panel.getByLabel(/^点 1 X$/)).toBeVisible();
-    await expect(panel.getByLabel(/^点 2 X$/)).toBeVisible();
-    await expect(panel.getByLabel(/^点 3 X$/)).toBeVisible();
-    await expect(panel.getByLabel(/^点 4 X$/)).toHaveCount(0);
+    await expect(panel).toContainText('Trajectory vertices (world meters)');
+    await expect(panel.getByLabel(/^Point 1 X$/)).toBeVisible();
+    await expect(panel.getByLabel(/^Point 2 X$/)).toBeVisible();
+    await expect(panel.getByLabel(/^Point 3 X$/)).toBeVisible();
+    await expect(panel.getByLabel(/^Point 4 X$/)).toHaveCount(0);
 
     const exported = await exportCurrentScenario(page);
     assertSingleNewVehicleTrajectory(exported, 3);
@@ -199,14 +199,14 @@ async function loadBlankScenario(ams: {
     },
   ]);
 
-  await ams.page.getByRole('button', { name: /^打开场景$/ }).click();
+  await ams.page.getByRole('button', { name: /^Open Scenario$/ }).click();
   await resolveProjectionIfRequested(ams.page);
-  await expect(ams.page.getByText('已加载 1 个场景')).toBeVisible();
+  await expect(ams.page.getByText('Loaded 1 scenario')).toBeVisible();
   await expect(ams.page.getByText('scene-authoring-e2e.json')).toBeVisible();
 }
 
 async function resolveProjectionIfRequested(page: Page) {
-  const loaded = page.getByText('已加载 1 个场景');
+  const loaded = page.getByText('Loaded 1 scenario');
   const dialog = page.getByRole('dialog', { name: /Choose Coordinate System/ });
   const result = await Promise.race([
     loaded.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'loaded' as const),
@@ -307,17 +307,17 @@ async function ensureSceneMode(page: Page) {
     (await page
       .getByTestId('status-app-mode')
       .textContent()
-      .catch(() => '')) !== '场景'
+      .catch(() => '')) !== 'Scene'
   ) {
     await page.getByTestId('mode-scene').click();
-    await expect(page.getByTestId('status-app-mode')).toHaveText('场景');
+    await expect(page.getByTestId('status-app-mode')).toHaveText('Scene');
   }
   await expectScenarioLoaded(page);
 }
 
 async function expectScenarioLoaded(page: Page) {
   await expect(page.getByText('scene-authoring-e2e.json')).toBeVisible({ timeout: 5_000 });
-  await expect(page.getByRole('button', { name: /^导出$/ })).toBeEnabled();
+  await expect(page.getByRole('button', { name: /^Export$/ })).toBeEnabled();
 }
 
 async function selectSceneObjectAt(
@@ -359,44 +359,44 @@ async function selectSceneObjectAt(
 
 async function editSelectedObstacle(page: Page) {
   const panel = inspector(page);
-  await panel.getByLabel(/^类型$/).selectOption('pedestrian');
-  await expect(panel.getByLabel(/^类型$/)).toHaveValue('pedestrian');
+  await panel.getByLabel(/^Type$/).selectOption('pedestrian');
+  await expect(panel.getByLabel(/^Type$/)).toHaveValue('pedestrian');
 
   await fillNumber(panel.getByLabel(/^X$/), '440111');
-  await fillNumber(panel.getByLabel(/^长$/), '3.5');
-  await fillNumber(panel.getByLabel(/^初速 \(m\/s\)$/), '4.2');
+  await fillNumber(panel.getByLabel(/^Length$/), '3.5');
+  await fillNumber(panel.getByLabel(/^Initial speed \(m\/s\)$/), '4.2');
   await expectInspectorToContain(page, 'pedestrian');
 }
 
 async function editSelectedTrafficLight(page: Page) {
   const panel = inspector(page);
   await fillText(panel.getByLabel(/^Signal ID$/), 'Signal_E2E_Edited');
-  await panel.getByLabel(/^颜色$/).selectOption('YELLOW');
-  await expect(panel.getByLabel(/^颜色$/)).toHaveValue('YELLOW');
-  await fillNumber(panel.getByLabel(/^触发值$/), '12');
-  await panel.getByLabel(/^阶段 1 颜色$/).selectOption('RED');
-  await expect(panel.getByLabel(/^阶段 1 颜色$/)).toHaveValue('RED');
-  await fillNumber(panel.getByLabel(/^阶段 1 保持秒数$/), '8');
-  await panel.getByRole('button', { name: /^添加阶段$/ }).click();
-  await expect(panel.getByLabel(/^阶段 3 颜色$/)).toBeVisible();
+  await panel.getByLabel(/^Color$/).selectOption('YELLOW');
+  await expect(panel.getByLabel(/^Color$/)).toHaveValue('YELLOW');
+  await fillNumber(panel.getByLabel(/^Trigger value$/), '12');
+  await panel.getByLabel(/^Phase 1 color$/).selectOption('RED');
+  await expect(panel.getByLabel(/^Phase 1 color$/)).toHaveValue('RED');
+  await fillNumber(panel.getByLabel(/^Phase 1 keep seconds$/), '8');
+  await panel.getByRole('button', { name: /^Add phase$/ }).click();
+  await expect(panel.getByLabel(/^Phase 3 color$/)).toBeVisible();
   await expect(panel.getByLabel(/^Signal ID$/)).toHaveValue('Signal_E2E_Edited');
 }
 
 async function editSelectedEgo(page: Page) {
   const panel = inspector(page);
-  const start = formSection(panel, '起点 (世界米)');
-  const end = formSection(panel, '终点 (世界米)');
-  const motion = formSection(panel, '运动');
+  const start = formSection(panel, 'Start (world meters)');
+  const end = formSection(panel, 'End (world meters)');
+  const motion = formSection(panel, 'Movement');
 
   await fillNumber(start.getByLabel(/^X$/), '440010');
   await fillNumber(start.getByLabel(/^Y$/), '4410010');
-  await fillNumber(start.getByLabel(/^朝向 \(rad\)$/), '1.57');
+  await fillNumber(start.getByLabel(/^Heading \(rad\)$/), '1.57');
   await fillNumber(end.getByLabel(/^X$/), '440090');
   await fillNumber(end.getByLabel(/^Y$/), '4410050');
-  await fillNumber(motion.getByLabel(/^初速 \(m\/s\)$/), '6.5');
-  await fillNumber(motion.getByLabel(/^初加速度$/), '0.4');
-  await fillNumber(panel.getByLabel(/^点 1 X$/), '440045');
-  await fillNumber(panel.getByLabel(/^点 1 Y$/), '4410030');
+  await fillNumber(motion.getByLabel(/^Initial speed \(m\/s\)$/), '6.5');
+  await fillNumber(motion.getByLabel(/^Initial acceleration$/), '0.4');
+  await fillNumber(panel.getByLabel(/^Point 1 X$/), '440045');
+  await fillNumber(panel.getByLabel(/^Point 1 Y$/), '4410030');
 }
 
 type EgoInspectorSnapshot = {
@@ -407,22 +407,22 @@ type EgoInspectorSnapshot = {
 
 async function expectEgoInspectorReflectsCanvasEdits(page: Page): Promise<EgoInspectorSnapshot> {
   const panel = inspector(page);
-  const start = formSection(panel, '起点 (世界米)');
-  const end = formSection(panel, '终点 (世界米)');
+  const start = formSection(panel, 'Start (world meters)');
+  const end = formSection(panel, 'End (world meters)');
 
   const snapshot = {
     start: {
       x: await readNumber(start.getByLabel(/^X$/)),
       y: await readNumber(start.getByLabel(/^Y$/)),
-      h: await readNumber(start.getByLabel(/^朝向 \(rad\)$/)),
+      h: await readNumber(start.getByLabel(/^Heading \(rad\)$/)),
     },
     end: {
       x: await readNumber(end.getByLabel(/^X$/)),
       y: await readNumber(end.getByLabel(/^Y$/)),
     },
     waypoint: {
-      x: await readNumber(panel.getByLabel(/^点 1 X$/)),
-      y: await readNumber(panel.getByLabel(/^点 1 Y$/)),
+      x: await readNumber(panel.getByLabel(/^Point 1 X$/)),
+      y: await readNumber(panel.getByLabel(/^Point 1 Y$/)),
     },
   };
 
@@ -443,9 +443,9 @@ async function drawTrajectoryOnSelectedVehicle(page: Page, canvas: CanvasClickHe
   await canvas.waitForScenarioRender();
 
   const panel = inspector(page);
-  await expect(panel).toContainText('轨迹顶点 (世界米)');
-  await expect(panel.getByLabel(/^点 1 X$/)).toBeVisible();
-  await expect(panel.getByLabel(/^点 2 X$/)).toBeVisible();
+  await expect(panel).toContainText('Trajectory vertices (world meters)');
+  await expect(panel.getByLabel(/^Point 1 X$/)).toBeVisible();
+  await expect(panel.getByLabel(/^Point 2 X$/)).toBeVisible();
 }
 
 function inspector(page: Page): Locator {
@@ -479,14 +479,14 @@ async function expectScenarioBrowserSummary(
       `scene-authoring-e2e\\.json\\s*${expected.obstacleCount}\\s*${expected.trafficLightCount}`,
     ),
   );
-  await expect(browser).toContainText(`障碍物 (${expected.obstacleCount})`);
+  await expect(browser).toContainText(`Obstacles (${expected.obstacleCount})`);
   for (const row of expected.obstacleRows) {
     await expect(
       browser.getByRole('button', { name: new RegExp(escapeRegExp(row)) }),
     ).toBeVisible();
   }
   if (expected.moving) {
-    await expect(browser.getByRole('button', { name: /1 · vehicle.*动/ })).toBeVisible();
+    await expect(browser.getByRole('button', { name: /1 · vehicle.*moving/ })).toBeVisible();
   }
 }
 
@@ -601,8 +601,8 @@ async function installDownloadTextCapture(page: Page) {
 
 async function exportCurrentScenario(page: Page): Promise<unknown> {
   const before = await downloadCount(page);
-  await page.getByRole('button', { name: /^导出$/ }).click();
-  await expect(page.getByText('已导出当前场景')).toBeVisible();
+  await page.getByRole('button', { name: /^Export$/ }).click();
+  await expect(page.getByText('Exported current scenario')).toBeVisible();
   return readLatestExport(page, before);
 }
 

@@ -1,6 +1,13 @@
 import { FaGear, FaLocationCrosshairs, FaMap, FaRoad } from 'react-icons/fa6';
+import {
+  LOCALE_LABELS,
+  SUPPORTED_LOCALES,
+  getLocale,
+  setLocale,
+  type Locale,
+  type TranslationKey,
+} from '@/i18n';
 import { clearAllSavedLayouts } from '@/components/layout/WorkspaceLayout/dockviewLayout';
-import { getEnumLabel } from '@/lib/enumLabels';
 import {
   LANE_BOUNDARY_TYPE_OPTIONS,
   MAX_CLICK_THRESHOLD,
@@ -36,7 +43,13 @@ import {
 } from '@/store/settingsStore';
 import { useUIStore } from '@/store/uiStore';
 import type { BoundaryLineType } from '@/types/apollo';
-import { registerSettingsTab, type SettingsStoreSnapshot } from './settingsRegistry';
+import {
+  registerSettingsTab,
+  type NumberSettingEntryDef,
+  type SettingsEntryDef,
+  type SettingsSectionDef,
+  type SettingsStoreSnapshot,
+} from './settingsRegistry';
 
 let registered = false;
 
@@ -73,18 +86,35 @@ export function registerBuiltinSettingsTabs(): void {
 function registerGeneralSettingsTab() {
   registerSettingsTab({
     id: 'general',
-    label: 'General',
+    labelKey: 'settings.tab.general',
     icon: FaGear,
     sections: [
       {
+        id: 'interface',
+        titleKey: 'settings.section.interface.title',
+        entries: [
+          {
+            kind: 'select',
+            id: 'language',
+            labelKey: 'settings.language',
+            options: SUPPORTED_LOCALES.map((locale) => ({
+              value: locale,
+              label: LOCALE_LABELS[locale],
+            })),
+            value: () => getLocale(),
+            commit: (_settings, value) => setLocale(value as Locale),
+          },
+        ],
+      },
+      {
         id: 'undo',
-        title: 'Undo History',
-        note: 'Applies after restart',
+        titleKey: 'settings.section.undo.title',
+        noteKey: 'settings.section.undo.note',
         entries: [
           {
             kind: 'number',
             id: 'historyLimit',
-            label: 'History limit',
+            labelKey: 'settings.entry.historyLimit',
             min: MIN_HISTORY_LIMIT,
             max: MAX_HISTORY_LIMIT,
             value: (settings) => settings.historyLimit,
@@ -94,12 +124,12 @@ function registerGeneralSettingsTab() {
       },
       {
         id: 'layout',
-        title: 'Layout',
+        titleKey: 'settings.section.layout.title',
         entries: [
           {
             kind: 'action',
             id: 'resetWorkspaceLayout',
-            label: 'Reset Layout to Default',
+            labelKey: 'settings.entry.resetLayout',
             run: resetWorkspaceLayout,
           },
         ],
@@ -111,18 +141,18 @@ function registerGeneralSettingsTab() {
 function registerMapSettingsTab() {
   registerSettingsTab({
     id: 'map',
-    label: 'Map',
+    labelKey: 'settings.tab.map',
     icon: FaMap,
     sections: [
       {
         id: 'viewport',
-        title: 'Initial Viewport',
-        note: 'Applies after restart',
+        titleKey: 'settings.section.viewport.title',
+        noteKey: 'settings.section.viewport.note',
         entries: [
           {
             kind: 'number',
             id: 'mapCenterLng',
-            label: 'Longitude',
+            labelKey: 'settings.entry.mapCenterLng',
             min: MIN_MAP_CENTER_LNG,
             max: MAX_MAP_CENTER_LNG,
             value: (settings) => settings.mapCenterLng,
@@ -132,7 +162,7 @@ function registerMapSettingsTab() {
           {
             kind: 'number',
             id: 'mapCenterLat',
-            label: 'Latitude',
+            labelKey: 'settings.entry.mapCenterLat',
             min: MIN_MAP_CENTER_LAT,
             max: MAX_MAP_CENTER_LAT,
             value: (settings) => settings.mapCenterLat,
@@ -142,7 +172,7 @@ function registerMapSettingsTab() {
           {
             kind: 'number',
             id: 'mapZoom',
-            label: 'Zoom',
+            labelKey: 'settings.entry.mapZoom',
             min: MIN_MAP_ZOOM,
             max: MAX_MAP_ZOOM,
             value: (settings) => settings.mapZoom,
@@ -153,19 +183,19 @@ function registerMapSettingsTab() {
       },
       {
         id: 'map-tools',
-        title: 'Map Tools',
+        titleKey: 'settings.section.mapTools.title',
         entries: [
           {
             kind: 'boolean',
             id: 'gridEnabled',
-            label: 'Grid enabled by default',
+            labelKey: 'settings.entry.gridEnabled',
             value: (settings) => settings.gridEnabled,
             commit: (_settings, value) => useUIStore.getState().setGridEnabled(value),
           },
           {
             kind: 'boolean',
             id: 'snapEnabled',
-            label: 'Snap enabled by default',
+            labelKey: 'settings.entry.snapEnabled',
             value: (settings) => settings.snapEnabled,
             commit: (_settings, value) => useUIStore.getState().setSnapEnabled(value),
           },
@@ -178,28 +208,28 @@ function registerMapSettingsTab() {
 function registerEditingSettingsTab() {
   registerSettingsTab({
     id: 'editing',
-    label: 'Editing',
+    labelKey: 'settings.tab.editing',
     icon: FaRoad,
     sections: [
       laneDefaultsSection(),
       {
         id: 'interaction',
-        title: 'Interaction Tolerances',
+        titleKey: 'settings.section.interaction.title',
         entries: interactionEntries(),
       },
     ],
   });
 }
 
-function laneDefaultsSection() {
+function laneDefaultsSection(): SettingsSectionDef {
   return {
     id: 'lane',
-    title: 'Lane Defaults',
+    titleKey: 'settings.section.lane.title',
     entries: [
       {
-        kind: 'number' as const,
+        kind: 'number',
         id: 'laneHalfWidth',
-        label: 'Default half-width (m)',
+        labelKey: 'settings.entry.laneHalfWidth',
         min: MIN_LANE_HALF_WIDTH,
         max: MAX_LANE_HALF_WIDTH,
         step: 0.25,
@@ -209,9 +239,9 @@ function laneDefaultsSection() {
         format: formatNumber,
       },
       {
-        kind: 'number' as const,
+        kind: 'number',
         id: 'laneSpeedLimit',
-        label: 'Default speed limit (km/h)',
+        labelKey: 'settings.entry.laneSpeedLimit',
         min: MIN_LANE_SPEED_LIMIT * 3.6,
         max: MAX_LANE_SPEED_LIMIT * 3.6,
         step: 5,
@@ -220,13 +250,11 @@ function laneDefaultsSection() {
         format: formatMpsAsKph,
       },
       {
-        kind: 'select' as const,
+        kind: 'select',
         id: 'laneBoundaryType',
-        label: 'Default boundary type',
-        options: LANE_BOUNDARY_TYPE_OPTIONS.map((value) => ({
-          value,
-          label: getEnumLabel('boundaryType', value),
-        })),
+        labelKey: 'settings.entry.laneBoundaryType',
+        enumCategory: 'boundaryType',
+        options: LANE_BOUNDARY_TYPE_OPTIONS.map((value) => ({ value })),
         value: (settings: SettingsState & SettingsActions) => settings.laneBoundaryType,
         commit: (settings: SettingsState & SettingsActions, value: string) =>
           settings.setLaneBoundaryType(value as BoundaryLineType),
@@ -235,12 +263,12 @@ function laneDefaultsSection() {
   };
 }
 
-function interactionEntries() {
+function interactionEntries(): SettingsEntryDef[] {
   return [
     {
-      kind: 'number' as const,
+      kind: 'number',
       id: 'snapRadius',
-      label: 'Snap radius (px)',
+      labelKey: 'settings.entry.snapRadius',
       min: MIN_SNAP_RADIUS,
       max: MAX_SNAP_RADIUS,
       value: (settings: SettingsState & SettingsActions) => settings.snapRadius,
@@ -248,9 +276,9 @@ function interactionEntries() {
         settings.setSnapRadius(value),
     },
     {
-      kind: 'number' as const,
+      kind: 'number',
       id: 'clickThreshold',
-      label: 'Click drag threshold (px)',
+      labelKey: 'settings.entry.clickThreshold',
       min: MIN_CLICK_THRESHOLD,
       max: MAX_CLICK_THRESHOLD,
       value: (settings: SettingsState & SettingsActions) => settings.clickThreshold,
@@ -258,9 +286,9 @@ function interactionEntries() {
         settings.setClickThreshold(value),
     },
     {
-      kind: 'number' as const,
+      kind: 'number',
       id: 'hitBboxPadding',
-      label: 'Handle pick padding (px)',
+      labelKey: 'settings.entry.hitBboxPadding',
       min: MIN_HIT_BBOX_PADDING,
       max: MAX_HIT_BBOX_PADDING,
       value: (settings: SettingsState & SettingsActions) => settings.hitBboxPadding,
@@ -268,9 +296,9 @@ function interactionEntries() {
         settings.setHitBboxPadding(value),
     },
     {
-      kind: 'number' as const,
+      kind: 'number',
       id: 'hitTestRadius',
-      label: 'Entity hit radius (px)',
+      labelKey: 'settings.entry.hitTestRadius',
       min: MIN_HIT_TEST_RADIUS,
       max: MAX_HIT_TEST_RADIUS,
       value: (settings: SettingsState & SettingsActions) => settings.hitTestRadius,
@@ -283,29 +311,29 @@ function interactionEntries() {
 function registerRenderingSettingsTab() {
   registerSettingsTab({
     id: 'rendering',
-    label: 'Rendering',
+    labelKey: 'settings.tab.rendering',
     icon: FaLocationCrosshairs,
     sections: [
       {
         id: 'lane-symbols',
-        title: 'Lane Symbols',
+        titleKey: 'settings.section.laneSymbols.title',
         entries: laneSymbolEntries(),
       },
       {
         id: 'lane-visuals',
-        title: 'Lane Geometry',
+        titleKey: 'settings.section.laneGeometry.title',
         entries: laneVisualEntries(),
       },
     ],
   });
 }
 
-function laneSymbolEntries() {
+function laneSymbolEntries(): SettingsEntryDef[] {
   return [
     {
-      kind: 'number' as const,
+      kind: 'number',
       id: 'laneArrowSize',
-      label: 'Arrow size (px)',
+      labelKey: 'settings.entry.laneArrowSize',
       min: MIN_LANE_ARROW_SIZE,
       max: MAX_LANE_ARROW_SIZE,
       value: (settings: SettingsState & SettingsActions) => settings.laneArrowSize,
@@ -314,9 +342,9 @@ function laneSymbolEntries() {
       format: formatNumber,
     },
     {
-      kind: 'number' as const,
+      kind: 'number',
       id: 'laneArrowSpacing',
-      label: 'Arrow spacing (px)',
+      labelKey: 'settings.entry.laneArrowSpacing',
       min: MIN_LANE_ARROW_SPACING,
       max: MAX_LANE_ARROW_SPACING,
       step: 10,
@@ -325,9 +353,9 @@ function laneSymbolEntries() {
         settings.setLaneArrowSpacing(value),
     },
     {
-      kind: 'number' as const,
+      kind: 'number',
       id: 'laneArrowOpacity',
-      label: 'Arrow opacity',
+      labelKey: 'settings.entry.laneArrowOpacity',
       min: MIN_OPACITY,
       max: MAX_OPACITY,
       step: 0.05,
@@ -339,25 +367,43 @@ function laneSymbolEntries() {
   ];
 }
 
-function laneVisualEntries() {
+function laneVisualEntries(): SettingsEntryDef[] {
   return [
-    renderNumber('laneFillOpacity', 'Fill opacity', MIN_OPACITY, MAX_OPACITY, 0.05),
+    renderNumber(
+      'laneFillOpacity',
+      'settings.entry.laneFillOpacity',
+      MIN_OPACITY,
+      MAX_OPACITY,
+      0.05,
+    ),
     renderNumber(
       'laneEdgeLineWidth',
-      'Edge line width (px)',
+      'settings.entry.laneEdgeLineWidth',
       MIN_LANE_LINE_WIDTH,
       MAX_LANE_LINE_WIDTH,
       0.25,
     ),
-    renderNumber('laneEdgeLineOpacity', 'Edge line opacity', MIN_OPACITY, MAX_OPACITY, 0.05),
+    renderNumber(
+      'laneEdgeLineOpacity',
+      'settings.entry.laneEdgeLineOpacity',
+      MIN_OPACITY,
+      MAX_OPACITY,
+      0.05,
+    ),
     renderNumber(
       'laneCenterLineWidth',
-      'Center line width (px)',
+      'settings.entry.laneCenterLineWidth',
       MIN_LANE_LINE_WIDTH,
       MAX_LANE_LINE_WIDTH,
       0.25,
     ),
-    renderNumber('laneCenterLineOpacity', 'Center line opacity', MIN_OPACITY, MAX_OPACITY, 0.05),
+    renderNumber(
+      'laneCenterLineOpacity',
+      'settings.entry.laneCenterLineOpacity',
+      MIN_OPACITY,
+      MAX_OPACITY,
+      0.05,
+    ),
   ];
 }
 
@@ -368,11 +414,11 @@ function renderNumber(
     | 'laneEdgeLineOpacity'
     | 'laneCenterLineWidth'
     | 'laneCenterLineOpacity',
-  label: string,
+  labelKey: TranslationKey,
   min: number,
   max: number,
   step: number,
-) {
+): NumberSettingEntryDef {
   const setter = {
     laneFillOpacity: 'setLaneFillOpacity',
     laneEdgeLineWidth: 'setLaneEdgeLineWidth',
@@ -381,9 +427,9 @@ function renderNumber(
     laneCenterLineOpacity: 'setLaneCenterLineOpacity',
   } as const;
   return {
-    kind: 'number' as const,
+    kind: 'number',
     id,
-    label,
+    labelKey,
     min,
     max,
     step,

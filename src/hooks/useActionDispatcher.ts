@@ -17,13 +17,17 @@ import { useUIStore } from '@/store/uiStore';
 import {
   getActionDefs,
   getActionMap,
-  getKeyBindingActions,
+  getKeyBindingActionsForMode,
   matchesKeybinding,
   type ActionDef,
   type ActionId,
   type WorkspaceViewActionId,
 } from '@/core/actions/registry';
-import { getWorkspaceViewDefs, isWorkspaceViewActionId } from '@/core/workspaceViews';
+import {
+  getWorkspaceViewDefs,
+  isWorkspaceViewActionId,
+  type WorkspaceMode,
+} from '@/core/workspaceViews';
 import {
   pickAndImportApollo,
   exportApolloBin,
@@ -33,6 +37,14 @@ import {
 } from '@/io/mapIO';
 import { appBridge } from '@/lib/app-bridge';
 import { assertEditable } from '@/lib/editable-guard';
+import { useScenarioStore } from '@/store/scenarioStore';
+import {
+  formatLoadScenariosMessage,
+  loadScenariosFromPicker,
+  newScenarioFromUI,
+  saveActiveScenario,
+} from '@/application/scenarioController';
+import { t } from '@/i18n';
 import {
   copySelectionToClipboard,
   hasSelectionClipboard,
@@ -78,6 +90,7 @@ interface ActionDispatcherOptions {
   onOpenAbout: () => void;
   onResetLayout: () => void;
   onToggleWorkspaceView?: (actionId: WorkspaceViewActionId) => void;
+  onShowWorkspaceView?: (actionId: WorkspaceViewActionId) => void;
   getWorkspaceViewState?: (actionId: WorkspaceViewActionId) => boolean;
 }
 
@@ -87,8 +100,59 @@ function importApollo() {
   void pickAndImportApollo();
 }
 
+/** 场景动作都在场景舞台上执行，并把 Scenarios 面板带到前台。 */
+function enterScenarioStage(options: ActionDispatcherOptions) {
+  if (useUIStore.getState().appMode !== 'scene') useUIStore.getState().setAppMode('scene');
+  options.onShowWorkspaceView?.('view:scenarios');
+}
+
+async function createScenarioFromAction(options: ActionDispatcherOptions) {
+  enterScenarioStage(options);
+  try {
+    const created = await newScenarioFromUI('openscenario');
+    if (created) {
+      useScenarioStore
+        .getState()
+        .setNotice(t('panels.scenarioBrowser.message.created', { format: 'openscenario' }));
+    }
+  } catch (err) {
+    useScenarioStore
+      .getState()
+      .setNotice(
+        err instanceof Error ? err.message : t('panels.scenarioBrowser.error.createFailed'),
+      );
+  }
+}
+
+async function openScenarioFromAction(options: ActionDispatcherOptions) {
+  enterScenarioStage(options);
+  try {
+    const result = await loadScenariosFromPicker();
+    if (!result) return;
+    useScenarioStore.getState().setNotice(formatLoadScenariosMessage(result, t));
+  } catch (err) {
+    useScenarioStore
+      .getState()
+      .setNotice(err instanceof Error ? err.message : t('panels.scenarioBrowser.error.loadFailed'));
+  }
+}
+
+function exportScenarioFromAction() {
+  const saved = saveActiveScenario();
+  useScenarioStore
+    .getState()
+    .setNotice(
+      saved
+        ? t('panels.scenarioBrowser.message.exported')
+        : t('panels.scenarioBrowser.message.nothingToExport'),
+    );
+}
+
 function registerFileHandlers(map: Map<ActionId, () => void>, options: ActionDispatcherOptions) {
   map.set('importApollo', importApollo);
+  map.set('newScenario', () => void createScenarioFromAction(options));
+  map.set('openScenario', () => void openScenarioFromAction(options));
+  map.set('exportScenario', exportScenarioFromAction);
   map.set('exportApolloBin', () => void exportApolloBin());
   map.set('exportApolloText', () => void exportApolloText());
   map.set('exportApolloSimMap', () => void exportApolloSimBin());
@@ -200,6 +264,7 @@ function useActionHandlers(options: ActionDispatcherOptions): Map<ActionId, () =
     onOpenSettings,
     onResetLayout,
     onToggleWorkspaceView,
+    onShowWorkspaceView,
   } = options;
   return useMemo(
     () =>
@@ -210,6 +275,7 @@ function useActionHandlers(options: ActionDispatcherOptions): Map<ActionId, () =
         onOpenSettings,
         onResetLayout,
         onToggleWorkspaceView,
+        onShowWorkspaceView,
       }),
     [
       actorRef,
@@ -218,6 +284,7 @@ function useActionHandlers(options: ActionDispatcherOptions): Map<ActionId, () =
       onOpenSettings,
       onResetLayout,
       onToggleWorkspaceView,
+      onShowWorkspaceView,
     ],
   );
 }
@@ -225,12 +292,12 @@ function useActionHandlers(options: ActionDispatcherOptions): Map<ActionId, () =
 export function installKeyboardShortcuts(
   execute: (actionId: ActionId) => void,
   target: Pick<Window, 'addEventListener' | 'removeEventListener'> = window,
+  getMode: () => WorkspaceMode = () => useUIStore.getState().appMode,
 ): () => void {
-  const kbActions = getKeyBindingActions();
   const handler = (e: KeyboardEvent) => {
     const inInput = isTextEditingTarget(e.target);
 
-    for (const action of kbActions) {
+    for (const action of getKeyBindingActionsForMode(getMode())) {
       if (!action.keybinding) continue;
       if (inInput && !action.keybinding.global) continue;
       if (!matchesKeybinding(e, action.keybinding)) continue;

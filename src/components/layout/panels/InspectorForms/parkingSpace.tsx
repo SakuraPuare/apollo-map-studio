@@ -7,8 +7,10 @@ import {
   applyParkingSpaceFormValuesToEntity,
   parkingSpaceFormValuesFromEntity,
 } from './parkingSpaceFormModel';
+import { useTranslation } from '@/i18n';
 
 export function ParkingSpaceForm({ entity }: { entity: ParkingSpaceEntity }) {
+  const { t } = useTranslation();
   const { methods } = useEntityForm({
     entity,
     validation: parkingSpaceSchema,
@@ -19,10 +21,17 @@ export function ParkingSpaceForm({ entity }: { entity: ParkingSpaceEntity }) {
   return (
     <FormProvider {...methods}>
       <form>
-        <Section title="Attributes">
-          <Value label="ID" value={entity.id} />
-          <Input name="heading" label="Heading (°)" type="number" min={-180} max={180} step={1} />
-          <Value label="Overlaps" value={entity.overlapIds.length || '—'} />
+        <Section title={t('common.attributes')}>
+          <Value label={t('common.id')} value={entity.id} />
+          <Input
+            name="heading"
+            label={t('inspector.parkingSpace.heading')}
+            type="number"
+            min={-180}
+            max={180}
+            step={1}
+          />
+          <Value label={t('common.overlaps')} value={entity.overlapIds.length || '—'} />
         </Section>
       </form>
     </FormProvider>

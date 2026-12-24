@@ -27,6 +27,15 @@ type NavigationEvent = {
   defaultPrevented: boolean;
   preventDefault(): void;
 };
+type IpcHandler = (event: unknown, ...args: unknown[]) => unknown;
+type MenuItemLike = {
+  label?: string;
+  submenu?: MenuItemLike[];
+};
+type WindowTitleRecord = {
+  initialTitle: string;
+  currentTitle: string;
+};
 
 interface MockApp {
   isPackaged: boolean;
@@ -35,6 +44,7 @@ interface MockApp {
     setIcon(icon: unknown): void;
   };
   getAppPath(): string;
+  getLocale(): string;
   getName(): string;
   getVersion(): string;
   setAppUserModelId(id: string): void;
@@ -48,8 +58,11 @@ interface MockApp {
 
 const loadCjs = createRequire(__filename);
 const mainPath = loadCjs.resolve(path.resolve(__dirname, '..', 'main.cjs'));
+const i18nPath = loadCjs.resolve(path.resolve(__dirname, '..', 'i18n.cjs'));
 const moduleWithLoad = Module as ModuleWithLoad;
 const originalLoad = moduleWithLoad._load;
+const processWithResources = process as unknown as Record<string, unknown>;
+const originalResourcesPath = processWithResources.resourcesPath;
 
 let appMock: MockApp;
 let fetchUrls: string[];
@@ -57,6 +70,10 @@ let openExternalUrls: string[];
 let protocolHandlers: Record<string, ProtocolHandler>;
 let registeredSchemes: unknown[];
 let tempRoots: string[];
+let ipcHandlers: Record<string, IpcHandler>;
+let applicationMenuTemplate: MenuItemLike[] | null;
+let windowTitles: WindowTitleRecord[];
+let dialogErrors: string[][];
 
 function createMockApp(): MockApp {
   return {
@@ -69,6 +86,9 @@ function createMockApp(): MockApp {
     },
     getAppPath() {
       return process.cwd();
+    },
+    getLocale() {
+      return 'en';
     },
     getName() {
       return 'Apollo Map Studio';
@@ -130,8 +150,12 @@ function createMockBrowserWindowClass() {
     private destroyed = false;
     private maximized = false;
     private minimized = false;
+    private readonly titleRecord: WindowTitleRecord;
 
-    constructor() {
+    constructor(options: { title?: string } = {}) {
+      const initialTitle = options.title ?? '';
+      this.titleRecord = { initialTitle, currentTitle: initialTitle };
+      windowTitles.push(this.titleRecord);
       MockBrowserWindow.windows.push(this);
     }
 
@@ -145,6 +169,10 @@ function createMockBrowserWindowClass() {
 
     show() {
       // Test stub.
+    }
+
+    setTitle(title: string) {
+      this.titleRecord.currentTitle = title;
     }
 
     close() {
@@ -232,6 +260,11 @@ beforeEach(() => {
   protocolHandlers = {};
   registeredSchemes = [];
   tempRoots = [];
+  ipcHandlers = {};
+  applicationMenuTemplate = null;
+  windowTitles = [];
+  dialogErrors = [];
+  processWithResources.resourcesPath = path.join(process.cwd(), 'build');
   delete process.env.APOLLO_MAP_STUDIO_E2E;
   delete process.env.APOLLO_MAP_STUDIO_USER_DATA_DIR;
   delete process.env.ELECTRON_RENDERER_URL;
@@ -248,21 +281,21 @@ beforeEach(() => {
         app: appMock,
         BrowserWindow,
         dialog: {
-          showErrorBox() {
-            // Test stub.
+          showErrorBox(...args: string[]) {
+            dialogErrors.push(args);
           },
         },
         ipcMain: {
-          handle() {
-            // Test stub.
+          handle(channel: string, handler: IpcHandler) {
+            ipcHandlers[channel] = handler;
           },
         },
         Menu: {
           buildFromTemplate(template: unknown) {
             return template;
           },
-          setApplicationMenu() {
-            // Test stub.
+          setApplicationMenu(menu: unknown) {
+            applicationMenuTemplate = menu as MenuItemLike[];
           },
         },
         nativeImage: {
@@ -323,6 +356,12 @@ beforeEach(() => {
 afterEach(() => {
   moduleWithLoad._load = originalLoad;
   delete loadCjs.cache[mainPath];
+  delete loadCjs.cache[i18nPath];
+  if (originalResourcesPath === undefined) {
+    delete processWithResources.resourcesPath;
+  } else {
+    processWithResources.resourcesPath = originalResourcesPath;
+  }
   for (const root of tempRoots) {
     rmSync(root, { recursive: true, force: true });
   }
@@ -333,7 +372,26 @@ afterEach(() => {
 
 function loadMain(): MainModule {
   delete loadCjs.cache[mainPath];
+  delete loadCjs.cache[i18nPath];
   return loadCjs(mainPath) as MainModule;
+}
+
+function collectMenuLabels(template: MenuItemLike[]): string[] {
+  const labels: string[] = [];
+  const visit = (items: MenuItemLike[]) => {
+    for (const item of items) {
+      if (typeof item.label === 'string') labels.push(item.label);
+      if (Array.isArray(item.submenu)) visit(item.submenu);
+    }
+  };
+  visit(template);
+  return labels;
+}
+
+function getApplicationMenuLabels(): string[] {
+  const template = applicationMenuTemplate;
+  assert.ok(template, 'application menu was installed');
+  return collectMenuLabels(template);
 }
 
 test('app protocol is registered as a secure fetchable docs protocol', () => {
@@ -568,4 +626,57 @@ test('new-window navigation is always denied and only clean https opens external
 
   assert.deepEqual(openHandler({ url: 'data:text/html,poc' }), { action: 'deny' });
   assert.deepEqual(openExternalUrls, ['https://example.com/path?q=1']);
+});
+
+test('application menu follows the system locale and rebuilds on app:set-locale IPC', async () => {
+  appMock.getLocale = () => 'zh-TW';
+  appMock.requestSingleInstanceLock = () => true;
+  loadMain();
+  await waitForReadySideEffects();
+
+  const zhLabels = getApplicationMenuLabels();
+  assert.ok(zhLabels.includes('文件'));
+  assert.ok(zhLabels.includes('导入 Apollo 地图...'));
+  assert.ok(zhLabels.includes('编辑'));
+  assert.ok(zhLabels.includes('视图'));
+  assert.ok(zhLabels.includes('帮助文档'));
+
+  const setLocaleHandler = ipcHandlers['app:set-locale'];
+  assert.ok(setLocaleHandler, 'app:set-locale handler was registered');
+  setLocaleHandler({}, 'en');
+
+  const enLabels = getApplicationMenuLabels();
+  assert.ok(enLabels.includes('File'));
+  assert.ok(enLabels.includes('Import Apollo Map...'));
+  assert.ok(enLabels.includes('Edit'));
+  assert.ok(enLabels.includes('View'));
+  assert.ok(enLabels.includes('Help Documentation'));
+
+  setLocaleHandler({}, 'fr');
+  assert.ok(getApplicationMenuLabels().includes('File'));
+});
+
+test('app:set-locale updates an existing help window title', async () => {
+  const { root } = createTempDocsRoot();
+  appMock.getAppPath = () => root;
+  appMock.requestSingleInstanceLock = () => true;
+  loadMain();
+  await waitForReadySideEffects();
+
+  const openHelpHandler = ipcHandlers['app:open-help'];
+  assert.ok(openHelpHandler, 'app:open-help handler was registered');
+  assert.equal(await openHelpHandler({}), true, JSON.stringify(dialogErrors));
+
+  const helpWindow = windowTitles.find(
+    (record) => record.initialTitle === 'Apollo Map Studio Help',
+  );
+  assert.ok(helpWindow, 'help window was created with the localized title');
+
+  const setLocaleHandler = ipcHandlers['app:set-locale'];
+  assert.ok(setLocaleHandler, 'app:set-locale handler was registered');
+  setLocaleHandler({}, 'zh-CN');
+  assert.equal(helpWindow.currentTitle, 'Apollo Map Studio 帮助');
+
+  setLocaleHandler({}, 'not-a-locale');
+  assert.equal(helpWindow.currentTitle, 'Apollo Map Studio 帮助');
 });

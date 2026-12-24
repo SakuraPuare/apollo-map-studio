@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Section, Value } from '@/components/ui/form-fields';
+import { formatDateTime, t, useTranslation, type TranslationKey } from '@/i18n';
 import { useApolloMapStore, type ApolloMapHeaderField } from '@/store/apolloMapStore';
 
 // Displays the imported `apollo.hdmap.Map.header` and lets users edit the
@@ -97,27 +98,28 @@ interface MetadataRow {
 
 function headerRows(header: CanonicalHeader): MetadataRow[] {
   return [
-    { label: '版本', value: fmt(header.version) },
-    { label: '日期', value: fmt(header.date) },
-    { label: '区域', value: fmt(header.district) },
-    { label: '生成方式', value: fmt(header.generation) },
-    { label: '主版本', value: fmt(header.revMajor) },
-    { label: '次版本', value: fmt(header.revMinor) },
-    { label: '供应方', value: fmt(header.vendor) },
-    { label: '投影', value: fmt(header.projection) },
+    { label: t('panels.metadata.field.version'), value: fmt(header.version) },
+    { label: t('panels.metadata.field.date'), value: fmt(header.date) },
+    { label: t('panels.metadata.field.district'), value: fmt(header.district) },
+    { label: t('panels.metadata.field.generation'), value: fmt(header.generation) },
+    { label: t('panels.metadata.field.major'), value: fmt(header.revMajor) },
+    { label: t('panels.metadata.field.minor'), value: fmt(header.revMinor) },
+    { label: t('panels.metadata.field.vendor'), value: fmt(header.vendor) },
+    { label: t('panels.metadata.field.projection'), value: fmt(header.projection) },
   ];
 }
 
 function boundsRows(header: CanonicalHeader): MetadataRow[] {
   return [
-    { label: '左边界', value: fmtNum(header.left) },
-    { label: '上边界', value: fmtNum(header.top) },
-    { label: '右边界', value: fmtNum(header.right) },
-    { label: '下边界', value: fmtNum(header.bottom) },
+    { label: t('panels.metadata.field.leftBounds'), value: fmtNum(header.left) },
+    { label: t('panels.metadata.field.topBounds'), value: fmtNum(header.top) },
+    { label: t('panels.metadata.field.rightBounds'), value: fmtNum(header.right) },
+    { label: t('panels.metadata.field.bottomBounds'), value: fmtNum(header.bottom) },
   ];
 }
 
 function MetadataSection({ title, rows }: { title: string; rows: MetadataRow[] }) {
+  useTranslation();
   return (
     <Section title={title}>
       {rows.map((row) => (
@@ -129,18 +131,18 @@ function MetadataSection({ title, rows }: { title: string; rows: MetadataRow[] }
 
 interface HeaderEditField {
   field: ApolloMapHeaderField;
-  label: string;
+  labelKey: TranslationKey;
   valueKey: keyof CanonicalHeader;
 }
 
 const HEADER_EDIT_FIELDS: readonly HeaderEditField[] = [
-  { field: 'version', label: '版本', valueKey: 'version' },
-  { field: 'date', label: '日期', valueKey: 'date' },
-  { field: 'district', label: '区域', valueKey: 'district' },
-  { field: 'generation', label: '生成方式', valueKey: 'generation' },
-  { field: 'rev_major', label: '主版本', valueKey: 'revMajor' },
-  { field: 'rev_minor', label: '次版本', valueKey: 'revMinor' },
-  { field: 'vendor', label: '供应方', valueKey: 'vendor' },
+  { field: 'version', labelKey: 'panels.metadata.field.version', valueKey: 'version' },
+  { field: 'date', labelKey: 'panels.metadata.field.date', valueKey: 'date' },
+  { field: 'district', labelKey: 'panels.metadata.field.district', valueKey: 'district' },
+  { field: 'generation', labelKey: 'panels.metadata.field.generation', valueKey: 'generation' },
+  { field: 'rev_major', labelKey: 'panels.metadata.field.major', valueKey: 'revMajor' },
+  { field: 'rev_minor', labelKey: 'panels.metadata.field.minor', valueKey: 'revMinor' },
+  { field: 'vendor', labelKey: 'panels.metadata.field.vendor', valueKey: 'vendor' },
 ];
 
 function HeaderEditSection({
@@ -150,13 +152,14 @@ function HeaderEditSection({
   header: CanonicalHeader;
   onUpdate: (field: ApolloMapHeaderField, value: string) => void;
 }) {
+  const { t } = useTranslation();
   return (
-    <Section title="编辑头部信息">
-      {HEADER_EDIT_FIELDS.map(({ field, label, valueKey }) => (
+    <Section title={t('panels.metadata.section.editHeader')}>
+      {HEADER_EDIT_FIELDS.map(({ field, labelKey, valueKey }) => (
         <label key={field} className="mb-1 flex items-center justify-between gap-2 text-[11px]">
-          <span className="text-zinc-500">{label}</span>
+          <span className="text-zinc-500">{t(labelKey)}</span>
           <input
-            aria-label={label}
+            aria-label={t(labelKey)}
             value={header[valueKey] ?? ''}
             onChange={(event) => onUpdate(field, event.target.value)}
             className="w-40 rounded border border-zinc-700 bg-zinc-900 px-1 py-0.5 text-right text-[11px] text-zinc-200"
@@ -168,14 +171,16 @@ function HeaderEditSection({
 }
 
 function NoMetadataNotice() {
+  const { t } = useTranslation();
   return (
     <div className="px-3 py-4 text-[11px] text-zinc-500 italic">
-      导入 Apollo 地图后，这里会显示源文件和地图头部信息。
+      {t('panels.metadata.noMetadata')}
     </div>
   );
 }
 
 export function MapMetadataForm() {
+  useTranslation();
   const storedHeader = useApolloMapStore((s) => s.header);
   const info = useApolloMapStore((s) => s.info);
   const updateHeaderField = useApolloMapStore((s) => s.updateHeaderField);
@@ -188,17 +193,17 @@ export function MapMetadataForm() {
 
   return (
     <div className="p-3">
-      <Section title="来源信息">
-        <Value label="文件" value={info.filename} />
+      <Section title={t('panels.metadata.section.source')}>
+        <Value label={t('panels.metadata.field.file')} value={info.filename} />
         <Value
-          label="导入时间"
-          value={<span suppressHydrationWarning>{new Date(info.importedAt).toLocaleString()}</span>}
+          label={t('panels.metadata.field.importedAt')}
+          value={<span suppressHydrationWarning>{formatDateTime(new Date(info.importedAt))}</span>}
         />
-        <Value label="坐标投影" value={info.projString} />
+        <Value label={t('panels.metadata.field.coordinateProjection')} value={info.projString} />
       </Section>
-      <MetadataSection title="头部信息" rows={headerRows(header)} />
+      <MetadataSection title={t('panels.metadata.section.header')} rows={headerRows(header)} />
       <HeaderEditSection header={header} onUpdate={updateHeaderField} />
-      <MetadataSection title="地图边界" rows={boundsRows(header)} />
+      <MetadataSection title={t('panels.metadata.section.bounds')} rows={boundsRows(header)} />
     </div>
   );
 }

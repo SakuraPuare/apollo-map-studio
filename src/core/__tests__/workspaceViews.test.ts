@@ -83,7 +83,7 @@ describe('workspace view contributions', () => {
   it('resolves sidebar defaults, explicit defs, and unavailable ids', () => {
     expect(getDefaultSidebarViewId('drawing')).toBe('outline');
     expect(getDefaultSidebarViewId('scene')).toBe('scenarios');
-    expect(getSidebarViewDef('outline')?.label).toBe('Outline');
+    expect(getSidebarViewDef('outline')?.labelKey).toBe('workspace.view.outline');
     expect(getSidebarViewDef('missing')).toBeUndefined();
     expect(isSidebarViewAvailable('outline', 'drawing')).toBe(true);
     expect(isSidebarViewAvailable('scenarios', 'drawing')).toBe(false);
@@ -121,7 +121,7 @@ describe('workspace view contributions', () => {
       registerWorkspacePanel({
         id: 'map',
         component: 'map',
-        defaultTitle: 'Duplicate Map',
+        defaultTitleKey: 'workspace.panel.map',
         zone: 'editor',
         order: 999,
       }),
@@ -130,7 +130,7 @@ describe('workspace view contributions', () => {
     expect(() =>
       registerSidebarView({
         id: 'outline',
-        label: 'Duplicate Outline',
+        labelKey: 'workspace.view.outline',
         icon,
         placement: 'top',
         order: 999,
@@ -142,7 +142,7 @@ describe('workspace view contributions', () => {
       registerWorkspacePanelView({
         id: 'duplicateLayersPanel',
         actionId: 'view:layers',
-        label: 'Duplicate Layers',
+        labelKey: 'workspace.view.layers',
         icon,
         menuOrder: 999,
         panelId: 'map',
@@ -152,7 +152,7 @@ describe('workspace view contributions', () => {
     expect(() =>
       registerSidebarView({
         id: 'duplicateLayersSidebar',
-        label: 'Duplicate Layers',
+        labelKey: 'workspace.view.layers',
         icon,
         placement: 'top',
         order: 999,
@@ -169,7 +169,7 @@ describe('workspace view contributions', () => {
       registerWorkspacePanelView({
         id: 'missingPanelView',
         actionId: 'view:missingPanelView',
-        label: 'Missing Panel',
+        labelKey: 'workspace.view.mapEditor',
         icon,
         menuOrder: 999,
         panelId: 'missing-panel',

@@ -654,6 +654,50 @@ describe('scenarioStore: raw document editing and sync', () => {
   });
 });
 
+describe('scenarioStore: dirty state and notices', () => {
+  beforeEach(() => {
+    useScenarioStore.setState({
+      loaded: [],
+      activeKey: null,
+      projString: null,
+      selectedObstacleUid: null,
+      selectedTrafficLightUid: null,
+      selectedKind: null,
+      notice: null,
+    });
+    useScenarioStore.temporal.getState().clear();
+  });
+
+  it('loads clean, marks edits dirty, and clears the flag on save', () => {
+    const s = useScenarioStore.getState();
+    s.addLoaded(loadEntry('a'));
+    expect(useScenarioStore.getState().loaded[0]!.dirty).toBe(false);
+
+    s.addObstacle(makeObstacle('vehicle', { x: 1, y: 2 }, nextApolloId(active())));
+    expect(useScenarioStore.getState().loaded[0]!.dirty).toBe(true);
+
+    s.markActiveSaved();
+    expect(useScenarioStore.getState().loaded[0]!.dirty).toBe(false);
+
+    s.setDocumentValue(['id'], 'renamed');
+    expect(useScenarioStore.getState().loaded[0]!.dirty).toBe(true);
+  });
+
+  it('marks new scenarios dirty, stores notices, and clears notices on session changes', () => {
+    const s = useScenarioStore.getState();
+    s.newScenario('openscenario', { mapDir: 'm/x' });
+    expect(useScenarioStore.getState().loaded[0]!.dirty).toBe(true);
+    s.markActiveSaved();
+    expect(useScenarioStore.getState().loaded[0]!.dirty).toBe(false);
+
+    s.setNotice('ready');
+    expect(useScenarioStore.getState().notice).toBe('ready');
+
+    s.addLoaded(loadEntry('a'));
+    expect(useScenarioStore.getState().notice).toBeNull();
+  });
+});
+
 describe('sceneToolStore', () => {
   beforeEach(() => useSceneToolStore.setState({ tool: 'select', draftVertices: [] }));
 

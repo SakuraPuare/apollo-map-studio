@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useRef } from 'react';
 import { FaXmark } from 'react-icons/fa6';
+import { useTranslation, type TranslationKey } from '@/i18n';
 import { useProjDialogStore } from '@/store/projDialogStore';
 import { UTM_PRESETS, utmProjString, sanitizeProjString } from '@/io/proto/projection';
 
@@ -7,15 +8,23 @@ type Mode = 'preset' | 'utm' | 'custom';
 
 interface PresetEntry {
   id: keyof typeof UTM_PRESETS;
-  label: string;
-  hint: string;
+  labelKey: TranslationKey;
+  hintKey?: TranslationKey;
 }
 
 const PRESETS: PresetEntry[] = [
-  { id: 'sunnyvale', label: 'Sunnyvale, CA (UTM 10N)', hint: 'Apollo borregas demo' },
-  { id: 'beijing', label: 'Beijing (UTM 50N)', hint: 'Most common Chinese fleet' },
-  { id: 'shanghai', label: 'Shanghai (UTM 51N)', hint: '' },
-  { id: 'shenzhen', label: 'Shenzhen (UTM 50N)', hint: '' },
+  {
+    id: 'sunnyvale',
+    labelKey: 'dialogs.proj.preset.sunnyvale.label',
+    hintKey: 'dialogs.proj.preset.sunnyvale.hint',
+  },
+  {
+    id: 'beijing',
+    labelKey: 'dialogs.proj.preset.beijing.label',
+    hintKey: 'dialogs.proj.preset.beijing.hint',
+  },
+  { id: 'shanghai', labelKey: 'dialogs.proj.preset.shanghai.label' },
+  { id: 'shenzhen', labelKey: 'dialogs.proj.preset.shenzhen.label' },
 ];
 
 /**
@@ -117,6 +126,7 @@ export function ProjPickerDialog() {
 }
 
 function DialogShell({ children, onCancel }: { children: React.ReactNode; onCancel: () => void }) {
+  const { t } = useTranslation();
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -142,7 +152,7 @@ function DialogShell({ children, onCancel }: { children: React.ReactNode; onCanc
         tabIndex={-1}
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"
         onClick={onCancel}
-        aria-label="Close dialog"
+        aria-label={t('dialogs.proj.closeDialog')}
       />
       <div className="relative w-full max-w-lg bg-zinc-900 border border-white/10 rounded-xl shadow-2xl overflow-hidden">
         {children}
@@ -152,18 +162,19 @@ function DialogShell({ children, onCancel }: { children: React.ReactNode; onCanc
 }
 
 function ProjectionHeader({ onCancel }: { onCancel: () => void }) {
+  const { t } = useTranslation();
   return (
     <div className="flex items-center justify-between px-5 py-3 border-b border-white/10">
       <h2 id="projection-dialog-title" className="text-sm font-medium text-zinc-200">
-        Choose Coordinate System
+        {t('dialogs.proj.title')}
         <span className="ml-2 text-zinc-500 text-[11px] font-normal">
-          current map has no Header.projection.proj
+          {t('dialogs.proj.subtitle')}
         </span>
       </h2>
       <button
         type="button"
         onClick={onCancel}
-        aria-label="Close projection picker"
+        aria-label={t('dialogs.proj.close')}
         className="p-1 hover:bg-white/10 rounded text-zinc-500 hover:text-zinc-300"
       >
         <FaXmark className="size-4" />
@@ -210,6 +221,7 @@ function ProjectionBody(props: ProjectionBodyProps) {
 }
 
 function ModeTabs({ mode, onModeChange }: { mode: Mode; onModeChange: (mode: Mode) => void }) {
+  const { t } = useTranslation();
   return (
     <div className="flex items-center gap-2">
       {(['preset', 'utm', 'custom'] as const).map((m) => (
@@ -223,7 +235,11 @@ function ModeTabs({ mode, onModeChange }: { mode: Mode; onModeChange: (mode: Mod
               : 'text-zinc-500 border border-white/10 hover:text-zinc-300 hover:border-white/20'
           }`}
         >
-          {m === 'preset' ? 'Region preset' : m === 'utm' ? 'UTM zone' : 'Custom PROJ'}
+          {m === 'preset'
+            ? t('dialogs.proj.mode.preset')
+            : m === 'utm'
+              ? t('dialogs.proj.mode.utm')
+              : t('dialogs.proj.mode.custom')}
         </button>
       ))}
     </div>
@@ -237,6 +253,7 @@ function PresetPicker({
   preset: PresetEntry['id'];
   onPresetChange: (preset: PresetEntry['id']) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-1">
       {PRESETS.map((p) => (
@@ -256,8 +273,8 @@ function PresetPicker({
             className="accent-cyan-500"
           />
           <div className="flex-1">
-            <div className="text-xs text-zinc-200">{p.label}</div>
-            {p.hint && <div className="text-[10px] text-zinc-500">{p.hint}</div>}
+            <div className="text-xs text-zinc-200">{t(p.labelKey)}</div>
+            {p.hintKey && <div className="text-[10px] text-zinc-500">{t(p.hintKey)}</div>}
           </div>
         </label>
       ))}
@@ -276,11 +293,12 @@ function UtmPicker({
   onZoneChange: (zone: number) => void;
   onHemisphereChange: (hemisphere: 'N' | 'S') => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-3">
       <div>
         <label htmlFor="utm-zone" className="block text-zinc-400 text-xs mb-1">
-          UTM zone (1–60)
+          {t('dialogs.proj.utmZone')}
         </label>
         <input
           id="utm-zone"
@@ -293,7 +311,7 @@ function UtmPicker({
         />
       </div>
       <div>
-        <span className="block text-zinc-400 text-xs mb-1">Hemisphere</span>
+        <span className="block text-zinc-400 text-xs mb-1">{t('dialogs.proj.hemisphere')}</span>
         <div className="flex gap-2">
           {(['N', 'S'] as const).map((h) => (
             <button
@@ -306,7 +324,7 @@ function UtmPicker({
                   : 'text-zinc-500 border-white/10 hover:border-white/20'
               }`}
             >
-              {h === 'N' ? 'Northern (N)' : 'Southern (S)'}
+              {h === 'N' ? t('dialogs.proj.northern') : t('dialogs.proj.southern')}
             </button>
           ))}
         </div>
@@ -322,10 +340,11 @@ function CustomProjInput({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div>
       <label htmlFor="custom-proj" className="block text-zinc-400 text-xs mb-1">
-        PROJ.4 string
+        {t('dialogs.proj.customLabel')}
       </label>
       <textarea
         id="custom-proj"
@@ -336,22 +355,25 @@ function CustomProjInput({
         className="w-full px-2 py-1 rounded bg-zinc-800/50 border border-white/10 text-zinc-200 text-xs font-mono outline-none focus:border-cyan-500/50 resize-none"
       />
       <p className="mt-1 text-zinc-600 text-[10px]">
-        Apollo template-style braces (e.g. <code>+lat_0={'{37.4}'}</code>) are stripped
-        automatically.
+        {t('dialogs.proj.customHintPrefix')} <code>+lat_0={'{37.4}'}</code>{' '}
+        {t('dialogs.proj.customHintSuffix')}
       </p>
     </div>
   );
 }
 
 function ResolvedProjection({ value }: { value: string }) {
+  const { t } = useTranslation();
   return (
     <div className="pt-2 border-t border-white/5">
-      <div className="text-zinc-500 text-[10px] uppercase tracking-widest mb-1">Resolved</div>
+      <div className="text-zinc-500 text-[10px] uppercase tracking-widest mb-1">
+        {t('dialogs.proj.resolved')}
+      </div>
       <div
         className="px-2 py-1.5 rounded bg-zinc-800/50 border border-white/5 text-zinc-300 text-[11px] font-mono break-all select-text"
         data-testid="projection-resolved-value"
       >
-        {value || '— enter a PROJ string above —'}
+        {value || t('dialogs.proj.empty')}
       </div>
     </div>
   );
@@ -366,6 +388,7 @@ function ProjectionFooter({
   onCancel: () => void;
   onSubmit: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-white/10 bg-zinc-950/50">
       <button
@@ -373,7 +396,7 @@ function ProjectionFooter({
         onClick={onCancel}
         className="px-3 py-1 text-xs rounded text-zinc-400 hover:text-zinc-200 hover:bg-white/5"
       >
-        Cancel
+        {t('common.cancel')}
       </button>
       <button
         type="button"
@@ -385,7 +408,7 @@ function ProjectionFooter({
             : 'text-zinc-600 border border-white/5 cursor-not-allowed'
         }`}
       >
-        Use this projection
+        {t('dialogs.proj.use')}
       </button>
     </div>
   );

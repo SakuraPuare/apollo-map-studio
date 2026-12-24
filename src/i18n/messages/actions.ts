@@ -15,6 +15,9 @@ export const actionsMessages = defineMessages(
     'actions.category.help': 'Help',
 
     'actions.importApollo': 'Import Apollo Map...',
+    'actions.newScenario': 'New Scenario...',
+    'actions.openScenario': 'Open Scenario...',
+    'actions.exportScenario': 'Export Scenario',
     'actions.exportApolloBin': 'Export Apollo Map (.bin)',
     'actions.exportApolloText': 'Export Apollo Map (.txt)',
     'actions.exportApolloSimMap': 'Export sim_map (.bin)',
@@ -56,6 +59,9 @@ export const actionsMessages = defineMessages(
     'actions.category.help': '帮助',
 
     'actions.importApollo': '导入 Apollo 地图...',
+    'actions.newScenario': '新建场景...',
+    'actions.openScenario': '打开场景...',
+    'actions.exportScenario': '导出场景',
     'actions.exportApolloBin': '导出 Apollo 地图 (.bin)',
     'actions.exportApolloText': '导出 Apollo 地图 (.txt)',
     'actions.exportApolloSimMap': '导出 sim_map (.bin)',

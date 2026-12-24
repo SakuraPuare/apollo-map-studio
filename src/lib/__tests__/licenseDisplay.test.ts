@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { getLocale, setLocale } from '@/i18n';
 import type { LicenseState } from '../license-bridge';
 import {
   formatCountdownMs,
   formatLicenseExpirySummary,
+  formatLicenseShortStatus,
   formatLocalDateTime,
+  getLicenseStatusLabel,
 } from '../licenseDisplay';
 
 function trialState(trialEnd: number): LicenseState {
@@ -107,5 +110,44 @@ describe('licenseDisplay', () => {
     expect(formatLicenseExpirySummary(activatedState(now), now)).toBe(
       `Expired ${formatLocalDateTime(now)}`,
     );
+  });
+
+  it('maps license statuses to labels and compact chip text', () => {
+    const base = trialState(0);
+    expect(getLicenseStatusLabel({ ...base, status: 'activated' })).toBe('Activated');
+    expect(getLicenseStatusLabel({ ...base, status: 'trial' })).toBe('Trial');
+    expect(getLicenseStatusLabel({ ...base, status: 'expired_trial' })).toBe('Trial expired');
+    expect(getLicenseStatusLabel({ ...base, status: 'expired_license' })).toBe('License expired');
+    expect(getLicenseStatusLabel({ ...base, status: 'machine_mismatch' })).toBe('Machine mismatch');
+    expect(getLicenseStatusLabel({ ...base, status: 'tampered' })).toBe('Tampered');
+    expect(getLicenseStatusLabel({ ...base, status: 'invalid' })).toBe('Invalid');
+    expect(getLicenseStatusLabel({ ...base, status: 'not_started' })).toBe('Pending');
+
+    expect(formatLicenseShortStatus({ ...base, status: 'activated' })).toBe('Licensed');
+    expect(formatLicenseShortStatus({ ...base, status: 'trial', daysRemaining: 2 })).toBe(
+      'Trial 2d',
+    );
+    expect(formatLicenseShortStatus({ ...base, status: 'expired_license' })).toBe('Read-only');
+    expect(formatLicenseShortStatus({ ...base, status: 'machine_mismatch' })).toBe('Read-only');
+  });
+
+  it('localizes license display helpers in Simplified Chinese', () => {
+    const previous = getLocale();
+    try {
+      setLocale('zh-CN');
+      const base = trialState(0);
+
+      expect(getLicenseStatusLabel({ ...base, status: 'activated' })).toBe('已激活');
+      expect(formatLicenseShortStatus({ ...base, status: 'trial', daysRemaining: 2 })).toBe(
+        '试用 2 天',
+      );
+      expect(formatCountdownMs(26 * 60 * 60 * 1000 + 3 * 60 * 1000 + 4 * 1000)).toBe(
+        '1天 02:03:04',
+      );
+      expect(formatLocalDateTime(null)).toBe('永不');
+      expect(formatLicenseExpirySummary(activatedState(0), Date.now())).toBe('永久许可');
+    } finally {
+      setLocale(previous);
+    }
   });
 });

@@ -1,6 +1,7 @@
 import { useRef, useState, useLayoutEffect, useMemo, memo } from 'react';
 import { FaPlay, FaPause, FaStop, FaBackwardStep, FaForwardStep } from 'react-icons/fa6';
 import { clsx } from 'clsx';
+import { useTranslation } from '@/i18n';
 import { usePlaybackStore } from '@/store/playbackStore';
 import { useScenarioStore } from '@/store/scenarioStore';
 import { buildTimelineTracks, type TimelineTrack } from './timelineTracks';
@@ -127,6 +128,7 @@ function skipPlaybackBy(delta: number): void {
 }
 
 function TransportControls({ duration }: TransportControlsProps) {
+  const { t } = useTranslation();
   // 只订阅非逐帧状态；currentTime 留给叶子组件 / 事件处理按需读取。
   const isPlaying = usePlaybackStore((s) => s.isPlaying);
   const speed = usePlaybackStore((s) => s.speed);
@@ -134,20 +136,28 @@ function TransportControls({ duration }: TransportControlsProps) {
 
   return (
     <div className="h-9 flex items-center gap-2 px-3 border-b border-white/[0.07] shrink-0">
-      <IconButton ariaLabel="Step back" onClick={() => skipPlaybackBy(-1)}>
+      <IconButton
+        ariaLabel={t('panels.timeline.transport.stepBack')}
+        onClick={() => skipPlaybackBy(-1)}
+      >
         <FaBackwardStep className="size-4" />
       </IconButton>
       <IconButton
-        ariaLabel={isPlaying ? 'Pause playback' : 'Play playback'}
+        ariaLabel={
+          isPlaying ? t('panels.timeline.transport.pause') : t('panels.timeline.transport.play')
+        }
         onClick={toggle}
         prominent
       >
         {isPlaying ? <FaPause className="size-4" /> : <FaPlay className="size-4" />}
       </IconButton>
-      <IconButton ariaLabel="Stop playback" onClick={stop}>
+      <IconButton ariaLabel={t('panels.timeline.transport.stop')} onClick={stop}>
         <FaStop className="size-4" />
       </IconButton>
-      <IconButton ariaLabel="Step forward" onClick={() => skipPlaybackBy(1)}>
+      <IconButton
+        ariaLabel={t('panels.timeline.transport.stepForward')}
+        onClick={() => skipPlaybackBy(1)}
+      >
         <FaForwardStep className="size-4" />
       </IconButton>
 
@@ -161,7 +171,7 @@ function TransportControls({ duration }: TransportControlsProps) {
         value={speed}
         onChange={(e) => setSpeed(Number(e.target.value))}
         className="bg-zinc-800 text-xs text-zinc-300 rounded px-1.5 py-0.5 border border-white/10 focus:outline-none"
-        title="Playback speed"
+        title={t('panels.timeline.transport.speed')}
       >
         {PLAYBACK_SPEEDS.map((s) => (
           <option key={s} value={s}>
@@ -201,6 +211,7 @@ function IconButton({
 }
 
 const TrackHeaders = memo(function TrackHeaders({ tracks }: { tracks: TimelineTrack[] }) {
+  useTranslation();
   return (
     <div
       className="shrink-0 flex flex-col border-r border-white/[0.07] bg-zinc-900/30"
@@ -215,6 +226,7 @@ const TrackHeaders = memo(function TrackHeaders({ tracks }: { tracks: TimelineTr
 });
 
 const TrackHeader = memo(function TrackHeader({ track }: { track: TimelineTrack }) {
+  useTranslation();
   return (
     <div className="flex items-center gap-1.5 px-2 h-8 border-b border-white/[0.05]">
       <div className="size-2 rounded-full shrink-0" style={{ backgroundColor: track.color }} />
@@ -234,6 +246,7 @@ const TimelineTracks = memo(function TimelineTracks({
   zoom: number;
   trackAreaRef: React.RefObject<HTMLDivElement | null>;
 }) {
+  useTranslation();
   return (
     <div ref={trackAreaRef} className="flex-1 min-w-0 relative overflow-hidden">
       <TimeRuler duration={duration} zoom={zoom} />
@@ -256,6 +269,7 @@ const KeyframeTrack = memo(function KeyframeTrack({
   track: TimelineTrack;
   zoom: number;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="relative h-8 border-b border-white/[0.05]">
       {track.keyframes.map((kf, i) => (
@@ -267,7 +281,10 @@ const KeyframeTrack = memo(function KeyframeTrack({
             backgroundColor: track.color,
             transform: 'translate(-50%, -50%) rotate(45deg)',
           }}
-          title={`${kf.label} @ ${kf.time.toFixed(2)}s`}
+          title={t('panels.timeline.keyframe.tooltip', {
+            label: kf.label,
+            time: kf.time.toFixed(2),
+          })}
         />
       ))}
     </div>
@@ -277,6 +294,7 @@ const KeyframeTrack = memo(function KeyframeTrack({
 // ─── Main Component ────────────────────────────────────────
 
 export function TimelinePanel() {
+  const { locale } = useTranslation();
   // 根组件不订阅 currentTime：播放时只有 Playhead / PlaybackTimeLabel 重渲染。
   const duration = usePlaybackStore((s) => s.duration);
 
@@ -286,7 +304,12 @@ export function TimelinePanel() {
     () => loaded.find((l) => l.key === activeKey)?.doc ?? null,
     [loaded, activeKey],
   );
-  const tracks = useMemo(() => (doc ? buildTimelineTracks(doc, duration) : []), [doc, duration]);
+  const tracks = useMemo(
+    () => (doc ? buildTimelineTracks(doc, duration) : []),
+    // buildTimelineTracks reads localized labels; locale is the re-translation signal.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [doc, duration, locale],
+  );
 
   const { trackAreaRef, trackAreaWidth } = useTrackAreaWidth();
   const effectiveZoom = effectiveTimelineZoom(trackAreaWidth, duration);

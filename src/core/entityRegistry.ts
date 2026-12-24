@@ -1,14 +1,15 @@
 import type { IconType } from 'react-icons';
 import { FaRegFileLines } from 'react-icons/fa6';
 import type { MapEntity } from '@/types/entities';
+import { t, type TranslationKey } from '@/i18n';
 import { ELEMENT_DESCRIPTORS, type ElementDescriptor } from './elementDescriptors';
 
 type EntityType = MapEntity['entityType'];
 
 export interface EntityRegistryEntry {
   type: EntityType;
-  label: string;
-  pluralLabel: string;
+  labelKey: TranslationKey;
+  pluralLabelKey: TranslationKey;
   icon: IconType;
   color: string;
   topLevelOrder: number;
@@ -17,8 +18,8 @@ export interface EntityRegistryEntry {
 function toRegistryEntry(descriptor: ElementDescriptor): EntityRegistryEntry {
   return {
     type: descriptor.type,
-    label: descriptor.label,
-    pluralLabel: descriptor.pluralLabel,
+    labelKey: descriptor.labelKey,
+    pluralLabelKey: descriptor.pluralLabelKey,
     icon: descriptor.icon,
     color: descriptor.color,
     topLevelOrder: descriptor.topLevelOrder,
@@ -44,11 +45,13 @@ export function getEntityIcon(entityType: string): IconType {
 }
 
 export function getEntityLabel(entityType: string): string {
-  return getEntityEntry(entityType)?.label ?? entityType;
+  const entry = getEntityEntry(entityType);
+  return entry ? t(entry.labelKey) : entityType;
 }
 
 export function getEntityPluralLabel(entityType: string): string {
-  return getEntityEntry(entityType)?.pluralLabel ?? entityType;
+  const entry = getEntityEntry(entityType);
+  return entry ? t(entry.pluralLabelKey) : entityType;
 }
 
 export function getEntityColor(entityType: string): string | undefined {

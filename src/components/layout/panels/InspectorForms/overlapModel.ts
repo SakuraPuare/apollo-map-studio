@@ -1,5 +1,6 @@
 import { laneIsMergeOverridePath } from '@/core/elements/overlap/overridePaths';
 import type { OverlapEntity, ObjectOverlapInfo } from '@/types/apollo';
+import { t } from '@/i18n';
 import { clearOverride, REGION_OVERLAPS_OVERRIDE_PATH, withOverride } from './overlapOverrides';
 
 export function shortId(id: string): string {
@@ -13,7 +14,7 @@ export function describeObject(o: ObjectOverlapInfo): string {
       startS === undefined || endS === undefined
         ? 's=—'
         : `s=${startS.toFixed(1)}~${endS.toFixed(1)}m`;
-    return `Lane ${shortId(o.objectId)}  ${range}`;
+    return t('inspector.overlap.laneParticipant', { id: shortId(o.objectId), range });
   }
   return `${o.objectType} ${shortId(o.objectId)}`;
 }

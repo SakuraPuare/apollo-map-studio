@@ -108,7 +108,7 @@ async function switchToSceneTimeline(ams: {
   waitForMapReady(): Promise<Locator>;
 }) {
   await ams.switchMode('scene');
-  await ams.expectStatusField('app-mode', '场景');
+  await ams.expectStatusField('app-mode', 'Scene');
   await ams.waitForMapReady();
   await expect(timelinePanel(ams.page)).toBeVisible({ timeout: 15_000 });
   await expect(timelinePanel(ams.page).locator('select[title="Playback speed"]')).toBeVisible({
@@ -135,18 +135,18 @@ async function loadTimelineScenario(
     },
   ]);
 
-  await ams.page.getByRole('button', { name: /打开场景/ }).click();
+  await ams.page.getByRole('button', { name: /Open Scenario/ }).click();
   const projectionDialog = ams.page.getByRole('dialog', { name: /Choose Coordinate System/ });
   await projectionDialog
     .getByRole('button', { name: 'Use this projection' })
     .click({ timeout: 1_000 })
     .catch(() => undefined);
-  await expect(ams.page.getByText('已加载 1 个场景')).toBeVisible();
+  await expect(ams.page.getByText('Loaded 1 scenario')).toBeVisible();
 }
 
 async function createBlankScenario(page: Page) {
-  await page.getByRole('button', { name: /新建/ }).click();
-  await expect(page.getByText(/已新建空场景/)).toBeVisible();
+  await page.getByRole('button', { name: /New/ }).click();
+  await expect(page.getByText(/Created empty scenario/)).toBeVisible();
 }
 
 function timelinePanel(page: Page) {

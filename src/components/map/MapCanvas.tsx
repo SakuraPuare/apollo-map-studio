@@ -15,14 +15,20 @@ import { useScenarioAuthoring } from '@/hooks/useScenarioAuthoring';
 import { useCursorManager } from '@/hooks/useCursorManager';
 import { useDragPan } from '@/hooks/useDragPan';
 import { useFocusEntity } from '@/hooks/useFocusEntity';
+import { useTranslation } from '@/i18n';
 
 interface MapCanvasProps {
   actorRef: ActorRefFrom<typeof editorMachine>;
 }
 
 function ElectronE2EMapHarness() {
+  const { t } = useTranslation();
   return (
-    <div className="w-full h-full bg-zinc-950" data-testid="map-canvas" aria-label="Map canvas">
+    <div
+      className="w-full h-full bg-zinc-950"
+      data-testid="map-canvas"
+      aria-label={t('layout.mapCanvas.aria')}
+    >
       <div
         className="h-full w-full"
         data-testid="maplibre-canvas"
@@ -34,6 +40,7 @@ function ElectronE2EMapHarness() {
 }
 
 function MapCanvasRuntime({ actorRef }: MapCanvasProps) {
+  const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const bridgeRef = useRef<SpatialWorkerBridge | null>(null);
 
@@ -66,7 +73,7 @@ function MapCanvasRuntime({ actorRef }: MapCanvasProps) {
       ref={containerRef}
       className="w-full h-full"
       data-testid="map-canvas"
-      aria-label="Map canvas"
+      aria-label={t('layout.mapCanvas.aria')}
     />
   );
 }
