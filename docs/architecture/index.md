@@ -10,3 +10,4 @@
 - [状态管理](./state-management.md)
 - [渲染管线](./rendering.md)
 - [Worker 协议](./worker-protocol.md)
+- [长耗时操作设计规范](./long-running-tasks.md)

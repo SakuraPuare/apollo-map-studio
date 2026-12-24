@@ -237,8 +237,13 @@ selector is consumed by `lib/editable-guard.ts` to gate mutations.
 
 ### 9.1 taskProgressStore
 
-Single active-task slot. `visibleAfterMs` defaults to 1000 ms — shorter
-tasks never show the overlay, preventing flicker.
+Single active-task slot for import, overlap recompute, toolbox geometry
+operations, and other long tasks. Progress percentages and counts are
+reported through `updateTask`; ETA is derived by `estimateEtaSeconds`.
+`visibleAfterMs` defaults to 1000 ms — shorter tasks never show the overlay,
+preventing flicker. Progress, non-blocking execution, stale guards, and
+concurrency rules are specified in the
+[Long-Running Operations Design Standard](./long-running-tasks.md).
 
 ### 9.2 projDialogStore
 

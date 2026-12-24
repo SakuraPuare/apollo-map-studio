@@ -475,7 +475,7 @@ describe('Toolbox E2E', () => {
       id: 'toolbox:simplify',
       label: 'Running toolbox operation',
       progress: 0,
-      visibleAfterMs: 300,
+      visibleAfterMs: 150,
     });
 
     await vi.waitFor(() => {
@@ -504,7 +504,7 @@ describe('Toolbox E2E', () => {
       id: 'toolbox:derive',
       label: 'Running toolbox operation',
       progress: 0,
-      visibleAfterMs: 300,
+      visibleAfterMs: 150,
     });
 
     await vi.waitFor(() => {
@@ -526,7 +526,7 @@ describe('Toolbox E2E', () => {
       id: 'toolbox:overlap',
       label: 'Running toolbox operation',
       progress: 0,
-      visibleAfterMs: 300,
+      visibleAfterMs: 150,
     });
 
     await vi.waitFor(() => {

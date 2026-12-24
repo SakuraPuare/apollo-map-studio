@@ -221,8 +221,10 @@ async hydrate() {
 
 ### 9.1 taskProgressStore
 
-单 active task slot：导入 / 全量 overlap 重算等长任务广播进度。`visibleAfterMs` 默认
-1000 ms —— 短于此不弹 overlay，避免闪烁。
+单 active task slot：导入 / 全量 overlap 重算 / 工具箱几何操作等长任务广播进度、
+百分比与 counts，ETA 由 `estimateEtaSeconds` 自动推导。`visibleAfterMs` 默认
+1000 ms —— 短于此不弹 overlay，避免闪烁。所有耗时操作的进度、非阻塞、stale
+保护与并发约定见 [长耗时操作设计规范](./long-running-tasks.md)。
 
 ### 9.2 projDialogStore
 

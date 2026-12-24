@@ -11,3 +11,4 @@ This page exists for older links and broad cross-references that point to
 - [State Management](./state-management.md)
 - [Rendering Pipeline](./rendering.md)
 - [Worker Protocol](./worker-protocol.md)
+- [Long-Running Operations Design Standard](./long-running-tasks.md)

@@ -101,7 +101,7 @@ function beginTask(id: string, label: string, detail?: string, blocksEditing = f
     id,
     label,
     detail,
-    progress: null,
+    progress: 0,
     visibleAfterMs: 1000,
     ...(blocksEditing ? { blocksEditing: true } : {}),
   });

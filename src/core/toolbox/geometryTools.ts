@@ -422,12 +422,8 @@ function rdpKeep(xs: Float64Array, ys: Float64Array, toleranceMeters: number): U
 
     let furthestIndex = -1;
     let furthestDistSq = toleranceSq;
-    const ax = xs[start]!;
-    const ay = ys[start]!;
-    const bx = xs[end]!;
-    const by = ys[end]!;
     for (let i = start + 1; i < end; i++) {
-      const distSq = pointToSegmentDistSq(xs[i]!, ys[i]!, ax, ay, bx, by);
+      const distSq = pointToSegmentDistSq(xs, ys, i, start, end);
       if (distSq > furthestDistSq) {
         furthestDistSq = distSq;
         furthestIndex = i;
@@ -444,13 +440,18 @@ function rdpKeep(xs: Float64Array, ys: Float64Array, toleranceMeters: number): U
 }
 
 function pointToSegmentDistSq(
-  px: number,
-  py: number,
-  ax: number,
-  ay: number,
-  bx: number,
-  by: number,
+  xs: Float64Array,
+  ys: Float64Array,
+  index: number,
+  start: number,
+  end: number,
 ): number {
+  const px = xs[index]!;
+  const py = ys[index]!;
+  const ax = xs[start]!;
+  const ay = ys[start]!;
+  const bx = xs[end]!;
+  const by = ys[end]!;
   const dx = bx - ax;
   const dy = by - ay;
   if (dx === 0 && dy === 0) {

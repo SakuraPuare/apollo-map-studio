@@ -508,6 +508,44 @@ describe('mapStore — updateEntities', () => {
     expect(entities().get('p1')).toBe(p1);
     expect(promptActivation).toHaveBeenCalledTimes(1);
   });
+
+  it('applies async batches with progress in one undoable transaction', async () => {
+    const p1 = makePolyline('p1');
+    const p2 = makePolyline('p2');
+    seedEntities(p1, p2);
+    useMapStore.temporal.getState().clear();
+    const nextP1: PolylineEntity = { ...p1, points: [{ x: 10, y: 10 }] };
+    const nextP2: PolylineEntity = { ...p2, points: [{ x: 20, y: 20 }] };
+    const progress: number[] = [];
+
+    const changed = await useMapStore.getState().applyEntitiesAsync(
+      [
+        ['p1', nextP1],
+        ['p2', nextP2],
+      ],
+      { onProgress: (fraction) => progress.push(fraction) },
+    );
+
+    expect(changed).toBe(2);
+    expect(progress[0]).toBe(0.02);
+    expect(progress.at(-1)).toBe(1);
+    expect((entities().get('p1') as PolylineEntity).points[0]).toEqual({ x: 10, y: 10 });
+    useMapStore.temporal.getState().undo();
+    expect((entities().get('p1') as PolylineEntity).points[0]).toEqual({ x: 0, y: 0 });
+  });
+
+  it('returns stale and preserves newer edits when the map changes during async apply', async () => {
+    const p1 = makePolyline('p1');
+    seedEntities(p1);
+    const next: PolylineEntity = { ...p1, points: [{ x: 10, y: 10 }] };
+    const newer: PolylineEntity = { ...p1, points: [{ x: 99, y: 99 }] };
+
+    const pending = useMapStore.getState().applyEntitiesAsync([['p1', next]]);
+    expect(updateEntities([['p1', newer]])).toBe(1);
+
+    await expect(pending).resolves.toBe('stale');
+    expect((entities().get('p1') as PolylineEntity).points[0]).toEqual({ x: 99, y: 99 });
+  });
 });
 
 // ═════════════════════════════════════════════════════════════════════════════

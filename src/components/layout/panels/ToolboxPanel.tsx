@@ -435,7 +435,7 @@ async function runTool(
     id: taskId,
     label: t('panels.toolbox.task.progressLabel'),
     progress: 0,
-    visibleAfterMs: 300,
+    visibleAfterMs: 150,
   });
   let lastReportAt = 0;
   const report: ToolProgressReporter = (update) => {
