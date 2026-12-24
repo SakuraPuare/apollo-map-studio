@@ -121,33 +121,26 @@ describe('buildMultiSelectionModel', () => {
     const changes = applyMultiFieldValue(heading.descriptor, [parking('p1', 0)], 180);
     expect((changes[0]![1] as ParkingSpaceEntity).heading).toBeCloseTo(Math.PI);
 
-    const signals: SignalEntity[] = [
-      {
-        id: 's1',
-        entityType: 'signal',
-        boundary: { points: [] },
-        subsignals: [],
-        type: 'UNKNOWN_SIGNAL',
-        overlapIds: [],
-        stopLines: [],
-        signInfo: ['NO_RIGHT_TURN_ON_RED'],
-      },
-      {
-        id: 's2',
-        entityType: 'signal',
-        boundary: { points: [] },
-        subsignals: [],
-        type: 'UNKNOWN_SIGNAL',
-        overlapIds: [],
-        stopLines: [],
-        signInfo: [],
-      },
+    const base: SignalEntity = {
+      id: 's',
+      entityType: 'signal',
+      boundary: { points: [] },
+      subsignals: [],
+      type: 'UNKNOWN_SIGNAL',
+      overlapIds: [],
+      stopLines: [],
+      signInfo: [],
+    };
+    const signals = [
+      { ...base, id: 's1', customFlag: 'x', customCount: 1 },
+      { ...base, id: 's2', customFlag: 'x', customCount: 2 },
     ];
     const signalModel = buildMultiSelectionModel(signals)!;
-    expect(row(signalModel.common, 'field.type').representative).toBe('UNKNOWN_SIGNAL');
-    const signInfo = row(signalModel.differing, 'field.signInfo');
-    expect(signInfo.descriptor.write).toBeUndefined();
-    expect(signInfo.distinctCount).toBe(2);
-    expect(signInfo.descriptor.kind).toBe('json');
+    expect(row(signalModel.common, 'field.customFlag').representative).toBe('x');
+    const customCount = row(signalModel.differing, 'field.customCount');
+    expect(customCount.values).toEqual([1, 2]);
+    expect(customCount.descriptor.write).toBeDefined();
+    const customChanges = applyMultiFieldValue(customCount.descriptor, signals, 5);
+    expect(customChanges).toHaveLength(2);
   });
 });
