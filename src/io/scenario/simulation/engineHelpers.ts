@@ -204,6 +204,9 @@ export function buildEgoPath(doc: ScenarioDoc): EgoPathData | null {
   const points: WorldPoint[] = [];
   for (const point of raw) {
     if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) continue;
+    const prev = points[points.length - 1];
+    // routingRequest commonly repeats start/end; avoid zero-length segments.
+    if (prev && Math.hypot(prev.x - point.x, prev.y - point.y) <= 1e-3) continue;
     points.push(poseFromPoint(point));
   }
   if (points.length === 0) return null;

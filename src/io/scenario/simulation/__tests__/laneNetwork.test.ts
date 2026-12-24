@@ -244,6 +244,53 @@ describe('planEgoLaneRoute', () => {
     expect(route!.speedLimit).toBe(14);
   });
 
+  it('ignores routingRequest waypoints that repeat start/end (corpus pattern)', () => {
+    const network = buildLaneNetwork(
+      makeMap([
+        makeLane(
+          'A',
+          [
+            { x: 0, y: 0 },
+            { x: 10, y: 0 },
+          ],
+          { successorIds: ['B'], speedLimit: 18 },
+        ),
+        makeLane(
+          'B',
+          [
+            { x: 10, y: 0 },
+            { x: 10, y: 10 },
+          ],
+          { successorIds: ['C'], speedLimit: 14 },
+        ),
+        makeLane(
+          'C',
+          [
+            { x: 10, y: 10 },
+            { x: 20, y: 10 },
+          ],
+          { speedLimit: 16 },
+        ),
+      ]),
+    );
+    const start = { x: 2, y: 0 };
+    const end = { x: 18, y: 10 };
+    const onlyStartEnd = planEgoLaneRoute(network, start, end, [start, end]);
+    expect(onlyStartEnd).not.toBeNull();
+    expect(onlyStartEnd!.laneIds).toEqual(['A', 'B', 'C']);
+    expect(onlyStartEnd!.points).toEqual([
+      { x: 2, y: 0 },
+      { x: 10, y: 0 },
+      { x: 10, y: 10 },
+      { x: 18, y: 10 },
+    ]);
+
+    const withMiddle = planEgoLaneRoute(network, start, end, [start, { x: 10, y: 5 }, end]);
+    expect(withMiddle).not.toBeNull();
+    expect(withMiddle!.laneIds).toEqual(['A', 'B', 'C']);
+    expect(withMiddle!.points).toContainEqual({ x: 10, y: 5 });
+  });
+
   it('returns null when no lane path connects the targets', () => {
     const network = buildLaneNetwork(
       makeMap([

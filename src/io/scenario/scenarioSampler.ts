@@ -692,7 +692,14 @@ function egoProfile(doc: ScenarioDoc): EgoProfile | null {
   if (cached !== undefined) return cached;
 
   const path: WorldPoint[] = [doc.ego.start, ...doc.ego.waypoints, doc.ego.end];
-  const valid = path.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
+  const valid: WorldPoint[] = [];
+  for (const p of path) {
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+    const prev = valid[valid.length - 1];
+    // routingRequest waypoints commonly repeat start/end; skip zero-length duplicates.
+    if (prev && Math.hypot(prev.x - p.x, prev.y - p.y) <= 1e-3) continue;
+    valid.push(p);
+  }
   let profile: EgoProfile | null = null;
   if (valid.length === 1) {
     profile = { points: valid, cumDist: [0] };

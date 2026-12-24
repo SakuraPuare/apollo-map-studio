@@ -15,13 +15,19 @@ export function ScenarioEgoForm({ ego }: { ego: ScenarioEgo }) {
   const setEgoWaypoints = useScenarioStore((s) => s.setEgoWaypoints);
   const [planKind, setPlanKind] = useState<'lanes' | 'straight' | null>(null);
 
+  const liveEgo = () => useScenarioStore.getState().current?.doc.ego ?? ego;
+
   const handlePlanRoute = () => {
-    const plan = planEgoRoute(useMapStore.getState().entities, ego.start, ego.end);
+    const live = liveEgo();
+    const plan = planEgoRoute(
+      useMapStore.getState().entities,
+      live.start,
+      live.end,
+      live.waypoints,
+    );
     setEgoWaypoints(plan.waypoints);
     setPlanKind(plan.kind);
   };
-
-  const liveEgo = () => useScenarioStore.getState().current?.doc.ego ?? ego;
   const patchPoint = (role: 'start' | 'end', key: keyof WorldPoint, value: number | undefined) => {
     const current = liveEgo();
     const next: WorldPoint = { ...(role === 'start' ? current.start : current.end) };

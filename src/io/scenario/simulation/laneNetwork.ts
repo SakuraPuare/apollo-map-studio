@@ -335,6 +335,25 @@ export function buildLaneNetwork(entities: ReadonlyMap<string, MapEntity>): Lane
   return { lanes };
 }
 
+/** Within tolerance: treated as the same routing target (not a zero-length leg). */
+function sameTarget(a: WorldPoint, b: WorldPoint): boolean {
+  return finitePoint(a) && finitePoint(b) && Math.hypot(a.x - b.x, a.y - b.y) <= 1e-3;
+}
+
+/**
+ * Normalize start/waypoint/end into non-empty legs: Apollo routingRequest
+ * waypoints commonly repeat the start/end pose (162/164 corpus scenarios),
+ * which would otherwise create zero-length legs that fail routing.
+ */
+function routeTargets(start: WorldPoint, end: WorldPoint, waypoints: WorldPoint[]): WorldPoint[] {
+  const middle = waypoints.filter((w) => !sameTarget(w, start) && !sameTarget(w, end));
+  const out: WorldPoint[] = [];
+  for (const point of [start, ...middle, end]) {
+    if (out.length === 0 || !sameTarget(out[out.length - 1]!, point)) out.push(point);
+  }
+  return out;
+}
+
 /** Plan a continuous ego route through start → waypoints → end along lane successors. */
 export function planEgoLaneRoute(
   net: LaneNetwork,
@@ -343,11 +362,12 @@ export function planEgoLaneRoute(
   waypoints: WorldPoint[],
 ): LaneRoute | null {
   if (net.lanes.size === 0) return null;
-  const targets: WorldPoint[] = [start, ...waypoints, end];
+  const targets = routeTargets(start, end, waypoints);
   const points: WorldPoint[] = [];
   const laneIds: string[] = [];
   let speedLimit: number | undefined;
   for (let i = 0; i < targets.length - 1; i += 1) {
+    if (sameTarget(targets[i]!, targets[i + 1]!)) continue;
     const leg = routeLeg(net, targets[i]!, targets[i + 1]!);
     if (!leg) return null;
     for (const id of leg.laneIds) {

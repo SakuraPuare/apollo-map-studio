@@ -91,6 +91,60 @@ describe('buildScenarioFeatures', () => {
     expect(roles).toContain('egoRoute');
   });
 
+  it('draws the ego route along map lanes (through waypoints) when lanes are available', () => {
+    const doc = parseScenario({
+      id: 's',
+      scenario: {
+        autoCarInfo: {
+          start: { x: 423200, y: 4438700, heading: 0 },
+          end: { x: 423400, y: 4438900 },
+          routingRequest: {
+            waypoint: [{ pose: { x: 423200, y: 4438700 } }, { pose: { x: 423400, y: 4438900 } }],
+          },
+        },
+        roadNetwork: { logicFile: { filepath: 'm' }, trafficLights: [] },
+        entities: { scenarioObjects: [] },
+        storyboard: { init: { actions: { privates: [] } }, stories: [] },
+      },
+      type: 'worldsim',
+      mapId: 'm',
+      tags: [],
+    });
+    const mid = { x: 423300, y: 4438750 };
+    const leg = Math.hypot(100, 50);
+    const lanes = {
+      lanes: new Map([
+        [
+          'L',
+          {
+            id: 'L',
+            points: [doc.ego.start, mid, doc.ego.end],
+            cumDist: [0, leg, leg * 2],
+            length: leg * 2,
+            successorIds: [],
+            leftNeighborForwardIds: [],
+            rightNeighborForwardIds: [],
+            leftNeighborReverseIds: [],
+            rightNeighborReverseIds: [],
+          },
+        ],
+      ]),
+    };
+    const f = buildScenarioStaticFeatures(proj, doc, lanes);
+    const route = f.ego.features.find((x) => x.properties!.role === 'egoRoute')!;
+    expect(route.properties!.source).toBe('lane');
+    const coords = (route.geometry as GeoJSON.LineString).coordinates;
+    expect(coords).toContainEqual(worldToLngLat(proj, mid));
+
+    const fallback = buildScenarioStaticFeatures(proj, doc);
+    const fallbackRoute = fallback.ego.features.find((x) => x.properties!.role === 'egoRoute')!;
+    expect(fallbackRoute.properties!.source).toBeUndefined();
+    expect((fallbackRoute.geometry as GeoJSON.LineString).coordinates).toEqual([
+      worldToLngLat(proj, doc.ego.start),
+      worldToLngLat(proj, doc.ego.end),
+    ]);
+  });
+
   it('emits traffic light point with mapped color', () => {
     const f = buildScenarioFeatures(proj, fixture());
     expect(f.trafficLights.features).toHaveLength(1);

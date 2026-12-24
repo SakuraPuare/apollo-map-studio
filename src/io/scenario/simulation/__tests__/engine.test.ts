@@ -489,6 +489,42 @@ describe('engine: ego IDM lane following', () => {
     expect(sampleScenarioAt(doc, 30, { lanes }).ego!.position.x).toBeCloseTo(200, 1);
   });
 
+  it('routes through waypoints along lanes when routingRequest repeats start/end', () => {
+    const lanes = laneNetwork(
+      lanePath(
+        'A',
+        [
+          { x: 0, y: 0 },
+          { x: 50, y: 0 },
+        ],
+        { successorIds: ['B'] },
+      ),
+      lanePath('B', [
+        { x: 50, y: 0 },
+        { x: 50, y: 50 },
+      ]),
+    );
+    const start = { x: 5, y: 0 };
+    const end = { x: 50, y: 30 };
+    const doc = baseDoc({
+      meta: { id: 'ego-waypoints', tags: [], simulatorTime: 20 },
+      ego: {
+        start,
+        end,
+        waypoints: [start, { x: 50, y: 20 }, end],
+      },
+    });
+
+    const early = sampleScenarioAt(doc, 2, { lanes }).ego!.position;
+    expect(early.x).toBeGreaterThan(5);
+    expect(early.y).toBeCloseTo(0, 2);
+
+    const later = sampleScenarioAt(doc, 10, { lanes }).ego!.position;
+    expect(later.x).toBeCloseTo(50, 1);
+    expect(later.y).toBeGreaterThan(10);
+    expect(sampleScenarioAt(doc, 20, { lanes }).ego!.position.y).toBeCloseTo(30, 1);
+  });
+
   it('slows behind a stopped leader in the same lane corridor', () => {
     const lanes = laneNetwork(lane);
     const leader = obstacle({

@@ -84,6 +84,34 @@ describe('planEgoRoute', () => {
     expect(plan.waypoints).toContainEqual({ x: 50, y: 0 });
   });
 
+  it('honors waypoint legs and ignores routingRequest start/end duplicates', () => {
+    const entities = entityMap([
+      lane(
+        'a',
+        [
+          [0, 0],
+          [50, 0],
+        ],
+        ['b'],
+      ),
+      lane('b', [
+        [50, 0],
+        [50, 50],
+        [100, 50],
+      ]),
+    ]);
+
+    const plan = planEgoRoute(entities, { x: 0, y: 0 }, { x: 100, y: 50 }, [
+      { x: 0, y: 0 },
+      { x: 50, y: 25 },
+      { x: 100, y: 50 },
+    ]);
+
+    expect(plan.kind).toBe('lanes');
+    expect(plan.laneIds).toEqual(['a', 'b']);
+    expect(plan.waypoints).toContainEqual({ x: 50, y: 25 });
+  });
+
   it('falls back to a straight line when no lane path connects start and end', () => {
     const entities = entityMap([
       lane(

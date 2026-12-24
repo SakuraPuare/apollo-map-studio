@@ -65,11 +65,11 @@ export function useScenarioLayer(
   const staticCollections = useMemo<ScenarioStaticFeatureCollections | null>(() => {
     if (!doc || !proj) return null;
     try {
-      return buildScenarioStaticFeatures(proj, doc);
+      return buildScenarioStaticFeatures(proj, doc, lanes);
     } catch {
       return null;
     }
-  }, [doc, proj]);
+  }, [doc, proj, lanes]);
 
   // 初始动态集合（t=0 / 地图首次安装 source 时使用）；播放帧由 playback 单独构建。
   // 采样 t=0 让感知覆盖层与流车初始状态也能渲染；采样失败退回文档初始姿态。

@@ -7,12 +7,14 @@ import type {
   WorldPoint,
 } from '@/types/scenario';
 import type {
+  LaneNetwork,
   ObstaclePose,
   PerceptionOverlay,
   PosedScenario,
   TrafficLightPose,
 } from './simulation/types';
 import { lineFeature, pointFeature, handleLineFeature, polygonFeature } from '@/lib/geoJsonHelpers';
+import { planEgoLaneRoute } from './simulation/laneNetwork';
 import {
   obstacleHeadingArrowLength,
   obstacleRotateHandlePosition,
@@ -101,17 +103,23 @@ export function buildScenarioFeatures(
   proj: Projection,
   doc: ScenarioDoc,
   posed?: PosedScenario | null,
+  lanes?: LaneNetwork,
 ): ScenarioFeatureCollections {
   return {
-    ...buildScenarioStaticFeatures(proj, doc),
+    ...buildScenarioStaticFeatures(proj, doc, lanes),
     ...buildScenarioDynamicFeatures(proj, doc, posed),
   };
 }
 
-/** 静态集合：轨迹线/顶点、ego 起止点/路线/途经点。只随 doc/proj 变化。 */
+/**
+ * 静态集合：轨迹线/顶点、ego 起止点/路线/途经点。
+ * 有地图 lane 时 egoRoute 走 lane successor 搜索结果（并按 waypoints 顺序分段）；
+ * 无 lane 或搜不到路线时才退回 start→waypoints→end 折线。
+ */
 export function buildScenarioStaticFeatures(
   proj: Projection,
   doc: ScenarioDoc,
+  lanes?: LaneNetwork,
 ): ScenarioStaticFeatureCollections {
   const trajectories: GeoJSON.Feature[] = [];
   const trajVerts: GeoJSON.Feature[] = [];
@@ -123,7 +131,7 @@ export function buildScenarioStaticFeatures(
   return {
     trajectories: fc(trajectories),
     trajectoryVertices: fc(trajVerts),
-    ego: fc(buildEgoFeatures(proj, doc)),
+    ego: fc(buildEgoFeatures(proj, doc, lanes)),
   };
 }
 
@@ -286,17 +294,36 @@ function appendTrajectory(
   });
 }
 
-function buildEgoFeatures(proj: Projection, doc: ScenarioDoc): GeoJSON.Feature[] {
+function buildEgoFeatures(
+  proj: Projection,
+  doc: ScenarioDoc,
+  lanes?: LaneNetwork,
+): GeoJSON.Feature[] {
   const features: GeoJSON.Feature[] = [];
   const start = worldToLngLat(proj, doc.ego.start);
   const end = worldToLngLat(proj, doc.ego.end);
   features.push(point(start, { role: 'egoStart', label: 'EGO start' }));
   features.push(point(end, { role: 'egoEnd', label: 'EGO end' }));
 
-  const route: LngLat[] = [start, ...worldPathToLngLat(proj, doc.ego.waypoints), end];
+  const planned = lanes
+    ? planEgoLaneRoute(lanes, doc.ego.start, doc.ego.end, doc.ego.waypoints)
+    : null;
+  let route: LngLat[];
+  if (planned && planned.points.length >= 2) {
+    route = worldPathToLngLat(proj, planned.points);
+  } else {
+    route = [];
+    for (const p of [doc.ego.start, ...doc.ego.waypoints, doc.ego.end]) {
+      if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+      const prev = route[route.length - 1];
+      const coord = worldToLngLat(proj, p);
+      if (prev && Math.hypot(prev[0] - coord[0], prev[1] - coord[1]) <= 1e-8) continue;
+      route.push(coord);
+    }
+  }
   features.push({
     type: 'Feature',
-    properties: { role: 'egoRoute' },
+    properties: { role: 'egoRoute', ...(planned ? { source: 'lane' } : {}) },
     geometry: { type: 'LineString', coordinates: route },
   });
   doc.ego.waypoints.forEach((w, i) => {
