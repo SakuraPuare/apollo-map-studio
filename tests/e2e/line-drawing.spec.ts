@@ -99,10 +99,7 @@ test.describe('Apollo line drawing', () => {
     await page.addInitScript(() => {
       localStorage.clear();
       sessionStorage.clear();
-      localStorage.setItem(
-        'ams.webLicense.v1',
-        JSON.stringify({ trialStart: new Date('2026-06-08T00:00:00Z').getTime() }),
-      );
+      localStorage.setItem('ams.webLicense.v1', JSON.stringify({ trialStart: Date.now() }));
       localStorage.setItem('apollo-map-studio:mapCenterLng', '116.4');
       localStorage.setItem('apollo-map-studio:mapCenterLat', '39.9');
       localStorage.setItem('apollo-map-studio:mapZoom', '18');
