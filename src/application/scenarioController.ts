@@ -1,4 +1,7 @@
 import { nanoid } from 'nanoid';
+import { exportApolloBin } from '@/application/mapIO';
+import { deepClone, isRecord } from '@/io/scenario/detect';
+import { scenarioDisplayTitle } from '@/io/scenario/display';
 import {
   downloadScenarioDocument,
   pickScenarioFile,
@@ -7,6 +10,7 @@ import {
 } from '@/io/scenario/scenarioFileIO';
 import { useScenarioStore, type ScenarioSession } from '@/store/scenarioStore';
 import { useApolloMapStore } from '@/store/apolloMapStore';
+import { useMapStore } from '@/store/mapStore';
 import { useOpenDriveStore } from '@/store/openDriveStore';
 import { useProjDialogStore } from '@/store/projDialogStore';
 import type { ScenarioFormat } from '@/types/scenario';
@@ -109,19 +113,72 @@ async function resolveProjString(): Promise<string | null> {
   return useProjDialogStore.getState().request();
 }
 
+/** Sanitize a user-entered export name for filenames and Apollo map directories. */
+function sanitizeExportName(name: string): string {
+  return name
+    .trim()
+    .replace(/[\\/:*?"<>|]+/g, '_')
+    .replace(/^\.+|\.+$/g, '');
+}
+
+function defaultExportName(entry: ScenarioSession): string {
+  const title = scenarioDisplayTitle(entry.doc.raw, entry.filename);
+  return sanitizeExportName(title.replace(/\.(json|xosc|xml)$/i, '')) || 'scenario';
+}
+
+/** Ask for the shared scenario/map name; falls back to the default without a window. */
+function askExportName(defaultName: string): string | null {
+  if (typeof window === 'undefined' || typeof window.prompt !== 'function') return defaultName;
+  const answer = window.prompt(
+    translateText('panels.scenarioBrowser.exportNamePrompt'),
+    defaultName,
+  );
+  if (answer === null) return null;
+  return sanitizeExportName(answer) || defaultName;
+}
+
 /**
- * 把当前场景序列化并触发下载（保存）。Apollo scenario JSON 导出统一为 .json；
- * 来自 .xosc/.xml 的条目把扩展名改为 .json，避免把 JSON 写进 .xosc 文件。
+ * Fill fields that the user does not author in the form: the scenario name and
+ * the map directory path that Apollo resolves `roadNetwork.logicFile.filepath`
+ * (or classic `mapDir`) against.
+ */
+function patchRawForExport(raw: Record<string, unknown>, name: string): Record<string, unknown> {
+  const next = deepClone(raw);
+  const scenario = isRecord(next.scenario) ? next.scenario : null;
+  if (!scenario) return next;
+  scenario.name = name;
+  const mapDir = `modules/map/data/${name}`;
+  if (isRecord(scenario.roadNetwork)) {
+    const roadNetwork = scenario.roadNetwork;
+    const logicFile = isRecord(roadNetwork.logicFile) ? roadNetwork.logicFile : {};
+    logicFile.filepath = mapDir;
+    roadNetwork.logicFile = logicFile;
+  }
+  if ('mapDir' in scenario) scenario.mapDir = mapDir;
+  return next;
+}
+
+function hasExportableMap(): boolean {
+  return useMapStore.getState().entities.size > 0 || Boolean(useApolloMapStore.getState().info);
+}
+
+/**
+ * 把当前场景序列化并触发下载（保存），同时导出当前地图。
+ * 导出前让用户填写场景/地图名称，用于文件名与 `logicFile.filepath`；
+ * 来自 .xosc/.xml 的条目统一导出为 .json。
  */
 export function saveCurrentScenario(): boolean {
   const state = useScenarioStore.getState();
   const entry = state.current;
   if (!entry) return false;
-  const filename = /\.(xosc|xml)$/i.test(entry.filename)
-    ? entry.filename.replace(/\.(xosc|xml)$/i, '.json')
-    : entry.filename;
-  downloadScenarioDocument(filename, entry.doc);
-  state.markCurrentSaved();
+  const name = askExportName(defaultExportName(entry));
+  if (!name) return false;
+  state.replaceDocumentRaw(patchRawForExport(entry.doc.raw, name), entry.doc.format);
+  const updated = useScenarioStore.getState().current;
+  if (!updated) return false;
+  downloadScenarioDocument(`${name}.json`, updated.doc);
+  useScenarioStore.getState().markCurrentSaved();
+  if (hasExportableMap()) void exportApolloBin();
   return true;
 }
 
