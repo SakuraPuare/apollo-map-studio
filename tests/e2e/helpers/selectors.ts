@@ -18,6 +18,7 @@ export const selectors = {
     layout: testId('workspace-layout'),
     main: testId('workspace-main'),
     dockview: testId('workspace-dockview'),
+    toolStrip: testId('tool-strip'),
     panel: (id: string) => testId(`workspace-panel-${id}`),
   },
   menu: {

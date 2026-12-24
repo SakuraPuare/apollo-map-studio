@@ -319,7 +319,60 @@ sequenceDiagram
 通常因为 panel 注册名与 `addPanel({ component })` 不一致；检查 `WorkspaceLayout.tsx:56-61`。
 :::
 
-## 23. See also
+## 23. 响应式与自适应布局 (Responsive & adaptive layout)
+
+工作区在窄视口下切换为紧凑布局；桌面端 (>= 1280px) 的视觉与交互保持不变。
+
+### 断点与布局分类
+
+`src/hooks/useResponsiveLayout.ts` 是唯一断点来源：
+
+| 断点 | 宽度   |
+| ---- | ------ |
+| `sm` | 640px  |
+| `md` | 768px  |
+| `lg` | 1024px |
+| `xl` | 1280px |
+
+- `getResponsiveLayoutClass(width)`：`width < 768` → `'compact'`，否则 `'regular'`。
+  - `compact`：< 768px。
+  - `regular`：>= 768px（768–1023 为 medium，>= 1024 为 wide）。
+- `useResponsiveLayout()` 由 `matchMedia` / `resize` 驱动，SSR 安全默认值为 1280 / `regular`，
+  卸载时清理监听。
+- 工作区根节点 `[data-testid="workspace-layout"]` 带 `data-layout-class="compact" | "regular"`，
+  供 CSS 与测试定位当前布局分类。
+
+### 紧凑模式 Dockview 默认布局
+
+- 单列布局：`map` 在上（约占 60% 高度），底部 tab 组约占 40% 高度。
+- 底部组包含 `sidebar`、`inspector`、`toolbox`（scene 模式额外包含 `timeline`），默认激活
+  `sidebar`。
+- 从 ActivityBar 或 View 菜单打开 sidebar / inspector / toolbox / timeline 时，它们在底部组内
+  以 tab 形式打开或聚焦，而不是新增列。
+- 布局持久化按分类隔离：
+  - regular：`apollo-map-studio:layout:<mode>`
+  - compact：`apollo-map-studio:layout:<mode>:compact`
+- compact 布局的读写永远不会覆盖 regular 已保存布局；视口放大回 regular 时恢复 regular 布局。
+
+### 面板容器查询
+
+- 面板根节点使用 Tailwind v4 容器查询：`@container min-w-0`。
+- 面板内部用 `@min-[Npx]:` / `@max-[Npx]:` 或固有 `flex-wrap` / `grid auto-fit` 自适应，
+  不依赖视口断点 —— 面板停靠宽度由 Dockview 决定，与视口宽度无关。
+- flex 子项保持 `min-w-0` / `truncate` 纪律，避免内容撑出横向滚动。
+
+### 外壳 chrome
+
+- `ToolStrip` 根节点 `[data-testid="tool-strip"]` 在窄视口横向滚动（`overflow-x-auto`，
+  内部行 `min-w-max`），内容被滚动容器约束，不撑宽文档。
+- `StatusBar` 在紧凑视口隐藏次要字段（光标坐标、平台、开关/许可文字等），保留模式、实体数、缩放与状态图标等主要信息。
+- 对话框（Settings、Command Palette 等）宽度不超过 `calc(100vw - 1rem)`，最大高度约 `88dvh`
+  且内部滚动，保证小视口可用。
+
+端到端覆盖见 `tests/e2e/responsive.spec.ts`（1280 宽、720 紧凑、480 窄视口、resize 往返与
+布局 key 隔离）。
+
+## 24. See also
 
 - [架构总览](./overview.md)
 - [状态管理](./state-management.md) — uiStore 中的 appMode
