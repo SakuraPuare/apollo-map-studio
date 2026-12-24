@@ -66,12 +66,14 @@ describe('buildScenarioFeatures', () => {
     expect(f.obstacleBoxes.features[0]!.properties!.color).toBe(obstacleColor('vehicle'));
   });
 
-  it('emits heading arrow + label per obstacle', () => {
+  it('emits heading arrow line, arrowhead polygon, and label per obstacle', () => {
     const f = buildScenarioFeatures(proj, fixture());
-    expect(f.obstacleHeading.features).toHaveLength(1);
+    expect(f.obstacleHeading.features).toHaveLength(2);
     expect(
       (f.obstacleHeading.features[0]!.geometry as GeoJSON.LineString).coordinates,
     ).toHaveLength(2);
+    expect(f.obstacleHeading.features[1]!.properties!.role).toBe('headingArrow');
+    expect(f.obstacleHeading.features[1]!.geometry.type).toBe('Polygon');
     expect(f.obstacleLabels.features[0]!.properties!.label).toContain('7');
   });
 

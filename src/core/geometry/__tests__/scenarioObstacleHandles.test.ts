@@ -27,6 +27,34 @@ describe('scenarioObstacleHandles — rotate handle geometry', () => {
     expect(turned.y).toBeCloseTo(20, 6);
   });
 
+  it('extends the handle by a zoom-adaptive minimum gap', () => {
+    // vehicle 4.5×2 with a 12m minimum gap → width/2 + 12
+    expect(obstacleRotateHandleOffset(4.5, 2, 12)).toBeCloseTo(13, 6);
+    // pedestrian 0.5×0.5 with a 5m minimum gap → width/2 + 5
+    expect(obstacleRotateHandleOffset(0.5, 0.5, 5)).toBeCloseTo(5.25, 6);
+    // a gap below the default 18% margin changes nothing
+    expect(obstacleRotateHandleOffset(4.5, 2, 0.5)).toBeCloseTo(1.81, 6);
+
+    const handle = obstacleRotateHandlePosition({ x: 10, y: 20, h: 0 }, 4.5, 2, 12);
+    expect(handle.x).toBeCloseTo(10, 6);
+    expect(handle.y).toBeCloseTo(33, 6);
+
+    // non-finite / negative gaps are treated as 0
+    expect(obstacleRotateHandleOffset(4.5, 2, NaN)).toBeCloseTo(1.81, 6);
+    expect(obstacleRotateHandleOffset(4.5, 2, -5)).toBeCloseTo(1.81, 6);
+    expect(obstacleRotateHandleOffset(0.5, 0.5, Infinity)).toBeCloseTo(0.34, 6);
+  });
+
+  it('round-trips heading through a min-gap handle position', () => {
+    const center = { x: 10, y: 20 };
+    for (const h of [-Math.PI, -1, 0, 0.7, Math.PI]) {
+      const handle = obstacleRotateHandlePosition({ ...center, h }, 0.5, 0.5, 5);
+      const recovered = obstacleHeadingFromRotatePointer(center, handle);
+      expect(recovered).not.toBeNull();
+      expect(angularDiff(recovered!, h)).toBeCloseTo(0, 9);
+    }
+  });
+
   it('treats missing/non-finite heading and dimensions as zero', () => {
     const defaultHeading = obstacleRotateHandlePosition({ x: 1, y: 2 }, 4, 2);
     expect(defaultHeading.x).toBe(1);

@@ -1,4 +1,5 @@
 import type * as maplibregl from 'maplibre-gl';
+import { HANDLE_STYLE } from './handleStyle';
 
 /** Scenario 覆盖层的 GeoJSON source id。 */
 export const SCENARIO_SOURCE = {
@@ -14,7 +15,23 @@ export const SCENARIO_SOURCE = {
 
 export type ScenarioSourceId = (typeof SCENARIO_SOURCE)[keyof typeof SCENARIO_SOURCE];
 
-/** 选中障碍物的编辑手柄 source（旋转手柄 + 虚线连接线 + 朝向尖端）。 */
+/**
+ * 场景模式下可点击选中的图层（按优先级从高到低）。选择路由与手柄交互共用，
+ * 避免两边各写一份图层 id 而漂移。
+ */
+export const SCENARIO_SELECTABLE_LAYERS = {
+  trafficLight: 'scenario-traffic-light',
+  egoPoints: 'scenario-ego-points',
+  obstacleFill: 'scenario-obstacle-fill',
+} as const;
+
+/** 选择命中时必须忽略的编辑手柄图层（避免点击手柄误改选中态）。 */
+export const SCENARIO_HANDLE_IGNORE_LAYERS = [
+  'scenario-obstacle-handle-points',
+  'scenario-obstacle-handle-line',
+] as const;
+
+/** 选中障碍物的编辑手柄 source（旋转手柄 + 虚线连接线）。 */
 export const SCENARIO_HANDLE_SOURCE = 'scenario-obstacle-handles';
 
 /** 选中障碍物的编辑手柄图层：与地图 hot 手柄同款（白圆点 + 白色虚线连接线）。 */
@@ -25,21 +42,21 @@ export const SCENARIO_HANDLE_LAYERS: maplibregl.LayerSpecification[] = [
     source: SCENARIO_HANDLE_SOURCE,
     filter: ['==', ['get', 'role'], 'handleLine'],
     paint: {
-      'line-color': '#ffffff',
-      'line-width': 1,
-      'line-dasharray': [3, 2],
+      'line-color': HANDLE_STYLE.connectorColor,
+      'line-width': HANDLE_STYLE.connectorWidth,
+      'line-dasharray': [...HANDLE_STYLE.connectorDash],
     },
   },
   {
     id: 'scenario-obstacle-handle-points',
     type: 'circle',
     source: SCENARIO_HANDLE_SOURCE,
-    filter: ['in', ['get', 'role'], ['literal', ['handle', 'headingTip']]],
+    filter: ['==', ['get', 'role'], 'handle'],
     paint: {
-      'circle-radius': ['match', ['get', 'role'], 'headingTip', 3, 5],
-      'circle-color': '#ffffff',
-      'circle-stroke-color': '#ffffff',
-      'circle-stroke-width': 2,
+      'circle-radius': HANDLE_STYLE.radius,
+      'circle-color': HANDLE_STYLE.fill,
+      'circle-stroke-color': HANDLE_STYLE.stroke,
+      'circle-stroke-width': HANDLE_STYLE.strokeWidth,
     },
   },
 ];
@@ -47,7 +64,7 @@ export const SCENARIO_HANDLE_LAYERS: maplibregl.LayerSpecification[] = [
 /** 拖拽障碍物时的实时预览 source（不改 store，松手才提交）。 */
 export const SCENARIO_PREVIEW_SOURCE = 'scenario-obstacle-preview';
 
-/** 拖拽预览图层：选中障碍物同款盒体 + 朝向线 + 手柄，叠在场景图层之上。 */
+/** 拖拽预览图层：选中障碍物同款盒体 + 朝向箭头 + 手柄，叠在场景图层之上。 */
 export const SCENARIO_PREVIEW_LAYERS: maplibregl.LayerSpecification[] = [
   {
     id: 'scenario-obstacle-preview-fill',
@@ -71,22 +88,33 @@ export const SCENARIO_PREVIEW_LAYERS: maplibregl.LayerSpecification[] = [
     paint: { 'line-color': '#fafafa', 'line-width': 1.5, 'line-opacity': 0.9 },
   },
   {
+    id: 'scenario-obstacle-preview-heading-arrow',
+    type: 'fill',
+    source: SCENARIO_PREVIEW_SOURCE,
+    filter: ['==', ['get', 'role'], 'previewHeadingArrow'],
+    paint: { 'fill-color': '#fafafa', 'fill-opacity': 0.9 },
+  },
+  {
     id: 'scenario-obstacle-preview-handle-line',
     type: 'line',
     source: SCENARIO_PREVIEW_SOURCE,
     filter: ['==', ['get', 'role'], 'handleLine'],
-    paint: { 'line-color': '#ffffff', 'line-width': 1, 'line-dasharray': [3, 2] },
+    paint: {
+      'line-color': HANDLE_STYLE.connectorColor,
+      'line-width': HANDLE_STYLE.connectorWidth,
+      'line-dasharray': [...HANDLE_STYLE.connectorDash],
+    },
   },
   {
     id: 'scenario-obstacle-preview-handle-points',
     type: 'circle',
     source: SCENARIO_PREVIEW_SOURCE,
-    filter: ['in', ['get', 'role'], ['literal', ['handle', 'headingTip']]],
+    filter: ['==', ['get', 'role'], 'handle'],
     paint: {
-      'circle-radius': ['match', ['get', 'role'], 'headingTip', 3, 5],
-      'circle-color': '#ffffff',
-      'circle-stroke-color': '#ffffff',
-      'circle-stroke-width': 2,
+      'circle-radius': HANDLE_STYLE.radius,
+      'circle-color': HANDLE_STYLE.fill,
+      'circle-stroke-color': HANDLE_STYLE.stroke,
+      'circle-stroke-width': HANDLE_STYLE.strokeWidth,
     },
   },
 ];
@@ -158,6 +186,16 @@ export const SCENARIO_LAYERS: LayerSpec[] = [
       type: 'line',
       source: SCENARIO_SOURCE.obstacleHeading,
       paint: { 'line-color': '#fafafa', 'line-width': 1.5, 'line-opacity': 0.9 },
+    },
+  },
+  {
+    source: SCENARIO_SOURCE.obstacleHeading,
+    layer: {
+      id: 'scenario-obstacle-heading-arrow',
+      type: 'fill',
+      source: SCENARIO_SOURCE.obstacleHeading,
+      filter: ['==', ['get', 'role'], 'headingArrow'],
+      paint: { 'fill-color': '#fafafa', 'fill-opacity': 0.9 },
     },
   },
   {

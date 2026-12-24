@@ -1,7 +1,9 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect } from 'react';
 import type * as maplibregl from 'maplibre-gl';
 import { makeProjection, type Projection } from '@/io/proto/projection';
-import { lngLatToWorld } from '@/io/scenario/scenarioProjection';
+import { lngLatToWorld, worldToLngLat } from '@/io/scenario/scenarioProjection';
+import { metersPerPixel } from '@/core/geometry/mapScale';
+import { HANDLE_MIN_GAP_PX } from '@/components/map/handleStyle';
 import {
   buildScenarioObstacleHandleFeatures,
   buildScenarioObstaclePreviewFeatures,
@@ -11,6 +13,7 @@ import {
   SCENARIO_HANDLE_LAYERS,
   SCENARIO_PREVIEW_SOURCE,
   SCENARIO_PREVIEW_LAYERS,
+  SCENARIO_SELECTABLE_LAYERS,
   EMPTY_FC,
 } from '@/components/map/scenarioLayerConfig';
 import { useScenarioStore } from '@/store/scenarioStore';
@@ -22,10 +25,11 @@ import {
   obstaclePositionFromBodyDrag,
 } from '@/core/geometry/scenarioObstacleHandles';
 import { setInteractionCursor } from './useCursorManager';
+import { isScenarioHandleDragActive, setScenarioHandleDragActive } from './scenarioHandleDragState';
 import type { ScenarioDoc } from '@/types/scenario';
 
 const HANDLE_POINTS_LAYER = 'scenario-obstacle-handle-points';
-const OBSTACLE_FILL_LAYER = 'scenario-obstacle-fill';
+const OBSTACLE_FILL_LAYER = SCENARIO_SELECTABLE_LAYERS.obstacleFill;
 const DRAG_CLICK_THRESHOLD_PX = 3;
 const CLICK_SUPPRESS_MS = 400;
 
@@ -40,6 +44,8 @@ interface ObstacleDragBase {
   start: { x: number; y: number };
   moved: boolean;
   dragPanWasEnabled: boolean;
+  /** World-meter minimum gap captured at drag start (screen gap at current zoom). */
+  minGapMeters: number;
   /** Local preview pose — the store is only written once on mouseup. */
   pose: ObstaclePose;
 }
@@ -81,12 +87,33 @@ function setSourceData(map: maplibregl.Map, sourceId: string, data: GeoJSON.Feat
   src?.setData(data);
 }
 
+/** Screen-space minimum handle gap (px) converted to world meters at the map's current zoom. */
+function minGapMetersForObstacle(
+  map: maplibregl.Map,
+  proj: Projection,
+  obstacle: ScenarioDoc['obstacles'][number],
+): number {
+  const [, lat] = worldToLngLat(proj, obstacle.position);
+  return HANDLE_MIN_GAP_PX * metersPerPixel(lat, map.getZoom());
+}
+
+function currentProjection(): Projection | null {
+  const projString = useScenarioStore.getState().projString;
+  if (!projString) return null;
+  try {
+    return makeProjection(projString);
+  } catch {
+    return null;
+  }
+}
+
 function buildHandleFeaturesForState(
   appMode: string,
   tool: string,
   doc: ScenarioDoc | null,
   projString: string | null,
   selectedUid: string | null,
+  map: maplibregl.Map,
 ): GeoJSON.FeatureCollection {
   if (appMode !== 'scene' || tool !== 'select' || !doc || !projString || !selectedUid) {
     return EMPTY_FC;
@@ -94,14 +121,17 @@ function buildHandleFeaturesForState(
   const obstacle = doc.obstacles.find((o) => o.uid === selectedUid);
   if (!obstacle) return EMPTY_FC;
   try {
-    return buildScenarioObstacleHandleFeatures(makeProjection(projString), obstacle);
+    const proj = makeProjection(projString);
+    return buildScenarioObstacleHandleFeatures(proj, obstacle, {
+      minGapMeters: minGapMetersForObstacle(map, proj, obstacle),
+    });
   } catch {
     return EMPTY_FC;
   }
 }
 
 /** Current handle features straight from the stores (used when restoring after a drag). */
-function currentHandleFeatures(): GeoJSON.FeatureCollection {
+function currentHandleFeatures(map: maplibregl.Map): GeoJSON.FeatureCollection {
   const store = useScenarioStore.getState();
   return buildHandleFeaturesForState(
     useUIStore.getState().appMode,
@@ -109,6 +139,7 @@ function currentHandleFeatures(): GeoJSON.FeatureCollection {
     store.current?.doc ?? null,
     store.projString,
     store.selectedObstacleUid,
+    map,
   );
 }
 
@@ -135,7 +166,8 @@ function startRotateDrag(
   if (!e.features?.some((f) => f.properties?.role === 'handle')) return null;
   const uid = useScenarioStore.getState().selectedObstacleUid;
   const obstacle = uid ? selectedObstacle(uid) : null;
-  if (!uid || !obstacle) return null;
+  const proj = currentProjection();
+  if (!uid || !obstacle || !proj) return null;
   e.preventDefault();
   return {
     kind: 'rotate',
@@ -143,6 +175,7 @@ function startRotateDrag(
     start: { x: e.point.x, y: e.point.y },
     moved: false,
     dragPanWasEnabled: map.dragPan.isEnabled(),
+    minGapMeters: minGapMetersForObstacle(map, proj, obstacle),
     pose: { x: obstacle.position.x, y: obstacle.position.y, h: obstacle.position.h ?? 0 },
   };
 }
@@ -162,11 +195,13 @@ function startMoveDrag(map: maplibregl.Map, e: maplibregl.MapLayerMouseEvent): O
     start: { x: e.point.x, y: e.point.y },
     moved: false,
     dragPanWasEnabled: map.dragPan.isEnabled(),
+    minGapMeters: minGapMetersForObstacle(map, pointer.proj, obstacle),
     pose: { x: obstacle.position.x, y: obstacle.position.y, h: obstacle.position.h ?? 0 },
   };
 }
 
 function beginObstacleDrag(map: maplibregl.Map, drag: ObstacleDrag) {
+  setScenarioHandleDragActive(true);
   if (drag.dragPanWasEnabled) map.dragPan.disable();
   setInteractionCursor(map, 'grabbing');
 }
@@ -218,7 +253,9 @@ function updateObstacleDrag(
   setSourceData(
     map,
     SCENARIO_PREVIEW_SOURCE,
-    buildScenarioObstaclePreviewFeatures(loc.proj, obstacle, pose),
+    buildScenarioObstaclePreviewFeatures(loc.proj, obstacle, pose, {
+      minGapMeters: drag.minGapMeters,
+    }),
   );
   // Hide the static handle while the preview carries its own aligned handle.
   setSourceData(map, SCENARIO_HANDLE_SOURCE, EMPTY_FC);
@@ -261,13 +298,14 @@ function installHandleInteractions(map: maplibregl.Map): () => void {
   const clickState = { suppressClickUntil: 0 };
 
   const finishDrag = (commit: boolean) => {
+    setScenarioHandleDragActive(false);
     if (!drag) return;
     const current = drag;
     drag = null;
     const committed = commit && current.moved && commitObstacleDrag(current);
     if (committed) clickState.suppressClickUntil = Date.now() + CLICK_SUPPRESS_MS;
     setSourceData(map, SCENARIO_PREVIEW_SOURCE, EMPTY_FC);
-    setSourceData(map, SCENARIO_HANDLE_SOURCE, currentHandleFeatures());
+    setSourceData(map, SCENARIO_HANDLE_SOURCE, currentHandleFeatures(map));
     if (current.dragPanWasEnabled) map.dragPan.enable();
     setInteractionCursor(map, null);
   };
@@ -308,6 +346,7 @@ function installHandleInteractions(map: maplibregl.Map): () => void {
 
   return () => {
     finishDrag(false);
+    setScenarioHandleDragActive(false);
     map.off('mousedown', HANDLE_POINTS_LAYER, onHandleMouseDown);
     map.off('mousedown', OBSTACLE_FILL_LAYER, onBodyMouseDown);
     map.off('mousemove', onMouseMove);
@@ -340,19 +379,18 @@ export function useScenarioObstacleHandles(
   const doc = useScenarioStore((s) => s.current?.doc ?? null);
   const projString = useScenarioStore((s) => s.projString);
 
-  const handleFeatures = useMemo<GeoJSON.FeatureCollection>(
-    () => buildHandleFeaturesForState(appMode, tool, doc, projString, selectedUid),
-    [appMode, tool, doc, projString, selectedUid],
-  );
-
-  useHandleRender(mapRef, mapLoadedRef, handleFeatures);
+  useHandleRender(mapRef, mapLoadedRef, appMode, tool, doc, projString, selectedUid);
   useHandleInteractions(mapRef, appMode === 'scene' && tool === 'select');
 }
 
 function useHandleRender(
   mapRef: React.RefObject<maplibregl.Map | null>,
   mapLoadedRef: React.RefObject<boolean>,
-  features: GeoJSON.FeatureCollection,
+  appMode: string,
+  tool: string,
+  doc: ScenarioDoc | null,
+  projString: string | null,
+  selectedUid: string | null,
 ) {
   useEffect(() => {
     const map = mapRef.current;
@@ -361,18 +399,28 @@ function useHandleRender(
     const apply = () => {
       if (!mapLoadedRef.current) return;
       ensureHandleLayers(map);
-      setSourceData(map, SCENARIO_HANDLE_SOURCE, features);
+      // The preview owns the handle while a drag is in flight; don't fight it.
+      if (isScenarioHandleDragActive()) return;
+      setSourceData(
+        map,
+        SCENARIO_HANDLE_SOURCE,
+        buildHandleFeaturesForState(appMode, tool, doc, projString, selectedUid, map),
+      );
     };
 
     apply();
+    map.on('zoomend', apply);
     if (!mapLoadedRef.current) {
       map.once('load', apply);
       return () => {
         map.off('load', apply);
+        map.off('zoomend', apply);
       };
     }
-    return undefined;
-  }, [features, mapRef, mapLoadedRef]);
+    return () => {
+      map.off('zoomend', apply);
+    };
+  }, [appMode, tool, doc, projString, selectedUid, mapRef, mapLoadedRef]);
 }
 
 function useHandleInteractions(mapRef: React.RefObject<maplibregl.Map | null>, active: boolean) {

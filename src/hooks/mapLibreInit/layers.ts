@@ -1,6 +1,7 @@
 import type * as maplibregl from 'maplibre-gl';
 import { LANE_ARROW_COLOR } from '@/config/mapConstants';
 import { COLD_LAYER_FILTERS } from '@/components/map/coldLayerConfig';
+import { HANDLE_STYLE } from '@/components/map/handleStyle';
 import { MAP_ICON_PX } from '@/lib/mapIcons';
 import { useSettingsStore } from '@/store/settingsStore';
 import { EMPTY_FC, registerRuntimeImages } from './assets';
@@ -169,12 +170,22 @@ function addHotLayers(map: maplibregl.Map) {
     source: 'hot',
     filter: ['any', ['==', '$type', 'LineString'], ['==', '$type', 'Polygon']],
     paint: {
-      'line-color': ['case', ['==', ['get', 'role'], 'handleLine'], '#ffffff', '#ff4444'],
-      'line-width': ['case', ['==', ['get', 'role'], 'handleLine'], 1, 2.5],
+      'line-color': [
+        'case',
+        ['==', ['get', 'role'], 'handleLine'],
+        HANDLE_STYLE.connectorColor,
+        HANDLE_STYLE.vertexFill,
+      ],
+      'line-width': [
+        'case',
+        ['==', ['get', 'role'], 'handleLine'],
+        HANDLE_STYLE.connectorWidth,
+        2.5,
+      ],
       'line-dasharray': [
         'case',
         ['==', ['get', 'role'], 'handleLine'],
-        ['literal', [3, 2]],
+        ['literal', [...HANDLE_STYLE.connectorDash]],
         ['literal', [1, 0]],
       ],
     },
@@ -199,10 +210,20 @@ function addHotLayers(map: maplibregl.Map) {
     source: 'hot',
     filter: ['==', '$type', 'Point'],
     paint: {
-      'circle-radius': ['case', ['==', ['get', 'role'], 'handle'], 5, 7],
-      'circle-color': ['case', ['==', ['get', 'role'], 'handle'], '#ffffff', '#ff4444'],
-      'circle-stroke-color': '#ffffff',
-      'circle-stroke-width': 2,
+      'circle-radius': [
+        'case',
+        ['==', ['get', 'role'], 'handle'],
+        HANDLE_STYLE.radius,
+        HANDLE_STYLE.vertexRadius,
+      ],
+      'circle-color': [
+        'case',
+        ['==', ['get', 'role'], 'handle'],
+        HANDLE_STYLE.fill,
+        HANDLE_STYLE.vertexFill,
+      ],
+      'circle-stroke-color': HANDLE_STYLE.stroke,
+      'circle-stroke-width': HANDLE_STYLE.strokeWidth,
     },
   });
 }

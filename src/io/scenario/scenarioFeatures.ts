@@ -156,7 +156,7 @@ function appendDynamicObstacle(
     geometry: { type: 'Polygon', coordinates: [ring] },
   });
 
-  // heading arrow (center → tip)
+  // heading arrow (center → tip) + filled arrowhead polygon at the tip
   const center = worldToLngLat(proj, pose);
   const tipLen = obstacleHeadingArrowLength(ob.dimensions.length);
   const tip = worldToLngLat(proj, headingArrowTip(pose, tipLen));
@@ -165,6 +165,7 @@ function appendDynamicObstacle(
     properties: props,
     geometry: { type: 'LineString', coordinates: [center, tip] },
   });
+  sink.headings.push(headingArrowFeature(proj, pose, tipLen, { ...props, role: 'headingArrow' }));
 
   // label anchor (center point)
   sink.labels.push({
@@ -246,37 +247,68 @@ function buildTrafficLightFeatures(
   });
 }
 
+export interface ScenarioHandleOptions {
+  /** Minimum center→handle gap in world meters (screen gap converted at current zoom). */
+  minGapMeters?: number;
+}
+
+/**
+ * Filled triangular arrowhead at the tip of a heading shaft.
+ * Head size scales with shaft length: headLen = min(1.2, shaftLen * 0.35),
+ * halfWidth = headLen * 0.5. The triangle points along the heading.
+ */
+function headingArrowFeature(
+  proj: Projection,
+  pose: WorldPoint,
+  shaftLen: number,
+  props: Record<string, unknown>,
+): GeoJSON.Feature {
+  const h = Number.isFinite(pose.h) ? (pose.h as number) : 0;
+  const tip = headingArrowTip(pose, shaftLen);
+  const headLen = Math.min(1.2, Math.max(Number.isFinite(shaftLen) ? shaftLen : 0, 0) * 0.35);
+  const halfWidth = headLen * 0.5;
+  const dirX = Math.cos(h);
+  const dirY = Math.sin(h);
+  const baseX = tip.x - dirX * headLen;
+  const baseY = tip.y - dirY * headLen;
+  const perpX = -dirY;
+  const perpY = dirX;
+  const ring = [
+    worldToLngLat(proj, tip),
+    worldToLngLat(proj, { x: baseX + perpX * halfWidth, y: baseY + perpY * halfWidth }),
+    worldToLngLat(proj, { x: baseX - perpX * halfWidth, y: baseY - perpY * halfWidth }),
+  ];
+  return polygonFeature(ring, props);
+}
+
 function obstacleHandleFeatures(
   proj: Projection,
   ob: ScenarioObstacle,
   pose: WorldPoint,
+  minGapMeters = 0,
 ): GeoJSON.Feature[] {
   const center = worldToLngLat(proj, pose);
   const handle = worldToLngLat(
     proj,
-    obstacleRotateHandlePosition(pose, ob.dimensions.length, ob.dimensions.width),
-  );
-  const tip = worldToLngLat(
-    proj,
-    headingArrowTip(pose, obstacleHeadingArrowLength(ob.dimensions.length)),
+    obstacleRotateHandlePosition(pose, ob.dimensions.length, ob.dimensions.width, minGapMeters),
   );
   return [
     handleLineFeature(center, handle),
     pointFeature(handle, 'handle', { uid: ob.uid, handleType: 'rotate' }),
-    pointFeature(tip, 'headingTip', { uid: ob.uid }),
   ];
 }
 
 /**
- * Selected-obstacle edit handles (rotate handle + dashed connector + heading
- * tip), mirroring the map editor's hot rect handles. Uses the obstacle's static
+ * Selected-obstacle edit handles (rotate handle + dashed connector),
+ * mirroring the map editor's hot rect handles. Uses the obstacle's static
  * pose (same as the Inspector), not a sampled playback pose.
  */
 export function buildScenarioObstacleHandleFeatures(
   proj: Projection,
   ob: ScenarioObstacle,
+  options?: ScenarioHandleOptions,
 ): GeoJSON.FeatureCollection {
-  return fc(obstacleHandleFeatures(proj, ob, ob.position));
+  return fc(obstacleHandleFeatures(proj, ob, ob.position, options?.minGapMeters));
 }
 
 /**
@@ -287,20 +319,20 @@ export function buildScenarioObstaclePreviewFeatures(
   proj: Projection,
   ob: ScenarioObstacle,
   pose: WorldPoint,
+  options?: ScenarioHandleOptions,
 ): GeoJSON.FeatureCollection {
   const props = obstacleProps(ob);
   const ring = obstacleBoxCorners(pose, ob.dimensions.length, ob.dimensions.width).map((c) =>
     worldToLngLat(proj, c),
   );
   const center = worldToLngLat(proj, pose);
-  const tip = worldToLngLat(
-    proj,
-    headingArrowTip(pose, obstacleHeadingArrowLength(ob.dimensions.length)),
-  );
+  const tipLen = obstacleHeadingArrowLength(ob.dimensions.length);
+  const tip = worldToLngLat(proj, headingArrowTip(pose, tipLen));
   return fc([
     polygonFeature(ring, { ...props, role: 'previewBox' }),
     lineFeature([center, tip], { ...props, role: 'previewHeading' }),
-    ...obstacleHandleFeatures(proj, ob, pose),
+    headingArrowFeature(proj, pose, tipLen, { ...props, role: 'previewHeadingArrow' }),
+    ...obstacleHandleFeatures(proj, ob, pose, options?.minGapMeters),
   ]);
 }
 

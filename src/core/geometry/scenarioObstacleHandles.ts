@@ -21,11 +21,23 @@ export function normalizeHeading(h: number): number {
   return wrapped === -Math.PI ? Math.PI : wrapped;
 }
 
-/** Distance from the obstacle center to the rotate handle, in meters. */
-export function obstacleRotateHandleOffset(length: number, width: number): number {
+/**
+ * Distance from the obstacle center to the rotate handle, in meters.
+ *
+ * `minGapMeters` is a screen-space minimum gap converted to world meters by
+ * the caller (see `HANDLE_MIN_GAP_PX` + `metersPerPixel`), so small obstacles
+ * keep the handle clear of the box at every zoom. Non-finite values are
+ * treated as 0.
+ */
+export function obstacleRotateHandleOffset(
+  length: number,
+  width: number,
+  minGapMeters = 0,
+): number {
   const l = Number.isFinite(length) ? Math.max(length, 0) : 0;
   const w = Number.isFinite(width) ? Math.max(width, 0) : 0;
-  return w / 2 + Math.max(l, w) * 0.18;
+  const gap = Number.isFinite(minGapMeters) ? Math.max(minGapMeters, 0) : 0;
+  return w / 2 + Math.max(Math.max(l, w) * 0.18, gap);
 }
 
 /** Rotate-handle world position for an obstacle pose (local +y side). */
@@ -33,9 +45,10 @@ export function obstacleRotateHandlePosition(
   position: WorldPoint,
   length: number,
   width: number,
+  minGapMeters = 0,
 ): WorldPoint {
   const h = Number.isFinite(position.h) ? (position.h as number) : 0;
-  const offset = obstacleRotateHandleOffset(length, width);
+  const offset = obstacleRotateHandleOffset(length, width, minGapMeters);
   return {
     x: position.x - Math.sin(h) * offset,
     y: position.y + Math.cos(h) * offset,
@@ -58,7 +71,7 @@ export function obstacleHeadingFromRotatePointer(
   return normalizeHeading(Math.atan2(dy, dx) - Math.PI / 2);
 }
 
-/** Heading arrow shaft length (meters), shared by render + handle tip marker. */
+/** Heading arrow shaft length (meters), shared by line and arrowhead rendering. */
 export function obstacleHeadingArrowLength(length: number): number {
   return Math.max((Number.isFinite(length) ? length : 0) / 2 + 1, 1.5);
 }
