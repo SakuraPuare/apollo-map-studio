@@ -1,7 +1,16 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
-import { LICENSE_IPC, STATUS_BROADCAST_CHANNEL } from './license/ipc-channels.cjs';
 import type { ActivationResult, LicenseState } from './license/types.cjs';
+
+// Sandboxed preload can only require Electron; keep these channel names inline
+// and identical to electron/license/ipc-channels.cts.
+const STATUS_BROADCAST_CHANNEL = 'license:state';
+const LICENSE_IPC = {
+  GET_STATE: 'license:get-state',
+  GET_MACHINE_CODE: 'license:get-machine-code',
+  ACTIVATE: 'license:activate',
+  DEACTIVATE: 'license:deactivate',
+} as const;
 
 const APP_IPC = {
   GET_INFO: 'app:get-info',

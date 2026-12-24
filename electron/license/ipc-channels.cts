@@ -1,8 +1,7 @@
 /**
- * IPC channel names shared by the main-process license manager and the
- * renderer preload bridge. Keep this module plaintext (not in the sealed
- * module list) so the preload script can import it without the hardened
- * loader bootstrap.
+ * IPC channel names used by the main-process license manager.
+ * Sandboxed preload cannot require this file, so preload.cts keeps an
+ * identical inline copy of these channel strings.
  */
 
 export const STATUS_BROADCAST_CHANNEL = 'license:state';
