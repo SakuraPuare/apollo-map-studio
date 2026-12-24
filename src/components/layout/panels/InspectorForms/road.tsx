@@ -53,7 +53,7 @@ export function RoadForm({ entity }: { entity: RoadEntity }) {
               key={section.id}
               className="mt-1 flex items-center justify-between gap-2 text-[11px]"
             >
-              <span className="truncate text-zinc-400">
+              <span className="min-w-0 truncate text-zinc-400">
                 {t('inspector.road.sectionLanes', {
                   id: section.id,
                   count: section.laneIds.length,

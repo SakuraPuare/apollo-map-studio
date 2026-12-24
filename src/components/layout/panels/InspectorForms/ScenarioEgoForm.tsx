@@ -44,7 +44,7 @@ export function ScenarioEgoForm({ ego }: { ego: ScenarioEgo }) {
   };
 
   return (
-    <div className="text-xs text-zinc-300">
+    <div className="min-w-0 text-xs text-zinc-300">
       <Section title={t('scenario.section.start')}>
         <NumRow
           label={t('scenario.field.x')}

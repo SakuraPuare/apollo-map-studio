@@ -101,7 +101,7 @@ function DialogShell({ children, onCancel }: { children: React.ReactNode; onCanc
         onClick={onCancel}
         aria-label={t('dialogs.proj.closeDialog')}
       />
-      <div className="relative w-full max-w-lg bg-zinc-900 border border-white/10 rounded-xl shadow-2xl overflow-hidden">
+      <div className="relative flex max-h-[88dvh] w-[calc(100%-1rem)] max-w-lg flex-col overflow-hidden rounded-xl border border-white/10 bg-zinc-900 shadow-2xl">
         {children}
       </div>
     </dialog>
@@ -117,8 +117,11 @@ function ProjectionHeader({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex items-center justify-between px-5 py-3 border-b border-white/10">
-      <h2 id="projection-dialog-title" className="text-sm font-medium text-zinc-200">
+    <div className="flex shrink-0 items-center justify-between gap-2 px-4 py-3 border-b border-white/10 sm:px-5">
+      <h2
+        id="projection-dialog-title"
+        className="min-w-0 text-sm font-medium text-zinc-200"
+      >
         {t(purpose === 'switch' ? 'dialogs.proj.titleSwitch' : 'dialogs.proj.title')}
         <span className="ml-2 text-zinc-500 text-[11px] font-normal">
           {t(purpose === 'switch' ? 'dialogs.proj.subtitleSwitch' : 'dialogs.proj.subtitle')}
@@ -128,7 +131,7 @@ function ProjectionHeader({
         type="button"
         onClick={onCancel}
         aria-label={t('dialogs.proj.close')}
-        className="p-1 hover:bg-white/10 rounded text-zinc-500 hover:text-zinc-300"
+        className="shrink-0 p-1 hover:bg-white/10 rounded text-zinc-500 hover:text-zinc-300"
       >
         <FaXmark className="size-4" />
       </button>
@@ -147,7 +150,7 @@ interface ProjectionBodyProps {
 function ProjectionBody({ state, computed, impact, dispatch, onSubmit }: ProjectionBodyProps) {
   return (
     <form
-      className="px-5 py-4 space-y-4"
+      className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5"
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit();
@@ -206,7 +209,7 @@ function MethodTabs({
     { mode: 'custom', labelKey: 'dialogs.proj.mode.custom' },
   ];
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {methods.map((method) => (
         <button
           key={method.mode}
@@ -290,7 +293,7 @@ function TmercPicker({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <ProjInput
         id="tmerc-lat0"
         label={t('dialogs.proj.lat0')}
@@ -341,7 +344,7 @@ function AdvancedParams({
       </summary>
       <div className="mt-3 space-y-3">
         {mode === 'tmerc' && (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <ProjInput
               id="tmerc-x0"
               label={t('dialogs.proj.x0')}
@@ -358,7 +361,7 @@ function AdvancedParams({
             />
           </div>
         )}
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <ProjInput
             id="proj-ellps"
             label={t('dialogs.proj.ellps')}
@@ -401,7 +404,7 @@ function ProjInput({
   onChange: (value: string) => void;
 }) {
   return (
-    <div>
+    <div className="min-w-0">
       <label htmlFor={id} className="block text-zinc-400 text-xs mb-1">
         {label}
       </label>
@@ -412,7 +415,7 @@ function ProjInput({
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full px-2 py-1 rounded bg-zinc-800/50 border border-white/10 text-zinc-200 text-xs outline-none focus:border-cyan-500/50"
+        className="w-full min-w-0 px-2 py-1 rounded bg-zinc-800/50 border border-white/10 text-zinc-200 text-xs outline-none focus:border-cyan-500/50"
       />
     </div>
   );
@@ -427,7 +430,7 @@ function CustomProjInput({
 }) {
   const { t } = useTranslation();
   return (
-    <div>
+    <div className="min-w-0">
       <label htmlFor="custom-proj" className="block text-zinc-400 text-xs mb-1">
         {t('dialogs.proj.customLabel')}
       </label>
@@ -437,7 +440,7 @@ function CustomProjInput({
         onChange={(e) => onChange(e.target.value)}
         placeholder="+proj=utm +zone=50 +ellps=WGS84 +datum=WGS84 +units=m +no_defs"
         rows={3}
-        className="w-full px-2 py-1 rounded bg-zinc-800/50 border border-white/10 text-zinc-200 text-xs font-mono outline-none focus:border-cyan-500/50 resize-none"
+        className="w-full min-w-0 px-2 py-1 rounded bg-zinc-800/50 border border-white/10 text-zinc-200 text-xs font-mono outline-none focus:border-cyan-500/50 resize-none"
       />
       <p className="mt-1 text-zinc-600 text-[10px]">
         {t('dialogs.proj.customHintPrefix')} <code>+lat_0={'{37.4}'}</code>{' '}
@@ -483,11 +486,11 @@ function ProjectionFooter({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-white/10 bg-zinc-950/50">
+    <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-white/10 bg-zinc-950/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-end sm:px-5">
       <button
         type="button"
         onClick={onCancel}
-        className="px-3 py-1 text-xs rounded text-zinc-400 hover:text-zinc-200 hover:bg-white/5"
+        className="w-full px-3 py-1 text-xs rounded text-zinc-400 hover:text-zinc-200 hover:bg-white/5 sm:w-auto"
       >
         {t('common.cancel')}
       </button>
@@ -495,7 +498,7 @@ function ProjectionFooter({
         type="button"
         onClick={onSubmit}
         disabled={!canSubmit}
-        className={`px-3 py-1 text-xs rounded ${
+        className={`w-full px-3 py-1 text-xs rounded sm:w-auto ${
           canSubmit
             ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-500/30'
             : 'text-zinc-600 border border-white/5 cursor-not-allowed'

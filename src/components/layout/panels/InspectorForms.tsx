@@ -73,7 +73,7 @@ export function EntityForm({ entity }: { entity: MapEntity }) {
     <fieldset
       disabled={locked}
       aria-disabled={locked}
-      className={clsx('m-0 min-w-0 border-0 p-0', locked && 'opacity-60')}
+      className={clsx('@container m-0 min-w-0 border-0 p-0', locked && 'opacity-60')}
       title={locked ? t('inspector.layerLocked') : undefined}
     >
       {renderForm ? renderForm(entity) : <DrawingForm entity={entity} />}

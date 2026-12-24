@@ -50,7 +50,7 @@ export function SignalForm({ entity }: { entity: SignalEntity }) {
 
   return (
     <FormProvider {...methods}>
-      <form>
+      <form className="min-w-0">
         <Section title={t('common.attributes')}>
           <Value label={t('common.id')} value={entity.id} />
           <Select
@@ -92,12 +92,12 @@ function SubsignalsSection({ entity, onRegenerate, onTypeChange }: SubsignalsSec
         <div className="text-[11px] text-zinc-500 py-1">{t('inspector.signal.noBulbs')}</div>
       ) : (
         entity.subsignals.map((sub, i) => (
-          <div key={sub.id || i} className="flex items-center gap-2 py-1">
-            <span className="text-[11px] text-zinc-500 w-6">#{i}</span>
+          <div key={sub.id || i} className="flex flex-wrap items-center gap-2 py-1">
+            <span className="w-6 shrink-0 text-[11px] text-zinc-500">#{i}</span>
             <select
               value={sub.type}
               onChange={(e) => onTypeChange(i, e.target.value as SubsignalType)}
-              className="flex-1 bg-zinc-800 text-zinc-200 text-[11px] px-1.5 py-0.5 rounded border border-zinc-700 hover:border-cyan-700 focus:border-cyan-500 focus:outline-none"
+              className="min-w-0 flex-1 bg-zinc-800 text-zinc-200 text-[11px] px-1.5 py-0.5 rounded border border-zinc-700 hover:border-cyan-700 focus:border-cyan-500 focus:outline-none"
             >
               {subsignalTypeOptions.map((t) => (
                 <option key={t} value={t}>
@@ -105,7 +105,7 @@ function SubsignalsSection({ entity, onRegenerate, onTypeChange }: SubsignalsSec
                 </option>
               ))}
             </select>
-            <span className="text-[10px] text-zinc-500 tabular-nums w-14 text-right">
+            <span className="w-14 shrink-0 text-right text-[10px] text-zinc-500 tabular-nums">
               z={sub.location?.z?.toFixed(2) ?? '—'}
             </span>
           </div>
@@ -135,7 +135,7 @@ function SignInfoSection({
       {signInfoTypeOptions.map((flag) => (
         <label
           key={flag}
-          className="flex items-center gap-2 py-1 cursor-pointer text-[11px] text-zinc-300 hover:text-cyan-300"
+          className="flex min-w-0 items-center gap-2 py-1 cursor-pointer text-[11px] text-zinc-300 hover:text-cyan-300"
         >
           <input
             type="checkbox"

@@ -48,7 +48,7 @@ export function ScenarioDiagnosticsList({
               <span className="text-zinc-400">{diagnostic.code}</span>
               <span className="font-mono text-zinc-500">{diagnostic.path}</span>
             </div>
-            <div className="mt-0.5 text-zinc-300">{diagnostic.message}</div>
+            <div className="mt-0.5 min-w-0 break-words text-zinc-300">{diagnostic.message}</div>
           </li>
         );
       })}

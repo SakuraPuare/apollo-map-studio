@@ -58,7 +58,7 @@ export function ScenarioTrafficLightForm({ light }: { light: ScenarioTrafficLigh
   }));
 
   return (
-    <div className="text-xs text-zinc-300">
+    <div className="min-w-0 text-xs text-zinc-300">
       <Section title={t('scenario.section.identity')}>
         <TextRow
           label={t('scenario.field.signalId')}
@@ -166,7 +166,7 @@ function StateGroupEditor({
     <>
       {stateRows.map(({ item: st, rowKey, index: i }) => (
         <Row key={rowKey} label={`#${i + 1}`}>
-          <div className="flex items-center gap-1">
+          <div className="flex min-w-0 items-center gap-1">
             <select
               aria-label={t('scenario.timing.phaseColorAria', { index: i + 1 })}
               value={st.color}

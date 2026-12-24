@@ -32,7 +32,7 @@ export function ScenarioFieldRow({
       className="rounded px-1 py-0.5 hover:bg-white/[0.02]"
     >
       <div className="flex min-w-0 items-center gap-1">
-        <span className="truncate text-[11px] text-zinc-400" title={tooltip}>
+        <span className="min-w-0 truncate text-[11px] text-zinc-400" title={tooltip}>
           {label}
         </span>
         {required && (
@@ -41,7 +41,7 @@ export function ScenarioFieldRow({
           </span>
         )}
         {protoName && protoName !== label && (
-          <span className="truncate text-[9px] text-zinc-600" title={`proto: ${protoName}`}>
+          <span className="min-w-0 truncate text-[9px] text-zinc-600" title={`proto: ${protoName}`}>
             {protoName}
           </span>
         )}

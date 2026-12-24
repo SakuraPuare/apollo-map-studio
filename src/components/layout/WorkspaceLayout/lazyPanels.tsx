@@ -70,7 +70,7 @@ const LazyScenarioTrafficLightForm = lazy(async () => {
 
 function PanelFallback({ label }: { label: string }) {
   return (
-    <div className="h-full w-full flex items-center justify-center text-xs text-zinc-500">
+    <div className="h-full w-full min-w-0 flex items-center justify-center p-2 text-center text-xs text-zinc-500">
       {label}
     </div>
   );
@@ -88,7 +88,7 @@ export function MapPanelContent() {
   const actorRef = useEditorActor();
   const { t } = useTranslation();
   return (
-    <div className="w-full h-full" data-testid="workspace-panel-map">
+    <div className="@container min-w-0 w-full h-full" data-testid="workspace-panel-map">
       <Suspense fallback={<PanelFallback label={t('workspace.loading.map')} />}>
         <LazyMapCanvas actorRef={actorRef} />
       </Suspense>
@@ -100,7 +100,7 @@ export function makeSidebarPanel(onOpenSettings: () => void) {
   return function SidebarSlot() {
     const { t } = useTranslation();
     return (
-      <div className="h-full w-full" data-testid="workspace-panel-sidebar">
+      <div className="@container min-w-0 h-full w-full" data-testid="workspace-panel-sidebar">
         <Suspense fallback={<PanelFallback label={t('workspace.loading.sidebar')} />}>
           <LazySidebarPanel onOpenSettings={onOpenSettings} />
         </Suspense>
@@ -112,7 +112,7 @@ export function makeSidebarPanel(onOpenSettings: () => void) {
 export function InspectorPanelContent() {
   const appMode = useUIStore((s) => s.appMode);
   return (
-    <div className="h-full w-full" data-testid="workspace-panel-inspector">
+    <div className="@container min-w-0 h-full w-full" data-testid="workspace-panel-inspector">
       {appMode === 'scene' ? <ScenarioInspectorContent /> : <MapEntityInspectorContent />}
     </div>
   );
@@ -138,15 +138,15 @@ function ScenarioInspectorContent() {
 
   if (!body) {
     return (
-      <ScrollArea className="h-full bg-zinc-900/50">
-        <div className="py-8 text-center text-zinc-600 text-xs">
+      <ScrollArea className="h-full min-w-0 bg-zinc-900/50">
+        <div className="py-8 px-3 text-center text-zinc-600 text-xs">
           {t('layout.inspector.scenarioEmpty')}
         </div>
       </ScrollArea>
     );
   }
   return (
-    <ScrollArea className="h-full bg-zinc-900/50">
+    <ScrollArea className="h-full min-w-0 bg-zinc-900/50">
       <Suspense fallback={<PanelFallback label={t('workspace.loading.inspector')} />}>
         {body}
       </Suspense>
@@ -179,16 +179,19 @@ function MapEntityInspectorContent() {
   }, [selectedEntities, selectedId]);
 
   return (
-    <ScrollArea className="h-full bg-zinc-900/50">
-      <div className="p-3" data-testid="inspector-panel">
+    <ScrollArea className="h-full min-w-0 bg-zinc-900/50">
+      <div className="min-w-0 p-2 sm:p-3" data-testid="inspector-panel">
         {selectedEntities.length > 1 && primary ? (
           <>
-            <div className="flex items-center justify-between mb-3 pb-2 border-b border-white/10">
-              <span className="font-medium text-sm text-cyan-400" data-testid="inspector-title">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-3 pb-2 border-b border-white/10">
+              <span
+                className="min-w-0 truncate font-medium text-sm text-cyan-400"
+                data-testid="inspector-title"
+              >
                 {getEntityLabel(primary.entityType)}
               </span>
               <span
-                className="text-[10px] font-mono text-cyan-300/80"
+                className="shrink-0 text-[10px] font-mono text-cyan-300/80"
                 data-testid="inspector-multi-count"
               >
                 {t('inspector.multi.selectedCount', { count: selectedEntities.length })}
@@ -200,12 +203,15 @@ function MapEntityInspectorContent() {
           </>
         ) : primary ? (
           <>
-            <div className="flex items-center justify-between mb-3 pb-2 border-b border-white/10">
-              <span className="font-medium text-sm text-cyan-400" data-testid="inspector-title">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-3 pb-2 border-b border-white/10">
+              <span
+                className="min-w-0 truncate font-medium text-sm text-cyan-400"
+                data-testid="inspector-title"
+              >
                 {getEntityLabel(primary.entityType)}
               </span>
               <span
-                className="text-[10px] font-mono text-zinc-600"
+                className="min-w-0 max-w-full truncate text-[10px] font-mono text-zinc-600"
                 title={primary.id}
                 data-testid="inspector-entity-id"
               >
@@ -217,7 +223,7 @@ function MapEntityInspectorContent() {
             </Suspense>
           </>
         ) : (
-          <div className="py-8 text-center text-zinc-600 text-xs">
+          <div className="py-8 px-2 text-center text-zinc-600 text-xs">
             {t('layout.inspector.selectEntity')}
           </div>
         )}
@@ -229,7 +235,7 @@ function MapEntityInspectorContent() {
 export function TimelinePanelContent() {
   const { t } = useTranslation();
   return (
-    <div className="h-full w-full" data-testid="workspace-panel-timeline">
+    <div className="@container min-w-0 h-full w-full" data-testid="workspace-panel-timeline">
       <Suspense fallback={<PanelFallback label={t('workspace.loading.timeline')} />}>
         <LazyTimelinePanel />
       </Suspense>
@@ -240,7 +246,7 @@ export function TimelinePanelContent() {
 export function ToolboxPanelContent() {
   const { t } = useTranslation();
   return (
-    <div className="h-full w-full" data-testid="workspace-panel-toolbox">
+    <div className="@container min-w-0 h-full w-full" data-testid="workspace-panel-toolbox">
       <Suspense fallback={<PanelFallback label={t('workspace.loading.toolbox')} />}>
         <LazyToolboxPanel />
       </Suspense>

@@ -80,7 +80,7 @@ export function SchemaForm<TEntity extends MapEntity, TFormValues extends FieldV
 
   return (
     <FormProvider {...methods}>
-      <form>
+      <form className="min-w-0">
         {sections.map(({ titleKey, fields, readonly }) => (
           <Section key={titleKey} title={t(titleKey)}>
             {fields.map((f) => renderField(f as AnyFieldDef<TEntity, TFormValues>, t))}

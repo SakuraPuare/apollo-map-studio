@@ -43,7 +43,7 @@ export function ScenarioObjectEditor({
       data-testid={`scenario-object-${pathKey}`}
       className="rounded border border-white/[0.07] bg-white/[0.02]"
     >
-      <summary className="cursor-pointer select-none px-1.5 py-1 text-[10px] text-zinc-500">
+      <summary className="cursor-pointer select-none truncate px-1.5 py-1 text-[10px] text-zinc-500">
         {t('scenario.editor.fieldCount', { count: fieldCount, path: pathKey })}
       </summary>
       <div className="border-t border-white/[0.07] p-1.5">

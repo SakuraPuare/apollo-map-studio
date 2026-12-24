@@ -49,7 +49,7 @@ export function OverlapForm({ entity }: { entity: OverlapEntity }) {
     if (o.objectType === 'lane') laneObjects.push({ o, i });
   }
   return (
-    <form>
+    <form className="min-w-0">
       <Section title={t('inspector.overlap.title')}>
         <Value label={t('common.id')} value={entity.id} />
         <Value label={t('inspector.overlap.objects')} value={entity.objects.length || '—'} />
@@ -111,8 +111,11 @@ function LaneSemanticsSection({
   return (
     <Section title={t('inspector.overlap.laneSemantics')}>
       {laneObjects.map(({ o, i }) => (
-        <div key={`merge-${o.objectId}`} className="flex items-center gap-2 py-1">
-          <span className="text-[11px] text-zinc-500 w-24 shrink-0">
+        <div
+          key={`merge-${o.objectId}`}
+          className="flex items-center gap-2 py-1 @max-[220px]:flex-wrap"
+        >
+          <span className="min-w-0 w-20 shrink-0 text-[11px] text-zinc-500 @min-[240px]:w-24">
             {t('inspector.overlap.laneMergeLabel', { index: i })}
           </span>
           <label className="flex items-center gap-1 text-[11px] text-zinc-300 cursor-pointer">
@@ -158,8 +161,8 @@ function RegionOverlapsSection({ entity, onPin, onUnpin }: RegionOverlapsSection
 
   return (
     <Section title={t('inspector.overlap.regionOverlaps')}>
-      <div className="flex items-center gap-2 py-1">
-        <span className="text-[11px] text-zinc-500 w-24 shrink-0">
+      <div className="flex items-center gap-2 py-1 @max-[220px]:flex-wrap">
+        <span className="min-w-0 w-20 shrink-0 text-[11px] text-zinc-500 @min-[240px]:w-24">
           {t('inspector.overlap.geometry')}
         </span>
         {pinned ? (

@@ -106,7 +106,7 @@ const TabButton = memo(function TabButton({
       type="button"
       onClick={() => onSelect(tab.id)}
       className={cn(
-        'flex h-9 w-full items-center gap-2 rounded px-3 text-left text-xs transition-colors',
+        'flex h-9 w-auto shrink-0 items-center gap-2 whitespace-nowrap rounded px-3 text-left text-xs transition-colors sm:w-full sm:shrink',
         active
           ? 'bg-cyan-500/15 text-cyan-200'
           : 'text-zinc-500 hover:bg-white/5 hover:text-zinc-200',
@@ -132,7 +132,7 @@ function SettingsSection({
   const { t } = useTranslation();
   return (
     <section>
-      <div className="mb-2 flex items-baseline justify-between gap-3">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h3 className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">
           {t(section.titleKey)}
         </h3>
@@ -185,12 +185,12 @@ function NumberSetting({
 
   if (entry.slider) {
     return (
-      <div className="grid grid-cols-[minmax(7rem,0.9fr)_minmax(8rem,1fr)] items-start gap-3">
-        <label htmlFor={`setting-${entry.id}`} className="pt-1.5 text-xs text-zinc-400">
+      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[minmax(7rem,0.9fr)_minmax(8rem,1fr)] sm:items-start sm:gap-3">
+        <label htmlFor={`setting-${entry.id}`} className="text-xs text-zinc-400 sm:pt-1.5">
           {label}
         </label>
-        <div>
-          <div className="flex items-center gap-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
             <input
               id={`setting-${entry.id}`}
               type="range"
@@ -216,11 +216,11 @@ function NumberSetting({
   }
 
   return (
-    <div className="grid grid-cols-[minmax(7rem,0.9fr)_minmax(8rem,1fr)] items-start gap-3">
-      <label htmlFor={`setting-${entry.id}`} className="pt-1.5 text-xs text-zinc-400">
+    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[minmax(7rem,0.9fr)_minmax(8rem,1fr)] sm:items-start sm:gap-3">
+      <label htmlFor={`setting-${entry.id}`} className="text-xs text-zinc-400 sm:pt-1.5">
         {label}
       </label>
-      <div>
+      <div className="min-w-0">
         <NumInput
           id={`setting-${entry.id}`}
           ariaLabel={label}
@@ -253,7 +253,7 @@ function BooleanSetting({
   const checked = entry.value(settings);
   const label = t(entry.labelKey);
   return (
-    <div className="grid grid-cols-[minmax(7rem,0.9fr)_minmax(8rem,1fr)] items-center gap-3">
+    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[minmax(7rem,0.9fr)_minmax(8rem,1fr)] sm:items-center sm:gap-3">
       <label htmlFor={`setting-${entry.id}`} className="text-xs text-zinc-400">
         {label}
       </label>
@@ -279,8 +279,8 @@ function SelectSetting({
   const { t } = useTranslation();
   const hint = entry.hint?.(settings) ?? null;
   return (
-    <div className="grid grid-cols-[minmax(7rem,0.9fr)_minmax(8rem,1fr)] items-start gap-3">
-      <label htmlFor={`setting-${entry.id}`} className="pt-1.5 text-xs text-zinc-400">
+    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[minmax(7rem,0.9fr)_minmax(8rem,1fr)] sm:items-start sm:gap-3">
+      <label htmlFor={`setting-${entry.id}`} className="text-xs text-zinc-400 sm:pt-1.5">
         {t(entry.labelKey)}
       </label>
       <div className="min-w-0">
@@ -340,9 +340,9 @@ const SettingsPanelHeader = memo(function SettingsPanelHeader({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex h-12 items-center justify-between border-b border-white/10 px-5">
-      <div>
-        <h2 className="text-sm font-medium text-zinc-200">{label}</h2>
+    <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3 sm:px-5">
+      <div className="min-w-0">
+        <h2 className="truncate text-sm font-medium text-zinc-200">{label}</h2>
       </div>
       <button
         type="button"
@@ -409,12 +409,15 @@ function SettingsPanelBody({ onClose }: { onClose: () => void }) {
         onClick={onClose}
         aria-label={t('settings.dismiss')}
       />
-      <div className="relative grid h-[min(34rem,82vh)] w-[min(44rem,calc(100vw-2rem))] grid-cols-[10rem_minmax(0,1fr)] overflow-hidden rounded-xl border border-white/10 bg-zinc-900 shadow-2xl">
-        <aside className="border-r border-white/10 bg-zinc-950/40 px-2 py-3">
-          <div id="settings-dialog-title" className="mb-3 px-2 text-sm font-medium text-zinc-200">
+      <div className="relative grid h-[min(34rem,88dvh)] w-[min(44rem,calc(100vw-1rem))] grid-cols-1 grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-xl border border-white/10 bg-zinc-900 shadow-2xl sm:grid-cols-[10rem_minmax(0,1fr)] sm:grid-rows-[minmax(0,1fr)]">
+        <aside className="min-w-0 border-b border-white/10 bg-zinc-950/40 px-2 py-3 sm:border-r sm:border-b-0">
+          <div
+            id="settings-dialog-title"
+            className="mb-2 px-2 text-sm font-medium text-zinc-200 sm:mb-3"
+          >
             {t('settings.title')}
           </div>
-          <div className="space-y-1">
+          <div className="flex gap-1 overflow-x-auto pb-1 sm:block sm:space-y-1 sm:overflow-visible sm:pb-0">
             {tabs.map((tab) => (
               <TabButton
                 key={tab.id}
@@ -426,11 +429,14 @@ function SettingsPanelBody({ onClose }: { onClose: () => void }) {
           </div>
         </aside>
 
-        <div className="min-w-0">
+        <div className="flex min-h-0 min-w-0 flex-col">
           <SettingsPanelHeader label={t(activeTab.labelKey)} onClose={onClose} />
 
-          <ScrollArea className="h-[calc(min(34rem,82vh)-3rem)]" viewportClassName="px-5 py-4">
-            <div className="space-y-6">
+          <ScrollArea
+            className="min-h-0 flex-1"
+            viewportClassName="px-3 py-3 sm:px-5 sm:py-4"
+          >
+            <div className="space-y-5 sm:space-y-6">
               {activeTab.sections.map((section) => (
                 <SettingsSection
                   key={section.id}

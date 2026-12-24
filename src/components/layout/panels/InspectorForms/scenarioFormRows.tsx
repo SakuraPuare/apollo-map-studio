@@ -7,8 +7,8 @@ import { useId } from 'react';
 
 export function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="border-b border-white/[0.07] px-3 py-2">
-      <div className="mb-1 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+    <div className="min-w-0 border-b border-white/[0.07] px-2 py-2 @min-[240px]:px-3">
+      <div className="mb-1 truncate text-[10px] font-medium uppercase tracking-wider text-zinc-500">
         {title}
       </div>
       {children}
@@ -26,8 +26,11 @@ export function Row({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-2 py-0.5">
-      <label htmlFor={htmlFor} className="w-20 shrink-0 text-[11px] text-zinc-500">
+    <div className="flex flex-col gap-0.5 py-0.5 @min-[190px]:flex-row @min-[190px]:items-center @min-[190px]:gap-2">
+      <label
+        htmlFor={htmlFor}
+        className="min-w-0 text-[11px] text-zinc-500 @min-[190px]:w-20 @min-[190px]:shrink-0"
+      >
         {label}
       </label>
       <div className="min-w-0 flex-1">{children}</div>
@@ -36,7 +39,7 @@ export function Row({
 }
 
 export const inputCls =
-  'w-full rounded border border-white/10 bg-zinc-800/50 px-2 py-1 text-xs text-zinc-200 focus:border-cyan-500/50 focus:outline-none';
+  'w-full min-w-0 rounded border border-white/10 bg-zinc-800/50 px-2 py-1 text-xs text-zinc-200 focus:border-cyan-500/50 focus:outline-none';
 
 export function NumRow({
   label,

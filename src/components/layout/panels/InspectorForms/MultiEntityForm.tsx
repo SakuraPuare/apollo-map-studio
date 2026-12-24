@@ -52,11 +52,13 @@ function MultiFieldRowView({
       : t('inspector.multi.differentValues', { count: row.distinctCount });
     return (
       <div
-        className="flex items-center gap-2 py-1"
+        className="flex flex-col gap-0.5 py-1 @min-[200px]:flex-row @min-[200px]:items-center @min-[200px]:gap-2"
         data-testid={`multi-field-${descriptor.id}`}
         data-mixed={mixed ? 'true' : 'false'}
       >
-        <label className="shrink-0 text-[11px] text-zinc-500 w-24">{descriptor.label}</label>
+        <label className="min-w-0 shrink-0 text-[11px] text-zinc-500 @min-[200px]:w-20 @min-[240px]:w-24">
+          {descriptor.label}
+        </label>
         <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-zinc-300">
           {readOnly}
         </span>
@@ -71,11 +73,13 @@ function MultiFieldRowView({
   if (descriptor.kind === 'boolean') {
     return (
       <div
-        className="flex items-center gap-2 py-1"
+        className="flex flex-col gap-0.5 py-1 @min-[200px]:flex-row @min-[200px]:items-center @min-[200px]:gap-2"
         data-testid={`multi-field-${descriptor.id}`}
         data-mixed={mixed ? 'true' : 'false'}
       >
-        <label className="shrink-0 text-[11px] text-zinc-500 w-24">{descriptor.label}</label>
+        <label className="min-w-0 shrink-0 text-[11px] text-zinc-500 @min-[200px]:w-20 @min-[240px]:w-24">
+          {descriptor.label}
+        </label>
         <label className="flex min-w-0 flex-1 items-center gap-2 text-[11px] text-zinc-300">
           <input
             type="checkbox"
@@ -94,11 +98,13 @@ function MultiFieldRowView({
     const enumCategory = descriptor.enumCategory;
     return (
       <div
-        className="flex items-center gap-2 py-1"
+        className="flex flex-col gap-0.5 py-1 @min-[200px]:flex-row @min-[200px]:items-center @min-[200px]:gap-2"
         data-testid={`multi-field-${descriptor.id}`}
         data-mixed={mixed ? 'true' : 'false'}
       >
-        <label className="shrink-0 text-[11px] text-zinc-500 w-24">{descriptor.label}</label>
+        <label className="min-w-0 shrink-0 text-[11px] text-zinc-500 @min-[200px]:w-20 @min-[240px]:w-24">
+          {descriptor.label}
+        </label>
         <select
           value={current}
           onChange={(event) => {
@@ -140,11 +146,13 @@ function MultiFieldRowView({
 
   return (
     <div
-      className="flex items-center gap-2 py-1"
+      className="flex flex-col gap-0.5 py-1 @min-[200px]:flex-row @min-[200px]:items-center @min-[200px]:gap-2"
       data-testid={`multi-field-${descriptor.id}`}
       data-mixed={mixed ? 'true' : 'false'}
     >
-      <label className="shrink-0 text-[11px] text-zinc-500 w-24">{descriptor.label}</label>
+      <label className="min-w-0 shrink-0 text-[11px] text-zinc-500 @min-[200px]:w-20 @min-[240px]:w-24">
+        {descriptor.label}
+      </label>
       <input
         type={descriptor.kind === 'number' ? 'number' : 'text'}
         value={draft ?? displayValue}
@@ -181,7 +189,7 @@ export function MultiEntityForm({ entities }: { entities: MapEntity[] }) {
   }
 
   return (
-    <form data-testid="multi-inspector" data-entity-type={model.entityType}>
+    <form className="min-w-0" data-testid="multi-inspector" data-entity-type={model.entityType}>
       <Section title={t('inspector.multi.common', { count: model.common.length })}>
         {model.common.length === 0 ? (
           <div className="py-1 text-[11px] text-zinc-600">{t('inspector.multi.none')}</div>

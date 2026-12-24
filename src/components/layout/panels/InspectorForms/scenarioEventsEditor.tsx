@@ -188,8 +188,8 @@ function EventCard({
   const actions = eventActions(ev);
 
   return (
-    <div className="mb-2 rounded border border-white/[0.07] p-1.5">
-      <div className="mb-1 flex items-center justify-between">
+    <div className="min-w-0 mb-2 rounded border border-white/[0.07] p-1.5">
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
         <span className="text-[10px] uppercase tracking-wider text-zinc-500">
           {t('scenario.events.cardTitle', { index: index + 1 })}
         </span>

@@ -165,7 +165,7 @@ export function ActivationDialog() {
   return (
     <DialogFrame onClose={handleClose}>
       <ActivationHeader state={state} busy={busy} onClose={handleClose} />
-      <div className="px-5 py-4 space-y-5">
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:px-5">
         <MachineCodeSection machineCode={state.machineCode} copied={copied} onCopy={handleCopy} />
         {state.status === 'activated' && state.license && (
           <ActivatedLicenseSection license={state.license} />
@@ -220,7 +220,7 @@ function DialogFrame({ children, onClose }: { children: React.ReactNode; onClose
         onClick={onClose}
         aria-label={t('license.activation.closeDialog')}
       />
-      <div className="relative w-full max-w-xl bg-zinc-900 border border-white/10 rounded-xl shadow-2xl overflow-hidden">
+      <div className="relative flex max-h-[88dvh] w-[calc(100%-1rem)] max-w-xl flex-col overflow-hidden rounded-xl border border-white/10 bg-zinc-900 shadow-2xl">
         {children}
       </div>
     </dialog>
@@ -238,9 +238,12 @@ function ActivationHeader({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex items-center justify-between px-5 py-3 border-b border-white/10">
-      <div>
-        <h2 id="activation-dialog-title" className="text-sm font-medium text-zinc-200">
+    <div className="flex shrink-0 items-center justify-between gap-2 px-4 py-3 border-b border-white/10 sm:px-5">
+      <div className="min-w-0">
+        <h2
+          id="activation-dialog-title"
+          className="truncate text-sm font-medium text-zinc-200"
+        >
           {t('license.activation.title')}
         </h2>
         <p
@@ -257,7 +260,7 @@ function ActivationHeader({
       <button
         type="button"
         onClick={onClose}
-        className="p-1 hover:bg-white/10 rounded text-zinc-500 hover:text-zinc-300"
+        className="shrink-0 p-1 hover:bg-white/10 rounded text-zinc-500 hover:text-zinc-300"
         disabled={busy}
         aria-label={t('license.activation.close')}
         data-testid="activation-close"
@@ -283,9 +286,9 @@ function MachineCodeSection({
       <span className="block text-xs uppercase tracking-wider text-zinc-500">
         {t('license.activation.machineSection')}
       </span>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <code
-          className="flex-1 px-3 py-2 bg-zinc-950 border border-white/10 rounded font-mono text-sm text-cyan-300 select-all"
+          className="min-w-0 flex-1 break-all rounded border border-white/10 bg-zinc-950 px-3 py-2 font-mono text-sm text-cyan-300 select-all"
           data-testid="activation-machine-code"
         >
           {machineCode || '...'}
@@ -293,7 +296,7 @@ function MachineCodeSection({
         <button
           type="button"
           onClick={onCopy}
-          className="px-3 py-2 text-xs rounded border border-white/10 text-zinc-300 hover:bg-white/10 inline-flex items-center gap-1"
+          className="inline-flex w-fit shrink-0 items-center gap-1 rounded border border-white/10 px-3 py-2 text-xs text-zinc-300 hover:bg-white/10 sm:w-auto"
         >
           {copied ? <FaCheck className="size-3" /> : <FaCopy className="size-3" />}
           {copied ? t('common.copied') : t('common.copy')}
@@ -313,7 +316,10 @@ function ActivatedLicenseSection({ license }: { license: LicenseInfo }) {
           name: license.name || t('license.activation.unnamedLicense'),
         })}
       </p>
-      <p className="text-[11px] text-emerald-300/70 font-mono" suppressHydrationWarning>
+      <p
+        className="break-all font-mono text-[11px] text-emerald-300/70"
+        suppressHydrationWarning
+      >
         {t('license.activation.meta', {
           id: license.id,
           expires:
@@ -399,11 +405,11 @@ function ActivationFooter({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex items-center justify-end gap-2 px-5 py-3 bg-zinc-950/50 border-t border-white/10">
+    <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-white/10 bg-zinc-950/50 px-4 py-3 sm:px-5">
       <button
         type="button"
         onClick={onClose}
-        className="px-3 py-1.5 text-xs rounded border border-white/10 text-zinc-300 hover:bg-white/10"
+        className="shrink-0 px-3 py-1.5 text-xs rounded border border-white/10 text-zinc-300 hover:bg-white/10"
         disabled={busy}
       >
         {t('common.close')}
@@ -412,7 +418,7 @@ function ActivationFooter({
         type="button"
         onClick={onActivate}
         disabled={busy || !canActivate}
-        className="px-4 py-1.5 text-xs rounded bg-cyan-500/20 text-cyan-200 border border-cyan-500/40 hover:bg-cyan-500/30 disabled:opacity-50 disabled:cursor-not-allowed"
+        className="shrink-0 px-4 py-1.5 text-xs rounded bg-cyan-500/20 text-cyan-200 border border-cyan-500/40 hover:bg-cyan-500/30 disabled:opacity-50 disabled:cursor-not-allowed"
         data-testid="activation-submit"
       >
         {busy ? t('license.activation.verifying') : t('license.activation.activate')}

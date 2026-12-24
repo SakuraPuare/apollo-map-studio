@@ -70,7 +70,7 @@ export function CommandPalette({
     <dialog
       ref={dialogRef}
       aria-label={t('layout.commandPalette.title')}
-      className="fixed inset-0 z-50 m-0 hidden h-full w-full max-h-none max-w-none items-start justify-center border-0 bg-transparent p-0 pt-[20vh] text-inherit open:flex backdrop:bg-transparent"
+      className="fixed inset-0 z-50 m-0 hidden h-full w-full max-h-none max-w-none items-start justify-center border-0 bg-transparent p-0 px-3 pt-[8vh] text-inherit open:flex backdrop:bg-transparent sm:px-0 sm:pt-[20vh]"
       onCancel={(event) => {
         event.preventDefault();
         onOpenChange(false);
@@ -85,12 +85,12 @@ export function CommandPalette({
       />
 
       <Command
-        className="relative w-full max-w-lg bg-zinc-900 border border-white/10 rounded-xl shadow-2xl overflow-hidden"
+        className="relative min-w-0 w-full max-w-lg bg-zinc-900 border border-white/10 rounded-xl shadow-2xl overflow-hidden"
         data-testid="command-palette"
         loop
       >
-        <div className="flex items-center border-b border-white/10 px-4">
-          <FaMagnifyingGlass className="size-4 text-zinc-500 mr-3" />
+        <div className="flex items-center border-b border-white/10 px-3 sm:px-4">
+          <FaMagnifyingGlass className="size-4 shrink-0 text-zinc-500 mr-2 sm:mr-3" />
           <Command.Input
             ref={inputRef}
             value={search}
@@ -98,14 +98,14 @@ export function CommandPalette({
             aria-label={t('layout.commandPalette.searchAria')}
             data-testid="command-palette-input"
             placeholder={t('layout.commandPalette.placeholder')}
-            className="flex-1 h-12 bg-transparent text-sm text-zinc-100 placeholder-zinc-500 outline-none"
+            className="min-w-0 flex-1 h-12 bg-transparent text-sm text-zinc-100 placeholder-zinc-500 outline-none"
           />
-          <kbd className="px-2 py-0.5 text-[10px] font-mono text-zinc-500 bg-zinc-800 rounded">
+          <kbd className="hidden shrink-0 px-2 py-0.5 text-[10px] font-mono text-zinc-500 bg-zinc-800 rounded sm:inline-block">
             ESC
           </kbd>
         </div>
 
-        <ScrollArea className="max-h-[300px]">
+        <ScrollArea className="max-h-[min(300px,50dvh)]">
           <Command.List className="p-2">
             <Command.Empty className="py-6 text-center text-sm text-zinc-500">
               {t('layout.commandPalette.empty')}
@@ -132,7 +132,7 @@ export function CommandPalette({
 function CommandPaletteFooter() {
   const { t } = useTranslation();
   return (
-    <div className="border-t border-white/10 px-4 py-2 flex items-center gap-4 text-[10px] text-zinc-600">
+    <div className="hidden border-t border-white/10 px-4 py-2 items-center gap-4 text-[10px] text-zinc-600 sm:flex">
       <span>{t('layout.commandPalette.navigate')}</span>
       <span>{t('layout.commandPalette.select')}</span>
       <span>{t('layout.commandPalette.closeHint')}</span>
@@ -200,13 +200,13 @@ function CommandActionItem({
     <Command.Item
       value={`${label} ${group}`}
       onSelect={() => onRun(action)}
-      className="group flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-zinc-300 cursor-pointer aria-selected:bg-cyan-500/20 aria-selected:text-white"
+      className="group flex min-w-0 items-center gap-2 px-3 py-2 rounded-lg text-sm text-zinc-300 cursor-pointer aria-selected:bg-cyan-500/20 aria-selected:text-white sm:gap-3"
     >
-      <Icon className="size-4 text-zinc-500 group-aria-selected:text-white" />
-      <span className="flex-1">{label}</span>
-      {isChecked && <span className="text-cyan-400 text-xs">✓</span>}
+      <Icon className="size-4 shrink-0 text-zinc-500 group-aria-selected:text-white" />
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {isChecked && <span className="shrink-0 text-cyan-400 text-xs">✓</span>}
       {action.shortcut && (
-        <kbd className="px-1.5 py-0.5 text-[10px] font-mono text-zinc-500 group-aria-selected:text-white bg-zinc-800 rounded">
+        <kbd className="hidden shrink-0 px-1.5 py-0.5 text-[10px] font-mono text-zinc-500 group-aria-selected:text-white bg-zinc-800 rounded sm:inline-block">
           {formatShortcut(action.shortcut)}
         </kbd>
       )}

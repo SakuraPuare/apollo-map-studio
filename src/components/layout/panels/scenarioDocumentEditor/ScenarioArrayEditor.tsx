@@ -31,7 +31,7 @@ export function ScenarioArrayEditor({
           <div
             key={itemKey}
             data-testid={`scenario-array-item-${pathKey}-${index}`}
-            className="rounded border border-white/[0.07] bg-white/[0.02] p-1"
+            className="min-w-0 rounded border border-white/[0.07] bg-white/[0.02] p-1"
           >
             <div className="mb-0.5 flex items-center justify-between">
               <span className="text-[9px] text-zinc-600">#{index + 1}</span>

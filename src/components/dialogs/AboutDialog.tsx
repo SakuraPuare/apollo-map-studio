@@ -68,12 +68,12 @@ function VersionDetails({ runtimeInfo }: { runtimeInfo: AppRuntimeInfo }) {
   const versionRows = getVersionRows(runtimeInfo, t);
 
   return (
-    <section className="px-5 py-4">
+    <section className="px-4 py-4 sm:px-5">
       <dl className="divide-y divide-white/10 border border-white/10 rounded bg-zinc-950/50">
         {versionRows.map((row) => (
           <div
             key={row.id}
-            className="grid grid-cols-[8rem_1fr] gap-3 px-3 py-2"
+            className="grid grid-cols-1 gap-1 px-3 py-2 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-3"
             data-testid={`about-version-row-${row.id}`}
           >
             <dt className="text-[11px] uppercase tracking-wider text-zinc-500">
@@ -114,9 +114,9 @@ function LicenseDetails() {
   };
 
   return (
-    <section className="px-5 pb-4">
+    <section className="px-4 pb-4 sm:px-5">
       <div className="rounded border border-white/10 bg-zinc-950/50">
-        <div className="flex items-center justify-between gap-3 border-b border-white/10 px-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-3 py-2 sm:gap-3">
           <div className="flex min-w-0 items-center gap-2">
             <StatusIcon className={`size-3.5 ${blocked ? 'text-amber-300' : 'text-emerald-300'}`} />
             <div className="min-w-0">
@@ -173,7 +173,7 @@ function LicenseDetails() {
             </>
           ) : null}
           <div
-            className="grid grid-cols-[8rem_minmax(0,1fr)_max-content] items-center gap-3 px-3 py-2"
+            className="grid grid-cols-1 gap-2 px-3 py-2 sm:grid-cols-[8rem_minmax(0,1fr)_max-content] sm:items-center sm:gap-3"
             data-testid="about-license-row-device-code"
           >
             <dt className="text-[11px] uppercase tracking-wider text-zinc-500">
@@ -191,7 +191,7 @@ function LicenseDetails() {
               disabled={!state.machineCode}
               aria-label={t('dialogs.about.copyDeviceCode')}
               data-testid="about-copy-device-code"
-              className="inline-flex items-center gap-1 rounded border border-white/10 px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex w-fit items-center gap-1 rounded border border-white/10 px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
             >
               {copied ? <FaCheck className="size-3" /> : <FaCopy className="size-3" />}
               {copied ? t('common.copied') : t('common.copy')}
@@ -217,7 +217,7 @@ function LicenseRow({
   const { t } = useTranslation();
   return (
     <div
-      className="grid grid-cols-[8rem_1fr] gap-3 px-3 py-2"
+      className="grid grid-cols-1 gap-1 px-3 py-2 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-3"
       data-testid={`about-license-row-${id}`}
     >
       <dt className="text-[11px] uppercase tracking-wider text-zinc-500">{t(labelKey)}</dt>
@@ -234,7 +234,7 @@ function LicenseRow({
 function AboutFooter({ onClose }: Pick<AboutDialogProps, 'onClose'>) {
   const { t } = useTranslation();
   return (
-    <footer className="flex items-center justify-end gap-2 px-5 py-3 border-t border-white/10 bg-zinc-950/50">
+    <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 px-4 py-3 border-t border-white/10 bg-zinc-950/50 sm:px-5">
       <button
         type="button"
         onClick={() => void appBridge.openHelp()}
@@ -304,10 +304,13 @@ export function AboutDialog({ open, onClose }: AboutDialogProps) {
         onClick={onClose}
         aria-label={t('dialogs.about.closeDialog')}
       />
-      <div className="relative w-full max-w-2xl bg-zinc-900 border border-white/10 rounded-lg shadow-2xl overflow-hidden">
-        <header className="flex items-center justify-between px-5 py-3 border-b border-white/10">
-          <div>
-            <h2 id="about-dialog-title" className="text-sm font-medium text-zinc-200">
+      <div className="relative flex max-h-[88dvh] w-[calc(100%-1rem)] max-w-2xl flex-col overflow-hidden rounded-lg border border-white/10 bg-zinc-900 shadow-2xl">
+        <header className="flex shrink-0 items-center justify-between gap-2 px-4 py-3 border-b border-white/10 sm:px-5">
+          <div className="min-w-0">
+            <h2
+              id="about-dialog-title"
+              className="truncate text-sm font-medium text-zinc-200"
+            >
               {runtimeInfo.productName}
             </h2>
             <p className="text-[11px] text-zinc-500">{t('dialogs.about.subtitle')}</p>
@@ -315,7 +318,7 @@ export function AboutDialog({ open, onClose }: AboutDialogProps) {
           <button
             type="button"
             onClick={onClose}
-            className="p-1 hover:bg-white/10 rounded text-zinc-500 hover:text-zinc-300"
+            className="shrink-0 p-1 hover:bg-white/10 rounded text-zinc-500 hover:text-zinc-300"
             aria-label={t('common.close')}
             data-testid="about-close-header"
           >
@@ -323,8 +326,10 @@ export function AboutDialog({ open, onClose }: AboutDialogProps) {
           </button>
         </header>
 
-        <VersionDetails runtimeInfo={runtimeInfo} />
-        <LicenseDetails />
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <VersionDetails runtimeInfo={runtimeInfo} />
+          <LicenseDetails />
+        </div>
         <AboutFooter onClose={onClose} />
       </div>
     </dialog>

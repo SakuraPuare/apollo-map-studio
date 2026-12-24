@@ -87,7 +87,7 @@ function RefChoiceMenu({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="absolute left-0 z-20 mt-1 w-64 rounded border border-white/10 bg-zinc-900 p-1 shadow-xl">
+    <div className="absolute left-0 z-20 mt-1 w-64 max-w-[min(16rem,calc(100vw-2rem))] rounded border border-white/10 bg-zinc-900 p-1 shadow-xl">
       <ul
         id={listId}
         aria-label={t('inspector.pnc.refListAria', { label })}
@@ -152,8 +152,10 @@ function IdMultiSelect({ label, currentIds, availableIds, onChange }: IdMultiSel
   };
 
   return (
-    <div className="flex items-start gap-2 py-1">
-      <span className="text-[10px] text-zinc-500 w-16 shrink-0 mt-1">{label}</span>
+    <div className="flex flex-col gap-1 py-1 @min-[220px]:flex-row @min-[220px]:items-start @min-[220px]:gap-2">
+      <span className="text-[10px] text-zinc-500 @min-[220px]:w-16 @min-[220px]:shrink-0 @min-[220px]:mt-1">
+        {label}
+      </span>
       <div className="flex-1 min-w-0 flex flex-wrap gap-1 items-center">
         <SelectedRefChips currentIds={currentIds} onChange={onChange} />
         <div className="relative">
@@ -179,7 +181,7 @@ function IdMultiSelect({ label, currentIds, availableIds, onChange }: IdMultiSel
                 setQuery('');
               }
             }}
-            className="w-28 rounded border border-white/10 bg-zinc-800/50 px-1.5 py-0.5 text-[10px] text-zinc-300 placeholder:text-zinc-600 hover:border-cyan-500/30 focus:border-cyan-500/50 focus:outline-none"
+            className="w-28 min-w-0 max-w-full rounded border border-white/10 bg-zinc-800/50 px-1.5 py-0.5 text-[10px] text-zinc-300 placeholder:text-zinc-600 hover:border-cyan-500/30 focus:border-cyan-500/50 focus:outline-none"
           />
           {open && (
             <RefChoiceMenu
@@ -207,8 +209,8 @@ interface PassageBlockProps {
 function PassageBlock({ passage, available, onChange, onRemove }: PassageBlockProps) {
   const { t } = useTranslation();
   return (
-    <div className="border border-white/5 rounded p-2 mb-2 bg-zinc-900/30">
-      <div className="flex items-center gap-2 mb-1">
+    <div className="min-w-0 border border-white/5 rounded p-2 mb-2 bg-zinc-900/30">
+      <div className="flex flex-wrap items-center gap-2 mb-1">
         <span className="text-[10px] font-mono text-zinc-500 truncate flex-1" title={passage.id}>
           {shortId(passage.id)}
         </span>
@@ -280,7 +282,7 @@ function PassageGroupsSection({ groups, available, onGroupsChange }: PassageGrou
         <div className="text-[10px] text-zinc-600 italic py-1">{t('inspector.pnc.noGroups')}</div>
       )}
       {groups.map((group) => (
-        <div key={group.id} className="border border-white/10 rounded p-2 mb-2 bg-zinc-900/40">
+        <div key={group.id} className="min-w-0 border border-white/10 rounded p-2 mb-2 bg-zinc-900/40">
           <PassageGroupHeader
             group={group}
             onRemove={() => onGroupsChange(removePassageGroup(groups, group.id))}
@@ -344,7 +346,7 @@ export function PNCJunctionForm({ entity }: { entity: PNCJunctionEntity }) {
   };
 
   return (
-    <form>
+    <form className="min-w-0">
       <Section title={t('common.attributes')}>
         <Value label={t('common.id')} value={entity.id} />
         <Value label={t('common.vertices')} value={entity.polygon.points.length || '—'} />

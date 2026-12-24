@@ -11,7 +11,7 @@ import {
 } from '@/io/scenario/schema';
 
 export const INPUT_CLASS =
-  'w-full rounded border border-white/10 bg-zinc-800/50 px-1.5 py-0.5 text-[11px] text-zinc-200 focus:border-cyan-500/50 focus:outline-none';
+  'w-full min-w-0 rounded border border-white/10 bg-zinc-800/50 px-1.5 py-0.5 text-[11px] text-zinc-200 focus:border-cyan-500/50 focus:outline-none';
 
 export const SELECT_CLASS = `${INPUT_CLASS} text-[10px]`;
 

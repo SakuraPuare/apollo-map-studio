@@ -38,9 +38,9 @@ export function ScenarioPropertiesEditor() {
   if (!current || !raw) return null;
 
   return (
-    <section data-testid="scenario-properties" className="border-b border-white/[0.07]">
-      <header className="flex items-center gap-2 px-3 py-1.5">
-        <span className="flex-1 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+    <section data-testid="scenario-properties" className="min-w-0 border-b border-white/[0.07]">
+      <header className="flex flex-wrap items-center gap-2 px-3 py-1.5">
+        <span className="min-w-0 flex-1 truncate text-[10px] font-medium uppercase tracking-wider text-zinc-500">
           {t('scenario.editor.propertiesTitle')}
         </span>
         <div
@@ -80,8 +80,8 @@ export function ScenarioPropertiesEditor() {
           data-testid="scenario-properties-form"
           className="space-y-2 px-2 pb-2 text-xs text-zinc-300"
         >
-          <label className="flex items-center gap-2 text-[11px] text-zinc-400">
-            <span className="w-24 shrink-0">{t('scenario.editor.duration')}</span>
+          <label className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400">
+            <span className="w-20 shrink-0 @min-[240px]:w-24">{t('scenario.editor.duration')}</span>
             <input
               type="number"
               min={0}
@@ -94,7 +94,7 @@ export function ScenarioPropertiesEditor() {
                   setDocumentValue(scenarioDurationPath(raw), value);
                 }
               }}
-              className="w-24 rounded border border-white/10 bg-zinc-800/50 px-1.5 py-0.5 font-mono text-[11px] text-zinc-200 focus:border-cyan-500/50 focus:outline-none"
+              className="w-24 min-w-0 max-w-full rounded border border-white/10 bg-zinc-800/50 px-1.5 py-0.5 font-mono text-[11px] text-zinc-200 focus:border-cyan-500/50 focus:outline-none"
             />
           </label>
           <ScenarioNodeEditor
