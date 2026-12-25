@@ -405,7 +405,8 @@ describe('ScenarioRawJsonEditor', () => {
     );
     expect(html).toContain('data-testid="scenario-raw-editor"');
     expect(html).toContain('data-testid="scenario-raw-input"');
-    expect(html).toContain('&quot;scenario-1&quot;');
+    expect(html).toContain('data-testid="scenario-raw-apply"');
+    expect(html).toContain('data-testid="scenario-raw-expand"');
     expect(html).toContain('JSON');
   });
 

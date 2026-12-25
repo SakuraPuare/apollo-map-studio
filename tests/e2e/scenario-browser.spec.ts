@@ -628,8 +628,10 @@ test.describe('ScenarioBrowser scene E2E', () => {
     );
 
     await properties.getByRole('button', { name: 'JSON', exact: true }).click();
-    const rawInput = properties.getByTestId('scenario-raw-input');
-    await expect(rawInput).toHaveValue(/"x": -5/);
+    const rawInput = properties.getByTestId('scenario-raw-input').locator('.cm-content');
+    await expect(rawInput).toContainText(/"id": "open-fixture"/);
+    await rawInput.press('Control+End');
+    await expect(rawInput).toContainText(/"x": -5/);
 
     await rawInput.fill('{');
     await properties.getByTestId('scenario-raw-apply').click();
@@ -642,7 +644,8 @@ test.describe('ScenarioBrowser scene E2E', () => {
     await rawInput.fill(JSON.stringify(parsed, null, 2));
     await properties.getByTestId('scenario-raw-apply').click();
     await expect(properties.getByTestId('scenario-raw-error')).toHaveCount(0);
-    await expect(rawInput).toHaveValue(/"x": 33\.5/);
+    await rawInput.press('Control+End');
+    await expect(rawInput).toContainText(/"x": 33\.5/);
     await expect(properties.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled();
 
     await properties.getByRole('button', { name: 'Form', exact: true }).click();
@@ -654,6 +657,50 @@ test.describe('ScenarioBrowser scene E2E', () => {
     const exported = record(JSON.parse(download!.text));
     const scenario = record(exported.scenario);
     expect(record(record(scenario.autoCarInfo).start)).toMatchObject({ x: 33.5 });
+  });
+
+  test('edits scenario JSON in the full-window editor', async ({ ams }) => {
+    const browser = await openScenarioBrowser(ams);
+    await ams.setNextPickerFiles([scenarioFile('open-fixture.json', OPEN_SCENARIO)]);
+    await openScenarioFromMenu(ams, { projection: 'choose' });
+    await expect(browser.getByText('Loaded open-fixture.json')).toBeVisible();
+
+    const properties = browser.getByTestId('scenario-properties');
+    await properties.getByRole('button', { name: 'JSON', exact: true }).click();
+    await properties.getByTestId('scenario-raw-expand').click();
+
+    const fullscreen = ams.page.getByTestId('scenario-raw-fullscreen');
+    await expect(fullscreen).toBeVisible();
+    const fullInput = fullscreen
+      .getByTestId('scenario-raw-fullscreen-input')
+      .locator('.cm-content');
+    await expect(fullInput).toBeFocused();
+    await expect(fullInput).toContainText(/"id": "open-fixture"/);
+
+    await fullInput.fill('{');
+    await fullscreen.getByTestId('scenario-raw-fullscreen-apply').click();
+    await expect(fullscreen.getByTestId('scenario-raw-fullscreen-error')).toBeVisible();
+    await expect(fullscreen).toBeVisible();
+
+    const parsed = JSON.parse(JSON.stringify(OPEN_SCENARIO)) as {
+      scenario: { autoCarInfo: { start: { x: number } } };
+    };
+    parsed.scenario.autoCarInfo.start.x = 42;
+    await fullInput.fill(JSON.stringify(parsed, null, 2));
+    await fullscreen.getByTestId('scenario-raw-fullscreen-apply').click();
+    await expect(fullscreen).toHaveCount(0);
+    await expect(properties.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled();
+
+    await properties.getByRole('button', { name: 'Form', exact: true }).click();
+    await expect(properties.getByTestId('scenario-input-scenario.autoCarInfo.start.x')).toHaveValue(
+      '42',
+    );
+
+    await properties.getByRole('button', { name: 'JSON', exact: true }).click();
+    await properties.getByTestId('scenario-raw-expand').click();
+    await expect(fullscreen).toBeVisible();
+    await ams.page.keyboard.press('Escape');
+    await expect(fullscreen).toHaveCount(0);
   });
 
   test('adds a missing required section inline and clears validation diagnostics', async ({

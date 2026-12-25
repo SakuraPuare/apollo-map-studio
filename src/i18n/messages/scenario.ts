@@ -201,6 +201,8 @@ export const scenarioMessages = defineMessages(
     'scenario.editor.raw.unrecognized':
       'Not a recognized Apollo scenario / OpenSCENARIO JSON object',
     'scenario.editor.raw.dirty': 'Edited',
+    'scenario.editor.raw.expand': 'Full window',
+    'scenario.editor.raw.modalHint': 'Ctrl+Enter apply · Ctrl+F search · Esc close',
   },
   {
     // Ego form
@@ -400,5 +402,7 @@ export const scenarioMessages = defineMessages(
     'scenario.editor.raw.mustBeObject': '场景文档必须是 JSON 对象',
     'scenario.editor.raw.unrecognized': '无法识别为 Apollo 场景 / OpenSCENARIO JSON 对象',
     'scenario.editor.raw.dirty': '已修改',
+    'scenario.editor.raw.expand': '全屏编辑',
+    'scenario.editor.raw.modalHint': 'Ctrl+Enter 应用 · Ctrl+F 查找 · Esc 关闭',
   },
 );

@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
+import { FaExpand } from 'react-icons/fa6';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import type { ScenarioFormat } from '@/types/scenario';
+import { JsonCodeEditor } from './JsonCodeEditor';
+import { ScenarioRawJsonFullscreen } from './ScenarioRawJsonFullscreen';
 import { parseJsonInput, parseRawScenarioDraft, type RawScenarioDraftResult } from './model';
 
 interface ScenarioRawJsonEditorProps {
@@ -18,12 +21,13 @@ export function ScenarioRawJsonEditor({ raw, onApply }: ScenarioRawJsonEditorPro
   const [draft, setDraft] = useState(externalText);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
     if (!dirty) setDraft(externalText);
   }, [externalText, dirty]);
 
-  const applyParsed = (parsed: RawScenarioDraftResult) => {
+  const applyParsed = (parsed: RawScenarioDraftResult): boolean => {
     if (!parsed.ok) {
       const errorKey: TranslationKey =
         parsed.errorKey === 'invalidJson'
@@ -36,11 +40,18 @@ export function ScenarioRawJsonEditor({ raw, onApply }: ScenarioRawJsonEditorPro
           ? t(errorKey, { error: parsed.detail ?? '' })
           : t(errorKey),
       );
-      return;
+      return false;
     }
     onApply(parsed.raw, parsed.format);
     setDirty(false);
     setDraft(JSON.stringify(parsed.raw, null, 2));
+    setError(null);
+    return true;
+  };
+
+  const handleDraftChange = (value: string) => {
+    setDraft(value);
+    setDirty(true);
     setError(null);
   };
 
@@ -61,10 +72,7 @@ export function ScenarioRawJsonEditor({ raw, onApply }: ScenarioRawJsonEditorPro
   };
 
   return (
-    <div
-      data-testid="scenario-raw-editor"
-      className="flex h-full min-h-[16rem] min-w-0 flex-col gap-2 p-2 sm:p-3"
-    >
+    <div data-testid="scenario-raw-editor" className="flex min-w-0 flex-col gap-2 p-2 sm:p-3">
       <div className="flex shrink-0 flex-wrap items-center gap-2 text-[10px] text-zinc-500">
         <span className="min-w-0 flex-1 basis-32">{t('scenario.editor.raw.hint')}</span>
         {dirty && <span className="shrink-0 text-amber-300">{t('scenario.editor.raw.dirty')}</span>}
@@ -73,6 +81,16 @@ export function ScenarioRawJsonEditor({ raw, onApply }: ScenarioRawJsonEditorPro
         </button>
         <button type="button" onClick={handleReset} disabled={!dirty} className={BUTTON_CLASS}>
           {t('scenario.editor.raw.reset')}
+        </button>
+        <button
+          type="button"
+          onClick={() => setExpanded(true)}
+          data-testid="scenario-raw-expand"
+          title={t('scenario.editor.raw.expand')}
+          className={`${BUTTON_CLASS} flex shrink-0 items-center gap-1`}
+        >
+          <FaExpand className="size-2.5" aria-hidden="true" />
+          {t('scenario.editor.raw.expand')}
         </button>
         <button
           type="button"
@@ -93,23 +111,27 @@ export function ScenarioRawJsonEditor({ raw, onApply }: ScenarioRawJsonEditorPro
           {error}
         </div>
       )}
-      <textarea
-        data-testid="scenario-raw-input"
-        aria-label={t('scenario.editor.mode.raw')}
+      <JsonCodeEditor
         value={draft}
-        onChange={(event) => {
-          setDraft(event.target.value);
-          setDirty(true);
-          setError(null);
+        ariaLabel={t('scenario.editor.mode.raw')}
+        testId="scenario-raw-input"
+        onChange={handleDraftChange}
+        onApplyShortcut={() => {
+          applyParsed(parseRawScenarioDraft(draft));
         }}
-        onKeyDown={(event) => {
-          if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
-            applyParsed(parseRawScenarioDraft(draft));
-          }
-        }}
-        spellCheck={false}
-        className="min-h-[10rem] min-w-0 flex-1 resize-none rounded border border-white/10 bg-zinc-950/70 p-2 font-mono text-[11px] leading-5 text-zinc-200 focus:border-cyan-500/50 focus:outline-none sm:p-3"
       />
+      {expanded && (
+        <ScenarioRawJsonFullscreen
+          draft={draft}
+          dirty={dirty}
+          error={error}
+          onChange={handleDraftChange}
+          onFormat={handleFormat}
+          onReset={handleReset}
+          onApply={() => applyParsed(parseRawScenarioDraft(draft))}
+          onClose={() => setExpanded(false)}
+        />
+      )}
     </div>
   );
 }

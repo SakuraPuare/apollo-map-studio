@@ -48,7 +48,15 @@
     "prepare": "husky"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
     "@hookform/resolvers": "^7.0.26",
+    "@lezer/highlight": "^1.2.5",
     "@radix-ui/react-scroll-area": "^1.4.5",
     "@xstate/react": "^6.1.0",
     "clsx": "^2.1.1",
