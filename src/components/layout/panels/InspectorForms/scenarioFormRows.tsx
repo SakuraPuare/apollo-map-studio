@@ -33,7 +33,7 @@ export function Row({
       >
         {label}
       </label>
-      <div className="min-w-0 flex-1 max-w-[22rem]">{children}</div>
+      <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
 }

@@ -27,7 +27,7 @@ export function ScenarioDocumentEditor({
       data-testid="scenario-document-editor"
       className="flex h-full min-w-0 flex-col gap-2 overflow-auto bg-zinc-950/60 p-2 text-xs text-zinc-300"
     >
-      <div className="min-w-0 max-w-[28rem]">
+      <div className="min-w-0">
         <ScenarioNodeEditor
           node={APOLLO_SCENARIO_FILE_SCHEMA}
           value={raw}

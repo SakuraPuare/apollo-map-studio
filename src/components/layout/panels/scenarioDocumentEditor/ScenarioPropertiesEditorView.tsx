@@ -94,7 +94,7 @@ export function ScenarioPropertiesEditorView({
   return (
     <div
       data-testid="scenario-properties-form"
-      className="max-w-[28rem] space-y-2 px-2 pb-2 text-xs text-zinc-300"
+      className="min-w-0 space-y-2 px-2 pb-2 text-xs text-zinc-300"
     >
       <ScenarioPropertiesToolbar
         searchQuery={searchQuery}

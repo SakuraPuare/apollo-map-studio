@@ -24,7 +24,13 @@ export function ScrollArea({
       type="auto"
       {...props}
     >
-      <ScrollAreaPrimitive.Viewport className={cn('h-full w-full', viewportClassName)}>
+      <ScrollAreaPrimitive.Viewport
+        className={cn(
+          'h-full w-full',
+          orientation === 'vertical' && '[&>div]:block!',
+          viewportClassName,
+        )}
+      >
         {children}
       </ScrollAreaPrimitive.Viewport>
       {showVertical && <ScrollBar orientation="vertical" />}
