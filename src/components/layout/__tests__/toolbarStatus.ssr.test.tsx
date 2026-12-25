@@ -298,6 +298,51 @@ describe('toolbar/status SSR interaction coverage', () => {
     expect(afterStatus).toMatch(statusTogglePattern('Snap', true));
   });
 
+  it('renders a dismissible status notice from the UI store', () => {
+    expect(render(<StatusBar mode="idle" entityCount={0} />)).not.toContain(
+      'data-testid="status-notice"',
+    );
+
+    useUIStore
+      .getState()
+      .showStatusNotice('Cannot finish: add at least 2 anchors', { tone: 'warn' });
+    const html = render(<StatusBar mode="idle" entityCount={0} />);
+    expect(html).toContain('role="status"');
+    expect(html).toContain('data-testid="status-notice"');
+    expect(html).toContain('data-tone="warn"');
+    expect(html).toContain('Cannot finish: add at least 2 anchors');
+    expect(html).toContain('data-testid="status-notice-dismiss"');
+    expect(html).toContain('aria-label="Dismiss notice"');
+
+    useUIStore.getState().clearStatusNotice();
+    expect(render(<StatusBar mode="idle" entityCount={0} />)).not.toContain(
+      'data-testid="status-notice"',
+    );
+  });
+
+  it('renders a Fit map content button in drawing mode', () => {
+    useUIStore.setState({ appMode: 'drawing' });
+    const html = renderToolStrip();
+
+    expect(html).toContain('data-testid="fit-map-content"');
+    expect(html).toMatch(buttonPattern('Fit map content'));
+  });
+
+  it('renders the sticky draw toggle and reflects drawKeepTool in drawing mode', () => {
+    useUIStore.setState({ appMode: 'drawing', drawKeepTool: false });
+    const off = renderToolStrip({ currentTool: 'drawBezier', currentElement: 'lane' });
+    expect(off).toContain('data-testid="draw-keep-tool-toggle"');
+    expect(off).toMatch(buttonPattern('Keep draw tool active', false));
+
+    useUIStore.setState({ drawKeepTool: true });
+    const on = renderToolStrip({ currentTool: 'drawBezier', currentElement: 'lane' });
+    expect(on).toMatch(buttonPattern('Keep draw tool active', true));
+
+    useUIStore.setState({ appMode: 'scene' });
+    const scene = renderToolStrip();
+    expect(scene).not.toContain('data-testid="draw-keep-tool-toggle"');
+  });
+
   it('surfaces Apollo map errors in the status bar and clears them on dismiss or next import', () => {
     expect(render(<StatusBar mode="idle" entityCount={0} />)).not.toContain(
       'data-testid="status-last-error"',

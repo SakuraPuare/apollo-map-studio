@@ -136,7 +136,7 @@ describe('ScenarioObstacleForm identity editing', () => {
 
     renderForm();
     expect(capturedInputByLabel(t('common.name')).props.value).toBe('1602');
-    expect(capturedInputByLabel(t('scenario.field.apolloId')).props.value).toBe(3850);
+    expect(capturedInputByLabel(t('scenario.field.apolloId')).props.value).toBe('3850');
 
     changeCapturedInput(capturedInputByLabel(t('common.name')), 'cone-a');
     const renamed = activeObstacle();
@@ -198,7 +198,7 @@ describe('ScenarioObstacleForm identity editing', () => {
 
     renderForm();
     expect(hasInputLabeled(t('common.name'))).toBe(false);
-    expect(capturedInputByLabel(t('scenario.field.apolloId')).props.value).toBe(1);
+    expect(capturedInputByLabel(t('scenario.field.apolloId')).props.value).toBe('1');
 
     changeCapturedInput(capturedInputByLabel(t('scenario.field.apolloId')), '77');
     expect(activeObstacle().apolloId).toBe(77);

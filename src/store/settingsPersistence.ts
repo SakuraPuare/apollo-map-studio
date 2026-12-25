@@ -31,6 +31,7 @@ export const SETTINGS_STORAGE_KEYS = {
   laneArrowSpacing: 'apollo-map-studio:laneArrowSpacing',
   gridEnabled: 'apollo-map-studio:gridEnabled',
   snapEnabled: 'apollo-map-studio:snapEnabled',
+  drawKeepTool: 'apollo-map-studio:drawKeepTool',
   laneSpeedLimit: 'apollo-map-studio:laneSpeedLimit',
   laneBoundaryType: 'apollo-map-studio:laneBoundaryType',
   snapRadius: 'apollo-map-studio:snapRadius',
@@ -113,6 +114,8 @@ export const MAX_HIT_TEST_RADIUS = 64;
 
 export const MIN_OPACITY = 0;
 export const MAX_OPACITY = 1;
+
+export const DEFAULT_DRAW_KEEP_TOOL = false;
 
 export const DEFAULT_BASEMAP_OPACITY = 100;
 export const MIN_BASEMAP_OPACITY = 0;
@@ -263,6 +266,10 @@ export function readGridEnabled(): boolean {
 
 export function readSnapEnabled(): boolean {
   return readBool(SETTINGS_STORAGE_KEYS.snapEnabled, false);
+}
+
+export function readDrawKeepTool(): boolean {
+  return readBool(SETTINGS_STORAGE_KEYS.drawKeepTool, DEFAULT_DRAW_KEEP_TOOL);
 }
 
 export function readLaneSpeedLimit(): number {

@@ -256,6 +256,7 @@ function registerEditingSettingsTab() {
     labelKey: 'settings.tab.editing',
     icon: FaRoad,
     sections: [
+      drawingSection(),
       laneDefaultsSection(),
       {
         id: 'interaction',
@@ -264,6 +265,24 @@ function registerEditingSettingsTab() {
       },
     ],
   });
+}
+
+function drawingSection(): SettingsSectionDef {
+  return {
+    id: 'drawing',
+    titleKey: 'settings.section.drawing.title',
+    noteKey: 'settings.section.drawing.note',
+    entries: [
+      {
+        kind: 'boolean',
+        id: 'drawKeepTool',
+        labelKey: 'settings.entry.drawKeepTool',
+        value: (settings: SettingsState & SettingsActions) => settings.drawKeepTool,
+        commit: (_settings: SettingsState & SettingsActions, value: boolean) =>
+          useUIStore.getState().setDrawKeepTool(value),
+      },
+    ],
+  };
 }
 
 function laneDefaultsSection(): SettingsSectionDef {

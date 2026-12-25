@@ -48,6 +48,8 @@ export const dialogsMessages = defineMessages(
       'No Header.projection — coordinates look like local meters, so local coordinates are selected by default.',
     'dialogs.proj.hintUtm':
       'No Header.projection — coordinates look like UTM meters, so UTM 50N is selected by default. Adjust the zone or pick Local if the map is local.',
+    'dialogs.proj.hintUtmZone':
+      'No Header.projection — coordinates are georeferenced, so UTM {zone} is selected by default. Adjust the zone or pick Local if the map is local.',
     'dialogs.proj.utmZone': 'UTM zone (1–60)',
     'dialogs.proj.hemisphere': 'Hemisphere',
     'dialogs.proj.northern': 'Northern (N)',
@@ -129,6 +131,8 @@ export const dialogsMessages = defineMessages(
       '缺少 Header.projection —— 坐标看起来是本地米制坐标，已默认选中本地坐标。',
     'dialogs.proj.hintUtm':
       '缺少 Header.projection —— 坐标看起来是 UTM 米制坐标，已默认选中 UTM 50N。请调整分带；若为本地坐标请选择本地坐标。',
+    'dialogs.proj.hintUtmZone':
+      '缺少 Header.projection —— 坐标带有地理坐标，已默认选中 UTM {zone}。请调整分带；若为本地坐标请选择本地坐标。',
     'dialogs.proj.utmZone': 'UTM 分带 (1–60)',
     'dialogs.proj.hemisphere': '半球',
     'dialogs.proj.northern': '北半球 (N)',

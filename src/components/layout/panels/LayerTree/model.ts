@@ -1,7 +1,7 @@
 import type { NodeApi } from 'react-arborist';
 import { canReparent, type ParentTarget } from '@/lib/entityOps';
 import { nextEntityId, nextSubId, SUB_PREFIX } from '@/lib/idGenerator';
-import { isEntityTypeLocked, type LayerStates } from '@/store/uiStore';
+import { isEntityTypeLocked, useUIStore, type LayerStates } from '@/store/uiStore';
 import type { LaneEntity, RoadEntity, RSUEntity } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
 import { getLayerTreeEntityIndex } from './treeBuilder';
@@ -85,23 +85,35 @@ export function layerTreeDisableDrag(node: TreeNode, layerStates: LayerStates): 
   return node.kind !== 'entity' || isEntityTypeLocked(layerStates, node.entityType ?? '');
 }
 
+export interface LayerTreeMoveFailure {
+  id: string;
+  reason: string;
+}
+
+export interface LayerTreeMoveResult {
+  /** Entity ids moved, in drag order. */
+  moved: string[];
+  /** Drag rows that never reached reparent (non-entity rows, unknown entities). */
+  skipped: LayerTreeMoveFailure[];
+  /** Entity reparents refused by layer locks or by `reparentEntity`. */
+  rejected: LayerTreeMoveFailure[];
+}
+
 export function layerTreeDisableDrop(
   args: { parentNode: NodeApi<TreeNode> | null; dragNodes: NodeApi<TreeNode>[] },
   entities: ReadonlyMap<string, MapEntity>,
   layerStates: LayerStates,
 ): boolean {
-  const drag = args.dragNodes[0]?.data;
-  const parent = args.parentNode?.data;
-  if (!drag || drag.kind !== 'entity' || !drag.entityId) return true;
-  if (!parent) return true;
-
-  const target = parent.parentTarget;
+  const target = args.parentNode?.data.parentTarget;
   if (!target) return true;
-
-  const child = entities.get(drag.entityId);
-  if (!child) return true;
-  if (isReparentBlockedByLayerLocks(child, target, layerStates, entities)) return true;
-  return !canReparent(child, target, entities);
+  return !args.dragNodes.some((node) => {
+    const data = node.data;
+    if (data.kind !== 'entity' || !data.entityId) return false;
+    const child = entities.get(data.entityId);
+    if (!child) return false;
+    if (isReparentBlockedByLayerLocks(child, target, layerStates, entities)) return false;
+    return canReparent(child, target, entities);
+  });
 }
 
 export function moveLayerTreeEntity(
@@ -114,18 +126,53 @@ export function moveLayerTreeEntity(
   entities: ReadonlyMap<string, MapEntity>,
   layerStates: LayerStates,
   reparentEntity: (childId: string, target: ParentTarget) => { rejected?: string },
-) {
-  const drag = args.dragNodes[0]?.data;
-  const parent = args.parentNode?.data;
-  if (!drag || drag.kind !== 'entity' || !drag.entityId) return;
-  const target = parent?.parentTarget;
-  if (!target) return;
-  const child = entities.get(drag.entityId);
-  if (!child || isReparentBlockedByLayerLocks(child, target, layerStates, entities)) return;
-  const result = reparentEntity(drag.entityId, target);
-  if (result.rejected) {
-    console.warn('[LayerTree] reparent rejected:', result.rejected);
+): LayerTreeMoveResult {
+  const result: LayerTreeMoveResult = { moved: [], skipped: [], rejected: [] };
+  const target = args.parentNode?.data.parentTarget;
+  if (!target) return result;
+
+  const seen = new Set<string>();
+  for (const node of args.dragNodes) {
+    const data = node.data;
+    const entityId = data.kind === 'entity' ? data.entityId : undefined;
+    if (!entityId) {
+      result.skipped.push({ id: data.id, reason: 'not an entity' });
+      continue;
+    }
+    if (seen.has(entityId)) continue;
+    seen.add(entityId);
+    const child = entities.get(entityId);
+    if (!child) {
+      result.skipped.push({ id: entityId, reason: 'entity not found' });
+      continue;
+    }
+    if (isReparentBlockedByLayerLocks(child, target, layerStates, entities)) {
+      result.rejected.push({ id: entityId, reason: 'layer is locked' });
+      continue;
+    }
+    // `reparentEntity` reads the live store, so moving several entities one by
+    // one accumulates (e.g. multiple lanes into the same section) while each
+    // call remains an atomic mutation + undo step.
+    const outcome = reparentEntity(entityId, target);
+    if (outcome.rejected) {
+      result.rejected.push({ id: entityId, reason: outcome.rejected });
+    } else {
+      result.moved.push(entityId);
+    }
   }
+
+  const notice = formatLayerTreeMoveNotice(result);
+  if (notice) useUIStore.getState().showStatusNotice(notice, { tone: 'warn' });
+  return result;
+}
+
+export function formatLayerTreeMoveNotice(result: LayerTreeMoveResult): string | null {
+  const failures = [...result.skipped, ...result.rejected];
+  if (failures.length === 0) return null;
+  const reasons = [...new Set(failures.map((failure) => failure.reason))].join('; ');
+  const total = result.moved.length + failures.length;
+  const prefix = result.moved.length > 0 ? `Moved ${result.moved.length} of ${total}; ` : '';
+  return `${prefix}${failures.length} not moved: ${reasons}`;
 }
 
 function makeRoad(entities: ReadonlyMap<string, MapEntity>): RoadEntity {

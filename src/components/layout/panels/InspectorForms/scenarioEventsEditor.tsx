@@ -12,7 +12,7 @@ import type {
   TriggerRule,
   TriggeringEntitiesRule,
 } from '@/types/scenario';
-import { Row, inputCls } from './scenarioFormRows';
+import { DraftNumberInput, Row, inputCls } from './scenarioFormRows';
 import {
   actionNamePath,
   effectiveTriggeringRefs,
@@ -315,13 +315,11 @@ function TriggerRows({
         </select>
       </Row>
       <Row label={t('scenario.events.triggerValue')}>
-        <input
-          type="number"
-          aria-label={t('scenario.events.triggerValue')}
+        <DraftNumberInput
+          ariaLabel={t('scenario.events.triggerValue')}
           value={trig?.value ?? 0}
-          onChange={(e) => {
-            const v = Number(e.target.value);
-            if (Number.isFinite(v)) {
+          onChange={(v) => {
+            if (v !== undefined) {
               patch((live) => ({
                 trigger: { ...ensureTrigger(live.trigger), value: v },
               }));
@@ -333,13 +331,11 @@ function TriggerRows({
       {trig?.kind === 'distance' && (
         <>
           <Row label={t('scenario.events.triggerPositionX')}>
-            <input
-              type="number"
-              aria-label={t('scenario.events.triggerPositionX')}
+            <DraftNumberInput
+              ariaLabel={t('scenario.events.triggerPositionX')}
               value={trig.position?.x ?? 0}
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                if (Number.isFinite(v)) {
+              onChange={(v) => {
+                if (v !== undefined) {
                   patch((live) => {
                     const base = ensureTrigger(live.trigger);
                     const position = base.position ?? { x: 0, y: 0 };
@@ -351,13 +347,11 @@ function TriggerRows({
             />
           </Row>
           <Row label={t('scenario.events.triggerPositionY')}>
-            <input
-              type="number"
-              aria-label={t('scenario.events.triggerPositionY')}
+            <DraftNumberInput
+              ariaLabel={t('scenario.events.triggerPositionY')}
               value={trig.position?.y ?? 0}
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                if (Number.isFinite(v)) {
+              onChange={(v) => {
+                if (v !== undefined) {
                   patch((live) => {
                     const base = ensureTrigger(live.trigger);
                     const position = base.position ?? { x: 0, y: 0 };
@@ -425,13 +419,11 @@ function TriggerRows({
         </select>
       </Row>
       <Row label={t('scenario.events.conditionDelay')}>
-        <input
-          type="number"
-          aria-label={t('scenario.events.conditionDelay')}
+        <DraftNumberInput
+          ariaLabel={t('scenario.events.conditionDelay')}
           value={trig?.delay ?? 0}
-          onChange={(e) => {
-            const v = Number(e.target.value);
-            if (Number.isFinite(v)) {
+          onChange={(v) => {
+            if (v !== undefined) {
               patch((live) => ({ trigger: { ...ensureTrigger(live.trigger), delay: v } }));
             }
           }}
@@ -637,13 +629,11 @@ function ActionRows({
                 </select>
               </Row>
               <Row label={t('scenario.events.relativeTargetValue')}>
-                <input
-                  type="number"
-                  aria-label={t('scenario.events.relativeTargetValue')}
+                <DraftNumberInput
+                  ariaLabel={t('scenario.events.relativeTargetValue')}
                   value={a.relativeTargetSpeed.value}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    if (Number.isFinite(v)) {
+                  onChange={(v) => {
+                    if (v !== undefined) {
                       onChange((cur) => patchRelativeTargetSpeed(cur, { value: v }));
                     }
                   }}
@@ -653,13 +643,11 @@ function ActionRows({
             </>
           ) : (
             <Row label={t('scenario.events.targetSpeed')}>
-              <input
-                type="number"
-                aria-label={t('scenario.events.targetSpeed')}
+              <DraftNumberInput
+                ariaLabel={t('scenario.events.targetSpeed')}
                 value={a.targetSpeed}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  if (Number.isFinite(v)) {
+                onChange={(v) => {
+                  if (v !== undefined) {
                     onChange((cur) => (cur.kind === 'speed' ? { ...cur, targetSpeed: v } : cur));
                   }
                 }}
@@ -714,13 +702,11 @@ function ActionRows({
             </select>
           </Row>
           <Row label={t('scenario.events.dynamicsValue')}>
-            <input
-              type="number"
-              aria-label={t('scenario.events.dynamicsValue')}
+            <DraftNumberInput
+              ariaLabel={t('scenario.events.dynamicsValue')}
               value={a.dynamicsValue}
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                if (Number.isFinite(v)) {
+              onChange={(v) => {
+                if (v !== undefined) {
                   onChange((cur) => (cur.kind === 'speed' ? { ...cur, dynamicsValue: v } : cur));
                 }
               }}
@@ -751,13 +737,11 @@ function ActionRows({
             </select>
           </Row>
           <Row label={t('scenario.events.relativeLane')}>
-            <input
-              type="number"
-              aria-label={t('scenario.events.relativeTargetLaneAria')}
+            <DraftNumberInput
+              ariaLabel={t('scenario.events.relativeTargetLaneAria')}
               value={a.relativeTargetLane}
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                if (Number.isFinite(v)) {
+              onChange={(v) => {
+                if (v !== undefined) {
                   onChange((cur) =>
                     cur.kind === 'laneChange' ? { ...cur, relativeTargetLane: v } : cur,
                   );
@@ -785,13 +769,11 @@ function ActionRows({
             </select>
           </Row>
           <Row label={t('scenario.events.dynamicsValue')}>
-            <input
-              type="number"
-              aria-label={t('scenario.events.dynamicsValue')}
+            <DraftNumberInput
+              ariaLabel={t('scenario.events.dynamicsValue')}
               value={a.dynamicsValue}
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                if (Number.isFinite(v)) {
+              onChange={(v) => {
+                if (v !== undefined) {
                   onChange((cur) =>
                     cur.kind === 'laneChange' ? { ...cur, dynamicsValue: v } : cur,
                   );

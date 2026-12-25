@@ -816,3 +816,320 @@ describe('LayerTree interaction helpers', () => {
     ).toEqual([]);
   });
 });
+
+describe('LayerTree multi-entity drag moves', () => {
+  it('moves multiple selected lanes into one section in drag order', () => {
+    useMapStore.setState({
+      entities: mapOf([
+        road('road-a', ['lane-a', 'lane-b', 'lane-c']),
+        road('road-b'),
+        lane('lane-a'),
+        lane('lane-b'),
+        lane('lane-c'),
+      ]),
+    });
+
+    const result = moveLayerTreeEntity(
+      {
+        dragIds: ['entity:lane-c', 'entity:lane-a', 'entity:lane-b'],
+        dragNodes: [
+          nodeApi(entityTreeNode('lane-c', 'lane')),
+          nodeApi(entityTreeNode('lane-a', 'lane')),
+          nodeApi(entityTreeNode('lane-b', 'lane')),
+        ],
+        parentId: 'section:road-b:road-b-section-a',
+        parentNode: nodeApi(roadSectionTreeNode('road-b', 'road-b-section-a')),
+      },
+      useMapStore.getState().entities,
+      useUIStore.getState().layerStates,
+      useMapStore.getState().reparentEntity,
+    );
+
+    expect(result).toEqual({ moved: ['lane-c', 'lane-a', 'lane-b'], skipped: [], rejected: [] });
+    const entities = useMapStore.getState().entities;
+    expect((entities.get('road-b') as RoadEntity).sections[0]?.laneIds).toEqual([
+      'lane-c',
+      'lane-a',
+      'lane-b',
+    ]);
+    expect((entities.get('road-b') as RoadEntity).sections[1]?.laneIds).toEqual([]);
+    expect((entities.get('road-a') as RoadEntity).sections[0]?.laneIds).toEqual([]);
+    expect(useUIStore.getState().statusNotice).toBeNull();
+  });
+
+  it('appends dragged lanes to the first section when dropped on a road row', () => {
+    useMapStore.setState({
+      entities: mapOf([road('road-a', ['lane-a']), road('road-b'), lane('lane-a'), lane('lane-b')]),
+    });
+
+    const result = moveLayerTreeEntity(
+      {
+        dragIds: ['entity:lane-b', 'entity:lane-a'],
+        dragNodes: [
+          nodeApi(entityTreeNode('lane-b', 'lane')),
+          nodeApi(entityTreeNode('lane-a', 'lane')),
+        ],
+        parentId: 'entity:road-b',
+        parentNode: nodeApi({
+          ...entityTreeNode('road-b', 'road'),
+          dropKind: 'road',
+          parentTarget: { kind: 'road', id: 'road-b' },
+        }),
+      },
+      useMapStore.getState().entities,
+      useUIStore.getState().layerStates,
+      useMapStore.getState().reparentEntity,
+    );
+
+    expect(result.moved).toEqual(['lane-b', 'lane-a']);
+    expect(
+      (useMapStore.getState().entities.get('road-b') as RoadEntity).sections[0]?.laneIds,
+    ).toEqual(['lane-b', 'lane-a']);
+  });
+
+  it('moves valid rows from a mixed selection and reports reparent rejections in the notice', () => {
+    useMapStore.setState({
+      entities: mapOf([road('road-a', ['lane-a']), road('road-b'), lane('lane-a'), rsu('rsu-a')]),
+    });
+
+    const result = moveLayerTreeEntity(
+      {
+        dragIds: ['entity:lane-a', 'entity:rsu-a', 'entity:road-a'],
+        dragNodes: [
+          nodeApi(entityTreeNode('lane-a', 'lane')),
+          nodeApi(entityTreeNode('rsu-a', 'rsu')),
+          nodeApi(entityTreeNode('road-a', 'road')),
+        ],
+        parentId: 'section:road-b:road-b-section-a',
+        parentNode: nodeApi(roadSectionTreeNode('road-b', 'road-b-section-a')),
+      },
+      useMapStore.getState().entities,
+      useUIStore.getState().layerStates,
+      useMapStore.getState().reparentEntity,
+    );
+
+    expect(result).toEqual({
+      moved: ['lane-a'],
+      skipped: [],
+      rejected: [
+        { id: 'rsu-a', reason: 'cannot reparent rsu → roadSection' },
+        { id: 'road-a', reason: 'cannot reparent road → roadSection' },
+      ],
+    });
+    expect(
+      (useMapStore.getState().entities.get('road-b') as RoadEntity).sections[0]?.laneIds,
+    ).toEqual(['lane-a']);
+    expect(useUIStore.getState().statusNotice).toMatchObject({
+      tone: 'warn',
+      message:
+        'Moved 1 of 3; 2 not moved: cannot reparent rsu → roadSection; cannot reparent road → roadSection',
+    });
+  });
+
+  it('surfaces reparentEntity rejection reasons via status notice instead of console warnings', () => {
+    useMapStore.setState({
+      entities: mapOf([road('road-b'), lane('lane-a'), lane('lane-b')]),
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const reparentEntity = vi.fn((childId: string) =>
+      childId === 'lane-b' ? { rejected: 'editing is disabled in read-only mode' } : {},
+    );
+
+    const result = moveLayerTreeEntity(
+      {
+        dragIds: ['entity:lane-a', 'entity:lane-b'],
+        dragNodes: [
+          nodeApi(entityTreeNode('lane-a', 'lane')),
+          nodeApi(entityTreeNode('lane-b', 'lane')),
+        ],
+        parentId: 'section:road-b:road-b-section-a',
+        parentNode: nodeApi(roadSectionTreeNode('road-b', 'road-b-section-a')),
+      },
+      useMapStore.getState().entities,
+      useUIStore.getState().layerStates,
+      reparentEntity,
+    );
+
+    expect(reparentEntity).toHaveBeenCalledTimes(2);
+    expect(reparentEntity).toHaveBeenNthCalledWith(1, 'lane-a', {
+      kind: 'roadSection',
+      roadId: 'road-b',
+      sectionId: 'road-b-section-a',
+    });
+    expect(reparentEntity).toHaveBeenNthCalledWith(2, 'lane-b', {
+      kind: 'roadSection',
+      roadId: 'road-b',
+      sectionId: 'road-b-section-a',
+    });
+    expect(result).toEqual({
+      moved: ['lane-a'],
+      skipped: [],
+      rejected: [{ id: 'lane-b', reason: 'editing is disabled in read-only mode' }],
+    });
+    expect(warn).not.toHaveBeenCalled();
+    expect(useUIStore.getState().statusNotice).toMatchObject({
+      tone: 'warn',
+      message: 'Moved 1 of 2; 1 not moved: editing is disabled in read-only mode',
+    });
+  });
+
+  it('blocks locked layers with a notice and deduplicates repeated drag rows', () => {
+    useMapStore.setState({
+      entities: mapOf([
+        road('road-a', ['lane-a', 'lane-b']),
+        road('road-b'),
+        lane('lane-a'),
+        lane('lane-b'),
+      ]),
+    });
+    useUIStore.getState().setLayerLocked('road', true);
+    const reparentEntity = vi.fn(() => ({}));
+
+    const locked = moveLayerTreeEntity(
+      {
+        dragIds: ['entity:lane-a', 'entity:lane-b'],
+        dragNodes: [
+          nodeApi(entityTreeNode('lane-a', 'lane')),
+          nodeApi(entityTreeNode('lane-b', 'lane')),
+        ],
+        parentId: 'section:road-b:road-b-section-a',
+        parentNode: nodeApi(roadSectionTreeNode('road-b', 'road-b-section-a')),
+      },
+      useMapStore.getState().entities,
+      useUIStore.getState().layerStates,
+      reparentEntity,
+    );
+
+    expect(reparentEntity).not.toHaveBeenCalled();
+    expect(locked).toEqual({
+      moved: [],
+      skipped: [],
+      rejected: [
+        { id: 'lane-a', reason: 'layer is locked' },
+        { id: 'lane-b', reason: 'layer is locked' },
+      ],
+    });
+    expect(useUIStore.getState().statusNotice).toMatchObject({
+      tone: 'warn',
+      message: '2 not moved: layer is locked',
+    });
+    expect(
+      (useMapStore.getState().entities.get('road-a') as RoadEntity).sections[0]?.laneIds,
+    ).toEqual(['lane-a', 'lane-b']);
+
+    useUIStore.getState().setLayerLocked('road', false);
+    useUIStore.getState().clearStatusNotice();
+    const skipped = moveLayerTreeEntity(
+      {
+        dragIds: ['group:lane', 'entity:lane-missing', 'entity:lane-a', 'entity:lane-a'],
+        dragNodes: [
+          nodeApi(groupTreeNode('lane')),
+          nodeApi(entityTreeNode('lane-missing', 'lane')),
+          nodeApi(entityTreeNode('lane-a', 'lane')),
+          nodeApi(entityTreeNode('lane-a', 'lane')),
+        ],
+        parentId: 'section:road-b:road-b-section-a',
+        parentNode: nodeApi(roadSectionTreeNode('road-b', 'road-b-section-a')),
+      },
+      useMapStore.getState().entities,
+      useUIStore.getState().layerStates,
+      useMapStore.getState().reparentEntity,
+    );
+
+    expect(skipped).toEqual({
+      moved: ['lane-a'],
+      skipped: [
+        { id: 'group:lane', reason: 'not an entity' },
+        { id: 'lane-missing', reason: 'entity not found' },
+      ],
+      rejected: [],
+    });
+    expect(useUIStore.getState().statusNotice).toMatchObject({
+      tone: 'warn',
+      message: 'Moved 1 of 3; 2 not moved: not an entity; entity not found',
+    });
+    expect(
+      (useMapStore.getState().entities.get('road-b') as RoadEntity).sections[0]?.laneIds,
+    ).toEqual(['lane-a']);
+  });
+
+  it('moves multiple roads and RSUs to a junction together', () => {
+    useMapStore.setState({
+      entities: mapOf([junction('junction-a'), road('road-a'), road('road-b'), rsu('rsu-a')]),
+    });
+    const junctionNode = nodeApi({
+      ...entityTreeNode('junction-a', 'junction'),
+      dropKind: 'junction' as const,
+      parentTarget: { kind: 'junction' as const, id: 'junction-a' },
+    });
+
+    const result = moveLayerTreeEntity(
+      {
+        dragIds: ['entity:road-a', 'entity:road-b', 'entity:rsu-a'],
+        dragNodes: [
+          nodeApi(entityTreeNode('road-a', 'road')),
+          nodeApi(entityTreeNode('road-b', 'road')),
+          nodeApi(entityTreeNode('rsu-a', 'rsu')),
+        ],
+        parentId: 'entity:junction-a',
+        parentNode: junctionNode,
+      },
+      useMapStore.getState().entities,
+      useUIStore.getState().layerStates,
+      useMapStore.getState().reparentEntity,
+    );
+
+    expect(result).toEqual({ moved: ['road-a', 'road-b', 'rsu-a'], skipped: [], rejected: [] });
+    const entities = useMapStore.getState().entities;
+    expect(entities.get('road-a')).toMatchObject({ junctionId: 'junction-a' });
+    expect(entities.get('road-b')).toMatchObject({ junctionId: 'junction-a' });
+    expect(entities.get('rsu-a')).toMatchObject({ junctionId: 'junction-a' });
+    expect(useUIStore.getState().statusNotice).toBeNull();
+  });
+
+  it('enables drop when any dragged row can reparent and disables it when none can', () => {
+    useMapStore.setState({
+      entities: mapOf([road('road-a', ['lane-a']), road('road-b'), lane('lane-a'), rsu('rsu-a')]),
+    });
+    const entities = useMapStore.getState().entities;
+    const layerStates = useUIStore.getState().layerStates;
+    const section = nodeApi(roadSectionTreeNode('road-b', 'road-b-section-a'));
+
+    expect(
+      layerTreeDisableDrop(
+        {
+          parentNode: section,
+          dragNodes: [
+            nodeApi(entityTreeNode('lane-a', 'lane')),
+            nodeApi(entityTreeNode('rsu-a', 'rsu')),
+          ],
+        },
+        entities,
+        layerStates,
+      ),
+    ).toBe(false);
+    expect(
+      layerTreeDisableDrop(
+        {
+          parentNode: section,
+          dragNodes: [
+            nodeApi(entityTreeNode('rsu-a', 'rsu')),
+            nodeApi(entityTreeNode('road-a', 'road')),
+          ],
+        },
+        entities,
+        layerStates,
+      ),
+    ).toBe(true);
+    expect(
+      layerTreeDisableDrop(
+        {
+          parentNode: section,
+          dragNodes: [],
+        },
+        entities,
+        layerStates,
+      ),
+    ).toBe(true);
+  });
+});

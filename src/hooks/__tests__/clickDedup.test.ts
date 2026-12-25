@@ -1,55 +1,59 @@
 /**
- * Dblclick double-vertex regression test.
+ * Draw input dedupe + double-click commit contract.
  *
- * Bug: maplibre fires `mousedown` → `click` for every press inside a dblclick
- * gesture, then a final `dblclick`. Without dedup, polyline/catmullrom/polygon/
- * bezier draw states see N+1 vertices at the dblclick spot.
- *
- * Fix: useMapEventRouter shadows the 2nd input of any same-pixel + sub-350ms
- * sequence so the FSM sees exactly one MOUSE_DOWN per dblclick gesture. The
- * FSM does NOT also slice off a point on DOUBLE_CLICK — input-layer dedup is
- * the single source of truth (otherwise the user loses their actual final
- * point: regression seen pre-2026-04-29).
+ * Browser dblclick sequence: click (detail=1) → click (detail=2) → dblclick.
+ * The second press is ignored via detail >= 2, so the FSM sees exactly one
+ * MOUSE_DOWN per dblclick gesture. A dblclick only finishes when it lands on
+ * the anchor placed by the first click; distinct fast clicks keep both anchors.
  */
 
 import { describe, it, expect } from 'vitest';
-import { isDuplicateInput } from '../useMapEventRouter';
+import {
+  DBLCLICK_COMMIT_PX_TOLERANCE,
+  isDuplicateInput,
+  shouldCommitOnDblClick,
+  shouldIgnoreDrawPress,
+} from '../mapEventRouter/inputDedup';
 
-describe('isDuplicateInput (dblclick dedup)', () => {
+describe('shouldIgnoreDrawPress', () => {
+  it('ignores the 2nd and later clicks of a multi-click gesture', () => {
+    expect(shouldIgnoreDrawPress(1)).toBe(false);
+    expect(shouldIgnoreDrawPress(2)).toBe(true);
+    expect(shouldIgnoreDrawPress(3)).toBe(true);
+  });
+
+  it('does not ignore presses without a detail count', () => {
+    expect(shouldIgnoreDrawPress(undefined)).toBe(false);
+  });
+});
+
+describe('isDuplicateInput', () => {
   it('returns false when there is no previous sample', () => {
     expect(isDuplicateInput(null, { x: 100, y: 200, ts: 1000 })).toBe(false);
   });
 
-  it('treats same pixel within 350ms as duplicate (dblclick 2nd click)', () => {
+  it('dedupes the same pixel within 50ms (duplicate DOM event)', () => {
     const prev = { x: 100, y: 200, ts: 1000 };
-    expect(isDuplicateInput(prev, { x: 100, y: 200, ts: 1100 })).toBe(true);
-    expect(isDuplicateInput(prev, { x: 102, y: 201, ts: 1300 })).toBe(true);
+    expect(isDuplicateInput(prev, { x: 100, y: 200, ts: 1020 })).toBe(true);
   });
 
-  it('rejects same pixel beyond 350ms (separate clicks at same spot)', () => {
+  it('rejects same pixel beyond 50ms (separate deliberate clicks)', () => {
     const prev = { x: 100, y: 200, ts: 1000 };
+    expect(isDuplicateInput(prev, { x: 100, y: 200, ts: 1100 })).toBe(false);
     expect(isDuplicateInput(prev, { x: 100, y: 200, ts: 1400 })).toBe(false);
   });
 
-  it('rejects different pixel within 350ms (rapid clicks at different spots)', () => {
+  it('keeps distinct nearby pixels even within the time window', () => {
     const prev = { x: 100, y: 200, ts: 1000 };
-    expect(isDuplicateInput(prev, { x: 110, y: 200, ts: 1050 })).toBe(false);
-    expect(isDuplicateInput(prev, { x: 100, y: 215, ts: 1050 })).toBe(false);
+    expect(isDuplicateInput(prev, { x: 102, y: 201, ts: 1010 })).toBe(false);
+    expect(isDuplicateInput(prev, { x: 104, y: 200, ts: 1010 })).toBe(false);
   });
 
-  it('uses Euclidean distance, not Manhattan', () => {
-    const prev = { x: 100, y: 200, ts: 1000 };
-    // dx=2, dy=2 → hypot ≈ 2.83 < 4 → still duplicate
-    expect(isDuplicateInput(prev, { x: 102, y: 202, ts: 1100 })).toBe(true);
-    // dx=3, dy=3 → hypot ≈ 4.24 > 4 → not duplicate
-    expect(isDuplicateInput(prev, { x: 103, y: 203, ts: 1100 })).toBe(false);
-  });
-
-  it('handles dblclick simulation: 2 clicks then DOUBLE_CLICK', () => {
-    // Trace a real dblclick sequence and verify FSM would see only 1 MOUSE_DOWN.
+  it('handles a dblclick simulation: 2 clicks (detail 1, 2) then DOUBLE_CLICK', () => {
     let last: { x: number; y: number; ts: number } | null = null;
     const sentToFsm: string[] = [];
-    const handleClick = (sample: { x: number; y: number; ts: number }) => {
+    const handleClick = (sample: { x: number; y: number; ts: number }, detail: number) => {
+      if (shouldIgnoreDrawPress(detail)) return;
       if (isDuplicateInput(last, sample)) {
         last = sample;
         return;
@@ -62,20 +66,18 @@ describe('isDuplicateInput (dblclick dedup)', () => {
       sentToFsm.push('DOUBLE_CLICK');
     };
 
-    // 3 normal clicks at distinct positions
-    handleClick({ x: 50, y: 50, ts: 0 });
-    handleClick({ x: 80, y: 80, ts: 500 });
-    handleClick({ x: 110, y: 110, ts: 1000 });
-    // dblclick at (200, 200): browser fires 2 click events + 1 dblclick
-    handleClick({ x: 200, y: 200, ts: 1200 });
-    handleClick({ x: 200, y: 200, ts: 1280 });
+    handleClick({ x: 50, y: 50, ts: 0 }, 1);
+    handleClick({ x: 80, y: 80, ts: 500 }, 1);
+    handleClick({ x: 110, y: 110, ts: 1000 }, 1);
+    handleClick({ x: 200, y: 200, ts: 1200 }, 1);
+    handleClick({ x: 200, y: 200, ts: 1280 }, 2);
     handleDblClick();
 
     expect(sentToFsm).toEqual([
       'MOUSE_DOWN@50,50',
       'MOUSE_DOWN@80,80',
       'MOUSE_DOWN@110,110',
-      'MOUSE_DOWN@200,200', // only one of the 2 dblclick clicks survives
+      'MOUSE_DOWN@200,200',
       'DOUBLE_CLICK',
     ]);
   });
@@ -97,12 +99,27 @@ describe('isDuplicateInput (dblclick dedup)', () => {
     };
 
     click({ x: 100, y: 100, ts: 0 });
-    click({ x: 100, y: 100, ts: 100 });
+    click({ x: 100, y: 100, ts: 10 });
     dbl();
-    // After dbl, even if next click happens at the same pixel within window,
-    // it should NOT be deduped because the gesture is over.
-    click({ x: 100, y: 100, ts: 200 });
+    click({ x: 100, y: 100, ts: 20 });
 
     expect(fired).toEqual(['click@100,100', 'dbl', 'click@100,100']);
+  });
+});
+
+describe('shouldCommitOnDblClick', () => {
+  it('does not commit without a previously placed anchor', () => {
+    expect(shouldCommitOnDblClick(null, { x: 10, y: 20 })).toBe(false);
+  });
+
+  it('commits when the dblclick lands on the last anchor', () => {
+    expect(shouldCommitOnDblClick({ x: 10, y: 20 }, { x: 10, y: 20 })).toBe(true);
+    expect(shouldCommitOnDblClick({ x: 10, y: 20 }, { x: 12, y: 22 })).toBe(true);
+  });
+
+  it('ignores a dblclick far from the last anchor', () => {
+    expect(DBLCLICK_COMMIT_PX_TOLERANCE).toBeLessThanOrEqual(4);
+    expect(shouldCommitOnDblClick({ x: 10, y: 20 }, { x: 16, y: 20 })).toBe(false);
+    expect(shouldCommitOnDblClick({ x: 10, y: 20 }, { x: 10, y: 40 })).toBe(false);
   });
 });

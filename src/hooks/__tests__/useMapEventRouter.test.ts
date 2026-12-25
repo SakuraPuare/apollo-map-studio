@@ -50,9 +50,14 @@ describe('isDuplicateInput — re-export smoke test', () => {
     expect(isDuplicateInput(null, { x: 50, y: 50, ts: 0 })).toBe(false);
   });
 
-  it('returns true for same pixel within 350ms', () => {
+  it('returns true for the same pixel within 50ms', () => {
     const prev = { x: 100, y: 100, ts: 1000 };
-    expect(isDuplicateInput(prev, { x: 100, y: 100, ts: 1100 })).toBe(true);
+    expect(isDuplicateInput(prev, { x: 100, y: 100, ts: 1020 })).toBe(true);
+  });
+
+  it('does not dedupe distinct nearby clicks', () => {
+    const prev = { x: 100, y: 100, ts: 1000 };
+    expect(isDuplicateInput(prev, { x: 104, y: 100, ts: 1100 })).toBe(false);
   });
 });
 
@@ -684,7 +689,13 @@ describe('drawing mouse button routing', () => {
   });
 
   it('double click sends DOUBLE_CLICK for drawable layers and respects locked layers', () => {
-    const drawable = setupWithContext('drawPolygon');
+    const polygonPoints = [
+      [0, 0],
+      [10, 0],
+      [10, 10],
+    ];
+    const drawable = setupWithContext('drawPolygon', { drawPoints: polygonPoints });
+    drawable.handlers.onClick(mouseEvent({ button: 0, x: 3, y: 4 }) as never);
     const event = mouseEvent({ button: 0, x: 3, y: 4 });
 
     drawable.handlers.onDblClick(event as never);
@@ -695,14 +706,110 @@ describe('drawing mouse button routing', () => {
       point: [3, 4],
     });
 
-    const nonPrimary = setupWithContext('drawPolygon');
+    const nonPrimary = setupWithContext('drawPolygon', { drawPoints: polygonPoints });
+    nonPrimary.handlers.onClick(mouseEvent({ button: 0, x: 3, y: 4 }) as never);
     nonPrimary.handlers.onDblClick(mouseEvent({ button: 2 }) as never);
-    expect(nonPrimary.actorRef.send).not.toHaveBeenCalled();
+    expect(nonPrimary.actorRef.send).toHaveBeenCalledTimes(1);
+    expect(nonPrimary.actorRef.send).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'DOUBLE_CLICK' }),
+    );
 
     useUIStore.getState().setLayerLocked('polygon', true);
-    const locked = setupWithContext('drawPolygon');
-    locked.handlers.onDblClick(mouseEvent({ button: 0 }) as never);
+    const locked = setupWithContext('drawPolygon', { drawPoints: polygonPoints });
+    locked.handlers.onClick(mouseEvent({ button: 0, x: 3, y: 4 }) as never);
+    locked.handlers.onDblClick(mouseEvent({ button: 0, x: 3, y: 4 }) as never);
     expect(locked.actorRef.send).not.toHaveBeenCalled();
+  });
+
+  it('ignores a dblclick far from the last placed point', () => {
+    const polygonPoints = [
+      [0, 0],
+      [10, 0],
+      [10, 10],
+    ];
+    const draw = setupWithContext('drawPolygon', { drawPoints: polygonPoints });
+    draw.handlers.onClick(mouseEvent({ button: 0, x: 10, y: 20 }) as never);
+
+    draw.handlers.onDblClick(mouseEvent({ button: 0, x: 40, y: 60 }) as never);
+
+    expect(draw.actorRef.send).toHaveBeenCalledTimes(1);
+    expect(draw.actorRef.send).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'DOUBLE_CLICK' }),
+    );
+    expect(useUIStore.getState().statusNotice).toBeNull();
+  });
+
+  it('notifies instead of committing a dblclick when the draft is not drawable', () => {
+    const draw = setupWithContext('drawBezier', {
+      bezierAnchors: [{ point: [1, 1], handleIn: null, handleOut: null }],
+    });
+    draw.handlers.onMouseDown(mouseEvent({ button: 0, x: 5, y: 5 }) as never);
+
+    draw.handlers.onDblClick(mouseEvent({ button: 0, x: 5, y: 5 }) as never);
+
+    expect(draw.actorRef.send).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'DOUBLE_CLICK' }),
+    );
+    expect(useUIStore.getState().statusNotice).toMatchObject({ tone: 'warn' });
+    expect(useUIStore.getState().statusNotice?.message).toContain('2 anchors');
+  });
+
+  it('ignores draw presses with detail >= 2 and keeps distinct close clicks', () => {
+    const draw = setupWithContext('drawPolygon', {
+      drawPoints: [
+        [0, 0],
+        [10, 0],
+        [10, 10],
+      ],
+    });
+
+    draw.handlers.onClick(mouseEvent({ button: 0, x: 20, y: 20 }) as never);
+    draw.handlers.onClick({
+      ...mouseEvent({ button: 0, x: 20, y: 20 }),
+      originalEvent: { altKey: false, button: 0, buttons: 0, timeStamp: 2, detail: 2 },
+    } as never);
+
+    expect(draw.actorRef.send).toHaveBeenCalledTimes(1);
+
+    const distinct = setupWithContext('drawPolygon', {
+      drawPoints: [
+        [0, 0],
+        [10, 0],
+        [10, 10],
+      ],
+    });
+    distinct.handlers.onClick(mouseEvent({ button: 0, x: 20, y: 20 }) as never);
+    distinct.handlers.onClick(mouseEvent({ button: 0, x: 24, y: 20 }) as never);
+
+    expect(distinct.actorRef.send).toHaveBeenCalledTimes(2);
+  });
+
+  it('blocks Enter on an undrawable draft with a notice and preserves the draft', () => {
+    const anchors = [
+      { point: [1, 1] as [number, number], handleIn: null, handleOut: null },
+      { point: [1, 1.000001] as [number, number], handleIn: null, handleOut: null },
+    ];
+    const draw = setupWithContext('drawBezier', { bezierAnchors: anchors });
+
+    draw.handlers.onKeyDown({ key: 'Enter', target: null } as KeyboardEvent);
+
+    expect(draw.actorRef.send).not.toHaveBeenCalled();
+    expect(useUIStore.getState().statusNotice?.tone).toBe('warn');
+    expect(useUIStore.getState().statusNotice?.message).toContain('0.5 m');
+  });
+
+  it('still sends CONFIRM on Enter when the draft is drawable', () => {
+    const draw = setupWithContext('drawPolygon', {
+      drawPoints: [
+        [0, 0],
+        [10, 0],
+        [10, 10],
+      ],
+    });
+
+    draw.handlers.onKeyDown({ key: 'Enter', target: null } as KeyboardEvent);
+
+    expect(draw.actorRef.send).toHaveBeenCalledWith({ type: 'CONFIRM' });
   });
 
   it('deduplicates rapid draw clicks and routes drawBezier mousedown', () => {

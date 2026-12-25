@@ -26,6 +26,7 @@ import type {
 import { createBlankApolloMap } from '@/io/proto/blankApolloMap';
 import { isApolloMapEntity } from '@/io/proto/entityBridge';
 import { pickEditableHeaderPatch } from '@/io/proto/headerPatch';
+import { suggestProjectionForExport } from '@/components/dialogs/projPickerModel';
 import type { ApolloMapHeader, ApolloMapImportInfo } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
 
@@ -304,7 +305,11 @@ async function currentExportContext(): Promise<ExportContext | null> {
     return null;
   }
 
-  const projString = await useProjDialogStore.getState().request();
+  const suggestion = suggestProjectionForExport(exportableEntities);
+  const projString = await useProjDialogStore.getState().request({
+    initialValue: suggestion.projString,
+    suggestionReason: suggestion.reason,
+  });
   if (!projString) return null;
 
   return {

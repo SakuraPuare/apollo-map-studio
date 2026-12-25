@@ -302,9 +302,9 @@ describe('semantic scenario inspector forms', () => {
     expect(html).toContain('Initial blink');
     expect(html).toContain('Initial keep time (s)');
     expect(html).toContain('Phase 1 blink');
-    expect(capturedInputByLabel('Z').props.value).toBe(3);
+    expect(capturedInputByLabel('Z').props.value).toBe('3');
     expect(capturedInputByLabel('Initial blink').props.checked).toBe(true);
-    expect(capturedInputByLabel('Initial keep time (s)').props.value).toBe(2.5);
+    expect(capturedInputByLabel('Initial keep time (s)').props.value).toBe('2.5');
     expect(capturedInputByLabel('Phase 1 blink').props.checked).toBe(true);
 
     changeCapturedInput(capturedInputByLabel('Z'), '7');
@@ -415,10 +415,10 @@ describe('semantic scenario inspector forms', () => {
 
     expect(html).toContain('End heading (rad)');
     expect(html).toContain('Parking point');
-    expect(capturedInputByLabel('End heading (rad)').props.value).toBe(0.8);
-    expect(capturedInputByLabel('Z').props.value).toBe(5);
-    expect(capturedInputByLabel('End Z').props.value).toBe(7);
-    expect(capturedInputByLabel('Parking point X').props.value).toBe(25);
+    expect(capturedInputByLabel('End heading (rad)').props.value).toBe('0.8');
+    expect(capturedInputByLabel('Z').props.value).toBe('5');
+    expect(capturedInputByLabel('End Z').props.value).toBe('7');
+    expect(capturedInputByLabel('Parking point X').props.value).toBe('25');
 
     changeCapturedInput(capturedInputByLabel('End heading (rad)'), '1.1');
     expect(activeDoc().ego.end!.h).toBe(1.1);
@@ -450,7 +450,7 @@ describe('semantic scenario inspector forms', () => {
     expect(html).toContain('Trigger position X');
     expect(html).toContain('Trigger position Y');
     expect(html).toContain('Relative distance type');
-    expect(capturedInputByLabel('Trigger position X').props.value).toBe(1);
+    expect(capturedInputByLabel('Trigger position X').props.value).toBe('1');
     expect(capturedSelectByLabel('Relative distance type').props.value).toBe('euclidianDistance');
 
     changeCapturedInput(capturedInputByLabel('Event name'), 'renamed');

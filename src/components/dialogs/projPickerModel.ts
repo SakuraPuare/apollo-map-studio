@@ -6,8 +6,15 @@ import {
   LOCAL_ENU_PROJ,
   parseProjParams,
   sanitizeProjString,
+  suggestProjectionForHeaderlessMap,
+  utmProjString,
+  utmZoneFromLon,
+  type PointXY,
   type ProjParam,
 } from '@/io/proto/projection';
+import { getEditPoints } from '@/lib/entityOps';
+import type { ProjDialogSuggestionReason } from '@/store/projDialogStore';
+import type { MapEntity } from '@/types/entities';
 
 export type ProjMode = 'local' | 'utm' | 'tmerc' | 'custom';
 
@@ -162,6 +169,61 @@ export function composeProjString(draft: ProjDraft): { value: string; valid: boo
     return { value, valid: value.length > 0 };
   }
   return draft.mode === 'utm' ? composeUtmString(draft) : composeTmercString(draft);
+}
+
+export interface ExportProjectionSuggestion {
+  projString: string;
+  reason: ProjDialogSuggestionReason;
+}
+
+// Editor entities store WGS84 lon/lat; the header-less CRS heuristic expects
+// projected ENU meters, so scale degrees to approximate meters before checking
+// the local-ENU extent.
+const APPROX_METERS_PER_DEGREE_LAT = 110_540;
+const APPROX_METERS_PER_DEGREE_LON = 111_320;
+const EXPORT_PROJECTION_SAMPLE_LIMIT = 64;
+
+function sampleEntityLonLatPoints(entities: readonly MapEntity[]): PointXY[] {
+  const points: PointXY[] = [];
+  for (const entity of entities) {
+    if (points.length >= EXPORT_PROJECTION_SAMPLE_LIMIT) break;
+    for (const point of getEditPoints(entity)) {
+      if (points.length >= EXPORT_PROJECTION_SAMPLE_LIMIT) break;
+      if (Number.isFinite(point.x) && Number.isFinite(point.y)) {
+        points.push({ x: point.x, y: point.y });
+      }
+    }
+  }
+  return points;
+}
+
+/**
+ * Default CRS suggestion for a created (header-less) map on its first export.
+ * Local-ENU maps keep the identity local CRS; georeferenced maps get the UTM
+ * zone implied by their sampled location instead of the historical UTM 50N.
+ */
+export function suggestProjectionForExport(
+  entities: readonly MapEntity[],
+): ExportProjectionSuggestion {
+  const samples = sampleEntityLonLatPoints(entities);
+  const approximateMeters = samples.map((point) => ({
+    x: point.x * APPROX_METERS_PER_DEGREE_LON,
+    y: point.y * APPROX_METERS_PER_DEGREE_LAT,
+  }));
+  const base = suggestProjectionForHeaderlessMap(approximateMeters);
+  if (base.reason === 'local-coordinates' || samples.length === 0) return base;
+  let lon = 0;
+  let lat = 0;
+  for (const point of samples) {
+    lon += point.x;
+    lat += point.y;
+  }
+  lon /= samples.length;
+  lat /= samples.length;
+  return {
+    projString: utmProjString(utmZoneFromLon(lon), lat >= 0 ? 'N' : 'S'),
+    reason: 'utm-zone',
+  };
 }
 
 export function projImpact(

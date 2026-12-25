@@ -14,8 +14,8 @@ import { create } from 'zustand';
  */
 export type ProjDialogPurpose = 'import' | 'switch';
 
-/** Why the picker was opened with a preselected default (worker heuristic). */
-export type ProjDialogSuggestionReason = 'local-coordinates' | 'utm-default';
+/** Why the picker was opened with a preselected default (worker/export heuristic). */
+export type ProjDialogSuggestionReason = 'local-coordinates' | 'utm-default' | 'utm-zone';
 
 export interface ProjDialogRequestOptions {
   purpose?: ProjDialogPurpose;

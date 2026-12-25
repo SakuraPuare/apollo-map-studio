@@ -178,7 +178,7 @@ describe('ScenarioEgoForm waypoint h/z', () => {
     expect(waypointPose(activeDoc().raw, 1)).toEqual({ pose: { x: 10, y: 20 } });
 
     renderEgoForm();
-    expect(capturedInputByLabel(t('scenario.points.zAria', { index: 1 })).props.value).toBe(2.75);
+    expect(capturedInputByLabel(t('scenario.points.zAria', { index: 1 })).props.value).toBe('2.75');
 
     changeCapturedInput(capturedInputByLabel(t('scenario.points.zAria', { index: 1 })), '');
     expect(activeDoc().ego.waypoints[0]?.z).toBeUndefined();
@@ -243,8 +243,8 @@ describe('ScenarioEgoForm parking point h/z', () => {
     expect(aci.parkingPoint).toEqual({ x: 25, y: 35, heading: 0.4, z: 2.5 });
 
     renderEgoForm();
-    expect(capturedInputByLabel(t('scenario.field.parkingHeading')).props.value).toBe(0.4);
-    expect(capturedInputByLabel(t('scenario.field.parkingZ')).props.value).toBe(2.5);
+    expect(capturedInputByLabel(t('scenario.field.parkingHeading')).props.value).toBe('0.4');
+    expect(capturedInputByLabel(t('scenario.field.parkingZ')).props.value).toBe('2.5');
 
     changeCapturedInput(capturedInputByLabel(t('scenario.field.parkingHeading')), '');
     changeCapturedInput(capturedInputByLabel(t('scenario.field.parkingZ')), '');

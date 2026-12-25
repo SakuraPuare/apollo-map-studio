@@ -1099,6 +1099,38 @@ describe('event: RESET (post-commit cleanup in idle)', () => {
     expect(actor.getSnapshot().value).toBe('idle');
   });
 
+  it('RESET followed by SELECT_TOOL re-arms the same tool and element with an empty draft', () => {
+    const actor = makeActor();
+    actor.send({ type: 'SELECT_TOOL', tool: 'drawBezier', element: 'lane' });
+    actor.send({ type: 'MOUSE_DOWN', point: PT(0, 0) });
+    actor.send({ type: 'MOUSE_UP', point: PT(0, 0) });
+    actor.send({ type: 'MOUSE_DOWN', point: PT(1, 1) });
+    actor.send({ type: 'MOUSE_UP', point: PT(1, 1) });
+    actor.send({ type: 'CONFIRM' });
+    expect(actor.getSnapshot().value).toBe('idle');
+
+    actor.send({ type: 'RESET' });
+    actor.send({ type: 'SELECT_TOOL', tool: 'drawBezier', element: 'lane' });
+
+    const snap = actor.getSnapshot();
+    expect(snap.value).toBe('drawBezier');
+    expect(snap.context.activeElement).toBe('lane');
+    expect(snap.context.bezierAnchors).toEqual([]);
+    expect(snap.context.drawPoints).toEqual([]);
+    expect(snap.context.previewPoint).toBeNull();
+  });
+
+  it('CANCEL exits a re-armed draw state and clears the element', () => {
+    const actor = makeActor();
+    actor.send({ type: 'SELECT_TOOL', tool: 'drawPolyline', element: 'lane' });
+    actor.send({ type: 'CANCEL' });
+
+    const snap = actor.getSnapshot();
+    expect(snap.value).toBe('idle');
+    expect(snap.context.activeElement).toBeNull();
+    expect(snap.context.drawPoints).toEqual([]);
+  });
+
   it('RESET is only handled in idle (drawing states ignore it)', () => {
     const actor = gotoDrawState('drawPolyline');
     actor.send({ type: 'SELECT_TOOL', tool: 'drawPolyline', element: 'lane' });

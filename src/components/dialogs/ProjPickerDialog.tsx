@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef } from 'react';
 import { FaXmark } from 'react-icons/fa6';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { useProjDialogStore, type ProjDialogSuggestionReason } from '@/store/projDialogStore';
+import { matchUtmProj } from '@/io/proto/projection';
 import {
   composeProjString,
   draftFromProj,
@@ -47,6 +48,7 @@ export function ProjPickerDialog() {
 
   const computed = composeProjString(state);
   const impact = projImpact(purpose, initialValue, computed);
+  const suggestedZone = suggestedUtmZoneLabel(initialValue);
 
   const submit = () => {
     if (!computed.valid) return;
@@ -61,6 +63,7 @@ export function ProjPickerDialog() {
         computed={computed}
         impact={impact}
         suggestionReason={purpose === 'import' ? suggestionReason : null}
+        suggestedZone={suggestedZone}
         dispatch={dispatch}
         onSubmit={submit}
       />
@@ -143,6 +146,7 @@ interface ProjectionBodyProps {
   computed: { value: string; valid: boolean };
   impact: ProjectionImpact | null;
   suggestionReason: ProjDialogSuggestionReason | null;
+  suggestedZone: string | null;
   dispatch: React.Dispatch<ProjDraftAction>;
   onSubmit: () => void;
 }
@@ -150,13 +154,21 @@ interface ProjectionBodyProps {
 const SUGGESTION_HINT_KEYS: Record<ProjDialogSuggestionReason, TranslationKey> = {
   'local-coordinates': 'dialogs.proj.hintLocal',
   'utm-default': 'dialogs.proj.hintUtm',
+  'utm-zone': 'dialogs.proj.hintUtmZone',
 };
+
+function suggestedUtmZoneLabel(projString: string | null): string | null {
+  if (!projString) return null;
+  const match = matchUtmProj(projString);
+  return match ? `${match.zone}${match.hemisphere}` : null;
+}
 
 function ProjectionBody({
   state,
   computed,
   impact,
   suggestionReason,
+  suggestedZone,
   dispatch,
   onSubmit,
 }: ProjectionBodyProps) {
@@ -174,7 +186,10 @@ function ProjectionBody({
           data-testid="projection-suggestion-hint"
           className="rounded border border-cyan-500/20 bg-cyan-500/5 px-3 py-2 text-[11px] text-cyan-200/80"
         >
-          {t(SUGGESTION_HINT_KEYS[suggestionReason])}
+          {t(
+            SUGGESTION_HINT_KEYS[suggestionReason],
+            suggestionReason === 'utm-zone' && suggestedZone ? { zone: suggestedZone } : undefined,
+          )}
         </p>
       )}
       <MethodTabs mode={state.mode} onModeChange={(mode) => dispatch({ type: 'setMode', mode })} />

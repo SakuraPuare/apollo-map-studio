@@ -71,6 +71,10 @@ describe('uiStore — 默认 state', () => {
     expect(useUIStore.getState().cursorLngLat).toBe(null);
     expect(useUIStore.getState().currentZoom).toBe(18);
   });
+
+  it('drawKeepTool 默认关闭', () => {
+    expect(useUIStore.getState().drawKeepTool).toBe(false);
+  });
 });
 
 describe('uiStore — toggle actions', () => {
@@ -98,6 +102,16 @@ describe('uiStore — toggle actions', () => {
     expect(useUIStore.getState().snapEnabled).toBe(true);
     expect(useSettingsStore.getState().gridEnabled).toBe(false);
     expect(useSettingsStore.getState().snapEnabled).toBe(true);
+  });
+
+  it('setDrawKeepTool mirrors into settingsStore', () => {
+    useUIStore.getState().setDrawKeepTool(true);
+    expect(useUIStore.getState().drawKeepTool).toBe(true);
+    expect(useSettingsStore.getState().drawKeepTool).toBe(true);
+
+    useUIStore.getState().setDrawKeepTool(false);
+    expect(useUIStore.getState().drawKeepTool).toBe(false);
+    expect(useSettingsStore.getState().drawKeepTool).toBe(false);
   });
 
   it('toggleSnap 翻转 snapEnabled，且不影响 gridEnabled', () => {
@@ -245,5 +259,54 @@ describe('uiStore — viewport state', () => {
 
     s.clearFocusEntityRequest(1);
     expect(useUIStore.getState().focusEntityRequest).toBeNull();
+  });
+
+  it('requestFitMapContent 递增 requestId，clear 只清理匹配请求', () => {
+    useUIStore.getState().requestFitMapContent();
+    expect(useUIStore.getState().fitMapContentRequest).toEqual({ requestId: 1 });
+    useUIStore.getState().requestFitMapContent();
+    expect(useUIStore.getState().fitMapContentRequest).toEqual({ requestId: 2 });
+
+    useUIStore.getState().clearFitMapContentRequest(1);
+    expect(useUIStore.getState().fitMapContentRequest).toEqual({ requestId: 2 });
+
+    useUIStore.getState().clearFitMapContentRequest(2);
+    expect(useUIStore.getState().fitMapContentRequest).toBeNull();
+  });
+});
+
+describe('uiStore — status notice', () => {
+  it('showStatusNotice 写入消息与 tone，默认 info', () => {
+    useUIStore.getState().showStatusNotice('Saved');
+    const notice = useUIStore.getState().statusNotice;
+    expect(notice).toMatchObject({ message: 'Saved', tone: 'info' });
+    expect(typeof notice?.id).toBe('number');
+  });
+
+  it('showStatusNotice 支持 warn 并递增 id', () => {
+    useUIStore.getState().showStatusNotice('First', { tone: 'warn' });
+    const first = useUIStore.getState().statusNotice!;
+    useUIStore.getState().showStatusNotice('Second', { tone: 'warn' });
+    const second = useUIStore.getState().statusNotice!;
+
+    expect(second.id).toBeGreaterThan(first.id);
+    expect(second).toEqual({ id: second.id, message: 'Second', tone: 'warn' });
+  });
+
+  it('clearStatusNotice 只清理匹配 id（或不带 id 清理当前）', () => {
+    useUIStore.getState().showStatusNotice('One');
+    const firstId = useUIStore.getState().statusNotice!.id;
+    useUIStore.getState().showStatusNotice('Two');
+    const secondId = useUIStore.getState().statusNotice!.id;
+
+    useUIStore.getState().clearStatusNotice(firstId);
+    expect(useUIStore.getState().statusNotice?.id).toBe(secondId);
+
+    useUIStore.getState().clearStatusNotice(secondId);
+    expect(useUIStore.getState().statusNotice).toBeNull();
+
+    useUIStore.getState().showStatusNotice('Three');
+    useUIStore.getState().clearStatusNotice();
+    expect(useUIStore.getState().statusNotice).toBeNull();
   });
 });

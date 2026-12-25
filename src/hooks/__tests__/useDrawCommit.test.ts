@@ -17,10 +17,12 @@
  */
 
 import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { createActor } from 'xstate';
 import type { LngLat, BezierAnchor } from '@/core/geometry/interpolate';
-import { isDrawingState } from '@/core/fsm/editorMachine';
+import { editorMachine, isDrawingState } from '@/core/fsm/editorMachine';
 import type { LaneEntity } from '@/types/apollo';
 import { useMapStore } from '@/store/mapStore';
+import { useSettingsStore } from '@/store/settingsStore';
 import { useUIStore } from '@/store/uiStore';
 import {
   commitDrawnEntity,
@@ -35,11 +37,13 @@ const P_UP: LngLat = [0.00001, 0.00001];
 const A: BezierAnchor = { point: P, handleIn: null, handleOut: null }; // placeholder anchor
 const B: BezierAnchor = { point: P1, handleIn: null, handleOut: null };
 const initialUIState = useUIStore.getState();
+const initialSettingsState = useSettingsStore.getState();
 
 beforeEach(() => {
   useMapStore.setState({ entities: new Map() });
   useMapStore.temporal.getState().clear();
   useUIStore.setState(initialUIState, true);
+  useSettingsStore.setState(initialSettingsState, true);
 });
 
 // ---------------------------------------------------------------------------
@@ -158,17 +162,19 @@ describe('commitDrawnEntity', () => {
   });
 
   it('does not add invalid geometry', () => {
-    commitDrawnEntity('drawPolyline', [P], [], null);
+    const result = commitDrawnEntity('drawPolyline', [P], [], null);
 
     expect(useMapStore.getState().entities.size).toBe(0);
+    expect(result).toEqual({ created: 0, added: 0 });
   });
 
   it('does not add an entity when its layer is locked', () => {
     useUIStore.getState().setLayerLocked('polyline', true);
 
-    commitDrawnEntity('drawPolyline', [P, P1], [], null);
+    const result = commitDrawnEntity('drawPolyline', [P, P1], [], null);
 
     expect(useMapStore.getState().entities.size).toBe(0);
+    expect(result).toEqual({ created: 1, added: 0 });
   });
 
   it('commits every lane of the selected template as one undoable batch with topology links', () => {
@@ -271,5 +277,219 @@ describe('installDrawCommitSubscription', () => {
     cleanup();
 
     expect(actor.unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a warning notice when the post-transition draft is not drawable', () => {
+    const actor = actorStub('drawBezier');
+    installDrawCommitSubscription(actor as never);
+
+    actor.emit(
+      snapshot('idle', {
+        bezierAnchors: [
+          { point: [1, 1], handleIn: null, handleOut: null },
+          { point: [1, 1.000001], handleIn: null, handleOut: null },
+        ],
+      }),
+    );
+
+    expect(useMapStore.getState().entities.size).toBe(0);
+    expect(actor.send).toHaveBeenCalledWith({ type: 'RESET' });
+    const notice = useUIStore.getState().statusNotice;
+    expect(notice?.tone).toBe('warn');
+    expect(notice?.message).toContain('0.5 m');
+  });
+
+  it('shows a notice when the target layer is locked and nothing is added', () => {
+    useUIStore.getState().setLayerLocked('polyline', true);
+    const actor = actorStub('drawPolyline');
+    installDrawCommitSubscription(actor as never);
+
+    actor.emit(snapshot('idle', { drawPoints: [P, P1] }));
+
+    expect(useMapStore.getState().entities.size).toBe(0);
+    expect(useUIStore.getState().statusNotice?.message).toContain('locked');
+  });
+
+  it('shows no notice when a valid draft commits', () => {
+    const actor = actorStub('drawPolyline');
+    installDrawCommitSubscription(actor as never);
+
+    actor.emit(snapshot('idle', { drawPoints: [P, P1] }));
+
+    expect(useMapStore.getState().entities.size).toBe(1);
+    expect(useUIStore.getState().statusNotice).toBeNull();
+  });
+
+  it('re-arms the same tool and element after a valid commit when drawKeepTool is on', () => {
+    useUIStore.getState().setDrawKeepTool(true);
+    const actor = actorStub('drawBezier');
+    installDrawCommitSubscription(actor as never);
+
+    actor.emit(
+      snapshot('idle', {
+        bezierAnchors: [A, B],
+        activeElement: 'lane',
+      }),
+    );
+
+    expect(useMapStore.getState().entities.size).toBe(1);
+    expect(actor.send).toHaveBeenNthCalledWith(1, { type: 'RESET' });
+    expect(actor.send).toHaveBeenNthCalledWith(2, {
+      type: 'SELECT_TOOL',
+      tool: 'drawBezier',
+      element: 'lane',
+    });
+  });
+
+  it('returns to idle after a valid commit when drawKeepTool is off', () => {
+    expect(useUIStore.getState().drawKeepTool).toBe(false);
+    const actor = actorStub('drawBezier');
+    installDrawCommitSubscription(actor as never);
+
+    actor.emit(
+      snapshot('idle', {
+        bezierAnchors: [A, B],
+        activeElement: 'lane',
+      }),
+    );
+
+    expect(useMapStore.getState().entities.size).toBe(1);
+    expect(actor.send).toHaveBeenCalledTimes(1);
+    expect(actor.send).toHaveBeenCalledWith({ type: 'RESET' });
+  });
+
+  it('does not re-arm an invalid draft even when drawKeepTool is on', () => {
+    useUIStore.getState().setDrawKeepTool(true);
+    const actor = actorStub('drawBezier');
+    installDrawCommitSubscription(actor as never);
+
+    actor.emit(
+      snapshot('idle', {
+        bezierAnchors: [
+          { point: [1, 1], handleIn: null, handleOut: null },
+          { point: [1, 1.000001], handleIn: null, handleOut: null },
+        ],
+        activeElement: 'lane',
+      }),
+    );
+
+    expect(useMapStore.getState().entities.size).toBe(0);
+    expect(useUIStore.getState().statusNotice?.tone).toBe('warn');
+    expect(actor.send).toHaveBeenCalledTimes(1);
+    expect(actor.send).toHaveBeenCalledWith({ type: 'RESET' });
+  });
+
+  it('does not re-arm when the target layer is locked', () => {
+    useUIStore.getState().setDrawKeepTool(true);
+    useUIStore.getState().setLayerLocked('lane', true);
+    const actor = actorStub('drawBezier');
+    installDrawCommitSubscription(actor as never);
+
+    actor.emit(snapshot('idle', { bezierAnchors: [A, B], activeElement: 'lane' }));
+
+    expect(useMapStore.getState().entities.size).toBe(0);
+    expect(useUIStore.getState().statusNotice?.message).toContain('locked');
+    expect(actor.send).toHaveBeenCalledTimes(1);
+    expect(actor.send).toHaveBeenCalledWith({ type: 'RESET' });
+  });
+
+  it('does not re-arm when the app has switched to scene mode', () => {
+    useUIStore.getState().setDrawKeepTool(true);
+    useUIStore.getState().setAppMode('scene');
+    const actor = actorStub('drawPolyline');
+    installDrawCommitSubscription(actor as never);
+
+    actor.emit(snapshot('idle', { drawPoints: [P, P1] }));
+
+    expect(useMapStore.getState().entities.size).toBe(1);
+    expect(actor.send).toHaveBeenCalledTimes(1);
+    expect(actor.send).toHaveBeenCalledWith({ type: 'RESET' });
+  });
+
+  it('re-arms with no active element for primitive draw tools', () => {
+    useUIStore.getState().setDrawKeepTool(true);
+    const actor = actorStub('drawPolygon');
+    installDrawCommitSubscription(actor as never);
+
+    actor.emit(
+      snapshot('idle', {
+        drawPoints: [
+          [0, 0],
+          [0.00001, 0],
+          [0.00001, 0.00001],
+        ],
+      }),
+    );
+
+    expect(useMapStore.getState().entities.size).toBe(1);
+    expect(actor.send).toHaveBeenNthCalledWith(2, {
+      type: 'SELECT_TOOL',
+      tool: 'drawPolygon',
+      element: undefined,
+    });
+  });
+});
+
+describe('sticky draw mode with the real editorMachine', () => {
+  it('commits repeatedly without re-selecting the tool, and CANCEL exits', () => {
+    useUIStore.getState().setDrawKeepTool(true);
+    const actor = createActor(editorMachine);
+    actor.start();
+    const cleanup = installDrawCommitSubscription(actor);
+
+    actor.send({ type: 'SELECT_TOOL', tool: 'drawBezier', element: 'lane' });
+    const drawLane = (x: number) => {
+      actor.send({ type: 'MOUSE_DOWN', point: [x, 0] });
+      actor.send({ type: 'MOUSE_UP', point: [x, 0] });
+      actor.send({ type: 'MOUSE_DOWN', point: [x + 0.00001, 0] });
+      actor.send({ type: 'MOUSE_UP', point: [x + 0.00001, 0] });
+      actor.send({ type: 'CONFIRM' });
+    };
+
+    drawLane(0);
+    expect(useMapStore.getState().entities.size).toBe(1);
+    expect(actor.getSnapshot().value).toBe('drawBezier');
+    expect(actor.getSnapshot().context.activeElement).toBe('lane');
+    expect(actor.getSnapshot().context.bezierAnchors).toEqual([]);
+
+    drawLane(0.001);
+    expect(useMapStore.getState().entities.size).toBe(2);
+    expect(actor.getSnapshot().value).toBe('drawBezier');
+    expect(actor.getSnapshot().context.activeElement).toBe('lane');
+
+    // Undo/redo stay independent of the armed draw state.
+    useMapStore.temporal.getState().undo();
+    expect(useMapStore.getState().entities.size).toBe(1);
+    useMapStore.temporal.getState().redo();
+    expect(useMapStore.getState().entities.size).toBe(2);
+    expect(actor.getSnapshot().value).toBe('drawBezier');
+
+    actor.send({ type: 'CANCEL' });
+    expect(actor.getSnapshot().value).toBe('idle');
+    expect(actor.getSnapshot().context.activeElement).toBeNull();
+    expect(actor.getSnapshot().context.bezierAnchors).toEqual([]);
+
+    cleanup();
+    actor.stop();
+  });
+
+  it('returns to idle after a valid commit when drawKeepTool is off', () => {
+    const actor = createActor(editorMachine);
+    actor.start();
+    const cleanup = installDrawCommitSubscription(actor);
+
+    actor.send({ type: 'SELECT_TOOL', tool: 'drawBezier', element: 'lane' });
+    actor.send({ type: 'MOUSE_DOWN', point: [0, 0] });
+    actor.send({ type: 'MOUSE_UP', point: [0, 0] });
+    actor.send({ type: 'MOUSE_DOWN', point: [0.00001, 0] });
+    actor.send({ type: 'MOUSE_UP', point: [0.00001, 0] });
+    actor.send({ type: 'CONFIRM' });
+
+    expect(useMapStore.getState().entities.size).toBe(1);
+    expect(actor.getSnapshot().value).toBe('idle');
+    expect(actor.getSnapshot().context.activeElement).toBeNull();
+
+    cleanup();
+    actor.stop();
   });
 });

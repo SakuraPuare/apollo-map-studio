@@ -19,12 +19,21 @@ import { setInteractionCursor } from '@/hooks/useCursorManager';
 import { createCursorScheduler } from './cursorScheduler';
 import { hitBbox, toLngLat, workerHitTest, workerHitTestCandidates } from './hitTest';
 import { nextCycledHit, type ClickCycleState } from './clickCycle';
-import { isDuplicateInput, sampleInput, type InputSample } from './inputDedup';
+import {
+  isDuplicateInput,
+  sampleInput,
+  shouldCommitOnDblClick,
+  shouldIgnoreDrawPress,
+  type InputSample,
+} from './inputDedup';
 import { handleConnectModeClick } from './connectMode';
 import { entityTypeForDrawState } from './drawLayer';
 import { handleMapKeyDown } from './keyboard';
 import { handleSelectedMouseDown } from './selectionDrag';
 import { applyMoveSnap, applySnap as applySnapToPoint } from './snap';
+import { getDrawRejectionReason } from '@/core/mapEditingApi';
+import { notifyDrawRejection } from '@/hooks/useDrawCommit';
+import { isTextEditingTarget } from '../textEditingTarget';
 
 interface BoundaryBrushStroke {
   laneId: string;
@@ -38,6 +47,7 @@ interface RouterMutableState {
   centerGrabOffset: [number, number] | null;
   middlePanLastScreenPos: { x: number; y: number } | null;
   lastDrawInput: InputSample | null;
+  lastDrawScreenPoint: { x: number; y: number } | null;
   boundaryBrushDragging: boolean;
   lastBoundaryBrushHit: string | null;
   boundaryBrushStroke: BoundaryBrushStroke | null;
@@ -143,12 +153,14 @@ function handleDrawInput(ctx: RouterContext, e: maplibregl.MapMouseEvent): void 
     clearSnapTargetIfAny();
     return;
   }
+  if (shouldIgnoreDrawPress(e.originalEvent.detail)) return;
   const sample = sampleInput(e);
   if (isDuplicateInput(ctx.mutable.lastDrawInput, sample)) {
     ctx.mutable.lastDrawInput = sample;
     return;
   }
   ctx.mutable.lastDrawInput = sample;
+  ctx.mutable.lastDrawScreenPoint = { x: e.point.x, y: e.point.y };
   ctx.actorRef.send({ type: 'MOUSE_DOWN', point: applySnap(ctx, toLngLat(e)) });
 }
 
@@ -454,13 +466,46 @@ function onDblClick(ctx: RouterContext, e: maplibregl.MapMouseEvent): void {
   if (isTaskEditingBlocked()) return;
   e.preventDefault();
   if (!isPrimaryMouseButton(e)) return;
+  const lastPoint = ctx.mutable.lastDrawScreenPoint;
   ctx.mutable.lastDrawInput = null;
+  ctx.mutable.lastDrawScreenPoint = null;
   if (!canDrawInCurrentLayer(ctx)) return;
+  // Only finish when the dblclick lands on the anchor placed by its first
+  // click. Otherwise it was two distinct fast clicks; keep both anchors.
+  if (!shouldCommitOnDblClick(lastPoint, { x: e.point.x, y: e.point.y })) return;
+  const snap = ctx.actorRef.getSnapshot();
+  const state = snap.value as string;
+  if (isDrawingState(state)) {
+    const rejection = getDrawRejectionReason(
+      state,
+      snap.context.drawPoints,
+      snap.context.bezierAnchors,
+    );
+    if (rejection) {
+      notifyDrawRejection(rejection);
+      return;
+    }
+  }
   ctx.actorRef.send({ type: 'DOUBLE_CLICK', point: applySnap(ctx, toLngLat(e)) });
 }
 
 function onKeyDown(ctx: RouterContext, e: KeyboardEvent): void {
   if (isTaskEditingBlocked()) return;
+  if (e.key === 'Enter' && !isTextEditingTarget(e.target)) {
+    const snap = ctx.actorRef.getSnapshot();
+    const state = snap.value as string;
+    if (isDrawingState(state)) {
+      const rejection = getDrawRejectionReason(
+        state,
+        snap.context.drawPoints,
+        snap.context.bezierAnchors,
+      );
+      if (rejection) {
+        notifyDrawRejection(rejection);
+        return;
+      }
+    }
+  }
   handleMapKeyDown(ctx.actorRef, e, () => {
     ctx.mutable.centerGrabOffset = null;
   });
@@ -497,6 +542,7 @@ export function createRouterContext(
       centerGrabOffset: null,
       middlePanLastScreenPos: null,
       lastDrawInput: null,
+      lastDrawScreenPoint: null,
       boundaryBrushDragging: false,
       lastBoundaryBrushHit: null,
       boundaryBrushStroke: null,

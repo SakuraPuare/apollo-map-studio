@@ -201,6 +201,33 @@ function selectObstacleIn(s: ScenarioState, uid: string | null): void {
   s.selectedKind = uid ? 'obstacle' : null;
 }
 
+/** 撤销栈只记录文档编辑；500 条足够覆盖 61 障碍物的长会话。 */
+export const SCENARIO_HISTORY_LIMIT = 500;
+
+const docFingerprints = new WeakMap<ScenarioDoc, string>();
+
+/** 语义编辑会重建 doc 引用；用惰性指纹区分真实文档变化与 no-op 赋值。 */
+function docFingerprint(doc: ScenarioDoc): string {
+  let fingerprint = docFingerprints.get(doc);
+  if (fingerprint === undefined) {
+    fingerprint = JSON.stringify(doc);
+    docFingerprints.set(doc, fingerprint);
+  }
+  return fingerprint;
+}
+
+function sameHistoryEntry(past: ScenarioSession | null, current: ScenarioSession | null): boolean {
+  if (past === current) return true;
+  if (!past || !current) return false;
+  if (past.key !== current.key) return false;
+  if (past.doc === current.doc) return true;
+  return docFingerprint(past.doc) === docFingerprint(current.doc);
+}
+
+interface ScenarioHistoryState {
+  current: ScenarioSession | null;
+}
+
 export const useScenarioStore = create<ScenarioStore>()(
   temporal(
     immer<ScenarioStore>((set) => ({
@@ -214,8 +241,46 @@ export const useScenarioStore = create<ScenarioStore>()(
       ...createEditActions(set),
     })),
     {
-      partialize: (state) => ({ current: state.current }),
-      limit: 100,
+      partialize: (state): ScenarioHistoryState => ({ current: state.current }),
+      equality: (past, current) => sameHistoryEntry(past.current, current.current),
+      limit: SCENARIO_HISTORY_LIMIT,
     },
   ),
 );
+
+const temporalState = useScenarioStore.temporal.getState();
+
+/** Undo/redo 恢复的文档可能不再包含当前选中实体：清掉悬空选中态（不写入历史）。 */
+function pruneSelectionAfterHistory(): void {
+  const state = useScenarioStore.getState();
+  const entry = state.current;
+  if (!entry) return;
+  const obstacleGone =
+    state.selectedObstacleUid !== null &&
+    !entry.doc.obstacles.some((o) => o.uid === state.selectedObstacleUid);
+  const lightGone =
+    state.selectedTrafficLightUid !== null &&
+    !entry.doc.trafficLights.some((t) => t.uid === state.selectedTrafficLightUid);
+  if (!obstacleGone && !lightGone) return;
+  useScenarioStore.setState((s) => {
+    if (obstacleGone) {
+      s.selectedObstacleUid = null;
+      if (s.selectedKind === 'obstacle') s.selectedKind = null;
+    }
+    if (lightGone) {
+      s.selectedTrafficLightUid = null;
+      if (s.selectedKind === 'trafficLight') s.selectedKind = null;
+    }
+  });
+}
+
+useScenarioStore.temporal.setState({
+  undo: (steps?: number) => {
+    temporalState.undo(steps);
+    pruneSelectionAfterHistory();
+  },
+  redo: (steps?: number) => {
+    temporalState.redo(steps);
+    pruneSelectionAfterHistory();
+  },
+});

@@ -15,6 +15,7 @@ import {
   CheckboxRow,
   TextRow,
   SelectRow,
+  DraftNumberInput,
   inputCls,
   type SelectRowOption,
 } from './scenarioFormRows';
@@ -179,14 +180,12 @@ function StateGroupEditor({
                 </option>
               ))}
             </select>
-            <input
-              type="number"
-              aria-label={t('scenario.timing.phaseKeepSecondsAria', { index: i + 1 })}
+            <DraftNumberInput
+              ariaLabel={t('scenario.timing.phaseKeepSecondsAria', { index: i + 1 })}
               step={0.5}
               value={st.keepTime ?? 0}
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                if (Number.isFinite(v)) patchState(i, { keepTime: v });
+              onChange={(v) => {
+                if (v !== undefined) patchState(i, { keepTime: v });
               }}
               className={inputCls}
               title={t('scenario.timing.keepSeconds')}

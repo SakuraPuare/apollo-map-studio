@@ -181,8 +181,15 @@ function registerHistoryHandlers(map: Map<ActionId, () => void>, options: Action
       else temporal.redo();
       return;
     }
-    const state = options.actorRef.getSnapshot().value as string;
-    if (op === 'undo' && isDrawingState(state)) {
+    const snap = options.actorRef.getSnapshot();
+    const state = snap.value as string;
+    // In a drawing state, undo removes the last placed draft point. Only a
+    // sticky-armed empty draft (drawKeepTool enabled, zero draft points) falls
+    // through to map undo instead of swallowing Cmd+Z on a no-op.
+    const hasDraft =
+      (snap.context?.drawPoints?.length ?? 0) > 0 || (snap.context?.bezierAnchors?.length ?? 0) > 0;
+    const keepToolArmedEmpty = ui.drawKeepTool && !hasDraft;
+    if (op === 'undo' && isDrawingState(state) && !keepToolArmedEmpty) {
       options.actorRef.send({ type: 'REMOVE_LAST_POINT' });
       return;
     }

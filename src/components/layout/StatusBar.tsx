@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   FaMapPin,
   FaMagnifyingGlassPlus,
@@ -149,6 +149,50 @@ function StatusLeft({
 
       <LicenseStatusPill state={licenseState} />
       <ApolloErrorNotice />
+      <StatusNoticePill />
+    </div>
+  );
+}
+
+export const STATUS_NOTICE_AUTO_DISMISS_MS = 5000;
+
+function StatusNoticePill() {
+  const { t } = useTranslation();
+  const notice = useUIStore((s) => s.statusNotice);
+  const clearStatusNotice = useUIStore((s) => s.clearStatusNotice);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => clearStatusNotice(notice.id), STATUS_NOTICE_AUTO_DISMISS_MS);
+    return () => clearTimeout(timer);
+  }, [clearStatusNotice, notice]);
+
+  if (!notice) return null;
+
+  const toneClass =
+    notice.tone === 'warn'
+      ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
+      : 'border-sky-500/40 bg-sky-500/10 text-sky-200';
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      data-testid="status-notice"
+      data-tone={notice.tone}
+      title={notice.message}
+      className={`flex min-w-0 shrink items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] ${toneClass}`}
+    >
+      <span className="max-w-[180px] truncate sm:max-w-[360px]">{notice.message}</span>
+      <button
+        type="button"
+        onClick={() => clearStatusNotice(notice.id)}
+        aria-label={t('layout.status.dismissNotice')}
+        data-testid="status-notice-dismiss"
+        className="shrink-0 rounded p-0.5 opacity-80 hover:bg-white/10 hover:opacity-100"
+      >
+        <FaXmark className="size-2.5" />
+      </button>
     </div>
   );
 }

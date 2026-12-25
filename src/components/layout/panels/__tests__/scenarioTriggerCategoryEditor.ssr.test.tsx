@@ -294,7 +294,7 @@ describe('EventsEditor trigger metadata and triggering entities', () => {
 
     expect(capturedByLabel('input', t('scenario.events.conditionName')).props.value).toBe('reach');
     expect(capturedByLabel('select', t('scenario.events.conditionEdge')).props.value).toBe('none');
-    expect(capturedByLabel('input', t('scenario.events.conditionDelay')).props.value).toBe(0.5);
+    expect(capturedByLabel('input', t('scenario.events.conditionDelay')).props.value).toBe('0.5');
     expect(capturedByLabel('select', t('scenario.events.triggeringEntitiesRule')).props.value).toBe(
       'all',
     );

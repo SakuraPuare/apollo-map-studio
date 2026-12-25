@@ -1,4 +1,4 @@
-import { FaTerminal, FaMagnifyingGlass } from 'react-icons/fa6';
+import { FaExpand, FaTerminal, FaMagnifyingGlass, FaThumbtack } from 'react-icons/fa6';
 import {
   FaArrowPointer,
   FaCar,
@@ -60,6 +60,7 @@ interface ToolButtonProps {
   onClick?: () => void;
   disabled?: boolean;
   disabledHint?: string;
+  hint?: string;
   testId?: string;
 }
 
@@ -71,15 +72,14 @@ function ToolButton({
   onClick,
   disabled,
   disabledHint,
+  hint,
   testId,
 }: ToolButtonProps) {
   const display = formatShortcut(shortcut);
   const tooltip =
     disabled && disabledHint
       ? `${label} — ${disabledHint}`
-      : display
-        ? `${label} (${display})`
-        : label;
+      : (hint ?? (display ? `${label} (${display})` : label));
   return (
     <button
       type="button"
@@ -329,15 +329,21 @@ export function ToolStrip({
         ) : (
           <>
             {elementSubtoolsVisible && (
-              <MapElementSubtools
-                currentTool={currentTool}
-                currentElement={currentElement}
-                elementLabel={elementDef ? t(elementDef.labelKey) : ''}
-                tools={
-                  elementDef ? ALL_DRAW_TOOLS.filter((t) => elementDef.tools.includes(t.tool)) : []
-                }
-                onSelectTool={onSelectTool}
-              />
+              <>
+                <MapElementSubtools
+                  currentTool={currentTool}
+                  currentElement={currentElement}
+                  elementLabel={elementDef ? t(elementDef.labelKey) : ''}
+                  tools={
+                    elementDef
+                      ? ALL_DRAW_TOOLS.filter((t) => elementDef.tools.includes(t.tool))
+                      : []
+                  }
+                  onSelectTool={onSelectTool}
+                />
+                <Divider />
+                <DrawKeepToolToggle />
+              </>
             )}
 
             {boundaryBrushActive && <BoundaryBrushPalette />}
@@ -346,6 +352,7 @@ export function ToolStrip({
 
         <div className="flex-1" />
 
+        {drawingMode && <FitMapButton />}
         <CommandPaletteButton onOpen={onOpenCommandPalette} />
         <Divider />
         <ViewActionButtons getToggleState={getToggleState} onExecuteAction={onExecuteAction} />
@@ -545,6 +552,35 @@ function DrawToolButtons({
         })}
       </div>
     </>
+  );
+}
+
+function DrawKeepToolToggle() {
+  const { t } = useTranslation();
+  const drawKeepTool = useUIStore((s) => s.drawKeepTool);
+  const setDrawKeepTool = useUIStore((s) => s.setDrawKeepTool);
+  return (
+    <ToolButton
+      icon={FaThumbtack}
+      label={t('layout.toolbar.drawKeepTool')}
+      hint={t('layout.toolbar.drawKeepToolTooltip')}
+      active={drawKeepTool}
+      testId="draw-keep-tool-toggle"
+      onClick={() => setDrawKeepTool(!drawKeepTool)}
+    />
+  );
+}
+
+function FitMapButton() {
+  const { t } = useTranslation();
+  const requestFitMapContent = useUIStore((s) => s.requestFitMapContent);
+  return (
+    <ToolButton
+      icon={FaExpand}
+      label={t('layout.toolbar.fitMap')}
+      testId="fit-map-content"
+      onClick={requestFitMapContent}
+    />
   );
 }
 

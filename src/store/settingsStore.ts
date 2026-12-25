@@ -38,6 +38,7 @@ import {
   coerceLaneBoundaryType,
   persistSetting,
   readClickThreshold,
+  readDrawKeepTool,
   readGridEnabled,
   readHistoryLimit,
   readHitBboxPadding,
@@ -74,6 +75,7 @@ export interface SettingsState {
   mapZoom: number;
   gridEnabled: boolean;
   snapEnabled: boolean;
+  drawKeepTool: boolean;
   laneHalfWidth: number;
   laneArrowSpacing: number;
   laneSpeedLimit: number;
@@ -99,6 +101,7 @@ export interface SettingsActions {
   setMapZoom(value: number): void;
   setGridEnabled(value: boolean): void;
   setSnapEnabled(value: boolean): void;
+  setDrawKeepTool(value: boolean): void;
   setLaneHalfWidth(value: number): void;
   setLaneArrowSpacing(value: number): void;
   setLaneSpeedLimit(value: number): void;
@@ -130,6 +133,7 @@ function createInitialSettingsState(): SettingsState {
     mapZoom: readMapZoom(),
     gridEnabled: readGridEnabled(),
     snapEnabled: readSnapEnabled(),
+    drawKeepTool: readDrawKeepTool(),
     laneHalfWidth: readLaneHalfWidth(),
     laneArrowSpacing: readLaneArrowSpacing(),
     laneSpeedLimit: readLaneSpeedLimit(),
@@ -159,6 +163,7 @@ function createGeneralSettingsActions(
   | 'setMapZoom'
   | 'setGridEnabled'
   | 'setSnapEnabled'
+  | 'setDrawKeepTool'
 > {
   return {
     setHistoryLimit(value) {
@@ -195,6 +200,10 @@ function createGeneralSettingsActions(
     setSnapEnabled(value) {
       set({ snapEnabled: value });
       persistSetting(SETTINGS_STORAGE_KEYS.snapEnabled, value);
+    },
+    setDrawKeepTool(value) {
+      set({ drawKeepTool: value });
+      persistSetting(SETTINGS_STORAGE_KEYS.drawKeepTool, value);
     },
   };
 }

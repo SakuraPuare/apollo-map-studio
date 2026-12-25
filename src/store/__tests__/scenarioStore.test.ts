@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { useScenarioStore } from '../scenarioStore';
+import { SCENARIO_HISTORY_LIMIT, useScenarioStore } from '../scenarioStore';
 import { useSceneToolStore, isPlaceTool, PLACE_TOOL_KIND } from '../sceneToolStore';
 import { isRecord } from '@/io/scenario/detect';
 import { parseScenario } from '@/io/scenario/parse';
@@ -484,6 +484,100 @@ describe('scenarioStore: trajectory, events, and history', () => {
     useScenarioStore.temporal.getState().redo();
 
     expect(active().obstacles[0]!.initialSpeed).toBe(3);
+  });
+});
+
+describe('scenarioStore: document-only undo history', () => {
+  beforeEach(() => {
+    freshDoc();
+    useScenarioStore.temporal.getState().clear();
+  });
+
+  const pastCount = () => useScenarioStore.temporal.getState().pastStates.length;
+
+  function addVehicle() {
+    const ob = makeObstacle('vehicle', { x: 0, y: 0 }, nextApolloId(active()));
+    useScenarioStore.getState().addObstacle(ob);
+    return ob;
+  }
+
+  it('ignores selection, notices, and saved-flag updates', () => {
+    const ob = addVehicle();
+    useScenarioStore.temporal.getState().clear();
+    const s = useScenarioStore.getState();
+
+    s.selectObstacle(ob.uid);
+    s.selectTrafficLight('missing-light');
+    s.selectEgo();
+    s.clearSelection();
+    s.setNotice('saved notice');
+    s.markCurrentSaved();
+
+    expect(pastCount()).toBe(0);
+  });
+
+  it('does not record no-op or rejected document edits', () => {
+    const ob = addVehicle();
+    const other = makeObstacle('vehicle', { x: 5, y: 5 }, nextApolloId(active()));
+    useScenarioStore.getState().addObstacle(other);
+    useScenarioStore.temporal.getState().clear();
+    const s = useScenarioStore.getState();
+
+    s.updateObstacle(ob.uid, { initialSpeed: ob.initialSpeed });
+    s.updateObstacle(ob.uid, { name: '' });
+    s.updateObstacle(ob.uid, { apolloId: -1 });
+    s.updateObstacle(ob.uid, { name: other.name });
+
+    expect(pastCount()).toBe(0);
+  });
+
+  it('records one entry per field edit and undo skips selection changes', () => {
+    const ob = addVehicle();
+    useScenarioStore.temporal.getState().clear();
+    const s = useScenarioStore.getState();
+
+    s.selectEgo();
+    s.updateObstacle(ob.uid, { initialSpeed: 1 });
+    s.updateObstacle(ob.uid, { initialSpeed: 2 });
+    s.selectEgo();
+
+    expect(pastCount()).toBe(2);
+    useScenarioStore.temporal.getState().undo();
+    expect(active().obstacles[0]!.initialSpeed).toBe(1);
+    useScenarioStore.temporal.getState().undo();
+    expect(active().obstacles[0]!.initialSpeed).toBe(ob.initialSpeed);
+    useScenarioStore.temporal.getState().redo();
+    expect(active().obstacles[0]!.initialSpeed).toBe(1);
+  });
+
+  it('prunes selection when undo removes the selected entity', () => {
+    const ob = addVehicle();
+    expect(useScenarioStore.getState().selectedObstacleUid).toBe(ob.uid);
+
+    useScenarioStore.temporal.getState().undo();
+
+    expect(active().obstacles).toHaveLength(0);
+    expect(useScenarioStore.getState().selectedObstacleUid).toBeNull();
+    expect(useScenarioStore.getState().selectedKind).toBeNull();
+  });
+
+  it('retains at most the history limit and drops the oldest entries', () => {
+    const ob = addVehicle();
+    useScenarioStore.temporal.getState().clear();
+    const s = useScenarioStore.getState();
+    const total = SCENARIO_HISTORY_LIMIT + 3;
+
+    for (let i = 1; i <= total; i += 1) {
+      s.updateObstacle(ob.uid, { initialSpeed: i });
+    }
+
+    expect(pastCount()).toBe(SCENARIO_HISTORY_LIMIT);
+    useScenarioStore.temporal.getState().undo(SCENARIO_HISTORY_LIMIT);
+    const oldestRetained = total - SCENARIO_HISTORY_LIMIT;
+    expect(active().obstacles[0]!.initialSpeed).toBe(oldestRetained);
+    expect(pastCount()).toBe(0);
+    useScenarioStore.temporal.getState().undo();
+    expect(active().obstacles[0]!.initialSpeed).toBe(oldestRetained);
   });
 });
 

@@ -13,7 +13,9 @@ import {
   areDrawPointsNear,
   DRAW_FINISH_CLUSTER_METERS,
   normalizePolylineDrawPoints,
+  type NormalizePolylineDrawPointsOptions,
 } from '@/core/geometry/drawPoints';
+import { polygonSelfIntersects } from '@/core/geometry/validation';
 import { DEFAULT_LANE_HALF_WIDTH } from '@/config/mapConstants';
 import { createEntities as createApolloEntities, type CreateEntityOptions } from '@/lib/entityOps';
 import { nextEntityId } from '@/lib/idGenerator';
@@ -108,6 +110,70 @@ export function hasDrawableGeometry(
   anchors: BezierAnchor[],
 ): boolean {
   return hasDrawableNormalizedGeometry(state, normalizePolylineDrawPoints(state, points), anchors);
+}
+
+export type DrawRejectionReason =
+  | 'tooFewAnchors'
+  | 'anchorsTooClose'
+  | 'tooFewPoints'
+  | 'pointsTooClose'
+  | 'polygonSelfIntersect'
+  | 'invalidGeometry';
+
+function bezierRejectionReason(anchors: BezierAnchor[]): DrawRejectionReason | null {
+  if (anchors.length < 2) return 'tooFewAnchors';
+  return hasNonDegenerateBezier(anchors) ? null : 'anchorsTooClose';
+}
+
+function polylineRejectionReason(
+  points: LngLat[],
+  drawPoints: LngLat[],
+): DrawRejectionReason | null {
+  if (points.length < 2) return 'tooFewPoints';
+  return drawPoints.length < 2 ? 'pointsTooClose' : null;
+}
+
+function arcRectRejectionReason(state: string, drawPoints: LngLat[]): DrawRejectionReason | null {
+  if (drawPoints.length < 3) return 'tooFewPoints';
+  const drawable =
+    state === 'drawArc' ? hasNonDegenerateArc(drawPoints) : hasNonDegenerateRotatedRect(drawPoints);
+  return drawable ? null : 'pointsTooClose';
+}
+
+function polygonRejectionReason(drawPoints: LngLat[]): DrawRejectionReason | null {
+  if (drawPoints.length < 3) return 'tooFewPoints';
+  if (countDistinctPoints(drawPoints) < 3) return 'pointsTooClose';
+  if (polygonSelfIntersects(drawPoints)) return 'polygonSelfIntersect';
+  return hasNonDegeneratePolygon(drawPoints) ? null : 'invalidGeometry';
+}
+
+/**
+ * Explain why a draw state cannot commit yet. Returns null when the draft is
+ * drawable. Kept in lockstep with `hasDrawableNormalizedGeometry` so callers
+ * can surface a concrete reason instead of silently dropping the draft.
+ */
+export function getDrawRejectionReason(
+  state: string,
+  points: LngLat[],
+  anchors: BezierAnchor[],
+  options: NormalizePolylineDrawPointsOptions = {},
+): DrawRejectionReason | null {
+  const drawPoints = normalizePolylineDrawPoints(state, points, options);
+
+  switch (state) {
+    case 'drawBezier':
+      return bezierRejectionReason(anchors);
+    case 'drawPolyline':
+    case 'drawCatmullRom':
+      return polylineRejectionReason(points, drawPoints);
+    case 'drawArc':
+    case 'drawRotatedRect':
+      return arcRectRejectionReason(state, drawPoints);
+    case 'drawPolygon':
+      return polygonRejectionReason(drawPoints);
+    default:
+      return 'invalidGeometry';
+  }
 }
 
 function isDrawToolCompatibleWithElement(

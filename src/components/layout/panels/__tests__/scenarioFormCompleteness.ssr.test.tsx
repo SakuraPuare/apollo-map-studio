@@ -257,8 +257,8 @@ describe('ScenarioTrafficLightForm completeness', () => {
     expect(html).toContain(t('scenario.field.initialBlink'));
     expect(html).toContain(t('scenario.field.initialKeepTime'));
     expect(html).toContain(t('scenario.timing.phaseBlinkAria', { index: 1 }));
-    expect(capturedInputByLabel(t('scenario.field.z')).props.value).toBe(30.5);
-    expect(capturedInputByLabel(t('scenario.field.initialKeepTime')).props.value).toBe(7.25);
+    expect(capturedInputByLabel(t('scenario.field.z')).props.value).toBe('30.5');
+    expect(capturedInputByLabel(t('scenario.field.initialKeepTime')).props.value).toBe('7.25');
     expect(capturedInputByLabel(t('scenario.field.initialBlink')).props.checked).toBe(true);
     expect(
       capturedInputByLabel(t('scenario.timing.phaseBlinkAria', { index: 1 })).props.checked,
@@ -270,7 +270,7 @@ describe('ScenarioTrafficLightForm completeness', () => {
     changeCapturedInput(capturedInputByLabel(t('scenario.field.z')), '33.5');
     expect(activeLight().location.z).toBe(33.5);
     renderTrafficLightForm();
-    expect(capturedInputByLabel(t('scenario.field.z')).props.value).toBe(33.5);
+    expect(capturedInputByLabel(t('scenario.field.z')).props.value).toBe('33.5');
 
     toggleCapturedCheckbox(capturedInputByLabel(t('scenario.field.initialBlink')), false);
     expect(activeLight().initialBlink).toBe(false);
@@ -280,7 +280,7 @@ describe('ScenarioTrafficLightForm completeness', () => {
     changeCapturedInput(capturedInputByLabel(t('scenario.field.initialKeepTime')), '9.5');
     expect(activeLight().initialKeepTime).toBe(9.5);
     renderTrafficLightForm();
-    expect(capturedInputByLabel(t('scenario.field.initialKeepTime')).props.value).toBe(9.5);
+    expect(capturedInputByLabel(t('scenario.field.initialKeepTime')).props.value).toBe('9.5');
 
     toggleCapturedCheckbox(
       capturedInputByLabel(t('scenario.timing.phaseBlinkAria', { index: 1 })),
@@ -321,9 +321,9 @@ describe('ScenarioObstacleForm trajectory vertex editing', () => {
     expect(html).toContain(t('scenario.points.vAria', { index: 1 }));
     expect(activeObstacle().trajectory[0]).toEqual({ x: 11, y: 12, z: 3, h: 0.4, v: 5 });
     expect(capturedInputByLabel(t('scenario.points.headingAria', { index: 1 })).props.value).toBe(
-      0.4,
+      '0.4',
     );
-    expect(capturedInputByLabel(t('scenario.points.vAria', { index: 1 })).props.value).toBe(5);
+    expect(capturedInputByLabel(t('scenario.points.vAria', { index: 1 })).props.value).toBe('5');
 
     changeCapturedInput(capturedInputByLabel(t('scenario.points.xAria', { index: 1 })), '12');
     expect(activeObstacle().trajectory[0]).toEqual({ x: 12, y: 12, z: 3, h: 0.4, v: 5 });
@@ -374,9 +374,11 @@ describe('ScenarioObstacleForm trajectory vertex editing', () => {
     expect(html).toContain(t('scenario.points.speedAria', { index: 1 }));
     expect(html).toContain(t('scenario.points.headingAria', { index: 1 }));
     expect(activeObstacle().trajectory[0]).toEqual({ x: 11, y: 12, h: 0.4, speed: 5 });
-    expect(capturedInputByLabel(t('scenario.points.speedAria', { index: 1 })).props.value).toBe(5);
+    expect(capturedInputByLabel(t('scenario.points.speedAria', { index: 1 })).props.value).toBe(
+      '5',
+    );
     expect(capturedInputByLabel(t('scenario.points.headingAria', { index: 1 })).props.value).toBe(
-      0.4,
+      '0.4',
     );
 
     changeCapturedInput(capturedInputByLabel(t('scenario.points.speedAria', { index: 1 })), '7.5');
@@ -439,14 +441,14 @@ describe('ScenarioEgoForm completeness', () => {
     expect(html).toContain(t('scenario.section.parking'));
     expect(html).toContain(t('scenario.field.parkingX'));
     expect(html).toContain(t('scenario.field.parkingY'));
-    expect(capturedInputByLabel(t('scenario.field.endHeading')).props.value).toBe(1.2);
-    expect(capturedInputByLabel(t('scenario.field.parkingX')).props.value).toBe(25);
-    expect(capturedInputByLabel(t('scenario.field.parkingY')).props.value).toBe(35);
+    expect(capturedInputByLabel(t('scenario.field.endHeading')).props.value).toBe('1.2');
+    expect(capturedInputByLabel(t('scenario.field.parkingX')).props.value).toBe('25');
+    expect(capturedInputByLabel(t('scenario.field.parkingY')).props.value).toBe('35');
 
     changeCapturedInput(capturedInputByLabel(t('scenario.field.endHeading')), '1.7');
     expect(activeDoc().ego.end!.h).toBe(1.7);
     renderEgoForm();
-    expect(capturedInputByLabel(t('scenario.field.endHeading')).props.value).toBe(1.7);
+    expect(capturedInputByLabel(t('scenario.field.endHeading')).props.value).toBe('1.7');
 
     changeCapturedInput(capturedInputByLabel(t('scenario.field.parkingX')), '27');
     expect(activeDoc().ego.parkingPoint).toMatchObject({ x: 27, y: 35, z: 1 });
@@ -495,7 +497,7 @@ describe('ScenarioObstacleForm classic trigger and events visibility', () => {
     expect(html).not.toContain(t('scenario.section.dynamicEvents'));
     expect(html).not.toContain(t('scenario.events.add'));
     expect(capturedSelectByLabel(t('scenario.field.trigger')).props.value).toBe('DISTANCE');
-    expect(capturedInputByLabel(t('scenario.field.triggerValue')).props.value).toBe(30);
+    expect(capturedInputByLabel(t('scenario.field.triggerValue')).props.value).toBe('30');
 
     changeCapturedSelect(capturedSelectByLabel(t('scenario.field.trigger')), 'TIME');
     expect(activeObstacle().triggerType).toBe('TIME');
@@ -564,7 +566,7 @@ describe('EventsEditor completeness', () => {
     );
     expect(capturedSelectByLabel(t('scenario.events.dynamicsShape')).props.value).toBe('linear');
     expect(capturedSelectByLabel(t('scenario.events.dynamicsDimension')).props.value).toBe('time');
-    expect(capturedInputByLabel(t('scenario.events.dynamicsValue')).props.value).toBe(2);
+    expect(capturedInputByLabel(t('scenario.events.dynamicsValue')).props.value).toBe('2');
 
     changeCapturedInput(capturedInputByLabel(t('scenario.events.name')), 'brake-now');
     expect(activeObstacle().events[0]?.name).toBe('brake-now');
@@ -853,7 +855,7 @@ describe('EventsEditor completeness', () => {
     expect(capturedSelectByLabel(t('scenario.events.speedTargetValueType')).props.value).toBe(
       'factor',
     );
-    expect(capturedInputByLabel(t('scenario.events.relativeTargetValue')).props.value).toBe(1);
+    expect(capturedInputByLabel(t('scenario.events.relativeTargetValue')).props.value).toBe('1');
 
     changeCapturedSelect(capturedSelectByLabel(t('scenario.events.speedTargetValueType')), 'delta');
     expect(activeObstacle().events[0]?.action).toMatchObject({
@@ -960,7 +962,7 @@ describe('EventsEditor completeness', () => {
     expect(capturedSelectByLabel(t('scenario.events.speedTargetValueType')).props.value).toBe(
       'factor',
     );
-    expect(capturedInputByLabel(t('scenario.events.relativeTargetValue')).props.value).toBe(0.5);
+    expect(capturedInputByLabel(t('scenario.events.relativeTargetValue')).props.value).toBe('0.5');
     expect(() => capturedInputByLabel(t('scenario.events.targetSpeed'))).toThrow();
 
     changeCapturedInput(capturedInputByLabel(t('scenario.events.dynamicsValue')), '3');
@@ -994,7 +996,7 @@ describe('EventsEditor completeness', () => {
     expect(activeObstacle().events[0]?.action).toMatchObject({ kind: 'speed', targetSpeed: 0 });
     expect(activeObstacle().events[0]?.action).not.toHaveProperty('relativeTargetSpeed');
     renderObstacleForm();
-    expect(capturedInputByLabel(t('scenario.events.targetSpeed')).props.value).toBe(0);
+    expect(capturedInputByLabel(t('scenario.events.targetSpeed')).props.value).toBe('0');
     expect(() => capturedSelectByLabel(t('scenario.events.relativeTargetRef'))).toThrow();
 
     changeCapturedInput(capturedInputByLabel(t('scenario.events.targetSpeed')), '6');

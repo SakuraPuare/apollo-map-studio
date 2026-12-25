@@ -22,6 +22,16 @@ export const layoutMessages = defineMessages(
       'Total lanes generated from one centerline. Two-way splits them into forward+reverse, e.g. 4 → 2+2.',
     'layout.toolbar.laneWidth': 'Lane width',
     'layout.toolbar.laneWidthTooltip': 'Full width of each generated lane, in meters',
+    'layout.toolbar.fitMap': 'Fit map content',
+    'layout.toolbar.fitMapTooltip': 'Fit all map content into the view',
+    'layout.toolbar.drawKeepTool': 'Keep draw tool active',
+    'layout.toolbar.drawKeepToolTooltip':
+      'Keep the element and draw tool armed after each shape so you can draw the next one immediately. Press Esc to exit.',
+
+    'settings.section.drawing.title': 'Drawing',
+    'settings.section.drawing.note':
+      'After finishing a shape, keep the element and draw tool armed for the next shape. Press Esc to exit.',
+    'settings.entry.drawKeepTool': 'Keep draw tool active after finishing',
 
     'layout.sceneTool.select': 'Select',
     'layout.sceneTool.placeVehicle': 'Place Vehicle',
@@ -59,6 +69,19 @@ export const layoutMessages = defineMessages(
     'layout.status.disabled': 'disabled',
     'layout.status.toggleAria': '{label} {state}',
     'layout.status.dismissError': 'Dismiss error',
+    'layout.status.dismissNotice': 'Dismiss notice',
+    'layout.status.notice.nothingToFit': 'Nothing to fit: no entities with visible geometry',
+    'layout.draw.rejected.tooFewAnchors': 'Cannot finish: add at least 2 anchors',
+    'layout.draw.rejected.anchorsTooClose':
+      'Cannot finish: anchors are less than 0.5 m apart — zoom in and place them further apart',
+    'layout.draw.rejected.tooFewPoints': 'Cannot finish: add more points first',
+    'layout.draw.rejected.pointsTooClose':
+      'Cannot finish: points are too close or collinear — zoom in and place them further apart',
+    'layout.draw.rejected.polygonSelfIntersect':
+      'Cannot finish: polygon edges cross each other — remove the crossing point',
+    'layout.draw.rejected.invalidGeometry':
+      'Cannot finish: geometry is too small or degenerate — zoom in',
+    'layout.draw.rejected.layerUnavailable': 'Cannot draw: the target layer is hidden or locked',
 
     'layout.titlebar.minimize': 'Minimize',
     'layout.titlebar.maximize': 'Maximize',
@@ -121,6 +144,16 @@ export const layoutMessages = defineMessages(
       '沿一条中心线生成的总车道数；双向会拆成（顺向+对向），如 4 → 2+2。',
     'layout.toolbar.laneWidth': '车道宽度',
     'layout.toolbar.laneWidthTooltip': '单条生成车道的全宽（米）',
+    'layout.toolbar.fitMap': '适应地图内容',
+    'layout.toolbar.fitMapTooltip': '将所有地图内容适配到视图内',
+    'layout.toolbar.drawKeepTool': '保持绘制工具激活',
+    'layout.toolbar.drawKeepToolTooltip':
+      '完成每个图形后保持元素与绘制工具激活，可立即绘制下一个。按 Esc 退出。',
+
+    'settings.section.drawing.title': '绘制',
+    'settings.section.drawing.note':
+      '完成一个图形后保留当前元素与绘制工具，可直接绘制下一个。按 Esc 退出。',
+    'settings.entry.drawKeepTool': '完成后保持绘制工具激活',
 
     'layout.sceneTool.select': '选择',
     'layout.sceneTool.placeVehicle': '放置车辆',
@@ -158,6 +191,15 @@ export const layoutMessages = defineMessages(
     'layout.status.disabled': '已禁用',
     'layout.status.toggleAria': '{label}{state}',
     'layout.status.dismissError': '忽略错误',
+    'layout.status.dismissNotice': '关闭提示',
+    'layout.status.notice.nothingToFit': '没有可适配的内容：不存在带几何的实体',
+    'layout.draw.rejected.tooFewAnchors': '无法完成：至少需要 2 个锚点',
+    'layout.draw.rejected.anchorsTooClose': '无法完成：锚点间距小于 0.5 米——请放大后拉开再放',
+    'layout.draw.rejected.tooFewPoints': '无法完成：请先添加更多点',
+    'layout.draw.rejected.pointsTooClose': '无法完成：点过近或共线——请放大后拉开再放',
+    'layout.draw.rejected.polygonSelfIntersect': '无法完成：多边形边线相交——请删除交叉点',
+    'layout.draw.rejected.invalidGeometry': '无法完成：几何过小或退化——请放大后重试',
+    'layout.draw.rejected.layerUnavailable': '无法绘制：目标图层已隐藏或锁定',
 
     'layout.titlebar.minimize': '最小化',
     'layout.titlebar.maximize': '最大化',

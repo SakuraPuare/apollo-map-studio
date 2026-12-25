@@ -20,6 +20,8 @@ import {
   readLaneArrowSpacing,
   readGridEnabled,
   readSnapEnabled,
+  readDrawKeepTool,
+  DEFAULT_DRAW_KEEP_TOOL,
   readLaneSpeedLimit,
   readLaneBoundaryType,
   readSnapRadius,
@@ -121,6 +123,11 @@ describe('settingsStore — default state', () => {
   it('map tool defaults are grid on / snap off', () => {
     expect(useSettingsStore.getState().gridEnabled).toBe(true);
     expect(useSettingsStore.getState().snapEnabled).toBe(false);
+  });
+
+  it('drawKeepTool defaults off', () => {
+    expect(useSettingsStore.getState().drawKeepTool).toBe(false);
+    expect(DEFAULT_DRAW_KEEP_TOOL).toBe(false);
   });
 
   it('editing and render defaults come from map constants', () => {
@@ -409,6 +416,23 @@ describe('settingsStore — additional user-facing settings', () => {
       'apollo-map-studio:laneBoundaryType',
       'CURB',
     );
+  });
+
+  it('persists drawKeepTool and reads it back', () => {
+    expect(useSettingsStore.getState().drawKeepTool).toBe(false);
+
+    useSettingsStore.getState().setDrawKeepTool(true);
+    expect(useSettingsStore.getState().drawKeepTool).toBe(true);
+    expect(localStorageMock.setItem).toHaveBeenCalledWith('apollo-map-studio:drawKeepTool', 'true');
+    expect(readDrawKeepTool()).toBe(true);
+
+    useSettingsStore.getState().setDrawKeepTool(false);
+    expect(useSettingsStore.getState().drawKeepTool).toBe(false);
+    expect(localStorageMock.setItem).toHaveBeenCalledWith(
+      'apollo-map-studio:drawKeepTool',
+      'false',
+    );
+    expect(readDrawKeepTool()).toBe(false);
   });
 
   it('clamps interaction thresholds', () => {

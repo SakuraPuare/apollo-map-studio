@@ -9,7 +9,12 @@ import {
   coerceLaneDirection,
   type LaneDirectionMode,
 } from '@/core/geometry/laneTemplates';
-import { readGridEnabled, readSnapEnabled, useSettingsStore } from './settingsStore';
+import {
+  readDrawKeepTool,
+  readGridEnabled,
+  readSnapEnabled,
+  useSettingsStore,
+} from './settingsStore';
 
 // ─── Entity type visibility / lock state ────────────────────
 
@@ -62,6 +67,14 @@ export function isEntityTypeInteractive(layerStates: LayerStates, type: string):
 
 export type AppMode = 'drawing' | 'scene';
 
+export type StatusNoticeTone = 'info' | 'warn';
+
+export interface StatusNotice {
+  id: number;
+  message: string;
+  tone: StatusNoticeTone;
+}
+
 interface UIState {
   // App mode — drawing (绘图模式) vs scene (场景模式)
   appMode: AppMode;
@@ -69,6 +82,9 @@ interface UIState {
   // Grid & Snap
   gridEnabled: boolean;
   snapEnabled: boolean;
+
+  // Sticky draw mode: keep element + tool armed after a valid commit.
+  drawKeepTool: boolean;
 
   // Layer visibility/lock
   layerStates: LayerStates;
@@ -78,6 +94,10 @@ interface UIState {
   currentZoom: number;
   focusEntityRequest: { entityId: string; requestId: number } | null;
   focusScenarioRequest: { target: ScenarioTarget; requestId: number } | null;
+  fitMapContentRequest: { requestId: number } | null;
+
+  // Transient status-bar notice (draw commit rejections, empty fit, …)
+  statusNotice: StatusNotice | null;
 
   // Sidebar
   sidebarVisible: boolean;
@@ -111,6 +131,7 @@ interface UIActions {
   toggleSnap(): void;
   setGridEnabled(value: boolean): void;
   setSnapEnabled(value: boolean): void;
+  setDrawKeepTool(value: boolean): void;
 
   setLayerVisible(type: string, visible: boolean): void;
   setLayerLocked(type: string, locked: boolean): void;
@@ -123,6 +144,11 @@ interface UIActions {
   clearFocusEntityRequest(requestId: number): void;
   requestFocusScenario(target: ScenarioTarget): void;
   clearFocusScenarioRequest(requestId: number): void;
+  requestFitMapContent(): void;
+  clearFitMapContentRequest(requestId: number): void;
+
+  showStatusNotice(message: string, options?: { tone?: StatusNoticeTone }): void;
+  clearStatusNotice(id?: number): void;
 
   toggleSidebar(): void;
 
@@ -149,6 +175,8 @@ type UIGet = Parameters<StateCreator<UIStore>>[1];
 
 const DEFAULT_LAYER_STATE: LayerState = { visible: true, locked: false };
 
+let statusNoticeSeq = 0;
+
 // Initialize all entity types as visible and unlocked
 const defaultLayerStates: LayerStates = {};
 for (const type of ENTITY_TYPES) {
@@ -168,11 +196,14 @@ const initialUIState: UIState = {
   appMode: 'drawing',
   gridEnabled: readGridEnabled(),
   snapEnabled: readSnapEnabled(),
+  drawKeepTool: readDrawKeepTool(),
   layerStates: defaultLayerStates,
   cursorLngLat: null,
   currentZoom: 18,
   focusEntityRequest: null,
   focusScenarioRequest: null,
+  fitMapContentRequest: null,
+  statusNotice: null,
   sidebarVisible: true,
   currentSnapTarget: null,
   connectMode: { active: false, firstLaneId: null },
@@ -197,11 +228,15 @@ function sameSnapTarget(prev: SnapTarget | null, target: SnapTarget | null): boo
 
 type CoreUIActions = Omit<
   UIActions,
-  'toggleBoundaryBrush' | 'setBoundaryBrushType' | 'exitBoundaryBrush'
+  | 'toggleBoundaryBrush'
+  | 'setBoundaryBrushType'
+  | 'exitBoundaryBrush'
+  | 'showStatusNotice'
+  | 'clearStatusNotice'
 >;
 type PreferenceActions = Pick<
   UIActions,
-  'toggleGrid' | 'toggleSnap' | 'setGridEnabled' | 'setSnapEnabled'
+  'toggleGrid' | 'toggleSnap' | 'setGridEnabled' | 'setSnapEnabled' | 'setDrawKeepTool'
 >;
 
 function createUIActions(set: UISet, get: UIGet): CoreUIActions {
@@ -325,6 +360,10 @@ function createPreferenceActions(set: UISet, get: UIGet): PreferenceActions {
       set({ snapEnabled: value });
       useSettingsStore.getState().setSnapEnabled(value);
     },
+    setDrawKeepTool(value) {
+      set({ drawKeepTool: value });
+      useSettingsStore.getState().setDrawKeepTool(value);
+    },
   };
 }
 
@@ -336,6 +375,8 @@ function createViewportActions(
   | 'clearFocusEntityRequest'
   | 'requestFocusScenario'
   | 'clearFocusScenarioRequest'
+  | 'requestFitMapContent'
+  | 'clearFitMapContentRequest'
 > {
   return {
     requestFocusEntity(entityId) {
@@ -364,6 +405,42 @@ function createViewportActions(
         s.focusScenarioRequest?.requestId === requestId ? { focusScenarioRequest: null } : {},
       );
     },
+    requestFitMapContent() {
+      set((s) => ({
+        fitMapContentRequest: {
+          requestId: (s.fitMapContentRequest?.requestId ?? 0) + 1,
+        },
+      }));
+    },
+    clearFitMapContentRequest(requestId) {
+      set((s) =>
+        s.fitMapContentRequest?.requestId === requestId ? { fitMapContentRequest: null } : {},
+      );
+    },
+  };
+}
+
+function createStatusNoticeActions(
+  set: UISet,
+): Pick<UIActions, 'showStatusNotice' | 'clearStatusNotice'> {
+  return {
+    showStatusNotice(message, options) {
+      statusNoticeSeq += 1;
+      set({
+        statusNotice: {
+          id: statusNoticeSeq,
+          message,
+          tone: options?.tone ?? 'info',
+        },
+      });
+    },
+    clearStatusNotice(id) {
+      set((s) => {
+        if (!s.statusNotice) return {};
+        if (id !== undefined && s.statusNotice.id !== id) return {};
+        return { statusNotice: null };
+      });
+    },
   };
 }
 
@@ -389,5 +466,6 @@ function createBoundaryBrushActions(
 export const useUIStore = create<UIStore>()((set, get) => ({
   ...initialUIState,
   ...createUIActions(set, get),
+  ...createStatusNoticeActions(set),
   ...createBoundaryBrushActions(set),
 }));

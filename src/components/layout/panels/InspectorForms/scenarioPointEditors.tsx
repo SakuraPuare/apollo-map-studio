@@ -2,7 +2,7 @@ import { FaTrash, FaPlus } from 'react-icons/fa6';
 import { useTranslation, type TranslateFn } from '@/i18n';
 import { useScenarioStore } from '@/store/scenarioStore';
 import type { ScenarioObstacle, ScenarioEgo, WorldPoint } from '@/types/scenario';
-import { Row, inputCls } from './scenarioFormRows';
+import { DraftNumberInput, Row, inputCls } from './scenarioFormRows';
 import { useStableRowKeys } from './useStableRowKeys';
 
 /**
@@ -65,24 +65,20 @@ function PointRow({
   return (
     <Row label={`#${index + 1}`}>
       <div className="flex min-w-0 flex-wrap items-center gap-1">
-        <input
-          type="number"
-          aria-label={t('scenario.points.xAria', { index: index + 1 })}
+        <DraftNumberInput
+          ariaLabel={t('scenario.points.xAria', { index: index + 1 })}
           value={Number.isFinite(point.x) ? point.x : 0}
-          onChange={(e) => {
-            const v = Number(e.target.value);
-            if (Number.isFinite(v)) onChange('x', v);
+          onChange={(v) => {
+            if (v !== undefined) onChange('x', v);
           }}
           className={inputCls}
           title={t('scenario.points.xTitle')}
         />
-        <input
-          type="number"
-          aria-label={t('scenario.points.yAria', { index: index + 1 })}
+        <DraftNumberInput
+          ariaLabel={t('scenario.points.yAria', { index: index + 1 })}
           value={Number.isFinite(point.y) ? point.y : 0}
-          onChange={(e) => {
-            const v = Number(e.target.value);
-            if (Number.isFinite(v)) onChange('y', v);
+          onChange={(v) => {
+            if (v !== undefined) onChange('y', v);
           }}
           className={inputCls}
           title={t('scenario.points.yTitle')}
@@ -91,20 +87,13 @@ function PointRow({
           const meta = extraFieldMeta(field, index, t);
           const current = point[field];
           return (
-            <input
+            <DraftNumberInput
               key={field}
-              type="number"
-              aria-label={meta.aria}
+              ariaLabel={meta.aria}
+              optional
               step={field === 'h' ? 0.01 : 0.1}
-              value={typeof current === 'number' && Number.isFinite(current) ? current : ''}
-              onChange={(e) => {
-                if (e.target.value === '') {
-                  onChange(field, undefined);
-                  return;
-                }
-                const v = Number(e.target.value);
-                if (Number.isFinite(v)) onChange(field, v);
-              }}
+              value={typeof current === 'number' && Number.isFinite(current) ? current : undefined}
+              onChange={(v) => onChange(field, v)}
               className={inputCls}
               title={meta.title}
             />
