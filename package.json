@@ -47,7 +47,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "react-doctor": "pnpm --config.trustPolicy=off dlx react-doctor@0.4.2 . --blocking error --no-score",
-    "prepare": "husky"
+    "prepare": "husky",
+    "retrace:docs": "node scripts/build-retrace-docs.mjs",
+    "record:videos": "node scripts/record-retrace-videos.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

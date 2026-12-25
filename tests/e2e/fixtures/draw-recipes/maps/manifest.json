@@ -1,0 +1,410 @@
+[
+  {
+    "name": "apollo_virtual_map",
+    "projection": "+proj=utm +zone=49 +ellps=WGS84 +datum=WGS84 +units=m +no_defs",
+    "counts": {
+      "crosswalk": 14,
+      "junction": 6,
+      "lane": 205,
+      "signal": 6,
+      "overlap": 917,
+      "speedBump": 3,
+      "road": 145,
+      "parkingSpace": 4
+    },
+    "lanes": 205,
+    "roads": 145,
+    "polygons": 24,
+    "lines": 9,
+    "stats": {
+      "sourceLanePoints": 4931,
+      "recipeLanePoints": 960,
+      "sourcePolygonPoints": 340,
+      "recipePolygonPoints": 214,
+      "sourceLinePoints": 42,
+      "recipeLinePoints": 18
+    }
+  },
+  {
+    "name": "borregas_ave",
+    "projection": "+proj=utm +zone=10 +ellps=WGS84 +datum=WGS84 +units=m +no_defs",
+    "counts": {
+      "crosswalk": 6,
+      "junction": 2,
+      "lane": 60,
+      "stopSign": 2,
+      "signal": 15,
+      "overlap": 143,
+      "road": 37
+    },
+    "lanes": 60,
+    "roads": 37,
+    "polygons": 8,
+    "lines": 17,
+    "stats": {
+      "sourceLanePoints": 270,
+      "recipeLanePoints": 195,
+      "sourcePolygonPoints": 52,
+      "recipePolygonPoints": 51,
+      "sourceLinePoints": 51,
+      "recipeLinePoints": 34
+    }
+  },
+  {
+    "name": "Curve_Road_V1.0",
+    "projection": "+proj=tmerc +lat_0=0 +lon_0=0 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs",
+    "counts": {
+      "lane": 81,
+      "road": 78
+    },
+    "lanes": 81,
+    "roads": 78,
+    "polygons": 0,
+    "lines": 0,
+    "stats": {
+      "sourceLanePoints": 10043,
+      "recipeLanePoints": 537,
+      "sourcePolygonPoints": 0,
+      "recipePolygonPoints": 0,
+      "sourceLinePoints": 0,
+      "recipeLinePoints": 0
+    }
+  },
+  {
+    "name": "demo",
+    "projection": "+proj=utm +zone=10 +ellps=WGS84 +datum=WGS84 +units=m +no_defs",
+    "counts": {
+      "lane": 1,
+      "stopSign": 1,
+      "overlap": 1
+    },
+    "lanes": 1,
+    "roads": 0,
+    "polygons": 0,
+    "lines": 1,
+    "stats": {
+      "sourceLanePoints": 783,
+      "recipeLanePoints": 8,
+      "sourcePolygonPoints": 0,
+      "recipePolygonPoints": 0,
+      "sourceLinePoints": 3,
+      "recipeLinePoints": 2
+    }
+  },
+  {
+    "name": "Junction_V1.0",
+    "projection": "+proj=tmerc +lat_0=0 +lon_0=0 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs",
+    "counts": {
+      "crosswalk": 28,
+      "lane": 251,
+      "signal": 21,
+      "overlap": 248,
+      "road": 232
+    },
+    "lanes": 251,
+    "roads": 232,
+    "polygons": 28,
+    "lines": 21,
+    "stats": {
+      "sourceLanePoints": 26976,
+      "recipeLanePoints": 1252,
+      "sourcePolygonPoints": 140,
+      "recipePolygonPoints": 112,
+      "sourceLinePoints": 42,
+      "recipeLinePoints": 42
+    }
+  },
+  {
+    "name": "ParkingLot_V1.0",
+    "projection": "+proj=tmerc +lat_0=0 +lon_0=0 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs",
+    "counts": {
+      "lane": 41,
+      "overlap": 60,
+      "road": 41,
+      "parkingSpace": 56
+    },
+    "lanes": 41,
+    "roads": 41,
+    "polygons": 56,
+    "lines": 0,
+    "stats": {
+      "sourceLanePoints": 1479,
+      "recipeLanePoints": 145,
+      "sourcePolygonPoints": 224,
+      "recipePolygonPoints": 224,
+      "sourceLinePoints": 0,
+      "recipeLinePoints": 0
+    }
+  },
+  {
+    "name": "san_mateo",
+    "projection": "+proj=utm +zone=10 +ellps=WGS84 +datum=WGS84 +units=m +no_defs",
+    "counts": {
+      "crosswalk": 52,
+      "junction": 67,
+      "lane": 1305,
+      "stopSign": 26,
+      "signal": 130,
+      "overlap": 4939,
+      "clearArea": 5,
+      "speedBump": 4,
+      "road": 943,
+      "parkingSpace": 69,
+      "pncJunction": 64
+    },
+    "lanes": 1305,
+    "roads": 943,
+    "polygons": 257,
+    "lines": 160,
+    "stats": {
+      "sourceLanePoints": 124313,
+      "recipeLanePoints": 4021,
+      "sourcePolygonPoints": 2844,
+      "recipePolygonPoints": 2025,
+      "sourceLinePoints": 651,
+      "recipeLinePoints": 320
+    }
+  },
+  {
+    "name": "Straight_Road_V1.0",
+    "projection": "+proj=tmerc +lat_0=0 +lon_0=0 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs",
+    "counts": {
+      "lane": 26,
+      "road": 22
+    },
+    "lanes": 26,
+    "roads": 22,
+    "polygons": 0,
+    "lines": 0,
+    "stats": {
+      "sourceLanePoints": 4248,
+      "recipeLanePoints": 157,
+      "sourcePolygonPoints": 0,
+      "recipePolygonPoints": 0,
+      "sourceLinePoints": 0,
+      "recipeLinePoints": 0
+    }
+  },
+  {
+    "name": "sunnyvale",
+    "projection": "+proj=utm +zone=10 +ellps=WGS84 +datum=WGS84 +units=m +no_defs",
+    "counts": {
+      "crosswalk": 260,
+      "junction": 987,
+      "lane": 20798,
+      "stopSign": 217,
+      "signal": 649,
+      "yieldSign": 54,
+      "overlap": 58572,
+      "clearArea": 16,
+      "speedBump": 1,
+      "road": 13284,
+      "parkingSpace": 8,
+      "pncJunction": 874
+    },
+    "lanes": 20798,
+    "roads": 13284,
+    "polygons": 2145,
+    "lines": 921,
+    "stats": {
+      "sourceLanePoints": 221544,
+      "recipeLanePoints": 58336,
+      "sourcePolygonPoints": 29073,
+      "recipePolygonPoints": 19665,
+      "sourceLinePoints": 4479,
+      "recipeLinePoints": 1842
+    }
+  },
+  {
+    "name": "sunnyvale_big_loop",
+    "projection": "+proj=utm +zone=10 +ellps=WGS84 +datum=WGS84 +units=m +no_defs",
+    "counts": {
+      "crosswalk": 70,
+      "junction": 214,
+      "lane": 3684,
+      "stopSign": 48,
+      "signal": 110,
+      "yieldSign": 18,
+      "overlap": 8043,
+      "clearArea": 13,
+      "road": 2277
+    },
+    "lanes": 3684,
+    "roads": 2277,
+    "polygons": 297,
+    "lines": 176,
+    "stats": {
+      "sourceLanePoints": 528807,
+      "recipeLanePoints": 10996,
+      "sourcePolygonPoints": 3932,
+      "recipePolygonPoints": 3201,
+      "sourceLinePoints": 723,
+      "recipeLinePoints": 352
+    }
+  },
+  {
+    "name": "sunnyvale_loop",
+    "projection": "+proj=utm +zone=10 +ellps=WGS84 +datum=WGS84 +units=m +no_defs",
+    "counts": {
+      "crosswalk": 52,
+      "junction": 218,
+      "lane": 3061,
+      "stopSign": 38,
+      "signal": 46,
+      "yieldSign": 11,
+      "overlap": 6525,
+      "clearArea": 3,
+      "speedBump": 8,
+      "road": 1780
+    },
+    "lanes": 3061,
+    "roads": 1780,
+    "polygons": 273,
+    "lines": 103,
+    "stats": {
+      "sourceLanePoints": 538032,
+      "recipeLanePoints": 9483,
+      "sourcePolygonPoints": 3393,
+      "recipePolygonPoints": 2844,
+      "sourceLinePoints": 366,
+      "recipeLinePoints": 206
+    }
+  },
+  {
+    "name": "sunnyvale_with_two_offices",
+    "projection": "+proj=utm +zone=10 +ellps=WGS84 +datum=WGS84 +units=m +no_defs",
+    "counts": {
+      "crosswalk": 70,
+      "junction": 214,
+      "lane": 3688,
+      "stopSign": 48,
+      "signal": 110,
+      "yieldSign": 18,
+      "overlap": 8247,
+      "clearArea": 13,
+      "road": 2281,
+      "parkingSpace": 10
+    },
+    "lanes": 3688,
+    "roads": 2281,
+    "polygons": 307,
+    "lines": 176,
+    "stats": {
+      "sourceLanePoints": 528421,
+      "recipeLanePoints": 11007,
+      "sourcePolygonPoints": 3984,
+      "recipePolygonPoints": 3249,
+      "sourceLinePoints": 723,
+      "recipeLinePoints": 352
+    }
+  },
+  {
+    "name": "xh_2024_contest",
+    "projection": "+proj=utm +zone=50 +ellps=WGS84 +datum=WGS84 +units=m +no_defs",
+    "counts": {
+      "crosswalk": 38,
+      "junction": 10,
+      "lane": 369,
+      "signal": 26,
+      "overlap": 574,
+      "speedBump": 2,
+      "road": 369,
+      "parkingSpace": 44
+    },
+    "lanes": 369,
+    "roads": 369,
+    "polygons": 92,
+    "lines": 28,
+    "stats": {
+      "sourceLanePoints": 60690,
+      "recipeLanePoints": 1054,
+      "sourcePolygonPoints": 469,
+      "recipePolygonPoints": 376,
+      "sourceLinePoints": 56,
+      "recipeLinePoints": 56
+    }
+  },
+  {
+    "name": "xh_2025_contest",
+    "projection": "+proj=utm +zone=50 +ellps=WGS84 +datum=WGS84 +units=m +no_defs",
+    "counts": {
+      "crosswalk": 38,
+      "junction": 11,
+      "lane": 435,
+      "stopSign": 1,
+      "signal": 25,
+      "overlap": 601,
+      "speedBump": 4,
+      "road": 349,
+      "parkingSpace": 40,
+      "area": 2
+    },
+    "lanes": 435,
+    "roads": 349,
+    "polygons": 91,
+    "lines": 30,
+    "stats": {
+      "sourceLanePoints": 34533,
+      "recipeLanePoints": 1283,
+      "sourcePolygonPoints": 419,
+      "recipePolygonPoints": 368,
+      "sourceLinePoints": 60,
+      "recipeLinePoints": 60
+    }
+  },
+  {
+    "name": "xh_2025_gs_contest",
+    "projection": "+proj=utm +zone=50 +ellps=WGS84 +datum=WGS84 +units=m +no_defs",
+    "counts": {
+      "crosswalk": 9,
+      "junction": 3,
+      "lane": 224,
+      "signal": 8,
+      "overlap": 280,
+      "road": 131,
+      "parkingSpace": 52,
+      "area": 3
+    },
+    "lanes": 224,
+    "roads": 131,
+    "polygons": 67,
+    "lines": 8,
+    "stats": {
+      "sourceLanePoints": 16582,
+      "recipeLanePoints": 703,
+      "sourcePolygonPoints": 284,
+      "recipePolygonPoints": 268,
+      "sourceLinePoints": 16,
+      "recipeLinePoints": 16
+    }
+  },
+  {
+    "name": "Xh_2026_contest",
+    "projection": "+proj=utm +zone=50 +ellps=WGS84 +datum=WGS84 +units=m +no_defs",
+    "counts": {
+      "crosswalk": 34,
+      "junction": 9,
+      "lane": 560,
+      "stopSign": 1,
+      "signal": 24,
+      "yieldSign": 1,
+      "overlap": 618,
+      "speedBump": 6,
+      "road": 439,
+      "parkingSpace": 43,
+      "area": 1
+    },
+    "lanes": 560,
+    "roads": 439,
+    "polygons": 87,
+    "lines": 32,
+    "stats": {
+      "sourceLanePoints": 44293,
+      "recipeLanePoints": 1794,
+      "sourcePolygonPoints": 397,
+      "recipePolygonPoints": 353,
+      "sourceLinePoints": 64,
+      "recipeLinePoints": 64
+    }
+  }
+]

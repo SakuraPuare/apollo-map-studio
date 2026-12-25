@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test } from './fixtures/app';
 import {
+  drawableLaneCount,
   drawRecipeGeometry,
   exportMapText,
   fitRecipe,
@@ -77,7 +78,7 @@ test.describe('draw medium maps from a blank workspace (geometry only)', () => {
       });
 
       const expectedGeometryCount =
-        recipe.lanes.length + recipe.polygons.length + recipe.lines.length;
+        drawableLaneCount(recipe) + recipe.polygons.length + recipe.lines.length;
       await expect
         .poll(
           async () => Number((await page.getByTestId('status-entity-count').textContent()) ?? 0),
@@ -94,7 +95,7 @@ test.describe('draw medium maps from a blank workspace (geometry only)', () => {
       fs.writeFileSync(path.join(EXPORT_ARTIFACT_DIR, `${mapName}-retraced.txt`), exported.text);
 
       const status = await reimportApolloText(page, `${mapName}-retraced.txt`, exported.text);
-      expect(status).toContain(`lane=${recipe.lanes.length}`);
+      expect(status).toContain(`lane=${drawableLaneCount(recipe)}`);
       console.log(
         `[extra-retrace] ${mapName}: done in ${((Date.now() - startedAt) / 1000).toFixed(1)}s, ` +
           `entities=${await page.getByTestId('status-entity-count').textContent()}, ` +

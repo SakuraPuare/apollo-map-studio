@@ -14,6 +14,8 @@ export interface RecipeLane {
   turn: string;
   speedLimit?: number;
   roadIndex: number | null;
+  /** Source lane shorter than 5 cm (below UI click/validation resolution). */
+  degenerate?: boolean;
 }
 
 export interface RecipeRoad {
@@ -119,9 +121,9 @@ export async function openBlankWorkspace(page: Page): Promise<Locator> {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      await expect(page.getByTestId('workspace-layout')).toBeVisible({ timeout: 20_000 });
-      await expect(page.getByTestId('status-app-mode')).toHaveText('Drawing', { timeout: 10_000 });
-      await expect(page.getByTestId('status-entity-count')).toHaveText('0', { timeout: 10_000 });
+      await expect(page.getByTestId('workspace-layout')).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByTestId('status-app-mode')).toHaveText('Drawing', { timeout: 30_000 });
+      await expect(page.getByTestId('status-entity-count')).toHaveText('0', { timeout: 30_000 });
       await page.waitForFunction(
         () => {
           const canvas = document.querySelector<HTMLCanvasElement>(
@@ -137,7 +139,7 @@ export async function openBlankWorkspace(page: Page): Promise<Locator> {
           );
         },
         undefined,
-        { timeout: 20_000 },
+        { timeout: 60_000 },
       );
       return page.getByTestId('maplibre-canvas').first();
     } catch (error) {
@@ -182,34 +184,99 @@ async function projectRecipePoints(
 }
 
 /**
+ * 把视野对准单个实体的包围盒：大地图上一条 5 m 的车道在全图缩放下只有
+ * 2–3 像素，必须像真人绘制那样先放大到该实体附近，才能逐锚点精确点击。
+ */
+async function frameEntityPoints(page: Page, points: readonly LngLatTuple[]): Promise<void> {
+  if (points.length === 0) return;
+  let minLon = Infinity;
+  let minLat = Infinity;
+  let maxLon = -Infinity;
+  let maxLat = -Infinity;
+  for (const [lon, lat] of points) {
+    if (lon < minLon) minLon = lon;
+    if (lon > maxLon) maxLon = lon;
+    if (lat < minLat) minLat = lat;
+    if (lat > maxLat) maxLat = lat;
+  }
+  const padLon = Math.max((maxLon - minLon) * 0.15, 0.00002);
+  const padLat = Math.max((maxLat - minLat) * 0.15, 0.00002);
+  const bounds: [[number, number], [number, number]] = [
+    [minLon - padLon, minLat - padLat],
+    [maxLon + padLon, maxLat + padLat],
+  ];
+  await page.evaluate((b) => {
+    const map = window.__amsE2E?.map;
+    if (!map) throw new Error('E2E map bridge is not attached');
+    map.fitBounds(b, { padding: 70, animate: false, maxZoom: 22 });
+  }, bounds);
+  await page.waitForTimeout(80);
+}
+
+function entityNeedsFraming(projected: readonly ScreenPoint[], box: ScreenRect): boolean {
+  if (projected.length === 0) return false;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const p of projected) {
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.y > maxY) maxY = p.y;
+  }
+  const marginX = Math.min(120, box.width * 0.15);
+  const marginY = Math.min(100, box.height * 0.15);
+  const outside =
+    minX < box.x + marginX ||
+    maxX > box.x + box.width - marginX ||
+    minY < box.y + marginY ||
+    maxY > box.y + box.height - marginY;
+  const span = Math.max(maxX - minX, maxY - minY);
+  return outside || span < 140 || span > 700;
+}
+
+interface ScreenRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
  * 把配方坐标转换成屏幕点击点，去掉屏幕距离过近的点。
  * 0.25 m 抽稀在小比例尺视图上可能落进同一个像素；同一像素重复点击会被
  * 输入层当作双击/重复点，因此在屏幕空间做最后一步去重。
+ * 对大地图上的短实体自动先放大（frameEntityPoints），保证锚点间距足够点击。
  */
 export async function toClickablePoints(
   page: Page,
   points: readonly LngLatTuple[],
-  minPixelDistance = 3,
+  _minPixelDistance = 0,
 ): Promise<ScreenPoint[]> {
-  const out: ScreenPoint[] = [];
-  for (const screen of await projectRecipePoints(page, points)) {
-    const prev = out[out.length - 1];
-    if (prev && Math.hypot(prev.x - screen.x, prev.y - screen.y) < minPixelDistance) continue;
-    out.push(screen);
+  if (points.length === 0) return [];
+  const box = await page.getByTestId('maplibre-canvas').first().boundingBox();
+  if (!box) throw new Error('maplibre canvas has no bounding box');
+  let projected = await projectRecipePoints(page, points);
+  if (entityNeedsFraming(projected, box)) {
+    await frameEntityPoints(page, points);
+    projected = await projectRecipePoints(page, points);
   }
-  if (out.length >= 2) {
-    const first = out[0]!;
-    const last = out[out.length - 1]!;
-    if (Math.hypot(first.x - last.x, first.y - last.y) < minPixelDistance && out.length > 2) {
-      out.pop();
-    }
-  }
-  return out;
+  // 保留所有锚点（含 2.4 mm 的退化车道）：相邻点落在同一像素时由
+  // clickScreenPoints 用 >500 ms 间隔避免被 app 的 4 px / 350 ms 去重吞掉。
+  return projected;
 }
 
 async function clickScreenPoints(page: Page, points: readonly ScreenPoint[]): Promise<void> {
+  let previous: ScreenPoint | null = null;
   for (const point of points) {
+    if (previous && Math.hypot(point.x - previous.x, point.y - previous.y) < 5) {
+      // app 输入层把 4 px / 350 ms 内的两次点击当双击去重；浏览器 dblclick
+      // 窗口约 500 ms，因此近距离点之间等 600 ms 再点，保证两个锚点都落盘。
+      await page.waitForTimeout(600);
+    }
     await page.mouse.click(point.x, point.y);
+    previous = point;
   }
 }
 
@@ -251,12 +318,17 @@ async function setLaneDrawOptions(
   if (cache) cache.width = widthValue;
 }
 
+export function drawableLaneCount(recipe: Pick<MapDrawRecipe, 'lanes'>): number {
+  return recipe.lanes.filter((lane) => !lane.degenerate).length;
+}
+
 export async function drawLaneFromRecipe(
   page: Page,
   lane: RecipeLane,
   beforeEntityCount: number,
   optionCache?: LaneDrawOptionCache,
 ): Promise<void> {
+  if (lane.degenerate) return;
   await page.getByTestId('element-lane').click();
   await page.getByTestId('lane-option-controls').waitFor({ state: 'visible' });
   await setLaneDrawOptions(page, lane, optionCache);

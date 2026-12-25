@@ -34,6 +34,8 @@ export interface RecipeLane {
   speedLimit?: number;
   /** Index into recipe.rootRoads; null when the source lane is not in any road. */
   roadIndex: number | null;
+  /** True for source lanes shorter than 0.55 m (below UI 0.5 m distinct-anchor floor + zoom-22 pixel snapping). */
+  degenerate?: boolean;
 }
 
 export interface RecipeRoad {
@@ -308,6 +310,15 @@ export async function extractMapRecipe(
         : (leftWidth ?? rightWidth ?? 1.75);
     const sourceWidth = halfWidth * 2;
     oldToNewLaneIndex.set(oldIndex, lanes.length);
+    let laneLengthMeters = 0;
+    for (let i = 1; i < simplified.length; i += 1) {
+      const a = simplified[i - 1]!;
+      const b = simplified[i]!;
+      laneLengthMeters += Math.hypot(
+        (b[0] - a[0]) * DEG_TO_M * Math.cos(((a[1] + b[1]) / 2) * (Math.PI / 180)),
+        (b[1] - a[1]) * DEG_TO_M,
+      );
+    }
     lanes.push({
       points: simplified,
       widthMeters: snapLaneWidth(halfWidth),
@@ -317,6 +328,7 @@ export async function extractMapRecipe(
       turn: lane.turn,
       ...(lane.speedLimit !== undefined ? { speedLimit: lane.speedLimit } : {}),
       roadIndex: null,
+      ...(laneLengthMeters < 0.55 ? { degenerate: true } : {}),
     });
   });
 

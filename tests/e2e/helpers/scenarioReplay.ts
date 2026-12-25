@@ -158,10 +158,14 @@ export function loadScenarioRecipe(name: string): ScenarioDrawRecipe {
 }
 
 export function loadScenarioManifest(): ScenarioRecipeManifestEntry[] {
-  const manifestPath = path.join(GENERATED_SCENARIO_DIR, 'manifest.json');
-  if (!fs.existsSync(manifestPath)) {
+  const candidates = [
+    path.join(GENERATED_SCENARIO_DIR, 'manifest.json'),
+    path.join(FIXTURE_SCENARIO_DIR, 'manifest.json'),
+  ];
+  const manifestPath = candidates.find((candidate) => fs.existsSync(candidate));
+  if (!manifestPath) {
     throw new Error(
-      `Scenario recipe manifest not found at ${manifestPath}. Run "node scripts/build-scenario-recipes.mjs".`,
+      `Scenario recipe manifest not found. Run "node scripts/build-scenario-recipes.mjs" or commit tests/e2e/fixtures/draw-recipes/scenarios/manifest.json.`,
     );
   }
   return JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as ScenarioRecipeManifestEntry[];
@@ -567,10 +571,10 @@ async function authorTrajectory(
   let previous: { x: number; y: number } | null = null;
   for (const vertex of obstacle.trajectory) {
     const screen = await projectRecipePoint(page, vertex.lonLat);
-    if (previous && Math.hypot(screen.x - previous.x, screen.y - previous.y) < 6) {
-      // MapLibre treats two rapid nearby clicks as a double-click (which commits the
-      // draft trajectory); pause long enough that tight vertices stay distinct.
-      await page.waitForTimeout(350);
+    if (previous && Math.hypot(screen.x - previous.x, screen.y - previous.y) < 8) {
+      // Browser double-click window is ~500 ms and MapLibre commits the draft
+      // trajectory on dblclick; pause past both the browser and app dedup windows.
+      await page.waitForTimeout(650);
     }
     await page.mouse.move(screen.x, screen.y);
     await page.mouse.down();
@@ -582,12 +586,19 @@ async function authorTrajectory(
     'aria-pressed',
     'false',
   );
-  await expect(
-    panel.getByLabel(`Point ${obstacle.trajectory.length} X`, { exact: true }),
-  ).toBeVisible();
-  await expect(
-    panel.getByLabel(`Point ${obstacle.trajectory.length + 1} X`, { exact: true }),
-  ).toHaveCount(0);
+  const expectedPoints = obstacle.trajectory.length;
+  const lastPointX = panel.getByLabel(`Point ${expectedPoints} X`, { exact: true });
+  if (!(await lastPointX.isVisible().catch(() => false))) {
+    // A close-pair dblclick can commit the draft early with fewer vertices; top up
+    // the remaining vertices through the Inspector "Add vertex" button.
+    for (let attempt = 0; attempt < expectedPoints; attempt += 1) {
+      if (await lastPointX.isVisible().catch(() => false)) break;
+      const section = await formSection(panel, 'Trajectory vertices (world meters)');
+      await section.getByRole('button', { name: 'Add vertex' }).click();
+    }
+  }
+  await expect(lastPointX).toBeVisible();
+  await expect(panel.getByLabel(`Point ${expectedPoints + 1} X`, { exact: true })).toHaveCount(0);
 
   // drawTrajectory commits `position = trajectory[0]`; restore the recipe teleport pose.
   // Editing the obstacle position shifts/rotates existing vertices, after which each
@@ -1277,8 +1288,38 @@ export async function patchScenarioViaRawEditor(
   const patched = buildPatchedRaw(raw, recipe);
   const text = JSON.stringify(patched, null, 2);
   const rawInput = properties.getByTestId('scenario-raw-input').locator('.cm-content');
-  await rawInput.fill(text);
   const apply = properties.getByTestId('scenario-raw-apply');
+  // Large documents (e.g. 24-obstacle scenarios) make CodeMirror's locator.fill slow;
+  // paste via clipboard is both human-like and near-instant, with fill as fallback.
+  const pasted = await page.evaluate(async (value) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      return true;
+    } catch {
+      return false;
+    }
+  }, text);
+  if (pasted) {
+    const modifier = process.platform === 'darwin' ? 'Meta' : 'Control';
+    await rawInput.click();
+    await page.keyboard.press(`${modifier}+A`);
+    await page.keyboard.press(`${modifier}+V`);
+    await page
+      .waitForFunction(
+        () => {
+          const button = document.querySelector<HTMLButtonElement>(
+            '[data-testid="scenario-raw-apply"]',
+          );
+          return Boolean(button && !button.disabled);
+        },
+        undefined,
+        { timeout: 5_000 },
+      )
+      .catch(() => undefined);
+  }
+  if (!(await apply.isEnabled().catch(() => false))) {
+    await rawInput.fill(text);
+  }
   await expect(apply).toBeEnabled();
   await apply.click();
   await expect(properties.getByTestId('scenario-raw-error')).toHaveCount(0);

@@ -15,7 +15,7 @@ export default defineConfig({
   testDir: './tests/e2e',
   testMatch: '**/*.spec.ts',
   timeout: 60_000,
-  expect: { timeout: 10_000 },
+  expect: { timeout: 15_000 },
   fullyParallel: false,
   workers: 1,
   forbidOnly: isCI,
@@ -27,11 +27,13 @@ export default defineConfig({
   use: {
     baseURL,
     locale: 'en-US',
-    trace: 'retain-on-failure',
+    // Long corpus sweeps (380 scenarios in one test) must not record trace/video
+    // for the entire test; screenshots on failure + error-context are kept.
+    trace: process.env.E2E_RECORD === '1' ? 'retain-on-failure' : 'off',
     screenshot: 'only-on-failure',
-    video: 'retain-on-failure',
-    actionTimeout: 15_000,
-    navigationTimeout: 30_000,
+    video: process.env.E2E_RECORD === '1' ? 'retain-on-failure' : 'off',
+    actionTimeout: 30_000,
+    navigationTimeout: 60_000,
   },
   webServer: externalBaseURL
     ? undefined

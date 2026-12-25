@@ -186,7 +186,10 @@ export async function installDefaultE2EInit(page: Page): Promise<void> {
           return url;
         };
         URL.revokeObjectURL = (url: string) => {
-          blobByUrl?.delete(url);
+          // 生产代码在 1 s 后 revoke 下载 URL；E2E 还要在稍后通过注册表读取
+          // Blob 文本。高并发（机器 load 很高）时 poll/evaluate 往返可能超过 1 s，
+          // 因此测试桥接延迟清理注册表项，避免误报 missing blob。
+          setTimeout(() => blobByUrl?.delete(url), 60_000);
           originalRevokeObjectURL(url);
         };
         window.__amsE2E.createObjectURLPatched = true;
