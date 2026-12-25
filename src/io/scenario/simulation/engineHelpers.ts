@@ -200,7 +200,8 @@ export function segmentIndexAtDistance(cumDist: readonly number[], s: number): n
 
 /** Build the analytic ego polyline start → waypoints → end. */
 export function buildEgoPath(doc: ScenarioDoc): EgoPathData | null {
-  const raw: WorldPoint[] = [doc.ego.start, ...doc.ego.waypoints, doc.ego.end];
+  if (!doc.ego.start && !doc.ego.end) return null;
+  const raw: Array<WorldPoint | undefined> = [doc.ego.start, ...doc.ego.waypoints, doc.ego.end];
   const points: WorldPoint[] = [];
   for (const point of raw) {
     if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) continue;

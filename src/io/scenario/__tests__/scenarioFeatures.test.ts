@@ -9,6 +9,8 @@ import {
   obstacleColor,
 } from '../scenarioFeatures';
 import { lngLatToWorld, worldToLngLat } from '../scenarioProjection';
+import { makeBlankScenario } from '../factory';
+import { sampleScenarioAt } from '../scenarioSampler';
 
 const proj = makeProjection(utmProjString(50, 'N'));
 
@@ -91,6 +93,25 @@ describe('buildScenarioFeatures', () => {
     expect(roles).toContain('egoRoute');
   });
 
+  it('emits no ego points, route, or current vehicle before start/end are set', () => {
+    const doc = makeBlankScenario('openscenario');
+    const posed = sampleScenarioAt(doc, 0);
+    const f = buildScenarioFeatures(proj, doc, posed);
+    expect(posed.ego).toBeNull();
+    expect(f.ego.features).toEqual([]);
+    expect(f.egoCurrent.features).toEqual([]);
+  });
+
+  it('emits no route or current vehicle when only waypoints exist without start/end', () => {
+    const doc = makeBlankScenario('openscenario');
+    doc.ego.waypoints = [{ x: 423250, y: 4438750 }];
+    const posed = sampleScenarioAt(doc, 0);
+    const f = buildScenarioFeatures(proj, doc, posed);
+    expect(posed.ego).toBeNull();
+    expect(f.ego.features.map((x) => x.properties!.role)).toEqual(['egoWaypoint']);
+    expect(f.egoCurrent.features).toEqual([]);
+  });
+
   it('draws the ego route along map lanes (through waypoints) when lanes are available', () => {
     const doc = parseScenario({
       id: 's',
@@ -118,7 +139,7 @@ describe('buildScenarioFeatures', () => {
           'L',
           {
             id: 'L',
-            points: [doc.ego.start, mid, doc.ego.end],
+            points: [doc.ego.start!, mid, doc.ego.end!],
             cumDist: [0, leg, leg * 2],
             length: leg * 2,
             successorIds: [],
@@ -140,8 +161,8 @@ describe('buildScenarioFeatures', () => {
     const fallbackRoute = fallback.ego.features.find((x) => x.properties!.role === 'egoRoute')!;
     expect(fallbackRoute.properties!.source).toBeUndefined();
     expect((fallbackRoute.geometry as GeoJSON.LineString).coordinates).toEqual([
-      worldToLngLat(proj, doc.ego.start),
-      worldToLngLat(proj, doc.ego.end),
+      worldToLngLat(proj, doc.ego.start!),
+      worldToLngLat(proj, doc.ego.end!),
     ]);
   });
 

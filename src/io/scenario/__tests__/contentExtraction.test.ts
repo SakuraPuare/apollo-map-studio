@@ -93,7 +93,7 @@ describeIfFixtures('scenario content extraction (real ~/.apollo files)', () => {
       obSource: countSourceObstacles(raw),
       tlParsed: doc.trafficLights.length,
       tlSource: countSourceTrafficLights(raw),
-      egoEmpty: e.start.x === 0 && e.start.y === 0 && e.end.x === 0 && e.end.y === 0,
+      egoEmpty: e.start === undefined && e.end === undefined,
     });
   }
 

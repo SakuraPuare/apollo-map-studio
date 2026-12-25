@@ -54,17 +54,17 @@ describe('buildScenarioSelectionFeatures', () => {
     const line = fc.features.find((f) => f.properties?.role === 'selectionLine');
     expect(line?.geometry.type).toBe('LineString');
     expect((line!.geometry as GeoJSON.LineString).coordinates).toEqual([
-      worldToLngLat(proj, doc.ego.start),
+      worldToLngLat(proj, doc.ego.start!),
       worldToLngLat(proj, doc.ego.waypoints[0]!),
-      worldToLngLat(proj, doc.ego.end),
+      worldToLngLat(proj, doc.ego.end!),
     ]);
 
     const rings = fc.features.filter((f) => f.properties?.role === 'selectionPoint');
     expect(rings).toHaveLength(3);
     expect(rings.map((r) => (r.geometry as GeoJSON.Point).coordinates)).toEqual([
-      worldToLngLat(proj, doc.ego.start),
+      worldToLngLat(proj, doc.ego.start!),
       worldToLngLat(proj, doc.ego.waypoints[0]!),
-      worldToLngLat(proj, doc.ego.end),
+      worldToLngLat(proj, doc.ego.end!),
     ]);
   });
 

@@ -67,16 +67,16 @@ describe('real-map scenario simulation regressions', () => {
     '69d U-turn scenario routes through the adjacent U-turn lane instead of a dead-end',
     async () => {
       const { lanes, doc } = await loadScenario('Xh_2026_contest', '69d520a3b58e96002b6da07c');
-      const route = planEgoLaneRoute(lanes, doc.ego.start, doc.ego.end, doc.ego.waypoints);
+      const route = planEgoLaneRoute(lanes, doc.ego.start!, doc.ego.end!, doc.ego.waypoints);
       expect(route).not.toBeNull();
       expect(route!.laneIds).toContain('Lane_1955');
       expect(route!.length).toBeGreaterThan(200);
       expect(route!.length).toBeLessThan(400);
 
       const start = sampleScenarioAt(doc, 0, { lanes }).ego!.position;
-      expect(headingDelta(start.h, doc.ego.start.h)).toBeLessThan(0.05);
+      expect(headingDelta(start.h, doc.ego.start!.h)).toBeLessThan(0.05);
       const end = sampleScenarioAt(doc, 30, { lanes }).ego!.position;
-      expect(Math.hypot(end.x - doc.ego.end.x, end.y - doc.ego.end.y)).toBeLessThan(1);
+      expect(Math.hypot(end.x - doc.ego.end!.x, end.y - doc.ego.end!.y)).toBeLessThan(1);
     },
   );
 
@@ -84,15 +84,15 @@ describe('real-map scenario simulation regressions', () => {
     '68807 parking scenario gets a lane route, honors start heading and triggers its event',
     async () => {
       const { lanes, doc } = await loadScenario('xh_2025_gs_contest', '68807f68acb664b1d65609c2');
-      const route = planEgoLaneRoute(lanes, doc.ego.start, doc.ego.end, doc.ego.waypoints);
+      const route = planEgoLaneRoute(lanes, doc.ego.start!, doc.ego.end!, doc.ego.waypoints);
       expect(route).not.toBeNull();
       expect(route!.laneIds[0]).toBe('Lane_2066');
       expect(route!.laneIds[route!.laneIds.length - 1]).toBe('Lane_1947');
 
       const start = sampleScenarioAt(doc, 0, { lanes }).ego!.position;
-      expect(headingDelta(start.h, doc.ego.start.h)).toBeLessThan(0.05);
+      expect(headingDelta(start.h, doc.ego.start!.h)).toBeLessThan(0.05);
       const end = sampleScenarioAt(doc, 100, { lanes }).ego!.position;
-      expect(Math.hypot(end.x - doc.ego.end.x, end.y - doc.ego.end.y)).toBeLessThan(2);
+      expect(Math.hypot(end.x - doc.ego.end!.x, end.y - doc.ego.end!.y)).toBeLessThan(2);
 
       const triggers = getScenarioEventTriggerTimes(doc, { lanes });
       expect(triggers.size).toBe(1);
@@ -104,14 +104,14 @@ describe('real-map scenario simulation regressions', () => {
     '8930 routes to autoCarInfo.end when the last routing waypoint is inconsistent',
     async () => {
       const { lanes, doc } = await loadScenario('xh_2025_gs_contest', '6880ae2cc034210021ff8930');
-      const route = planEgoLaneRoute(lanes, doc.ego.start, doc.ego.end, doc.ego.waypoints);
+      const route = planEgoLaneRoute(lanes, doc.ego.start!, doc.ego.end!, doc.ego.waypoints);
       expect(route).not.toBeNull();
       expect(route!.laneIds[0]).toBe('Lane_2068');
       const last = route!.points[route!.points.length - 1]!;
-      expect(Math.hypot(last.x - doc.ego.end.x, last.y - doc.ego.end.y)).toBeLessThan(1);
+      expect(Math.hypot(last.x - doc.ego.end!.x, last.y - doc.ego.end!.y)).toBeLessThan(1);
 
       const start = sampleScenarioAt(doc, 0, { lanes }).ego!.position;
-      expect(headingDelta(start.h, doc.ego.start.h)).toBeLessThan(0.05);
+      expect(headingDelta(start.h, doc.ego.start!.h)).toBeLessThan(0.05);
     },
   );
 
@@ -120,13 +120,13 @@ describe('real-map scenario simulation regressions', () => {
       `${scenarioName} construction zone: ego weaves past cones and barriers keep authored pose`,
       async () => {
         const { lanes, doc } = await loadScenario('Xh_2026_contest', scenarioName);
-        const base = planEgoLaneRoute(lanes, doc.ego.start, doc.ego.end, doc.ego.waypoints);
+        const base = planEgoLaneRoute(lanes, doc.ego.start!, doc.ego.end!, doc.ego.waypoints);
         expect(base).not.toBeNull();
         const avoidance = planObstacleAvoidanceRoute(lanes, base!, staticObstacles(doc));
         expect(avoidance).not.toBeNull();
 
         const end = sampleScenarioAt(doc, 30, { lanes }).ego!.position;
-        expect(Math.hypot(end.x - doc.ego.end.x, end.y - doc.ego.end.y)).toBeLessThan(2);
+        expect(Math.hypot(end.x - doc.ego.end!.x, end.y - doc.ego.end!.y)).toBeLessThan(2);
 
         // Barrier vehicles (1-vertex stationary vehicles) must not snap to lane centers.
         const barriers = doc.obstacles.filter((ob) => ob.kind === 'vehicle');
@@ -147,14 +147,14 @@ describe('real-map scenario simulation regressions', () => {
     '892e left-turn scenario follows the lane route from the start heading',
     async () => {
       const { lanes, doc } = await loadScenario('xh_2025_gs_contest', '6880ae2cc034210021ff892e');
-      const route = planEgoLaneRoute(lanes, doc.ego.start, doc.ego.end, doc.ego.waypoints);
+      const route = planEgoLaneRoute(lanes, doc.ego.start!, doc.ego.end!, doc.ego.waypoints);
       expect(route).not.toBeNull();
       expect(route!.laneIds.length).toBeGreaterThan(1);
 
       const start = sampleScenarioAt(doc, 0, { lanes }).ego!.position;
-      expect(headingDelta(start.h, doc.ego.start.h)).toBeLessThan(0.05);
+      expect(headingDelta(start.h, doc.ego.start!.h)).toBeLessThan(0.05);
       const moved = sampleScenarioAt(doc, 5, { lanes }).ego!.position;
-      expect(moved.y).toBeLessThan(doc.ego.start.y - 20);
+      expect(moved.y).toBeLessThan(doc.ego.start!.y - 20);
     },
   );
 });

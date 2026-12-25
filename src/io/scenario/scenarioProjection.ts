@@ -61,8 +61,8 @@ export function scenarioBoundsLngLat(
     count++;
   };
 
-  add(doc.ego.start);
-  add(doc.ego.end);
+  if (doc.ego.start) add(doc.ego.start);
+  if (doc.ego.end) add(doc.ego.end);
   doc.ego.waypoints.forEach(add);
   for (const ob of doc.obstacles) {
     add(ob.position);

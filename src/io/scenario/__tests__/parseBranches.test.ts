@@ -240,7 +240,7 @@ describe('scenario parse branch edges', () => {
 
     expect(doc.meta.tags).toEqual(['keep', 'also-keep']);
     expect(doc.ego).toMatchObject({
-      start: { x: 0, y: 0 },
+      start: undefined,
       end: { x: 1, y: 2, v: 3 },
       waypoints: [{ x: 5, y: 6, v: 7 }],
     });

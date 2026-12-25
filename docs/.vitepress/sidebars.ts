@@ -26,6 +26,14 @@ export const zhSidebarGuide = [
     ],
   },
   {
+    text: '端到端复刻教程',
+    items: [
+      { text: '从空白手绘官方地图（0.25 m）', link: '/guide/draw-map-from-blank' },
+      { text: '逐实体重绘步骤清单', link: '/guide/draw-map-from-blank-steps' },
+      { text: '从空白复刻场景（全部场景集）', link: '/guide/reproduce-scenarios-from-blank' },
+    ],
+  },
+  {
     text: '工作台',
     items: [
       { text: '图层树', link: '/guide/layer-tree' },

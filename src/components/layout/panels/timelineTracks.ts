@@ -227,17 +227,19 @@ export function buildTimelineTracks(
   };
   const motionWindows = getScenarioObstacleMotionWindows(doc, ctx);
 
-  // ego
-  tracks.push({
-    id: 'ego',
-    target: { kind: 'ego' },
-    name: t('panels.timeline.track.ego'),
-    color: EGO_COLOR,
-    keyframes: [
-      { time: 0, label: t('panels.timeline.keyframe.start') },
-      { time: duration, label: t('panels.timeline.keyframe.end') },
-    ],
-  });
+  // ego（未设置起点和终点时没有自车，不生成自车轨）
+  if (doc.ego.start || doc.ego.end) {
+    tracks.push({
+      id: 'ego',
+      target: { kind: 'ego' },
+      name: t('panels.timeline.track.ego'),
+      color: EGO_COLOR,
+      keyframes: [
+        { time: 0, label: t('panels.timeline.keyframe.start') },
+        { time: duration, label: t('panels.timeline.keyframe.end') },
+      ],
+    });
+  }
 
   // 障碍物：静态障碍物不显示；动态障碍物只覆盖“开始移动到停下/到终点”的区间。
   for (const ob of doc.obstacles) {

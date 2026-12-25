@@ -193,7 +193,7 @@ function getAtPath(root: unknown, path: readonly (string | number)[]): unknown {
 
 /** 编辑已建模字段：ego 起点、首个障碍物位置/尺寸、首个红绿灯位置。 */
 function applyModeledEdits(doc: ScenarioDoc): void {
-  const start = doc.ego.start;
+  const start = doc.ego.start!;
   doc.ego.start = { ...start, x: start.x + EDIT.ego.dx, y: start.y + EDIT.ego.dy };
   if (doc.obstacles.length > 0) {
     const first = doc.obstacles[0]!;
@@ -254,8 +254,8 @@ describe('scenario corpus fixtures: modeled edits survive serialize -> reparse',
 
       const doc = parseScenario(original);
       const editedStart = {
-        x: doc.ego.start.x + EDIT.ego.dx,
-        y: doc.ego.start.y + EDIT.ego.dy,
+        x: doc.ego.start!.x + EDIT.ego.dx,
+        y: doc.ego.start!.y + EDIT.ego.dy,
       };
       const firstObstacle = doc.obstacles[0];
       const editedObstacle = firstObstacle
@@ -285,8 +285,8 @@ describe('scenario corpus fixtures: modeled edits survive serialize -> reparse',
       }
 
       const reparsed = parseScenario(serialized);
-      expect(reparsed.ego.start.x).toBeCloseTo(editedStart.x, 6);
-      expect(reparsed.ego.start.y).toBeCloseTo(editedStart.y, 6);
+      expect(reparsed.ego.start!.x).toBeCloseTo(editedStart.x, 6);
+      expect(reparsed.ego.start!.y).toBeCloseTo(editedStart.y, 6);
       if (editedObstacle) {
         expect(reparsed.obstacles[0]!.position.x).toBeCloseTo(editedObstacle.x, 6);
         expect(reparsed.obstacles[0]!.position.y).toBeCloseTo(editedObstacle.y, 6);

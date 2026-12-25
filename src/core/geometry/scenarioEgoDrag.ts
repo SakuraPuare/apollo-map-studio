@@ -27,9 +27,10 @@ function samePoint2D(a: WorldPoint, b: WorldPoint): boolean {
 /** Keep routing waypoint endpoints in sync when start/end moves (x/y only). */
 function syncWaypointEndpoints(
   waypoints: WorldPoint[],
-  endpoint: WorldPoint,
+  endpoint: WorldPoint | undefined,
   position: WorldPoint,
 ): WorldPoint[] {
+  if (!endpoint) return waypoints;
   let changed = false;
   const next = waypoints.map((wp) => {
     if (!samePoint2D(wp, endpoint)) return wp;
@@ -51,8 +52,8 @@ export function egoDragTargetFromFeature(role: unknown, index: unknown): EgoDrag
 
 /** World point for the given target, or null when a waypoint index is out of range. */
 export function egoPointForTarget(ego: ScenarioEgo, target: EgoDragTarget): WorldPoint | null {
-  if (target.kind === 'start') return ego.start;
-  if (target.kind === 'end') return ego.end;
+  if (target.kind === 'start') return ego.start ?? null;
+  if (target.kind === 'end') return ego.end ?? null;
   return ego.waypoints[target.index] ?? null;
 }
 
@@ -83,10 +84,10 @@ export function replaceEgoPoint(
   const next: ScenarioEgo = { ...ego, waypoints };
   const heading = typeof position.h === 'number' ? { h: position.h } : {};
   // Editing a waypoint that is also a route endpoint moves the ego start/end too.
-  if (samePoint2D(old, ego.start)) {
+  if (ego.start && samePoint2D(old, ego.start)) {
     next.start = { ...ego.start, x: position.x, y: position.y, ...heading };
   }
-  if (samePoint2D(old, ego.end)) {
+  if (ego.end && samePoint2D(old, ego.end)) {
     next.end = { ...ego.end, x: position.x, y: position.y, ...heading };
   }
   return next;

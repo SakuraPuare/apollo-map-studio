@@ -797,11 +797,15 @@ const egoProfileCache = new WeakMap<ScenarioDoc, EgoProfile | null>();
 function egoProfile(doc: ScenarioDoc): EgoProfile | null {
   const cached = egoProfileCache.get(doc);
   if (cached !== undefined) return cached;
+  if (!doc.ego.start && !doc.ego.end) {
+    egoProfileCache.set(doc, null);
+    return null;
+  }
 
-  const path: WorldPoint[] = [doc.ego.start, ...doc.ego.waypoints, doc.ego.end];
+  const path: Array<WorldPoint | undefined> = [doc.ego.start, ...doc.ego.waypoints, doc.ego.end];
   const valid: WorldPoint[] = [];
   for (const p of path) {
-    if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+    if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
     const prev = valid[valid.length - 1];
     // routingRequest waypoints commonly repeat start/end; skip zero-length duplicates.
     if (prev && Math.hypot(prev.x - p.x, prev.y - p.y) <= 1e-3) continue;

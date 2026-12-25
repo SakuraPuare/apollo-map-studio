@@ -1,0 +1,463 @@
+{
+  "schemaVersion": 1,
+  "name": "665f4cd8d151dbe34bb51fc9__643e932deebb29325678d3ca",
+  "source": {
+    "path": "assets/scenario_sets/665f4cd8d151dbe34bb51fc9/scenarios/643e932deebb29325678d3ca.json",
+    "set": "665f4cd8d151dbe34bb51fc9",
+    "scenarioId": "643e932deebb29325678d3ca",
+    "file": "643e932deebb29325678d3ca.json"
+  },
+  "format": "classic",
+  "map": {
+    "declared": "modules/map/data/apollo_virutal_map",
+    "name": "apollo_virtual_map",
+    "projection": "+proj=utm +zone=49 +ellps=WGS84 +datum=WGS84 +units=m +no_defs",
+    "projectionSource": "typo-fix"
+  },
+  "projection": "+proj=utm +zone=49 +ellps=WGS84 +datum=WGS84 +units=m +no_defs",
+  "meta": {
+    "id": "643e932deebb29325678d3ca",
+    "mapId": "6b6ce49f1809b513825ef23f",
+    "mapDir": "modules/map/data/apollo_virutal_map",
+    "type": "worldsim",
+    "tags": [
+      "Straight Road",
+      "Traveling straight in a through lane",
+      "Unknown or no obstacle",
+      "Pedestrian",
+      "Motor Vehicle",
+      "nudge static obstacle"
+    ],
+    "descriptionEn": "百度星火自动驾驶大赛",
+    "authorName": "xiaoxinyu",
+    "simulatorTime": 100
+  },
+  "ego": {
+    "start": {
+      "x": 751007.5428776653,
+      "y": 2565930.89350981,
+      "h": -2.087684911293161,
+      "lonLat": [113.45210018590085, 23.183338373016916]
+    },
+    "end": {
+      "x": 750980.7120981751,
+      "y": 2565748.285957543,
+      "lonLat": [113.45180821258981, 23.18169443481746]
+    },
+    "waypoints": [],
+    "startVelocity": 2
+  },
+  "obstacles": [
+    {
+      "name": "1286",
+      "apolloId": 1286,
+      "kind": "pedestrian",
+      "dimensions": { "length": 1, "width": 1, "height": 1.8 },
+      "position": {
+        "x": 750990.9462971243,
+        "y": 2565810.157306688,
+        "h": 3.1319729040122892,
+        "v": 1,
+        "lonLat": [113.45191829986474, 23.18225126250914]
+      },
+      "initialSpeed": 1,
+      "moving": true,
+      "trajectory": [
+        {
+          "x": 750984.9827525279,
+          "y": 2565810.207916684,
+          "speed": 0.32,
+          "lonLat": [113.45186009186158, 23.182252626483066]
+        },
+        {
+          "x": 750964.9712133815,
+          "y": 2565810.450720858,
+          "speed": 0.32,
+          "lonLat": [113.45166477844428, 23.182257861932854]
+        }
+      ],
+      "triggerType": "DISTANCE",
+      "triggerValue": 100,
+      "events": []
+    },
+    {
+      "name": "1392",
+      "apolloId": 1392,
+      "kind": "staticObstacle",
+      "dimensions": { "length": 0.2, "width": 0.2, "height": 0.5 },
+      "position": {
+        "x": 751259.6625610736,
+        "y": 2563970.7449977584,
+        "v": 0,
+        "lonLat": [113.45423864681658, 23.165609809000905]
+      },
+      "initialSpeed": 0,
+      "moving": false,
+      "trajectory": [],
+      "triggerType": "NA",
+      "events": []
+    },
+    {
+      "name": "4253",
+      "apolloId": 4253,
+      "kind": "staticObstacle",
+      "dimensions": { "length": 0.2, "width": 0.2, "height": 0.5 },
+      "position": {
+        "x": 751295.687213682,
+        "y": 2563970.8835141067,
+        "v": 0,
+        "lonLat": [113.45459029938698, 23.165605576811068]
+      },
+      "initialSpeed": 0,
+      "moving": false,
+      "trajectory": [],
+      "triggerType": "NA",
+      "events": []
+    },
+    {
+      "name": "4485",
+      "apolloId": 4485,
+      "kind": "vehicle",
+      "dimensions": { "length": 5, "width": 2, "height": 1.5 },
+      "position": {
+        "x": 754107.6196142321,
+        "y": 2565139.8627029574,
+        "v": 12,
+        "lonLat": [113.48223132352233, 23.17572496327197]
+      },
+      "initialSpeed": 12,
+      "moving": true,
+      "trajectory": [
+        {
+          "x": 754108.0662551394,
+          "y": 2565194.678103036,
+          "speed": 11,
+          "lonLat": [113.4822448121979, 23.17621958864801]
+        },
+        {
+          "x": 754109.5502274592,
+          "y": 2565288.038912573,
+          "speed": 11,
+          "lonLat": [113.48227484662408, 23.177061916096953]
+        },
+        {
+          "x": 754108.346680831,
+          "y": 2565330.53858143,
+          "speed": 11,
+          "lonLat": [113.48227017661699, 23.177445649353118]
+        },
+        {
+          "x": 754105.5073802342,
+          "y": 2565373.433474039,
+          "speed": 6.9,
+          "lonLat": [113.48224960512366, 23.17783320126]
+        },
+        {
+          "x": 754101.9506465488,
+          "y": 2565418.772160954,
+          "speed": 6.9,
+          "lonLat": [113.48222243741442, 23.17824291820624]
+        },
+        {
+          "x": 754096.0642340209,
+          "y": 2565457.756197068,
+          "speed": 6.9,
+          "lonLat": [113.48217146998881, 23.17859564488939]
+        },
+        {
+          "x": 754085.3024069509,
+          "y": 2565513.0935622635,
+          "speed": 6.9,
+          "lonLat": [113.48207563434835, 23.179096706612253]
+        },
+        {
+          "x": 754075.0073120702,
+          "y": 2565562.5298546324,
+          "speed": 3,
+          "lonLat": [113.48198337141498, 23.179544440872693]
+        },
+        {
+          "x": 754069.71467137,
+          "y": 2565586.90729585,
+          "speed": 0,
+          "lonLat": [113.48193576668116, 23.179765255565396]
+        }
+      ],
+      "triggerType": "DISTANCE",
+      "triggerValue": 40,
+      "events": []
+    },
+    {
+      "name": "5090",
+      "apolloId": 5090,
+      "kind": "vehicle",
+      "dimensions": { "length": 5, "width": 2, "height": 1.5 },
+      "position": {
+        "x": 751472.4669652025,
+        "y": 2563971.551391741,
+        "h": 0.023525071896646526,
+        "v": 8,
+        "lonLat": [113.45631592133182, 23.165584690361545]
+      },
+      "initialSpeed": 8,
+      "moving": true,
+      "trajectory": [
+        {
+          "x": 751592.3869719951,
+          "y": 2563970.495980036,
+          "speed": 3,
+          "lonLat": [113.45748626127926, 23.16555689728907]
+        },
+        {
+          "x": 751727.3013081,
+          "y": 2563969.396140638,
+          "speed": 3,
+          "lonLat": [113.45880294877645, 23.16552640872981]
+        },
+        {
+          "x": 751827.3671246474,
+          "y": 2563968.668775916,
+          "speed": 3,
+          "lonLat": [113.45977954794348, 23.16550458597648]
+        },
+        {
+          "x": 751882.5670916636,
+          "y": 2563967.6741649616,
+          "speed": 3,
+          "lonLat": [113.46031817749677, 23.16548719006412]
+        }
+      ],
+      "triggerType": "DISTANCE",
+      "triggerValue": 25,
+      "events": []
+    },
+    {
+      "name": "5541",
+      "apolloId": 5541,
+      "kind": "staticObstacle",
+      "dimensions": { "length": 0.2, "width": 0.2, "height": 0.5 },
+      "position": {
+        "x": 751302.1195211854,
+        "y": 2563970.8694078852,
+        "v": 0,
+        "lonLat": [113.45465308158231, 23.165604470541894]
+      },
+      "initialSpeed": 0,
+      "moving": false,
+      "trajectory": [],
+      "triggerType": "NA",
+      "events": []
+    },
+    {
+      "name": "6297",
+      "apolloId": 6297,
+      "kind": "staticObstacle",
+      "dimensions": { "length": 0.2, "width": 0.2, "height": 0.5 },
+      "position": {
+        "x": 751332.3138270753,
+        "y": 2563968.2058374234,
+        "v": 0,
+        "lonLat": [113.45494736386038, 23.16557583627216]
+      },
+      "initialSpeed": 0,
+      "moving": false,
+      "trajectory": [],
+      "triggerType": "NA",
+      "events": []
+    },
+    {
+      "name": "6474",
+      "apolloId": 6474,
+      "kind": "staticObstacle",
+      "dimensions": { "length": 0.2, "width": 0.2, "height": 0.5 },
+      "position": {
+        "x": 751276.0112653858,
+        "y": 2563971.1756319227,
+        "v": 0,
+        "lonLat": [113.45439829429549, 23.165611207569306]
+      },
+      "initialSpeed": 0,
+      "moving": false,
+      "trajectory": [],
+      "triggerType": "NA",
+      "events": []
+    },
+    {
+      "name": "6943",
+      "apolloId": 6943,
+      "kind": "staticObstacle",
+      "dimensions": { "length": 0.2, "width": 0.2, "height": 0.5 },
+      "position": {
+        "x": 751267.7938005617,
+        "y": 2563970.912281774,
+        "v": 0,
+        "lonLat": [113.4543180418376, 23.16561008137096]
+      },
+      "initialSpeed": 0,
+      "moving": false,
+      "trajectory": [],
+      "triggerType": "NA",
+      "events": []
+    },
+    {
+      "name": "8116",
+      "apolloId": 8116,
+      "kind": "staticObstacle",
+      "dimensions": { "length": 0.2, "width": 0.2, "height": 0.5 },
+      "position": {
+        "x": 751251.5797468938,
+        "y": 2563970.395314458,
+        "v": 0,
+        "lonLat": [113.45415969444416, 23.165607883080806]
+      },
+      "initialSpeed": 0,
+      "moving": false,
+      "trajectory": [],
+      "triggerType": "NA",
+      "events": []
+    },
+    {
+      "name": "8383",
+      "apolloId": 8383,
+      "kind": "staticObstacle",
+      "dimensions": { "length": 0.2, "width": 0.2, "height": 0.5 },
+      "position": {
+        "x": 751316.0890102009,
+        "y": 2563970.6793544325,
+        "v": 0,
+        "lonLat": [113.4547894037821, 23.165600629158302]
+      },
+      "initialSpeed": 0,
+      "moving": false,
+      "trajectory": [],
+      "triggerType": "NA",
+      "events": []
+    },
+    {
+      "name": "8485",
+      "apolloId": 8485,
+      "kind": "staticObstacle",
+      "dimensions": { "length": 0.2, "width": 0.2, "height": 0.5 },
+      "position": {
+        "x": 751289.2571579985,
+        "y": 2563971.3404755048,
+        "v": 0,
+        "lonLat": [113.45452761206073, 23.165610679449628]
+      },
+      "initialSpeed": 0,
+      "moving": false,
+      "trajectory": [],
+      "triggerType": "NA",
+      "events": []
+    },
+    {
+      "name": "8586",
+      "apolloId": 8586,
+      "kind": "staticObstacle",
+      "dimensions": { "length": 0.2, "width": 0.2, "height": 0.5 },
+      "position": {
+        "x": 751282.8092156969,
+        "y": 2563971.323052916,
+        "v": 0,
+        "lonLat": [113.45446467205875, 23.165611503503108]
+      },
+      "initialSpeed": 0,
+      "moving": false,
+      "trajectory": [],
+      "triggerType": "NA",
+      "events": []
+    },
+    {
+      "name": "8882",
+      "apolloId": 8882,
+      "kind": "staticObstacle",
+      "dimensions": { "length": 0.2, "width": 0.2, "height": 0.5 },
+      "position": {
+        "x": 751242.9701610318,
+        "y": 2563969.3575707623,
+        "v": 0,
+        "lonLat": [113.45407548711835, 23.165599827575708]
+      },
+      "initialSpeed": 0,
+      "moving": false,
+      "trajectory": [],
+      "triggerType": "NA",
+      "events": []
+    },
+    {
+      "name": "9073",
+      "apolloId": 9073,
+      "kind": "vehicle",
+      "dimensions": { "length": 5, "width": 2, "height": 1.5 },
+      "position": {
+        "x": 752662.3212193111,
+        "y": 2563759.425807071,
+        "h": -1.5707963267948966,
+        "v": 0,
+        "lonLat": [113.46789468109338, 23.16348864934268]
+      },
+      "initialSpeed": 0,
+      "moving": false,
+      "trajectory": [],
+      "triggerType": "NA",
+      "events": []
+    },
+    {
+      "name": "9946",
+      "apolloId": 9946,
+      "kind": "staticObstacle",
+      "dimensions": { "length": 0.2, "width": 0.2, "height": 0.5 },
+      "position": {
+        "x": 751323.415343258,
+        "y": 2563970.1457153317,
+        "v": 0,
+        "lonLat": [113.45486082684967, 23.16559469798447]
+      },
+      "initialSpeed": 0,
+      "moving": false,
+      "trajectory": [],
+      "triggerType": "NA",
+      "events": []
+    }
+  ],
+  "trafficLights": [
+    {
+      "signalId": "451089194",
+      "location": {
+        "x": 752688.4097371496,
+        "y": 2566008.8763902937,
+        "lonLat": [113.46852180000005, 23.183785560000004]
+      },
+      "triggerType": "DISTANCE",
+      "triggerValue": 30,
+      "initialColor": "RED",
+      "stateGroup": [
+        { "color": "RED", "keepTime": 25 },
+        { "color": "GREEN", "keepTime": 20 }
+      ]
+    }
+  ],
+  "rawExtras": {
+    "top": {
+      "time": "Tue Apr 18 2023 12:55:09 GMT+0000 (Coordinated Universal Time)",
+      "createTime": "Tue Apr 18 2023 12:55:09 GMT+0000 (Coordinated Universal Time)",
+      "descriptionEnTokens": ["xh-contest-全场景", "百度星火自动驾驶大赛全场景"]
+    },
+    "scenario": {
+      "baseGradeConfigFile": "grading_system/conf/grading_metrics_default.conf",
+      "deselectDefaultMetric": ["Checkpoint"]
+    }
+  },
+  "counts": {
+    "obstacles": 16,
+    "trafficLights": 1,
+    "events": 0,
+    "trajectoryVertices": 15,
+    "waypoints": 0
+  },
+  "bounds": [
+    [113.44976698903163, 23.16235238264533],
+    [113.48395598952541, 23.184961995398915]
+  ],
+  "notes": ["obstacle-position-heading-absent"]
+}

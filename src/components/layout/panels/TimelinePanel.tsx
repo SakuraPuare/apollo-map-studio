@@ -15,8 +15,9 @@ import { buildTimelineTracks, pointerTimeOnTimeline, type TimelineTrack } from '
 // classic 160px width from 420px up. Time math measures the track area itself,
 // so playhead/seek coordinates stay correct at any header width.
 const TRACK_HEADER_WIDTH_CLASS = 'w-24 @min-[420px]:w-40';
-// Right-side padding inside the track area so the last label isn't clipped.
-const TRACK_RIGHT_PADDING = 16;
+// Right-side padding inside the track area so the last ruler label (e.g. "600s")
+// and the end keyframe/playhead dot don't overflow and trigger a horizontal scrollbar.
+const TRACK_RIGHT_PADDING = 32;
 const PLAYBACK_SPEEDS = [0.25, 0.5, 1, 2, 4];
 const SCRUB_STEP_SECONDS = 1;
 const SCRUB_PAGE_SECONDS = 5;
@@ -430,7 +431,7 @@ const TimelineTracks = memo(function TimelineTracks({
     <div
       ref={trackAreaRef}
       data-testid="timeline-track-area"
-      className="flex-1 min-w-0 relative overflow-auto cursor-ew-resize touch-none select-none ams-scrollbar"
+      className="flex-1 min-w-0 relative overflow-auto cursor-ew-resize touch-none select-none ams-scrollbar [scrollbar-gutter:stable]"
       onScroll={onScroll}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}

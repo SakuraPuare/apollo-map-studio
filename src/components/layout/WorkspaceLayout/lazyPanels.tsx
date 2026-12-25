@@ -133,10 +133,10 @@ function ScenarioInspectorContent() {
   let body: React.ReactNode = null;
   if (doc && selectedKind === 'obstacle') {
     const obstacle = doc.obstacles.find((o) => o.uid === selectedObstacleUid);
-    if (obstacle) body = <LazyScenarioObstacleForm obstacle={obstacle} />;
+    if (obstacle) body = <LazyScenarioObstacleForm key={obstacle.uid} obstacle={obstacle} />;
   } else if (doc && selectedKind === 'trafficLight') {
     const light = doc.trafficLights.find((t) => t.uid === selectedTrafficLightUid);
-    if (light) body = <LazyScenarioTrafficLightForm light={light} />;
+    if (light) body = <LazyScenarioTrafficLightForm key={light.uid} light={light} />;
   } else if (doc && selectedKind === 'ego') {
     body = <LazyScenarioEgoForm ego={doc.ego} />;
   }

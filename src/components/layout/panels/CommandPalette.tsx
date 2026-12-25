@@ -105,7 +105,7 @@ export function CommandPalette({
           </kbd>
         </div>
 
-        <ScrollArea className="max-h-[min(300px,50dvh)]">
+        <ScrollArea viewportClassName="max-h-[min(300px,50dvh)]">
           <Command.List className="p-2">
             <Command.Empty className="py-6 text-center text-sm text-zinc-500">
               {t('layout.commandPalette.empty')}

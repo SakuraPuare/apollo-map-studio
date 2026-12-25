@@ -300,20 +300,22 @@ function buildEgoFeatures(
   lanes?: LaneNetwork,
 ): GeoJSON.Feature[] {
   const features: GeoJSON.Feature[] = [];
-  const start = worldToLngLat(proj, doc.ego.start);
-  const end = worldToLngLat(proj, doc.ego.end);
-  features.push(point(start, { role: 'egoStart', label: 'EGO start' }));
-  features.push(point(end, { role: 'egoEnd', label: 'EGO end' }));
+  const { start, end, waypoints } = doc.ego;
+  if (start) {
+    features.push(point(worldToLngLat(proj, start), { role: 'egoStart', label: 'EGO start' }));
+  }
+  if (end) {
+    features.push(point(worldToLngLat(proj, end), { role: 'egoEnd', label: 'EGO end' }));
+  }
 
-  const planned = lanes
-    ? planEgoLaneRoute(lanes, doc.ego.start, doc.ego.end, doc.ego.waypoints)
-    : null;
+  const planned = lanes && start && end ? planEgoLaneRoute(lanes, start, end, waypoints) : null;
   let route: LngLat[];
   if (planned && planned.points.length >= 2) {
     route = worldPathToLngLat(proj, planned.points);
   } else {
     route = [];
-    for (const p of [doc.ego.start, ...doc.ego.waypoints, doc.ego.end]) {
+    const nodes: WorldPoint[] = [...(start ? [start] : []), ...waypoints, ...(end ? [end] : [])];
+    for (const p of nodes) {
       if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
       const prev = route[route.length - 1];
       const coord = worldToLngLat(proj, p);
@@ -321,12 +323,14 @@ function buildEgoFeatures(
       route.push(coord);
     }
   }
-  features.push({
-    type: 'Feature',
-    properties: { role: 'egoRoute', ...(planned ? { source: 'lane' } : {}) },
-    geometry: { type: 'LineString', coordinates: route },
-  });
-  doc.ego.waypoints.forEach((w, i) => {
+  if (route.length >= 2) {
+    features.push({
+      type: 'Feature',
+      properties: { role: 'egoRoute', ...(planned ? { source: 'lane' } : {}) },
+      geometry: { type: 'LineString', coordinates: route },
+    });
+  }
+  waypoints.forEach((w, i) => {
     features.push(point(worldToLngLat(proj, w), { role: 'egoWaypoint', index: i }));
   });
   return features;

@@ -421,13 +421,13 @@ describe('semantic scenario inspector forms', () => {
     expect(capturedInputByLabel('Parking point X').props.value).toBe(25);
 
     changeCapturedInput(capturedInputByLabel('End heading (rad)'), '1.1');
-    expect(activeDoc().ego.end.h).toBe(1.1);
+    expect(activeDoc().ego.end!.h).toBe(1.1);
 
     changeCapturedInput(capturedInputByLabel('Z'), '9');
-    expect(activeDoc().ego.start.z).toBe(9);
+    expect(activeDoc().ego.start!.z).toBe(9);
 
     changeCapturedInput(capturedInputByLabel('End Z'), '11');
-    expect(activeDoc().ego.end.z).toBe(11);
+    expect(activeDoc().ego.end!.z).toBe(11);
 
     changeCapturedInput(capturedInputByLabel('Parking point X'), '99');
     expect(activeDoc().ego.parkingPoint?.x).toBe(99);

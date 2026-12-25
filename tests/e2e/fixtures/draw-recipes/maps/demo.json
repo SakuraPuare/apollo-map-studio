@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "name": "demo",
+  "sourceFile": "assets/map_data/demo/base_map.txt",
+  "format": "txt",
+  "projection": "+proj=utm +zone=10 +ellps=WGS84 +datum=WGS84 +units=m +no_defs",
+  "toleranceMeters": 0.25,
+  "bounds": [
+    [-122.02436000873946, 37.40882189837572],
+    [-122.02379395285821, 37.40984433728819]
+  ],
+  "counts": { "lane": 1, "stopSign": 1, "overlap": 1 },
+  "lanes": [
+    {
+      "points": [
+        [-122.02379395285821, 37.40882189837572],
+        [-122.02430061273365, 37.40892953743694],
+        [-122.02432520008276, 37.408940430121],
+        [-122.02434376720812, 37.408953946688484],
+        [-122.02436000873946, 37.408983003090576],
+        [-122.02435986097005, 37.409000019554206],
+        [-122.02434509060568, 37.40904882039448],
+        [-122.02406208310583, 37.40984433728819]
+      ],
+      "widthMeters": 3.5,
+      "sourceWidthMeters": 3.491,
+      "direction": "FORWARD",
+      "laneType": "CITY_DRIVING",
+      "turn": "NO_TURN",
+      "speedLimit": 4.5,
+      "roadIndex": null
+    }
+  ],
+  "roads": [],
+  "polygons": [],
+  "lines": [
+    {
+      "element": "stopSign",
+      "points": [
+        [-122.02408508131371, 37.40983746117301],
+        [-122.0240470688987, 37.40982876350874]
+      ]
+    }
+  ],
+  "stats": {
+    "sourceLanePoints": 783,
+    "recipeLanePoints": 8,
+    "sourcePolygonPoints": 0,
+    "recipePolygonPoints": 0,
+    "sourceLinePoints": 3,
+    "recipeLinePoints": 2
+  }
+}

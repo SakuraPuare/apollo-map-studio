@@ -525,8 +525,9 @@ describe('scenarioStore: raw document editing and sync', () => {
     const ob = addVehicle();
     const s = useScenarioStore.getState();
     s.selectObstacle(ob.uid);
+    s.setDocumentValue(['scenario', 'autoCarInfo', 'start'], { x: 0, y: 0 });
     s.setDocumentValue(['scenario', 'autoCarInfo', 'start', 'x'], 123);
-    expect(active().ego.start.x).toBe(123);
+    expect(active().ego.start!.x).toBe(123);
     expect(active().obstacles[0]!.uid).toBe(ob.uid);
     expect(useScenarioStore.getState().selectedObstacleUid).toBe(ob.uid);
     expect(useScenarioStore.getState().selectedKind).toBe('obstacle');
@@ -654,18 +655,19 @@ describe('scenarioStore: raw document editing and sync', () => {
 
   it('raw path set/delete are undoable and redoable via zundo', () => {
     const s = useScenarioStore.getState();
+    s.setDocumentValue(['scenario', 'autoCarInfo', 'start'], { x: 0, y: 0 });
     s.setDocumentValue(['scenario', 'autoCarInfo', 'start', 'x'], 10);
-    expect(active().ego.start.x).toBe(10);
+    expect(active().ego.start!.x).toBe(10);
     useScenarioStore.temporal.getState().undo();
-    expect(active().ego.start.x).toBe(0);
+    expect(active().ego.start!.x).toBe(0);
     useScenarioStore.temporal.getState().redo();
-    expect(active().ego.start.x).toBe(10);
+    expect(active().ego.start!.x).toBe(10);
 
-    s.deleteDocumentValue(['scenario', 'autoCarInfo', 'start', 'x']);
-    expect(getValueAtPath(active().raw, ['scenario', 'autoCarInfo', 'start', 'x'])).toBeUndefined();
-    expect(active().ego.start.x).toBe(0);
+    s.deleteDocumentValue(['scenario', 'autoCarInfo', 'start']);
+    expect(getValueAtPath(active().raw, ['scenario', 'autoCarInfo', 'start'])).toBeUndefined();
+    expect(active().ego.start).toBeUndefined();
     useScenarioStore.temporal.getState().undo();
-    expect(active().ego.start.x).toBe(10);
+    expect(active().ego.start!.x).toBe(10);
   });
 
   it('keeps obstacle/trafficLight/event uids stable across raw identity edits', () => {
@@ -709,7 +711,7 @@ describe('scenarioStore: raw document editing and sync', () => {
     s.updateObstaclePosition(ob.uid, { x: 20, y: 30, h: 0.25 });
     s.updateObstacle(ob.uid, { initialSpeed: 9 });
     s.setEgoPoint('start', { x: 1, y: 2, h: 0.5 });
-    s.setDocumentValue(['scenario', 'autoCarInfo', 'end', 'x'], 77);
+    s.setDocumentValue(['scenario', 'autoCarInfo', 'end'], { x: 77, y: 0 });
     const doc = active();
     expect(doc.obstacles[0]).toMatchObject({
       uid: ob.uid,
@@ -717,7 +719,7 @@ describe('scenarioStore: raw document editing and sync', () => {
       initialSpeed: 9,
     });
     expect(doc.ego.start).toMatchObject({ x: 1, y: 2, h: 0.5 });
-    expect(doc.ego.end.x).toBe(77);
+    expect(doc.ego.end).toMatchObject({ x: 77, y: 0 });
     expect(serializeScenario(doc)).toEqual(doc.raw);
   });
 

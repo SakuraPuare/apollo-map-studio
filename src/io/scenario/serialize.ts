@@ -74,8 +74,8 @@ function patchEgoOpenScenario(scenario: Record<string, unknown>, ego: ScenarioEg
   let aci = asRecord(scenario, 'autoCarInfo');
   if (!aci) {
     const hasData =
-      hasPointData(ego.start) ||
-      hasPointData(ego.end) ||
+      ego.start !== undefined ||
+      ego.end !== undefined ||
       ego.waypoints.length > 0 ||
       ego.startVelocity !== undefined ||
       ego.startAcceleration !== undefined ||
@@ -83,12 +83,16 @@ function patchEgoOpenScenario(scenario: Record<string, unknown>, ego: ScenarioEg
     if (!hasData) return;
     aci = scenario.autoCarInfo = {};
   }
-  const start = asRecord(aci, 'start');
-  if (start) patchWorldXY(start, ego.start);
-  else if (hasPointData(ego.start)) aci.start = buildPoint(ego.start);
-  const end = asRecord(aci, 'end');
-  if (end) patchWorldXY(end, ego.end);
-  else if (hasPointData(ego.end)) aci.end = buildPoint(ego.end);
+  if (ego.start !== undefined) {
+    const start = asRecord(aci, 'start');
+    if (start) patchWorldXY(start, ego.start);
+    else aci.start = buildPoint(ego.start);
+  }
+  if (ego.end !== undefined) {
+    const end = asRecord(aci, 'end');
+    if (end) patchWorldXY(end, ego.end);
+    else aci.end = buildPoint(ego.end);
+  }
   const rr = asRecord(aci, 'routingRequest');
   if (rr) {
     const existing = Array.isArray(rr.waypoint) ? rr.waypoint : null;
@@ -157,11 +161,6 @@ function patchParkingPoint(target: Record<string, unknown>, p: WorldPoint): void
     delete target.h;
     delete target.heading;
   }
-}
-
-/** 点是否有非默认内容（决定 raw 缺 holder 时是否值得补建，避免破坏无键文件的 round-trip）。 */
-function hasPointData(p: WorldPoint): boolean {
-  return p.x !== 0 || p.y !== 0 || typeof p.h === 'number' || typeof p.z === 'number';
 }
 
 function buildPoint(p: WorldPoint): Record<string, unknown> {
@@ -1196,8 +1195,16 @@ function patchTrafficLightsOpenScenario(
 // ─── classic ────────────────────────────────────────────────────────────────
 
 function patchEgoClassic(scenario: Record<string, unknown>, ego: ScenarioEgo): void {
-  patchWorldXY(asRecord(scenario, 'start'), ego.start);
-  patchWorldXY(asRecord(scenario, 'end'), ego.end);
+  if (ego.start !== undefined) {
+    const start = asRecord(scenario, 'start');
+    if (start) patchWorldXY(start, ego.start);
+    else scenario.start = buildPoint(ego.start);
+  }
+  if (ego.end !== undefined) {
+    const end = asRecord(scenario, 'end');
+    if (end) patchWorldXY(end, ego.end);
+    else scenario.end = buildPoint(ego.end);
+  }
   patchClassicWaypoints(scenario, ego.waypoints);
   setIfPresent(scenario, 'startVelocity', ego.startVelocity);
   setIfPresent(scenario, 'startAcceleration', ego.startAcceleration);

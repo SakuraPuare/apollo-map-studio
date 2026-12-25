@@ -37,6 +37,8 @@
     "test:electron:e2e": "node scripts/run-electron-e2e.mjs",
     "test:e2e": "playwright test --project=chromium",
     "test:e2e:ci": "playwright install --with-deps chromium && pnpm test:e2e",
+    "draw:recipes": "node scripts/build-draw-recipes.mjs",
+    "draw:validate": "node scripts/validate-draw-recipes.mjs",
     "bench": "vitest bench --run --maxWorkers=1",
     "bench:fast": "vitest bench --run --maxWorkers=100%",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.config.json --noEmit && tsc -p tsconfig.electron.json --noEmit && tsc -p tsconfig.playwright.json --noEmit",

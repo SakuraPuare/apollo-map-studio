@@ -83,7 +83,7 @@ describe('replaceEgoPoint', () => {
     const result = replaceEgoPoint(ego, { kind: 'end' }, next);
     expect(result.end).toEqual(next);
     expect(result.start).toBe(ego.start);
-    expect(ego.end.x).toBe(100);
+    expect(ego.end!.x).toBe(100);
   });
 
   it('replaces a waypoint immutably without mutating the original array', () => {

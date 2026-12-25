@@ -35,11 +35,13 @@ export function handleToolClick(tool: SceneTool, p: WorldPoint): void {
       useSceneToolStore.getState().setTool('select');
       break;
     }
-    case 'setEgoStart':
-      store.setEgoPoint('start', { ...p, h: doc.ego.start.h });
+    case 'setEgoStart': {
+      const previousH = doc.ego.start?.h;
+      store.setEgoPoint('start', previousH === undefined ? p : { ...p, h: previousH });
       store.selectEgo();
       useSceneToolStore.getState().setTool('select');
       break;
+    }
     case 'setEgoEnd':
       store.setEgoPoint('end', p);
       store.selectEgo();

@@ -105,8 +105,6 @@ export function makeEvent(): ScenarioEvent {
 
 function makeBlankEgo(): ScenarioEgo {
   return {
-    start: { x: 0, y: 0, h: 0 },
-    end: { x: 0, y: 0 },
     waypoints: [],
     startVelocity: 0,
   };
@@ -154,8 +152,6 @@ function blankOpenScenarioRaw(id: string, opts: BlankScenarioOptions): Record<st
         },
       },
       autoCarInfo: {
-        start: { x: 0, y: 0, heading: 0 },
-        end: { x: 0, y: 0 },
         routingRequest: { waypoint: [] },
         startVelocity: 0,
       },
@@ -174,8 +170,6 @@ function blankClassicRaw(id: string, opts: BlankScenarioOptions): Record<string,
     mapId: opts.mapId ?? '',
     tags: [],
     scenario: {
-      start: { x: 0, y: 0, heading: 0 },
-      end: { x: 0, y: 0 },
       mapDir: opts.mapDir ?? '',
       agent: [],
       trafficLights: [],

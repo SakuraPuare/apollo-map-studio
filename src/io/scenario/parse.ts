@@ -156,8 +156,8 @@ function simTimeFromConditionGroup(group: unknown): number | undefined {
 
 function parseEgoOpenScenario(scenario: Record<string, unknown>): ScenarioEgo {
   const aci = isRecord(scenario.autoCarInfo) ? scenario.autoCarInfo : {};
-  const start = parsePointLike(aci.start) ?? { x: 0, y: 0 };
-  const end = parsePointLike(aci.end) ?? { x: 0, y: 0 };
+  const start = parsePointLike(aci.start) ?? undefined;
+  const end = parsePointLike(aci.end) ?? undefined;
   const waypoints: WorldPoint[] = [];
   const rr = isRecord(aci.routingRequest) ? aci.routingRequest : undefined;
   if (rr && Array.isArray(rr.waypoint)) {
@@ -623,8 +623,8 @@ function parseTrafficLightsOpenScenario(scenario: Record<string, unknown>): Scen
 // ─── classic ────────────────────────────────────────────────────────────────
 
 function parseEgoClassic(scenario: Record<string, unknown>): ScenarioEgo {
-  const start = parsePointLike(scenario.start) ?? { x: 0, y: 0 };
-  const end = parsePointLike(scenario.end) ?? { x: 0, y: 0 };
+  const start = parsePointLike(scenario.start) ?? undefined;
+  const end = parsePointLike(scenario.end) ?? undefined;
   const waypoints: WorldPoint[] = [];
   const rr = isRecord(scenario.routingRequest) ? scenario.routingRequest : undefined;
   if (rr && Array.isArray(rr.waypoint)) {

@@ -444,7 +444,7 @@ describe('ScenarioEgoForm completeness', () => {
     expect(capturedInputByLabel(t('scenario.field.parkingY')).props.value).toBe(35);
 
     changeCapturedInput(capturedInputByLabel(t('scenario.field.endHeading')), '1.7');
-    expect(activeDoc().ego.end.h).toBe(1.7);
+    expect(activeDoc().ego.end!.h).toBe(1.7);
     renderEgoForm();
     expect(capturedInputByLabel(t('scenario.field.endHeading')).props.value).toBe(1.7);
 

@@ -33,7 +33,12 @@ function samePoint2D(a: WorldPoint, b: WorldPoint): boolean {
 }
 
 /** Keep routingRequest waypoint endpoints in sync when start/end moves. */
-function syncWaypointCoords(waypoints: WorldPoint[], from: WorldPoint, to: WorldPoint): void {
+function syncWaypointCoords(
+  waypoints: WorldPoint[],
+  from: WorldPoint | undefined,
+  to: WorldPoint,
+): void {
+  if (!from) return;
   for (const wp of waypoints) {
     if (!samePoint2D(wp, from)) continue;
     wp.x = to.x;
@@ -312,8 +317,9 @@ export function createEditActions(set: SetFn): Pick<ScenarioActions, EditActionK
           const wps = doc.ego.waypoints;
           const last = wps[wps.length - 1];
           // Route node list keeps end last: insert new via points before it.
-          if (last && samePoint2D(last, doc.ego.end)) wps.splice(wps.length - 1, 0, p);
-          else wps.push(p);
+          if (last && doc.ego.end && samePoint2D(last, doc.ego.end)) {
+            wps.splice(wps.length - 1, 0, p);
+          } else wps.push(p);
           return true;
         });
       });
@@ -323,11 +329,11 @@ export function createEditActions(set: SetFn): Pick<ScenarioActions, EditActionK
         editDoc(s, (doc) => {
           if (index < 0 || index >= doc.ego.waypoints.length) return false;
           const old = doc.ego.waypoints[index]!;
-          const matchesStart = samePoint2D(old, doc.ego.start);
-          const matchesEnd = samePoint2D(old, doc.ego.end);
+          const matchesStart = doc.ego.start !== undefined && samePoint2D(old, doc.ego.start);
+          const matchesEnd = doc.ego.end !== undefined && samePoint2D(old, doc.ego.end);
           doc.ego.waypoints[index] = p;
           // Editing the route's first/last node moves the ego start/end too.
-          if (matchesStart) {
+          if (matchesStart && doc.ego.start) {
             doc.ego.start = {
               ...doc.ego.start,
               x: p.x,
@@ -335,7 +341,7 @@ export function createEditActions(set: SetFn): Pick<ScenarioActions, EditActionK
               ...(typeof p.h === 'number' ? { h: p.h } : {}),
             };
           }
-          if (matchesEnd) {
+          if (matchesEnd && doc.ego.end) {
             doc.ego.end = {
               ...doc.ego.end,
               x: p.x,
@@ -353,7 +359,12 @@ export function createEditActions(set: SetFn): Pick<ScenarioActions, EditActionK
           if (index < 0 || index >= doc.ego.waypoints.length) return false;
           const target = doc.ego.waypoints[index]!;
           // start/end are required route endpoints; via points are removable.
-          if (samePoint2D(target, doc.ego.start) || samePoint2D(target, doc.ego.end)) return false;
+          if (
+            (doc.ego.start !== undefined && samePoint2D(target, doc.ego.start)) ||
+            (doc.ego.end !== undefined && samePoint2D(target, doc.ego.end))
+          ) {
+            return false;
+          }
           doc.ego.waypoints.splice(index, 1);
           return true;
         });

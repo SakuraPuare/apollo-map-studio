@@ -205,7 +205,9 @@ function buildLaneFlowPlans(doc: ScenarioDoc, lanes: LaneNetwork): FlowSpawnPlan
     if (first === undefined || second === undefined) continue;
     if (!Number.isFinite(first.x) || !Number.isFinite(first.y)) continue;
     if (!Number.isFinite(second.x) || !Number.isFinite(second.y)) continue;
-    const distanceToEgo = Math.hypot(first.x - egoStart.x, first.y - egoStart.y);
+    const distanceToEgo = egoStart
+      ? Math.hypot(first.x - egoStart.x, first.y - egoStart.y)
+      : Number.POSITIVE_INFINITY;
     candidates.push({ lane, first, second, distanceToEgo });
   }
 

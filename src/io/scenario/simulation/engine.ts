@@ -124,7 +124,12 @@ function needsSimulation(
   const lanes = ctx?.lanes;
   if (buildFlowSpawnPlans(configs, doc, lanes).length > 0) return true;
   if (lanes) {
-    if (planEgoLaneRoute(lanes, doc.ego.start, doc.ego.end, doc.ego.waypoints)) return true;
+    if (
+      doc.ego.start &&
+      doc.ego.end &&
+      planEgoLaneRoute(lanes, doc.ego.start, doc.ego.end, doc.ego.waypoints)
+    )
+      return true;
     if (configs.intelligentObstacle?.enabled === true) {
       for (const ob of doc.obstacles) {
         if (isIntelligentCandidate(ob) && buildIntelligentLanePath(ob, lanes)) return true;
@@ -352,8 +357,10 @@ function createEgoState(
   duration: number,
 ): EgoState {
   const lanes = ctx?.lanes;
-  if (lanes) {
-    const baseRoute = planEgoLaneRoute(lanes, doc.ego.start, doc.ego.end, doc.ego.waypoints);
+  const startPoint = doc.ego.start;
+  const endPoint = doc.ego.end;
+  if (lanes && startPoint && endPoint) {
+    const baseRoute = planEgoLaneRoute(lanes, startPoint, endPoint, doc.ego.waypoints);
     if (baseRoute) {
       // Static obstacles may block the nominal lane route (construction zones);
       // plan a lane-change detour when one exists, otherwise keep the base route.
@@ -383,7 +390,7 @@ function createEgoState(
         traveled: 0,
       };
       const sample = sampleLaneRoute(route, 0);
-      ego.pose = sample ? sample.position : { x: doc.ego.start.x, y: doc.ego.start.y };
+      ego.pose = sample ? sample.position : { x: startPoint.x, y: startPoint.y };
       ego.heading = finiteNumber(ego.pose.h) ?? 0;
       return ego;
     }

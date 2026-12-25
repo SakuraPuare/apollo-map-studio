@@ -1196,10 +1196,10 @@ describe('Scenario inspector form SSR rendering', () => {
     renderForCapture(<ScenarioEgoForm ego={activeScenarioDoc().ego} />);
 
     changeCapturedInput(capturedInputByLabel('X'), '101');
-    expect(activeScenarioDoc().ego.start.x).toBe(101);
+    expect(activeScenarioDoc().ego.start!.x).toBe(101);
 
     changeCapturedInput(capturedInputByLabel('Heading (rad)'), '1.5');
-    expect(activeScenarioDoc().ego.start.h).toBe(1.5);
+    expect(activeScenarioDoc().ego.start!.h).toBe(1.5);
 
     changeCapturedInput(capturedInputByLabel('Initial speed (m/s)'), '8.25');
     expect(activeScenarioDoc().ego.startVelocity).toBe(8.25);

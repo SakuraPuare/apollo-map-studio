@@ -19,22 +19,19 @@ export function ScenarioEgoForm({ ego }: { ego: ScenarioEgo }) {
 
   const handlePlanRoute = () => {
     const live = liveEgo();
-    const plan = planEgoRoute(
-      useMapStore.getState().entities,
-      live.start,
-      live.end,
-      live.waypoints,
-    );
+    const { start, end } = live;
+    if (!start || !end) return;
+    const plan = planEgoRoute(useMapStore.getState().entities, start, end, live.waypoints);
     const nodes =
       plan.kind === 'lanes'
         ? [
-            { x: live.start.x, y: live.start.y },
+            { x: start.x, y: start.y },
             ...plan.waypoints.filter(
               (p) =>
-                Math.hypot(p.x - live.start.x, p.y - live.start.y) > 1e-3 &&
-                Math.hypot(p.x - live.end.x, p.y - live.end.y) > 1e-3,
+                Math.hypot(p.x - start.x, p.y - start.y) > 1e-3 &&
+                Math.hypot(p.x - end.x, p.y - end.y) > 1e-3,
             ),
-            { x: live.end.x, y: live.end.y },
+            { x: end.x, y: end.y },
           ]
         : [];
     setEgoWaypoints(nodes);
@@ -42,7 +39,8 @@ export function ScenarioEgoForm({ ego }: { ego: ScenarioEgo }) {
   };
   const patchPoint = (role: 'start' | 'end', key: keyof WorldPoint, value: number | undefined) => {
     const current = liveEgo();
-    const next: WorldPoint = { ...(role === 'start' ? current.start : current.end) };
+    const origin = (role === 'start' ? current.start : current.end) ?? { x: 0, y: 0 };
+    const next: WorldPoint = { ...origin };
     if (value === undefined) {
       Reflect.deleteProperty(next, key);
     } else {
@@ -57,8 +55,9 @@ export function ScenarioEgoForm({ ego }: { ego: ScenarioEgo }) {
 
   const updateParkingPoint = (key: 'x' | 'y' | 'z' | 'h', value: number | undefined) => {
     const current = liveEgo();
+    const anchor = current.end ?? current.start ?? { x: 0, y: 0 };
     const next: WorldPoint = {
-      ...(current.parkingPoint ?? { x: current.end.x, y: current.end.y }),
+      ...(current.parkingPoint ?? { x: anchor.x, y: anchor.y }),
     };
     if (value === undefined) Reflect.deleteProperty(next, key);
     else next[key] = value;
@@ -70,23 +69,23 @@ export function ScenarioEgoForm({ ego }: { ego: ScenarioEgo }) {
       <Section title={t('scenario.section.start')}>
         <NumRow
           label={t('scenario.field.x')}
-          value={ego.start.x}
+          value={ego.start?.x ?? 0}
           onChange={(v) => patchStart('x', v)}
         />
         <NumRow
           label={t('scenario.field.y')}
-          value={ego.start.y}
+          value={ego.start?.y ?? 0}
           onChange={(v) => patchStart('y', v)}
         />
         <NumRow
           label={t('scenario.field.heading')}
-          value={ego.start.h ?? 0}
+          value={ego.start?.h ?? 0}
           step={0.01}
           onChange={(v) => patchStart('h', v)}
         />
         <OptionalNumRow
           label={t('scenario.field.z')}
-          value={ego.start.z}
+          value={ego.start?.z}
           onChange={(v) => patchStart('z', v)}
         />
       </Section>
@@ -94,23 +93,23 @@ export function ScenarioEgoForm({ ego }: { ego: ScenarioEgo }) {
       <Section title={t('scenario.section.end')}>
         <NumRow
           label={t('scenario.field.x')}
-          value={ego.end.x}
+          value={ego.end?.x ?? 0}
           onChange={(v) => patchEnd('x', v)}
         />
         <NumRow
           label={t('scenario.field.y')}
-          value={ego.end.y}
+          value={ego.end?.y ?? 0}
           onChange={(v) => patchEnd('y', v)}
         />
         <NumRow
           label={t('scenario.field.endHeading')}
-          value={ego.end.h ?? 0}
+          value={ego.end?.h ?? 0}
           step={0.01}
           onChange={(v) => patchEnd('h', v)}
         />
         <OptionalNumRow
           label={t('scenario.field.endZ')}
-          value={ego.end.z}
+          value={ego.end?.z}
           onChange={(v) => patchEnd('z', v)}
         />
       </Section>
@@ -166,7 +165,11 @@ export function ScenarioEgoForm({ ego }: { ego: ScenarioEgo }) {
         ) : (
           <button
             type="button"
-            onClick={() => updateEgo({ parkingPoint: { x: ego.end.x, y: ego.end.y } })}
+            disabled={!ego.end && !ego.start}
+            onClick={() => {
+              const anchor = ego.end ?? ego.start;
+              if (anchor) updateEgo({ parkingPoint: { x: anchor.x, y: anchor.y } });
+            }}
             className="flex items-center gap-1 rounded bg-white/5 px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/10"
           >
             {t('scenario.points.addParkingPoint')}
@@ -177,8 +180,9 @@ export function ScenarioEgoForm({ ego }: { ego: ScenarioEgo }) {
       <Section title={t('scenario.section.waypoints')}>
         <button
           type="button"
+          disabled={!ego.start || !ego.end}
           onClick={handlePlanRoute}
-          className="mb-1 w-full rounded border border-cyan-500/30 bg-cyan-500/10 px-2 py-1 text-[11px] text-cyan-200 hover:bg-cyan-500/20"
+          className="mb-1 w-full rounded border border-cyan-500/30 bg-cyan-500/10 px-2 py-1 text-[11px] text-cyan-200 hover:bg-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {t('scenario.points.planRoute')}
         </button>

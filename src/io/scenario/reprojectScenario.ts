@@ -16,8 +16,8 @@ function convertPoint(p: WorldPoint, from: Projection, to: Projection): WorldPoi
 export function reprojectScenarioDoc(doc: ScenarioDoc, from: Projection, to: Projection): boolean {
   doc.ego = {
     ...doc.ego,
-    start: convertPoint(doc.ego.start, from, to),
-    end: convertPoint(doc.ego.end, from, to),
+    ...(doc.ego.start ? { start: convertPoint(doc.ego.start, from, to) } : {}),
+    ...(doc.ego.end ? { end: convertPoint(doc.ego.end, from, to) } : {}),
     waypoints: doc.ego.waypoints.map((point) => convertPoint(point, from, to)),
     ...(doc.ego.parkingPoint ? { parkingPoint: convertPoint(doc.ego.parkingPoint, from, to) } : {}),
   };

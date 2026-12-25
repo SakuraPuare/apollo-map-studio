@@ -1,0 +1,197 @@
+{
+  "schemaVersion": 1,
+  "name": "66c44a177f5c5f42a774527a__66bf11487e05ad0018901885",
+  "source": {
+    "path": "assets/scenario_sets/66c44a177f5c5f42a774527a/scenarios/66bf11487e05ad0018901885.json",
+    "set": "66c44a177f5c5f42a774527a",
+    "scenarioId": "66bf11487e05ad0018901885",
+    "file": "66bf11487e05ad0018901885.json"
+  },
+  "format": "openscenario",
+  "map": {
+    "declared": "modules/map/data/san_mateo",
+    "name": "san_mateo",
+    "projection": "+proj=utm +zone=10 +ellps=WGS84 +datum=WGS84 +units=m +no_defs",
+    "projectionSource": "manifest"
+  },
+  "projection": "+proj=utm +zone=10 +ellps=WGS84 +datum=WGS84 +units=m +no_defs",
+  "meta": {
+    "id": "66bf11487e05ad0018901885",
+    "mapId": "5bbc51fbb0c50c067225fedf",
+    "mapDir": "modules/map/data/san_mateo",
+    "type": "worldsim",
+    "tags": [
+      "Intersection",
+      "Four-Way Intersection",
+      "Traveling straight through an intersection",
+      "Motor Vehicle"
+    ],
+    "simulatorTime": 30
+  },
+  "ego": {
+    "start": {
+      "x": 559691.9150112064,
+      "y": 4157430.723201986,
+      "h": -2.388706234348782,
+      "lonLat": [-122.32412140267292, 37.5619663424447]
+    },
+    "end": {
+      "x": 559598.4793441081,
+      "y": 4157345.161571701,
+      "lonLat": [-122.32518624287245, 37.56120123163697]
+    },
+    "waypoints": [],
+    "startVelocity": 8
+  },
+  "obstacles": [
+    {
+      "name": "3937",
+      "apolloId": 3937,
+      "kind": "vehicle",
+      "category": "car",
+      "dimensions": { "length": 5.5, "width": 2.5, "height": 2 },
+      "position": {
+        "x": 559645.1781020927,
+        "y": 4157423.7543136836,
+        "h": -0.8617045033835611,
+        "lonLat": [-122.32465112784338, 37.56190656042259]
+      },
+      "initialSpeed": 7,
+      "moving": true,
+      "trajectory": [
+        {
+          "x": 559645.1781020927,
+          "y": 4157423.7543136836,
+          "h": -0.8617045033835611,
+          "v": 7,
+          "lonLat": [-122.32465112784338, 37.56190656042259]
+        },
+        {
+          "x": 559683.8389771689,
+          "y": 4157379.540398966,
+          "v": 10,
+          "lonLat": [-122.3242170069036, 37.56150555815774]
+        }
+      ],
+      "triggerType": "NA",
+      "events": [
+        {
+          "name": "dce65e19-4906-47cb-be27-f0a062d1fd2c",
+          "trigger": {
+            "kind": "distance",
+            "rule": "lessOrEqual",
+            "value": 0.5,
+            "position": { "x": 559683.8389771689, "y": 4157379.540398966 },
+            "relativeDistanceType": "euclidianDistance",
+            "conditionEdge": "none",
+            "triggeringEntitiesRule": "any",
+            "triggeringEntityRefs": ["3937"]
+          },
+          "action": {
+            "kind": "speed",
+            "dynamicsShape": "linear",
+            "dynamicsDimension": "distance",
+            "dynamicsValue": 0,
+            "targetSpeed": 0
+          }
+        }
+      ]
+    }
+  ],
+  "trafficLights": [
+    {
+      "signalId": "1169",
+      "location": {
+        "x": 559654.8951568604,
+        "y": 4157374.6353268623,
+        "z": 0,
+        "lonLat": [-122.32454510774257, 37.56146322433783]
+      },
+      "triggerType": "TIME",
+      "triggerValue": 2,
+      "initialColor": "RED",
+      "initialBlink": false,
+      "initialKeepTime": 0,
+      "stateGroup": [{ "color": "GREEN", "keepTime": 0, "blink": false }]
+    },
+    {
+      "signalId": "1170",
+      "location": {
+        "x": 559643.3124998452,
+        "y": 4157387.3749999925,
+        "z": 0,
+        "lonLat": [-122.3246752099828, 37.56157879651456]
+      },
+      "triggerType": "TIME",
+      "triggerValue": 2,
+      "initialColor": "RED",
+      "initialBlink": false,
+      "initialKeepTime": 0,
+      "stateGroup": [{ "color": "GREEN", "keepTime": 0, "blink": false }]
+    },
+    {
+      "signalId": "1171",
+      "location": {
+        "x": 559639.4758231393,
+        "y": 4157391.543846554,
+        "z": 0,
+        "lonLat": [-122.32471830971313, 37.56161661856791]
+      },
+      "triggerType": "TIME",
+      "triggerValue": 4,
+      "initialColor": "RED",
+      "initialBlink": false,
+      "initialKeepTime": 0,
+      "stateGroup": [{ "color": "GREEN", "keepTime": 0, "blink": false }]
+    },
+    {
+      "signalId": "1415",
+      "location": {
+        "x": 559654.5350770697,
+        "y": 4157374.8147637555,
+        "z": 0,
+        "lonLat": [-122.32454916996001, 37.56146486491709]
+      },
+      "triggerType": "TIME",
+      "triggerValue": 3,
+      "initialColor": "RED",
+      "initialBlink": false,
+      "initialKeepTime": 0,
+      "stateGroup": [{ "color": "GREEN", "keepTime": 0, "blink": false }]
+    }
+  ],
+  "rawExtras": {
+    "top": {
+      "time": "Wed Oct 02 2019 17:35:20 GMT+0000 (UTC)",
+      "number": 10094,
+      "descriptionEnTokens": [
+        "Go Straight (Four-Way Intersection)",
+        "Motor Vehicle (Right Side of the Intersection) [Go Straight, Faster than the Ego-Car]"
+      ]
+    },
+    "scenario": {
+      "gradingConfigInfo": {
+        "baseGradeConfigFile": "grading_system/conf/grading_metrics_worldsim.conf",
+        "deselectDefaultMetric": [
+          "CrosswalkYieldToPedestrians",
+          "BrakeTap",
+          "RunStopSign",
+          "Checkpoint"
+        ]
+      },
+      "detectDistance": 100
+    }
+  },
+  "counts": {
+    "obstacles": 1,
+    "trafficLights": 4,
+    "events": 1,
+    "trajectoryVertices": 2,
+    "waypoints": 0
+  },
+  "bounds": [
+    [-122.32541430714656, 37.561022266766635],
+    [-122.3238933324316, 37.56214530473082]
+  ],
+  "notes": []
+}

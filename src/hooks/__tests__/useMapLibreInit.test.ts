@@ -101,6 +101,7 @@ function makeMap() {
     on: vi.fn(),
     off: vi.fn(),
     remove: vi.fn(),
+    resize: vi.fn(),
     setLayoutProperty: vi.fn(),
     setPaintProperty: vi.fn(),
     getLayer: vi.fn(),

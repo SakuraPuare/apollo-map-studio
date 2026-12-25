@@ -233,7 +233,9 @@ export function WaypointEditor({ ego }: { ego: ScenarioEgo }) {
       ))}
       <AddButton
         label={t('scenario.points.addWaypoint')}
-        onClick={() => add({ x: (last?.x ?? ego.start.x) + 5, y: (last?.y ?? ego.start.y) + 5 })}
+        onClick={() =>
+          add({ x: (last?.x ?? ego.start?.x ?? 0) + 5, y: (last?.y ?? ego.start?.y ?? 0) + 5 })
+        }
       />
     </>
   );

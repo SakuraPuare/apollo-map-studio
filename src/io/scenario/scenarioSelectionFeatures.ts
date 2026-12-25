@@ -62,8 +62,8 @@ export function buildScenarioSelectionFeatures(
   }
 
   if (selection.selectedKind === 'ego') {
-    const start = projectPoint(proj, doc.ego.start);
-    const end = projectPoint(proj, doc.ego.end);
+    const start = doc.ego.start ? projectPoint(proj, doc.ego.start) : null;
+    const end = doc.ego.end ? projectPoint(proj, doc.ego.end) : null;
     const waypoints: LngLat[] = [];
     for (const w of doc.ego.waypoints) {
       const coord = projectPoint(proj, w);

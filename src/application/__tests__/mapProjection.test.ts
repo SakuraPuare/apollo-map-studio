@@ -84,7 +84,7 @@ describe('switchMapProjection', () => {
     const scenario = useScenarioStore.getState();
     expect(scenario.projString).toBe(UTM_PRESETS.beijing);
     expect(scenario.current?.dirty).toBe(true);
-    const newStart = scenario.current!.doc.ego.start;
+    const newStart = scenario.current!.doc.ego.start!;
     const newLonLat = makeProjection(UTM_PRESETS.beijing).toLonLat({
       x: newStart.x,
       y: newStart.y,

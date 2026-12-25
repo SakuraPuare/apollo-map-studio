@@ -51,7 +51,8 @@ describe('scenario codec malformed inputs', () => {
       tags: ['keep', 'also-keep'],
       simulatorTime: undefined,
     });
-    expect(doc.ego).toMatchObject({ start: { x: 0, y: 0 }, end: { x: 5, y: 6, h: 0.3 } });
+    expect(doc.ego.start).toBeUndefined();
+    expect(doc.ego.end).toMatchObject({ x: 5, y: 6, h: 0.3 });
     expect(doc.obstacles).toHaveLength(1);
     expect(doc.obstacles[0]).toMatchObject({
       name: '0',
@@ -109,7 +110,7 @@ describe('scenario codec malformed inputs', () => {
     expect(doc.format).toBe('openscenario');
     expect(doc.obstacles).toEqual([]);
     expect(doc.trafficLights).toEqual([]);
-    expect(doc.ego).toMatchObject({ start: { x: 0, y: 0 }, end: { x: 0, y: 0 }, waypoints: [] });
+    expect(doc.ego).toMatchObject({ start: undefined, end: undefined, waypoints: [] });
     expect(serializeScenario(doc)).toEqual(raw);
   });
 

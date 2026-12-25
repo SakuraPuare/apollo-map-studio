@@ -219,10 +219,10 @@ export interface TrafficLightRef {
   tlIndex: number;
 }
 
-/** 主车（ego）配置。 */
+/** 主车（ego）配置。start/end 缺省表示尚未设置。 */
 export interface ScenarioEgo {
-  start: WorldPoint;
-  end: WorldPoint;
+  start?: WorldPoint;
+  end?: WorldPoint;
   /** 途经点（openscenario routingRequest.waypoint / classic 无）。 */
   waypoints: WorldPoint[];
   startVelocity?: number;

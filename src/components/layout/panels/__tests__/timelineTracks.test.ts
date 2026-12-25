@@ -22,6 +22,18 @@ function baseDoc(partial: Partial<ScenarioDoc> = {}): ScenarioDoc {
   };
 }
 
+describe('timeline ego track', () => {
+  it('omits the ego track when start and end are unset', () => {
+    const doc = baseDoc({ ego: { waypoints: [] } });
+    expect(buildTimelineTracks(doc, 10).some((track) => track.id === 'ego')).toBe(false);
+  });
+
+  it('keeps the ego track when start or end is set', () => {
+    const doc = baseDoc({ ego: { start: { x: 0, y: 0 }, waypoints: [] } });
+    expect(buildTimelineTracks(doc, 10).some((track) => track.id === 'ego')).toBe(true);
+  });
+});
+
 function obstacle(partial: Partial<ScenarioObstacle> = {}): ScenarioObstacle {
   return {
     uid: 'ob1',

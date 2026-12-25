@@ -21,23 +21,29 @@ export function buildScenarioEgoPreviewFeatures(
   ego: ScenarioEgo,
   active: EgoDragTarget | null,
 ): GeoJSON.FeatureCollection {
-  const startCoord = worldToLngLat(proj, ego.start);
+  const startCoord = ego.start ? worldToLngLat(proj, ego.start) : null;
   const waypointCoords = ego.waypoints.map((w) => worldToLngLat(proj, w));
-  const endCoord = worldToLngLat(proj, ego.end);
+  const endCoord = ego.end ? worldToLngLat(proj, ego.end) : null;
+  const nodeCoords: [number, number][] = [
+    ...(startCoord ? [startCoord] : []),
+    ...waypointCoords,
+    ...(endCoord ? [endCoord] : []),
+  ];
   const routeCoords: [number, number][] = [];
-  for (const coord of [startCoord, ...waypointCoords, endCoord]) {
+  for (const coord of nodeCoords) {
     const prev = routeCoords[routeCoords.length - 1];
     if (prev && Math.hypot(prev[0] - coord[0], prev[1] - coord[1]) <= 1e-8) continue;
     routeCoords.push(coord);
   }
 
-  const features: GeoJSON.Feature[] = [
-    {
+  const features: GeoJSON.Feature[] = [];
+  if (routeCoords.length >= 2) {
+    features.push({
       type: 'Feature',
       properties: { role: 'egoPreviewRoute' },
       geometry: { type: 'LineString', coordinates: routeCoords },
-    },
-  ];
+    });
+  }
 
   const pushPoint = (
     coord: [number, number],
@@ -56,9 +62,9 @@ export function buildScenarioEgoPreviewFeatures(
     });
   };
 
-  pushPoint(startCoord, 'egoStart');
+  if (startCoord) pushPoint(startCoord, 'egoStart');
   waypointCoords.forEach((coord, i) => pushPoint(coord, 'egoWaypoint', i));
-  pushPoint(endCoord, 'egoEnd');
+  if (endCoord) pushPoint(endCoord, 'egoEnd');
 
   return { type: 'FeatureCollection', features };
 }

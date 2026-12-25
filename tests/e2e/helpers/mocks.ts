@@ -384,12 +384,21 @@ export async function readMockState(page: Page): Promise<MockState> {
   }));
 }
 
+interface E2EMapBridge {
+  project(lngLat: [number, number]): { x: number; y: number };
+  fitBounds(
+    bounds: [[number, number], [number, number]],
+    options?: { padding?: number; animate?: boolean; maxZoom?: number },
+  ): void;
+}
+
 declare global {
   interface Window {
     __amsE2E: {
       state: MockState;
       createObjectURLPatched?: boolean;
       blobByUrl?: Map<string, Blob>;
+      map?: E2EMapBridge;
       setNextPickerFiles(files: MockFileSpec[]): void;
       emitWindowState?(state: unknown): void;
       emitNativeMenuAction?(actionId: unknown): void;
