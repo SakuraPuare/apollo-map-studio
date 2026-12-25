@@ -6,6 +6,7 @@ description: 由 0.25 m 下采样配方自动生成的逐实体操作步骤：de
 # 从空白重绘步骤清单（逐实体）
 
 > 本页由 `tests/e2e/fixtures/draw-recipes/maps/*.json` 配方自动生成。坐标均为 **WGS84 经度/纬度**（小数点后 8 位）；每个坐标对应一次「鼠标左键单击」（按下+抬起，不拖动）。
+> 全部 16 张地图的教程与完整逐实体步骤见 [全部地图重绘索引](./retrace-maps/index.md)（`docs/public/retrace-steps/maps/` 提供逐实体下载）。
 > 操作前请先阅读 [从空白手绘官方地图](./draw-map-from-blank.md)；自动化实现见 `tests/e2e/helpers/blankMapDraw.ts`。
 >
 > **Road 分组说明**：以下“创建 road + 拖拽 lane 到 section”步骤用于手动重绘（可得到与官方相同的 road 计数）。当前自动化默认只执行几何绘制与导出回读（`road=0`）；`DRAW_MAP_ROADS=1` 的自动拖拽在虚拟图层树上仍不稳定，见 [限制](./draw-map-from-blank.md#_6-已知限制与误差)。

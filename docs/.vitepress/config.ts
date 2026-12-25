@@ -107,7 +107,9 @@ export default defineConfig({
   base,
   cleanUrls,
   lastUpdated: true,
-  ignoreDeadLinks: false,
+  // Generated full step lists are served as static downloads from docs/public.
+  ignoreDeadLinks: [/^\/retrace-steps\//],
+  srcExclude: ['public/**', '**/README.md'],
   appearance: 'force-auto',
   scrollOffset: { selector: '#VPContent', padding: 24 },
   useWebFonts: false,

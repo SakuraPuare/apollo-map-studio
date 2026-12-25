@@ -40,10 +40,10 @@ afterEach(() => {
 });
 
 describe('VitePress locale logo links', () => {
-  it('fails docs builds on dead links', async () => {
+  it('fails docs builds on dead links except generated public step downloads', async () => {
     const config = await loadDocsConfigWithBase(undefined);
 
-    expect(config.ignoreDeadLinks).toBe(false);
+    expect(config.ignoreDeadLinks).toEqual([/^\/retrace-steps\//]);
   });
 
   it.each([

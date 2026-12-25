@@ -30,7 +30,13 @@ export const zhSidebarGuide = [
     items: [
       { text: '从空白手绘官方地图（0.25 m）', link: '/guide/draw-map-from-blank' },
       { text: '逐实体重绘步骤清单', link: '/guide/draw-map-from-blank-steps' },
+      { text: '实战走查教程（地图 + 场景）', link: '/guide/tutorial-concrete-walkthroughs' },
+      { text: '人类工作流顺序（先大后小）', link: '/guide/human-workflow-order' },
+      { text: '错误率与恢复评估（模拟误操作）', link: '/guide/error-frequency-and-recovery' },
+      { text: '全部地图重绘索引（16 张）', link: '/guide/retrace-maps/' },
       { text: '从空白复刻场景（全部场景集）', link: '/guide/reproduce-scenarios-from-blank' },
+      { text: '全部场景复刻索引（380 个）', link: '/guide/retrace-scenarios/' },
+      { text: '操作录屏（每个操作一段视频）', link: '/guide/operation-videos' },
     ],
   },
   {

@@ -16,34 +16,39 @@ description: Apollo Map Studio 用户指南的入口与全站地图，覆盖入�
 
 下表按常见任务整理指南入口。英文版在同名 `docs/en/guide/` 页面中维护，侧边栏也提供语言切换。
 
-| 分类                     | 中文页面                                              | 适合解决的问题                                                 |
-| ------------------------ | ----------------------------------------------------- | -------------------------------------------------------------- |
-| **入门 / Onboarding**    | [快速开始](./getting-started.md)                      | 五分钟内跑起应用、认识工作区、完成一次导入和导出               |
-|                          | [安装与运行](./installation.md)                       | 准备 Node、pnpm、Vite、Electron 和桌面打包环境                 |
-|                          | [许可证激活](./license-activation.md)                 | 理解桌面端离线激活、机器码、过期与只读状态                     |
-| **总体界面 / Workspace** | [菜单栏与工具条](./menubar-and-toolstrip.md)          | 找到导入、导出、绘制、视图切换等入口                           |
-|                          | [活动栏与面板](./activity-bar-and-panels.md)          | 使用 Layer Tree、Search、Inspector、Timeline 等侧边面板        |
-|                          | [命令面板](./command-palette.md)                      | 用 `⌘K` / `Ctrl+K` 快速搜索并执行动作                          |
-|                          | [设置](./settings.md)                                 | 调整地图中心、缩放、车道半宽、历史步数和渲染参数               |
-| **绘制 / Drawing**       | [绘制工具总览](./drawing-tools.md)                    | 选择折线、贝塞尔、圆弧、矩形、多边形等绘制工具                 |
-|                          | [车道绘制](./drawing-lanes.md)                        | 从中心线创建 Lane，并理解边界、半宽、邻接与路口关系            |
-|                          | [编辑与吸附](./editing-and-snapping.md)               | 移动点位、吸附端点、撤销重做和保持拓扑一致                     |
-|                          | [坐标系与投影](./coordinate-system.md)                | 处理 WGS84、UTM、Apollo ENU 与 PROJ.4 配置                     |
-| **端到端复刻教程**       | [从空白手绘官方地图](./draw-map-from-blank.md)        | 0.25 m 下采样配方 + 真实 UI 一笔一笔重绘并导出/回读            |
-|                          | [逐实体重绘步骤清单](./draw-map-from-blank-steps.md)  | demo / Straight / Parking / Curve 的每一步按钮与坐标           |
-|                          | [从空白复刻场景](./reproduce-scenarios-from-blank.md) | 新建空白场景 → 放障碍/主车/红绿灯 → 导出核对全部场景           |
-| **属性 / Inspection**    | [Inspector 面板](./inspector.md)                      | 编辑实体属性、边界类型、限速、拓扑引用和 Overlap pin           |
-|                          | [图层树](./layer-tree.md)                             | 按实体类型浏览、选择、定位和组织地图元素                       |
-|                          | [地图元素](./map-elements.md)                         | 查看 Lane、Junction、Signal、Crosswalk 等元素的用途            |
-| **拓扑 / Topology**      | [拓扑总览](./topology.md)                             | 理解 predecessor、successor、neighbor、self_reverse 的派生逻辑 |
-|                          | [拓扑与路口](./topology-and-junctions.md)             | 处理路口多边形、车道端点、Junction 与 PNC Junction             |
-| **导入导出 / IO**        | [导入概览](./import.md)                               | 选择 `.bin`、`.txt`、`.pb.txt` 文件并完成首次导入              |
-|                          | [导入深入](./importing.md)                            | 理解投影补全、header 保留、类型恢复和导入失败排查              |
-|                          | [导出概览](./export.md)                               | 保存 base_map 二进制或文本格式，并理解文件命名规则             |
-|                          | [导出深入](./exporting.md)                            | 了解导出前的拓扑、Overlap、header 和 protobuf 处理             |
-| **快捷键 / Keys**        | [快捷键参考](./shortcuts.md)                          | 查找全部快捷键、平台映射和冲突处理                             |
-|                          | [跨平台映射](./keyboard-shortcuts.md)                 | 从 Photoshop、QGIS、VS Code 等工具迁移操作习惯                 |
-| **故障排查**             | [故障排查](./troubleshooting.md)                      | 定位 Worker、投影、撤销、许可证、导入导出和桌面包问题          |
+| 分类                     | 中文页面                                                           | 适合解决的问题                                                 |
+| ------------------------ | ------------------------------------------------------------------ | -------------------------------------------------------------- |
+| **入门 / Onboarding**    | [快速开始](./getting-started.md)                                   | 五分钟内跑起应用、认识工作区、完成一次导入和导出               |
+|                          | [安装与运行](./installation.md)                                    | 准备 Node、pnpm、Vite、Electron 和桌面打包环境                 |
+|                          | [许可证激活](./license-activation.md)                              | 理解桌面端离线激活、机器码、过期与只读状态                     |
+| **总体界面 / Workspace** | [菜单栏与工具条](./menubar-and-toolstrip.md)                       | 找到导入、导出、绘制、视图切换等入口                           |
+|                          | [活动栏与面板](./activity-bar-and-panels.md)                       | 使用 Layer Tree、Search、Inspector、Timeline 等侧边面板        |
+|                          | [命令面板](./command-palette.md)                                   | 用 `⌘K` / `Ctrl+K` 快速搜索并执行动作                          |
+|                          | [设置](./settings.md)                                              | 调整地图中心、缩放、车道半宽、历史步数和渲染参数               |
+| **绘制 / Drawing**       | [绘制工具总览](./drawing-tools.md)                                 | 选择折线、贝塞尔、圆弧、矩形、多边形等绘制工具                 |
+|                          | [车道绘制](./drawing-lanes.md)                                     | 从中心线创建 Lane，并理解边界、半宽、邻接与路口关系            |
+|                          | [编辑与吸附](./editing-and-snapping.md)                            | 移动点位、吸附端点、撤销重做和保持拓扑一致                     |
+|                          | [坐标系与投影](./coordinate-system.md)                             | 处理 WGS84、UTM、Apollo ENU 与 PROJ.4 配置                     |
+| **端到端复刻教程**       | [从空白手绘官方地图](./draw-map-from-blank.md)                     | 0.25 m 下采样配方 + 真实 UI 一笔一笔重绘并导出/回读            |
+|                          | [逐实体重绘步骤清单](./draw-map-from-blank-steps.md)               | demo / Straight / Parking / Curve 的每一步按钮与坐标           |
+|                          | [实战走查教程（地图 + 场景）](./tutorial-concrete-walkthroughs.md) | 4 张地图 + 5 个场景的完整步骤与精确坐标                        |
+|                          | [人类工作流顺序（先大后小）](./human-workflow-order.md)            | 先主路→连接→边界→小元素；场景先 Ego→动态→静态→灯/事件          |
+|                          | [错误率与恢复评估](./error-frequency-and-recovery.md)              | 模拟误点/错工具/双击并统计撤销恢复率与 UX 缺口                 |
+|                          | [全部地图重绘索引（16 张）](./retrace-maps/index.md)               | 全部 16 张地图的教程、配方与逐实体点击清单                     |
+|                          | [从空白复刻场景](./reproduce-scenarios-from-blank.md)              | 新建空白场景 → 放障碍/主车/红绿灯 → 导出核对全部场景           |
+|                          | [全部场景复刻索引（380 个）](./retrace-scenarios/index.md)         | 20 个场景集的逐场景步骤（第 1 步到第 7 步）                    |
+| **属性 / Inspection**    | [Inspector 面板](./inspector.md)                                   | 编辑实体属性、边界类型、限速、拓扑引用和 Overlap pin           |
+|                          | [图层树](./layer-tree.md)                                          | 按实体类型浏览、选择、定位和组织地图元素                       |
+|                          | [地图元素](./map-elements.md)                                      | 查看 Lane、Junction、Signal、Crosswalk 等元素的用途            |
+| **拓扑 / Topology**      | [拓扑总览](./topology.md)                                          | 理解 predecessor、successor、neighbor、self_reverse 的派生逻辑 |
+|                          | [拓扑与路口](./topology-and-junctions.md)                          | 处理路口多边形、车道端点、Junction 与 PNC Junction             |
+| **导入导出 / IO**        | [导入概览](./import.md)                                            | 选择 `.bin`、`.txt`、`.pb.txt` 文件并完成首次导入              |
+|                          | [导入深入](./importing.md)                                         | 理解投影补全、header 保留、类型恢复和导入失败排查              |
+|                          | [导出概览](./export.md)                                            | 保存 base_map 二进制或文本格式，并理解文件命名规则             |
+|                          | [导出深入](./exporting.md)                                         | 了解导出前的拓扑、Overlap、header 和 protobuf 处理             |
+| **快捷键 / Keys**        | [快捷键参考](./shortcuts.md)                                       | 查找全部快捷键、平台映射和冲突处理                             |
+|                          | [跨平台映射](./keyboard-shortcuts.md)                              | 从 Photoshop、QGIS、VS Code 等工具迁移操作习惯                 |
+| **故障排查**             | [故障排查](./troubleshooting.md)                                   | 定位 Worker、投影、撤销、许可证、导入导出和桌面包问题          |
 
 ## 学习路径 / Learning Path
 

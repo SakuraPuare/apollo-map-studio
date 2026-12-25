@@ -262,15 +262,35 @@ DRAW_LARGE_MAPS=1 pnpm exec playwright test tests/e2e/draw-map-small-from-blank.
 
 ### 5.0 本次端到端重绘实测（2026-12-25，真实 UI）
 
-| 地图                 | 结果                  |                         用时 | 状态栏 / 图层树                                                 | 导出回读                      | 产物                                                                  |
-| -------------------- | --------------------- | ---------------------------: | --------------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------- |
-| `demo`               | 2 passed 之一         |         含在 1.1m 两条用例内 | Entities 增长、lane + stopSign                                  | `lane=1 road=0`（UTM 10N）    | `.tmp/draw-recipes/exported/demo-retraced.txt`                        |
-| `Straight_Road_V1.0` | 通过（geometry-only） |                            — | `Lanes 26`、`Entities: 26`                                      | `lane=26 road=0`（Local ENU） | `.tmp/draw-recipes/exported/Straight_Road_V1.0-retraced.txt`          |
-| `ParkingLot_V1.0`    | 通过（geometry-only） |                            — | `Lanes 41`、`Parking Spaces 56`、`Overlaps 62`、`Entities: 159` | `lane=41 road=0`（Local ENU） | `.tmp/draw-recipes/exported/ParkingLot_V1.0-retraced.txt`             |
-| `Curve_Road_V1.0`    | 通过（geometry-only） | geometry 52.3s / total 53.3s | `Entities: 89`（81 lane + 8 派生 overlap）                      | `lane=81 road=0`（TMERC）     | `.tmp/draw-recipes/exported/Curve_Road_V1.0-retraced.txt`（11.36 MB） |
+所有地图均用统一命令 `DRAW_RETRACE_MAP=<name> PLAYWRIGHT_BASE_URL=http://127.0.0.1:<port> pnpm exec playwright test tests/e2e/draw-map-all-from-blank.spec.ts --project=chromium -g "<name>:"` 在独立副本上运行（`demo` / `Straight` / `ParkingLot` / `Curve` 同时也由旧的专用 spec 通过）。下表为 2026-12-25 真实运行结果：
 
-命令：`PLAYWRIGHT_BASE_URL=http://127.0.0.1:<port> pnpm exec playwright test tests/e2e/draw-map-from-blank.spec.ts tests/e2e/draw-map-small-from-blank.spec.ts --project=chromium -g "demo:|Curve_Road"` → `2 passed (1.1m)`。`Straight_Road` / `ParkingLot` 同一 spec 分别产出上面截图与导出文件（`DRAW_MAP_ROADS=0`）。
-截图：`.tmp/draw-recipes/screenshots/{Straight_Road_V1.0,ParkingLot_V1.0,Curve_Road_V1.0}.png`。
+| 地图                         |  可绘制实体 |          耗时 (draw → total) | 状态栏实体数 |  导出大小 | 回导结果          | 结果                                                             |
+| ---------------------------- | ----------: | ---------------------------: | -----------: | --------: | ----------------- | ---------------------------------------------------------------- |
+| `demo`                       |           2 |                11.3s → 19.1s |            3 |  176.8 KB | `lane=1 road=0`   | PASS                                                             |
+| `Straight_Road_V1.0`         |          26 |                79.8s → 86.9s |           26 |   3.41 MB | `lane=26 road=0`  | PASS                                                             |
+| `ParkingLot_V1.0`            |          97 |              389.2s → 396.7s |          159 |   2.76 MB | `lane=41 road=0`  | PASS                                                             |
+| `Curve_Road_V1.0`            |          81 |              236.8s → 249.4s |           89 |  11.46 MB | `lane=81 road=0`  | PASS                                                             |
+| `Junction_V1.0`              |         300 |                527.7s → 553s |          714 |  27.14 MB | `lane=251 road=0` | PASS                                                             |
+| `borregas_ave`               |          85 |              174.9s → 184.0s |          344 |   3.60 MB | `lane=60 road=0`  | PASS                                                             |
+| `apollo_virtual_map`         |         238 |              552.4s → 563.5s |         1091 |  20.69 MB | `lane=205 road=0` | PASS                                                             |
+| `xh_2025_gs_contest`         |         298 |              462.2s → 471.5s |          816 |  13.08 MB | `lane=223 road=0` | PASS（跳过 1 条退化车道）                                        |
+| `xh_2024_contest`            |         489 |              765.9s → 776.3s |         1475 |  19.11 MB | `lane=369 road=0` | PASS                                                             |
+| `xh_2025_contest`            |         556 |              869.8s → 882.2s |         1687 |  23.66 MB | `lane=435 road=0` | PASS                                                             |
+| `Xh_2026_contest`            |         671 |              842.7s → 857.8s |         1779 |  33.50 MB | `lane=552 road=0` | PASS（跳过 8 条退化车道）                                        |
+| `san_mateo`                  |        1722 |            3054.9s → 3068.6s |         6291 |  75.47 MB | 跳过回导          | PASS（仅绘制 + 导出；75 MB 文本重载未验证）                      |
+| `sunnyvale_loop`             |        3437 |            5418.6s → 5447.3s |         9647 | 176.93 MB | 跳过回导          | PASS（3061 lane + 273 poly + 103 line；1.5h）                    |
+| `sunnyvale_big_loop`         |        4157 |            6756.5s → 6785.3s |        11759 | 200.65 MB | 跳过回导          | PASS（3684 lane + 297 poly + 176 line；1.9h）                    |
+| `sunnyvale_with_two_offices` |        4171 |            6745.8s → 6777.0s |        11777 | 200.82 MB | 跳过回导          | PASS（3688 lane + 307 poly + 176 line；1.9h）                    |
+| `sunnyvale`                  | 20769/23864 | 运行中（3.5k/23.8k，约 15%） |            — |         — | —                 | 20,798 lane / 23,864 实体，29 条退化跳过；仅绘制长任务，预计 >4h |
+
+命令示例（单图）：
+
+```bash
+DRAW_RETRACE_MAP=Junction_V1.0 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4400 \
+  pnpm exec playwright test tests/e2e/draw-map-all-from-blank.spec.ts --project=chromium -g "Junction_V1.0:"
+```
+
+截图与逐图报告保存在 `.tmp/draw-recipes/screenshots/*-all.png`、`.tmp/retrace-reports/maps/*.md`（gitignored）；完整结果表见 [2026-12-25 全量重绘结果](../audits/2026-12-25-blank-retrace-results.md)。
 
 ### 5.1 独立几何校验结果（`node scripts/validate-draw-recipes.mjs`）
 
@@ -293,30 +313,36 @@ DRAW_LARGE_MAPS=1 pnpm exec playwright test tests/e2e/draw-map-small-from-blank.
 1. **真实 UI 事件**：通过 `page.mouse.move/down/up` 落点、`page.keyboard.press('Enter')` 提交、`page.getByTestId(...)` 点工具条/菜单；没有直接调用 store 写实体。
 2. **地图桥接**：`src/hooks/useMapLibreInit.ts` 仅当 `window.__amsE2E` 存在时把 MapLibre 实例挂到 `__amsE2E.map`，用于 `map.project(lonLat)` 和 `fitBounds`；生产环境不安装 `__amsE2E`，无额外行为。
 3. **启动竞态**：`useMapLibreInit` 订阅 `ResizeObserver` 并在 load 后 `map.resize()`，避免 Dockview 面板在 MapLibre 初始化后才完成布局导致 canvas 停在 1×1；E2E 仍保留一次 reload 兜底。
-4. **点距去重**：`toClickablePoints` 丢弃与上一点屏幕距离 < 3px 的点；这是 0.25 m 抽稀后的最后一道“像素下采样”，防止小比例尺视图上重复点击同一像素。
-5. **实体计数断言**：lane/多边形/线提交后只断言 `Entities` 增长，不要求恰好 +1（overlap 等自动派生可能额外增加实体）。
-6. **导出/回导**：`exportMapText` 在 Custom PROJ 填配方投影，读取 mock download Blob 文本；`reimportApolloText` 把文本再次通过 File 菜单导入，验证状态栏计数。
+4. **逐实体取景（per-entity framing）**：大地图上一条 5 m 车道在全图缩放下只有 2–3 像素，无法逐锚点点击。`toClickablePoints` 发现实体屏幕跨度 <140px 或落在视口安全区外时，先 `fitBounds` 到该实体（`maxZoom: 22, padding: 70`）再投影，模拟真人放大到局部再落点；不丢任何锚点。
+5. **近距/退化点处理**：相邻锚点屏幕距离 <5px 时两次点击间隔 600 ms（绕开 app 输入层的 4px/350ms 去重与浏览器双击窗口）；源长度 <0.55 m 的车道（低于 app 0.5 m 异点阈值 + 像素取整）在配方中标记 `degenerate` 并在重绘时跳过（Xh_2026 8 条、sunnyvale 29 条、xh_2025_gs 1 条）。
+6. **实体计数断言**：lane/多边形/线提交后只断言 `Entities` 增长，不要求恰好 +1（overlap 等自动派生可能额外增加实体）。
+7. **导出/回导**：`exportMapText` 在 Custom PROJ 填配方投影，读取 mock download Blob 文本；`reimportApolloText` 把文本再次通过 File 菜单导入，验证状态栏计数。E2E mock 延迟 60 s 清理 blob 注册表，避免高负载下 1 s revoke 竞态误报。
+8. **通用全图 spec**：`tests/e2e/draw-map-all-from-blank.spec.ts` 通过 `DRAW_RETRACE_MAP=<name>` 可重绘任意配方；`tests/e2e/verify-retrace-exports.spec.ts` 离线复检全部导出场景 JSON 的语义/rawExtras。
 
 ## 6. 已知限制与误差
 
-| 限制                   | 说明 / 影响                                                                                                                                                                                                                     |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0.25 m 容差            | 几何相对源地图最多偏离 0.25 m（RDP 保证）；屏幕点击还会带来像素级误差                                                                                                                                                           |
-| lane 宽度              | ToolStrip 仅提供 2.5–3.75 m 预设全宽（0.25 m 步长）；配方把源宽度吸附到最近预设，变宽 lane 用单一宽度近似                                                                                                                       |
-| lane 属性              | 配方记录 type/turn/direction/speedLimit，但当前 E2E 只保真几何与宽度；需要时可选中 lane 在 Inspector 中改属性                                                                                                                   |
-| road 边界              | road boundary 由成员 lane 自动派生，不逐边复刻官方道路边界                                                                                                                                                                      |
-| road 分组自动化        | 手动建 road + 拖拽 lane 到 section 可完成；自动化的虚拟图层树跨视口拖拽（`DRAW_MAP_ROADS=1`）在 14 lane/22 road spike 上未稳定激活（`waitForHitTest`/`.row.preview` 超时），因此默认 E2E 只验几何、不验 road 计数               |
-| overlap                | 由工具自动派生，数量/ID 与官方不会完全一致；官方专用 `isMerge`/region 等不可手工新建                                                                                                                                            |
-| signal 模板            | 只按 stop line 中点生成模板信号，子灯位置/官方 boundary 不复刻                                                                                                                                                                  |
-| 多 stop line 的 signal | 配方的 `lines[]` 每条 signal 只保留第一条 stop line（`sunnyvale` 368、`san_mateo` 51、`sunnyvale_big_loop` 50、`sunnyvale_with_two_offices` 50、`sunnyvale_loop` 15、`apollo_virtual_map` 4 个 signal 的额外 stop line 未重绘） |
-| lane 属性默认值        | 当前 E2E 只设置方向/数量/宽度；turn 由几何推断，speedLimit 用默认 60 km/h，与官方字段可能不同                                                                                                                                   |
-| 显示比例尺极大时       | 屏幕点到像素的取整会把 0.25 m 级细节再合并；用更大 zoom 或缩小范围重绘可提高精度                                                                                                                                                |
-| 超大图                 | 单次交互式 E2E 耗时巨大（实体数 × 每实体点击/派生开销）；需要分片/长任务，见 §4.5                                                                                                                                               |
-| 未建模字段             | 源地图的 `metaInfo.json`、`map.json`、`editor_meta` 等附属文件不在重绘范围内；Header 只写 projection + bounds                                                                                                                   |
+| 限制                   | 说明 / 影响                                                                                                                                                                                                                               |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.25 m 容差            | 几何相对源地图最多偏离 0.25 m（RDP 保证）；屏幕点击还会带来像素级误差                                                                                                                                                                     |
+| lane 宽度              | ToolStrip 仅提供 2.5–3.75 m 预设全宽（0.25 m 步长）；配方把源宽度吸附到最近预设，变宽 lane 用单一宽度近似                                                                                                                                 |
+| lane 属性              | 配方记录 type/turn/direction/speedLimit，但当前 E2E 只保真几何与宽度；需要时可选中 lane 在 Inspector 中改属性                                                                                                                             |
+| road 边界              | road boundary 由成员 lane 自动派生，不逐边复刻官方道路边界                                                                                                                                                                                |
+| road 分组自动化        | 手动建 road + 拖拽 lane 到 section 可完成；自动化的虚拟图层树跨视口拖拽（`DRAW_MAP_ROADS=1`）在 14 lane/22 road spike 上未稳定激活（`waitForHitTest`/`.row.preview` 超时），因此默认 E2E 只验几何、不验 road 计数                         |
+| overlap                | 由工具自动派生，数量/ID 与官方不会完全一致；官方专用 `isMerge`/region 等不可手工新建                                                                                                                                                      |
+| signal 模板            | 只按 stop line 中点生成模板信号，子灯位置/官方 boundary 不复刻                                                                                                                                                                            |
+| 多 stop line 的 signal | 配方的 `lines[]` 每条 signal 只保留第一条 stop line（`sunnyvale` 368、`san_mateo` 51、`sunnyvale_big_loop` 50、`sunnyvale_with_two_offices` 50、`sunnyvale_loop` 15、`apollo_virtual_map` 4 个 signal 的额外 stop line 未重绘）           |
+| lane 属性默认值        | 当前 E2E 只设置方向/数量/宽度；turn 由几何推断，speedLimit 用默认 60 km/h，与官方字段可能不同                                                                                                                                             |
+| 显示比例尺极大时       | 屏幕点到像素的取整会把 0.25 m 级细节再合并；用更大 zoom 或缩小范围重绘可提高精度                                                                                                                                                          |
+| 退化车道               | 源长度 <0.55 m 的 lane 低于 UI 0.5 m 异点阈值（+ zoom 22 像素取整），配方标记 `degenerate` 并跳过；`Xh_2026_contest` 8 条、`sunnyvale` 29 条、`xh_2025_gs_contest` 1 条                                                                   |
+| 超大图                 | 单次交互式 E2E 耗时巨大（实体数 × 每实体点击/派生开销）：实测 `san_mateo` 1722 实体 51 分钟、`sunnyvale_*` 3.4k–4.2k 实体约 1.5–2 小时；`sunnyvale` 23,864 实体预计 >4 小时，见 §4.5 与 `docs/audits/2026-12-25-blank-retrace-results.md` |
+| 未建模字段             | 源地图的 `metaInfo.json`、`map.json`、`editor_meta` 等附属文件不在重绘范围内；Header 只写 projection + bounds                                                                                                                             |
 
 ## 7. 相关文档
 
 - [从空白重绘步骤清单（逐实体生成）](./draw-map-from-blank-steps.md)
+- [实战走查教程（地图 + 场景逐步骤）](./tutorial-concrete-walkthroughs.md)
+- [全部地图重绘索引（16 张）](./retrace-maps/index.md)
+- [操作录屏（每个操作一段视频）](./operation-videos.md)
 - [从空白复刻场景教程](./reproduce-scenarios-from-blank.md)
 - [绘制工具总览](./drawing-tools.md)
 - [车道绘制](./drawing-lanes.md)

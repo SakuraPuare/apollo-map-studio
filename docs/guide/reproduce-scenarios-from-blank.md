@@ -7,6 +7,7 @@ description: 从空白场景开始，用 ToolStrip 放置工具 + Inspector 表�
 
 > 本文说明如何不导入原始场景 JSON，而是从 **File → New Scenario** 的空白场景开始，用界面工具逐个放置主车、障碍物、红绿灯，填 Inspector、画轨迹，最后导出并核对。
 > 场景语料位于 `assets/scenario_sets/<setId>/scenarios/<scenarioId>.json`：**20 个场景集 / 380 个场景文件**（21 个 classic、359 个 OpenSCENARIO）。
+> 全部 380 个场景的逐场景操作步骤（第 1 步新建 → 第 7 步导出核对）见 [全部场景复刻索引](./retrace-scenarios/index.md)。
 
 ## 1. 场景语料概况
 
@@ -262,13 +263,18 @@ DRAW_ALL_SCENARIOS=1 DRAW_SCENARIO_ONLY=6a803b6888402142a8986548 \
 
 > 最新一次（2026-12-25 18:13–18:16，空闲机器、`.tmp/scenario-replay-dist`）三条用例整文件 **3 passed (3.1m)**，三条 `diffs=0 rawExtraDiffs=0`。
 
-额外抽样 6 个边界场景（`DRAW_ALL_SCENARIOS=1 DRAW_SCENARIO_ONLY=...`）全部通过、0 语义差异：`unknow` 类别、classic 单顶点 TRACKED、灯 `NA + triggerValue 0`、laneChange 事件、relative-speed 事件等；单场景 19.6–60.7s。全量 380 按实测估算：串行约 **4.5–6 小时**，8 分片约 **40–50 分钟**，12 分片约 **25–35 分钟**。
+额外抽样 6 个边界场景（`DRAW_ALL_SCENARIOS=1 DRAW_SCENARIO_ONLY=...`）全部通过、0 语义差异：`unknow` 类别、classic 单顶点 TRACKED、灯 `NA + triggerValue 0`、laneChange 事件、relative-speed 事件等；单场景 19.6–60.7s。
+
+**全量 380/380 结果（2026-12-25）**：
+
+- 25 个分片（20 个场景集，`66c44a177f5c5f42a774527a` 拆 5 片、`66c44a85f35ff86b467afeb7` 拆 2 片）在独立副本中并行执行真实 UI 复刻，随后对失败项与遗漏集补跑；**380/380 场景全部导出 JSON**（`.tmp/draw-recipes/exported/scenarios/`）。
+- 离线复检：`RETRACE_EXPORT_DIR=<dir> PLAYWRIGHT_BASE_URL=http://127.0.0.1:<port> pnpm exec playwright test tests/e2e/verify-retrace-exports.spec.ts --project=chromium` → **verified=380/380 failures=0**；逐场景比对归一化语义（位置 0.25 m 级、朝向/速度/轨迹/事件/红绿灯/ego）与 `rawExtras`。
+- 全量过程记录见 [2026-12-25 全量重绘结果](../audits/2026-12-25-blank-retrace-results.md)。
 
 修复与验证记录：
 
-- 之前发现的 4 灯换灯相位行残留问题已修复：`ScenarioInspectorContent` 现在按 `uid` 给障碍物/红绿灯表单加 `key`（`src/components/layout/WorkspaceLayout/lazyPanels.tsx`），切换实体时表单完整重挂载。修复后复跑 `665f4cd8d151dbe34bb51fc9__63a2da0976f2263b443b1e07`（4 灯、前两灯各 2 相位、后两灯 0 相位）：`total=15.966s`、`diffs=0`、`rawExtraDiffs=0`、`maxPlacementErr=3.281m`（Inspector 回填），通过。
-- 47 个场景的导出产物已落盘在 `.tmp/draw-recipes/exported/scenarios/`（3 个代表用例 + 抽样 + 两次并行 sweep 的部分完成）；已记录日志的所有完成场景均为 `diffs=0 rawExtraDiffs=0`，未观察到语义差异。
-- 全量 380 场景的一次性 UI sweep 未在本机跑完：串行约 6 小时，8 并行受软件 WebGL/CPU 争用限制（实测 8 进程争用下约 3–6 分钟/场景，合计与串行同量级；两次并发尝试共新增 3–7 个场景）；本仓库提供 §5.3 的可恢复分片命令（`DRAW_SCENARIO_RESUME=1` 跳过已导出场景），可在空闲机器/CI 上继续完成剩余场景。
+- 高并发下曾出现的失败全部归因于测试 harness 竞态而非场景语义：`downloadBlob` 1 s 后 revoke 而 E2E 读取过慢 → E2E mock 延迟 60 s 清理；大 JSON（24 障碍物场景）CodeMirror `locator.fill` 超时 → 改为剪贴板粘贴 + 表单回退；近距轨迹顶点被双击提前提交 → 650 ms 间隔 + Inspector `Add vertex` 补点。修复后失败场景全部通过。
+- 之前发现的 4 灯换灯相位行残留问题已修复：`ScenarioInspectorContent` 现在按 `uid` 给障碍物/红绿灯表单加 `key`（`src/components/layout/WorkspaceLayout/lazyPanels.tsx`），切换实体时表单完整重挂载。
 - 归一化模型之外的 per-entity 原始字段（OS `scenarioObject.describe`、classic `agent.startTime/description/nearCrosswalk` 等）不在 `ScenarioDoc` 语义内，复刻时未逐字段还原；仍保留在源 JSON 中。
 - 少数语义差异通过 Raw 编辑器修正：5 个场景 / 8 盏灯 `triggerType=NA` 但带 `triggerValue=0`；1 个 classic 场景 `motiontype=TRACKED` 仅 1 个 trackedPoint；7 个障碍物源数据无 heading 键（放置工具会写 0，Raw 删除该键）。
 
@@ -287,6 +293,9 @@ DRAW_ALL_SCENARIOS=1 DRAW_SCENARIO_ONLY=6a803b6888402142a8986548 \
 ## 7. 相关文档
 
 - [从空白手绘官方地图（0.25 m）](./draw-map-from-blank.md)
+- [实战走查教程（地图 + 场景逐步骤）](./tutorial-concrete-walkthroughs.md)
+- [全部场景复刻索引（380 个）](./retrace-scenarios/index.md)
+- [操作录屏（每个操作一段视频）](./operation-videos.md)
 - [场景与时间轴](../guide/menubar-and-toolstrip.md)
 - [地图元素](./map-elements.md)
 - [导出概览](./export.md)
