@@ -3,7 +3,11 @@ import type * as JsxDevRuntime from 'react/jsx-dev-runtime';
 import type * as JsxRuntime from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeBlankScenario } from '@/io/scenario/factory';
+import type { ScenarioDoc } from '@/types/scenario';
 import { usePlaybackStore } from '@/store/playbackStore';
+import { useScenarioStore } from '@/store/scenarioStore';
+import { useUIStore } from '@/store/uiStore';
 import { TimelinePanel } from '../TimelinePanel';
 import { pointerTimeOnTimeline } from '../timelineTracks';
 
@@ -60,6 +64,42 @@ function capturedScrubber(): { props: Record<string, unknown> } {
   return element;
 }
 
+function scenarioDoc(): ScenarioDoc {
+  const doc = makeBlankScenario('openscenario', { simulatorTime: 10 });
+  doc.ego = { start: { x: 0, y: 0 }, end: { x: 100, y: 0 }, waypoints: [] };
+  doc.obstacles = [
+    {
+      uid: 'ob1',
+      name: 'npc1',
+      apolloId: 1,
+      kind: 'vehicle',
+      dimensions: { length: 4, width: 2, height: 1.5 },
+      position: { x: 0, y: 0, h: 0 },
+      initialSpeed: 10,
+      moving: true,
+      trajectory: [
+        { x: 0, y: 0 },
+        { x: 100, y: 0 },
+      ],
+      triggerType: 'NA',
+      events: [],
+      ref: null,
+    },
+  ];
+  return doc;
+}
+
+function keyframeButtons(): Array<{ props: Record<string, unknown> }> {
+  return jsxCapture.elements.filter(
+    (candidate) =>
+      candidate.type === 'button' &&
+      typeof candidate.props.style === 'object' &&
+      String((candidate.props.style as { transform?: string } | null)?.transform ?? '').includes(
+        'rotate',
+      ),
+  );
+}
+
 beforeEach(() => {
   mockClientStoreSnapshot();
   usePlaybackStore.setState({ currentTime: 12, duration: 60, isPlaying: false, speed: 1 });
@@ -68,6 +108,13 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   usePlaybackStore.setState({ currentTime: 0, duration: 30, isPlaying: false, speed: 1 });
+  useScenarioStore.setState({
+    current: null,
+    selectedObstacleUid: null,
+    selectedTrafficLightUid: null,
+    selectedKind: null,
+  });
+  useUIStore.setState({ focusScenarioRequest: null });
 });
 
 describe('TimelinePanel scrubbing', () => {
@@ -119,5 +166,102 @@ describe('TimelinePanel scrubbing', () => {
     onKeyDown({ key: 'ArrowRight', shiftKey: false, preventDefault: vi.fn() });
 
     expect(usePlaybackStore.getState().isPlaying).toBe(false);
+  });
+});
+
+describe('TimelinePanel jumping to scenario entities', () => {
+  beforeEach(() => {
+    useScenarioStore.setState({
+      current: { key: 'scenario-1', filename: 'test.xosc', doc: scenarioDoc() },
+    });
+  });
+
+  it('keyframe click seeks to its time, selects the entity and focuses the map', () => {
+    render();
+    const buttons = keyframeButtons();
+    // ego(start/end) + obstacle(move/end) → obstacle end keyframe at ~10s.
+    expect(buttons.length).toBe(4);
+    const keyframe = buttons[3]!;
+    const stopPropagation = vi.fn();
+    (keyframe.props.onPointerDown as (e: unknown) => void)({ stopPropagation });
+
+    expect(stopPropagation).toHaveBeenCalled();
+    usePlaybackStore.setState({ isPlaying: true });
+    (keyframe.props.onClick as () => void)();
+
+    expect(usePlaybackStore.getState().isPlaying).toBe(false);
+    expect(usePlaybackStore.getState().currentTime).toBeCloseTo(10, 5);
+    expect(useScenarioStore.getState().selectedObstacleUid).toBe('ob1');
+    expect(useScenarioStore.getState().selectedKind).toBe('obstacle');
+    expect(useUIStore.getState().focusScenarioRequest).toMatchObject({
+      target: { kind: 'obstacle', uid: 'ob1' },
+    });
+  });
+
+  it('track header click selects and focuses without changing the playhead', () => {
+    render();
+    const header = jsxCapture.elements.find(
+      (candidate) => candidate.type === 'button' && candidate.props.title === 'npc1 · vehicle',
+    );
+    if (!header) throw new Error('expected obstacle track header');
+    (header.props.onClick as () => void)();
+
+    expect(usePlaybackStore.getState().currentTime).toBe(12);
+    expect(useScenarioStore.getState().selectedObstacleUid).toBe('ob1');
+    expect(useUIStore.getState().focusScenarioRequest).toMatchObject({
+      target: { kind: 'obstacle', uid: 'ob1' },
+    });
+  });
+
+  it('track row click jumps to the entity, but a drag scrub does not refocus', () => {
+    render();
+    const area = jsxCapture.elements.find(
+      (candidate) => candidate.props['data-testid'] === 'timeline-track-area',
+    );
+    if (!area) throw new Error('expected track area');
+    const row = { getAttribute: () => '1' };
+    const rowTarget = {
+      closest: (sel: string) => (sel === '[data-timeline-track-index]' ? row : null),
+    };
+    const makeCurrentTarget = () => ({
+      setPointerCapture: vi.fn(),
+      hasPointerCapture: () => false,
+      releasePointerCapture: vi.fn(),
+    });
+    const pointerDown = area.props.onPointerDown as (e: unknown) => void;
+    const pointerMove = area.props.onPointerMove as (e: unknown) => void;
+    const pointerUp = area.props.onPointerUp as (e: unknown) => void;
+
+    pointerDown({
+      pointerType: 'mouse',
+      button: 0,
+      pointerId: 1,
+      clientX: 20,
+      clientY: 0,
+      target: rowTarget,
+      currentTarget: makeCurrentTarget(),
+    });
+    pointerUp({ type: 'pointerup', pointerId: 1, currentTarget: makeCurrentTarget() });
+
+    expect(useScenarioStore.getState().selectedObstacleUid).toBe('ob1');
+    expect(useUIStore.getState().focusScenarioRequest).not.toBeNull();
+
+    useScenarioStore.getState().clearSelection();
+    useUIStore.setState({ focusScenarioRequest: null });
+
+    pointerDown({
+      pointerType: 'mouse',
+      button: 0,
+      pointerId: 2,
+      clientX: 20,
+      clientY: 0,
+      target: rowTarget,
+      currentTarget: makeCurrentTarget(),
+    });
+    pointerMove({ pointerId: 2, clientX: 40, clientY: 0 });
+    pointerUp({ type: 'pointerup', pointerId: 2, currentTarget: makeCurrentTarget() });
+
+    expect(useScenarioStore.getState().selectedKind).toBeNull();
+    expect(useUIStore.getState().focusScenarioRequest).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 import { create, type StateCreator } from 'zustand';
 import type { SnapTarget } from '@/core/geometry/snap';
 import type { BoundaryLineType } from '@/types/apollo';
+import type { ScenarioTarget } from '@/types/scenario';
 import {
   DEFAULT_LANE_COUNT,
   DEFAULT_LANE_DIRECTION,
@@ -76,6 +77,7 @@ interface UIState {
   cursorLngLat: [number, number] | null;
   currentZoom: number;
   focusEntityRequest: { entityId: string; requestId: number } | null;
+  focusScenarioRequest: { target: ScenarioTarget; requestId: number } | null;
 
   // Sidebar
   sidebarVisible: boolean;
@@ -119,6 +121,8 @@ interface UIActions {
   setCurrentZoom(zoom: number): void;
   requestFocusEntity(entityId: string): void;
   clearFocusEntityRequest(requestId: number): void;
+  requestFocusScenario(target: ScenarioTarget): void;
+  clearFocusScenarioRequest(requestId: number): void;
 
   toggleSidebar(): void;
 
@@ -168,6 +172,7 @@ const initialUIState: UIState = {
   cursorLngLat: null,
   currentZoom: 18,
   focusEntityRequest: null,
+  focusScenarioRequest: null,
   sidebarVisible: true,
   currentSnapTarget: null,
   connectMode: { active: false, firstLaneId: null },
@@ -325,7 +330,13 @@ function createPreferenceActions(set: UISet, get: UIGet): PreferenceActions {
 
 function createViewportActions(
   set: UISet,
-): Pick<UIActions, 'requestFocusEntity' | 'clearFocusEntityRequest'> {
+): Pick<
+  UIActions,
+  | 'requestFocusEntity'
+  | 'clearFocusEntityRequest'
+  | 'requestFocusScenario'
+  | 'clearFocusScenarioRequest'
+> {
   return {
     requestFocusEntity(entityId) {
       set((s) => ({
@@ -338,6 +349,19 @@ function createViewportActions(
     clearFocusEntityRequest(requestId) {
       set((s) =>
         s.focusEntityRequest?.requestId === requestId ? { focusEntityRequest: null } : {},
+      );
+    },
+    requestFocusScenario(target) {
+      set((s) => ({
+        focusScenarioRequest: {
+          target,
+          requestId: (s.focusScenarioRequest?.requestId ?? 0) + 1,
+        },
+      }));
+    },
+    clearFocusScenarioRequest(requestId) {
+      set((s) =>
+        s.focusScenarioRequest?.requestId === requestId ? { focusScenarioRequest: null } : {},
       );
     },
   };

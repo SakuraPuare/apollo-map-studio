@@ -5,8 +5,10 @@ import { useTranslation } from '@/i18n';
 import { usePlaybackStore } from '@/store/playbackStore';
 import { useScenarioStore } from '@/store/scenarioStore';
 import { useMapStore } from '@/store/mapStore';
+import { useUIStore } from '@/store/uiStore';
 import { buildLaneNetwork } from '@/io/scenario/simulation/laneNetwork';
 import type { SimulationContext } from '@/io/scenario/simulation/types';
+import type { ScenarioTarget } from '@/types/scenario';
 import { buildTimelineTracks, pointerTimeOnTimeline, type TimelineTrack } from './timelineTracks';
 
 // The track-header column narrows on compact panels (96px) and keeps the
@@ -18,6 +20,20 @@ const TRACK_RIGHT_PADDING = 16;
 const PLAYBACK_SPEEDS = [0.25, 0.5, 1, 2, 4];
 const SCRUB_STEP_SECONDS = 1;
 const SCRUB_PAGE_SECONDS = 5;
+// Pointer travel (px) below which a press+release on a track row counts as a click.
+const TRACK_CLICK_SLOP_PX = 4;
+
+/**
+ * 选中时间轴轨道对应的场景实体，并请求地图相机按当前播放时刻聚焦到它
+ * （关键帧点击会先把播放头跳到该时刻，因此定位到的是元素当时的位置）。
+ */
+function activateScenarioTarget(target: ScenarioTarget): void {
+  const scenario = useScenarioStore.getState();
+  if (target.kind === 'ego') scenario.selectEgo();
+  else if (target.kind === 'obstacle') scenario.selectObstacle(target.uid);
+  else scenario.selectTrafficLight(target.uid);
+  useUIStore.getState().requestFocusScenario(target);
+}
 
 // ─── Playhead ──────────────────────────────────────────────
 
@@ -145,6 +161,9 @@ function ScrubKeyboardTarget({ duration }: { duration: number }) {
 function useTrackAreaWidth() {
   const trackAreaRef = useRef<HTMLDivElement>(null);
   const [trackAreaWidth, setTrackAreaWidth] = useState<number>(600);
+  // Height of the track area's horizontal scrollbar; the header column mirrors
+  // it as bottom slack so both columns hit the same max scrollTop.
+  const [horizontalScrollbarHeight, setHorizontalScrollbarHeight] = useState<number>(0);
 
   useLayoutEffect(() => {
     const el = trackAreaRef.current;
@@ -153,6 +172,7 @@ function useTrackAreaWidth() {
     const update = () => {
       const w = el.clientWidth;
       if (w > 0) setTrackAreaWidth(w);
+      setHorizontalScrollbarHeight(Math.max(0, el.offsetHeight - el.clientHeight));
     };
     update();
 
@@ -161,7 +181,7 @@ function useTrackAreaWidth() {
     return () => ro.disconnect();
   }, []);
 
-  return { trackAreaRef, trackAreaWidth };
+  return { trackAreaRef, trackAreaWidth, horizontalScrollbarHeight };
 }
 
 function effectiveTimelineZoom(trackAreaWidth: number, duration: number): number {
@@ -281,19 +301,32 @@ function IconButton({
   );
 }
 
-const TrackHeaders = memo(function TrackHeaders({ tracks }: { tracks: TimelineTrack[] }) {
+const TrackHeaders = memo(function TrackHeaders({
+  tracks,
+  scrollRef,
+  bottomSlack,
+  onWheel,
+}: {
+  tracks: TimelineTrack[];
+  scrollRef: React.RefObject<HTMLDivElement | null>;
+  bottomSlack: number;
+  onWheel: (event: React.WheelEvent<HTMLDivElement>) => void;
+}) {
   useTranslation();
   return (
     <div
+      ref={scrollRef}
+      onWheel={onWheel}
       className={clsx(
-        'shrink-0 flex flex-col border-r border-white/[0.07] bg-zinc-900/30',
+        'shrink-0 flex flex-col overflow-hidden border-r border-white/[0.07] bg-zinc-900/30',
         TRACK_HEADER_WIDTH_CLASS,
       )}
     >
-      <div className="h-6 border-b border-white/[0.07]" />
+      <div className="h-6 shrink-0 border-b border-white/[0.07]" />
       {tracks.map((track) => (
         <TrackHeader key={track.id} track={track} />
       ))}
+      {bottomSlack > 0 && <div aria-hidden className="shrink-0" style={{ height: bottomSlack }} />}
     </div>
   );
 });
@@ -301,10 +334,15 @@ const TrackHeaders = memo(function TrackHeaders({ tracks }: { tracks: TimelineTr
 const TrackHeader = memo(function TrackHeader({ track }: { track: TimelineTrack }) {
   useTranslation();
   return (
-    <div className="flex min-w-0 items-center gap-1.5 px-2 h-8 border-b border-white/[0.05]">
+    <button
+      type="button"
+      title={track.name}
+      onClick={() => activateScenarioTarget(track.target)}
+      className="flex min-w-0 w-full shrink-0 items-center gap-1.5 px-2 h-8 border-b border-white/[0.05] text-left hover:bg-white/[0.04] focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-cyan-400/60"
+    >
       <div className="size-2 rounded-full shrink-0" style={{ backgroundColor: track.color }} />
       <span className="min-w-0 flex-1 text-[11px] text-zinc-400 truncate">{track.name}</span>
-    </div>
+    </button>
   );
 });
 
@@ -313,14 +351,22 @@ const TimelineTracks = memo(function TimelineTracks({
   duration,
   zoom,
   trackAreaRef,
+  onScroll,
 }: {
   tracks: TimelineTrack[];
   duration: number;
   zoom: number;
   trackAreaRef: React.RefObject<HTMLDivElement | null>;
+  onScroll: (event: React.UIEvent<HTMLDivElement>) => void;
 }) {
   useTranslation();
   const draggingRef = useRef(false);
+  const pendingClickRef = useRef<{
+    target: ScenarioTarget;
+    startX: number;
+    startY: number;
+    moved: boolean;
+  } | null>(null);
 
   const seekFromClientX = (clientX: number) => {
     const el = trackAreaRef.current;
@@ -338,18 +384,45 @@ const TimelineTracks = memo(function TimelineTracks({
     draggingRef.current = true;
     event.currentTarget.setPointerCapture(event.pointerId);
     seekFromClientX(event.clientX);
+
+    const row = (event.target as Element | null)?.closest?.('[data-timeline-track-index]');
+    const index = row ? Number(row.getAttribute('data-timeline-track-index')) : NaN;
+    const track =
+      Number.isInteger(index) && index >= 0 && index < tracks.length ? tracks[index] : undefined;
+    pendingClickRef.current = track
+      ? {
+          target: track.target,
+          startX: event.clientX,
+          startY: event.clientY,
+          moved: false,
+        }
+      : null;
   };
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!draggingRef.current) return;
+    const pending = pendingClickRef.current;
+    if (
+      pending &&
+      !pending.moved &&
+      Math.hypot(event.clientX - pending.startX, event.clientY - pending.startY) >
+        TRACK_CLICK_SLOP_PX
+    ) {
+      pending.moved = true;
+    }
     seekFromClientX(event.clientX);
   };
 
   const endDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    const pending = pendingClickRef.current;
+    pendingClickRef.current = null;
     if (!draggingRef.current) return;
     draggingRef.current = false;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    if (event.type === 'pointerup' && pending && !pending.moved) {
+      activateScenarioTarget(pending.target);
     }
   };
 
@@ -357,7 +430,8 @@ const TimelineTracks = memo(function TimelineTracks({
     <div
       ref={trackAreaRef}
       data-testid="timeline-track-area"
-      className="flex-1 min-w-0 relative overflow-x-auto overflow-y-hidden cursor-ew-resize touch-none select-none ams-scrollbar"
+      className="flex-1 min-w-0 relative overflow-auto cursor-ew-resize touch-none select-none ams-scrollbar"
+      onScroll={onScroll}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={endDrag}
@@ -369,8 +443,8 @@ const TimelineTracks = memo(function TimelineTracks({
       >
         <TimeRuler duration={duration} zoom={zoom} />
         <div className="relative">
-          {tracks.map((track) => (
-            <KeyframeTrack key={track.id} track={track} zoom={zoom} />
+          {tracks.map((track, index) => (
+            <KeyframeTrack key={track.id} track={track} trackIndex={index} zoom={zoom} />
           ))}
         </div>
         <div className="absolute top-0 bottom-0 left-0 right-0 pointer-events-none">
@@ -383,14 +457,19 @@ const TimelineTracks = memo(function TimelineTracks({
 
 const KeyframeTrack = memo(function KeyframeTrack({
   track,
+  trackIndex,
   zoom,
 }: {
   track: TimelineTrack;
+  trackIndex: number;
   zoom: number;
 }) {
   const { t } = useTranslation();
   return (
-    <div className="relative h-8 border-b border-white/[0.05]">
+    <div
+      data-timeline-track-index={trackIndex}
+      className="relative h-8 border-b border-white/[0.05]"
+    >
       {track.startTime !== undefined &&
         track.endTime !== undefined &&
         track.endTime > track.startTime && (
@@ -405,21 +484,33 @@ const KeyframeTrack = memo(function KeyframeTrack({
             }}
           />
         )}
-      {track.keyframes.map((kf, i) => (
-        <div
-          key={i}
-          className="absolute top-1/2 size-3 rounded-sm cursor-pointer hover:scale-125 transition-transform"
-          style={{
-            left: `${kf.time * zoom}px`,
-            backgroundColor: track.color,
-            transform: 'translate(-50%, -50%) rotate(45deg)',
-          }}
-          title={t('panels.timeline.keyframe.tooltip', {
-            label: kf.label,
-            time: kf.time.toFixed(2),
-          })}
-        />
-      ))}
+      {track.keyframes.map((kf, i) => {
+        const tooltip = t('panels.timeline.keyframe.tooltip', {
+          label: kf.label,
+          time: kf.time.toFixed(2),
+        });
+        return (
+          <button
+            key={i}
+            type="button"
+            aria-label={tooltip}
+            title={tooltip}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={() => {
+              const store = usePlaybackStore.getState();
+              store.pause();
+              store.setCurrentTime(kf.time);
+              activateScenarioTarget(track.target);
+            }}
+            className="absolute top-1/2 size-3 rounded-sm border-0 p-0 cursor-pointer hover:scale-125 transition-transform focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
+            style={{
+              left: `${kf.time * zoom}px`,
+              backgroundColor: track.color,
+              transform: 'translate(-50%, -50%) rotate(45deg)',
+            }}
+          />
+        );
+      })}
     </div>
   );
 });
@@ -445,19 +536,38 @@ export function TimelinePanel() {
     [doc, duration, locale, simContext],
   );
 
-  const { trackAreaRef, trackAreaWidth } = useTrackAreaWidth();
+  const { trackAreaRef, trackAreaWidth, horizontalScrollbarHeight } = useTrackAreaWidth();
   const effectiveZoom = effectiveTimelineZoom(trackAreaWidth, duration);
+  const headerScrollRef = useRef<HTMLDivElement>(null);
+
+  // Header column has no scrollbar of its own; follow the track area's
+  // vertical scroll so both sides stay row-aligned.
+  const syncHeaderScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    const header = headerScrollRef.current;
+    if (header) header.scrollTop = event.currentTarget.scrollTop;
+  };
+
+  const scrollTracksFromHeaders = (event: React.WheelEvent<HTMLDivElement>) => {
+    const el = trackAreaRef.current;
+    if (el) el.scrollTop += event.deltaY;
+  };
 
   return (
     <div className="h-full min-w-0 flex flex-col bg-zinc-950 @container">
       <TransportControls duration={duration} />
       <div className="flex-1 min-w-0 flex overflow-hidden">
-        <TrackHeaders tracks={tracks} />
+        <TrackHeaders
+          tracks={tracks}
+          scrollRef={headerScrollRef}
+          bottomSlack={horizontalScrollbarHeight}
+          onWheel={scrollTracksFromHeaders}
+        />
         <TimelineTracks
           tracks={tracks}
           duration={duration}
           zoom={effectiveZoom}
           trackAreaRef={trackAreaRef}
+          onScroll={syncHeaderScroll}
         />
       </div>
     </div>

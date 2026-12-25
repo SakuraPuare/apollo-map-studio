@@ -5,6 +5,7 @@ import { usePlaybackStore } from '@/store/playbackStore';
 import { useMapStore } from '@/store/mapStore';
 import { useUIStore } from '@/store/uiStore';
 import { useScenarioSelection } from './useScenarioSelection';
+import { useScenarioFocus } from './useScenarioFocus';
 import { makeProjection } from '@/io/proto/projection';
 import {
   buildScenarioDynamicFeatures,
@@ -109,6 +110,7 @@ export function useScenarioLayer(
   useScenarioFitBounds(mapRef, mapLoadedRef, scenarioKey, doc, projString);
   useObstacleSelection(mapRef, selectedUid);
   useScenarioSelection(mapRef, mapLoadedRef);
+  useScenarioFocus(mapRef, mapLoadedRef, doc, proj, simContext);
 }
 
 const DYNAMIC_SOURCE_FIELDS: ReadonlyArray<

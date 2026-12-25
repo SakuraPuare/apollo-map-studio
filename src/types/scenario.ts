@@ -21,6 +21,10 @@ export interface WorldPoint {
   v?: number;
 }
 
+/** 场景实体的引用：时间轴轨道定位 / 地图聚焦共用。 */
+export type ScenarioTarget =
+  { kind: 'ego' } | { kind: 'obstacle'; uid: string } | { kind: 'trafficLight'; uid: string };
+
 /** 障碍物三维尺寸（米）。 */
 export interface Dimensions {
   length: number;

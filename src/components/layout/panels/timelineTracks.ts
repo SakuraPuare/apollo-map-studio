@@ -3,6 +3,7 @@ import type {
   ScenarioDoc,
   ScenarioEvent,
   ScenarioObstacle,
+  ScenarioTarget,
   ScenarioTrigger,
   WorldPoint,
 } from '@/types/scenario';
@@ -40,6 +41,8 @@ export interface TimelineKeyframe {
 
 export interface TimelineTrack {
   id: string;
+  /** 该轨道对应的场景实体；点击轨道/关键帧时用于选中并定位。 */
+  target: ScenarioTarget;
   name: string;
   color: string;
   keyframes: TimelineKeyframe[];
@@ -227,6 +230,7 @@ export function buildTimelineTracks(
   // ego
   tracks.push({
     id: 'ego',
+    target: { kind: 'ego' },
     name: t('panels.timeline.track.ego'),
     color: EGO_COLOR,
     keyframes: [
@@ -258,6 +262,7 @@ export function buildTimelineTracks(
     }
     tracks.push({
       id: `ob-${ob.uid}`,
+      target: { kind: 'obstacle', uid: ob.uid },
       name: t('panels.timeline.track.obstacle', { name: ob.name, kind: ob.kind }),
       color: obstacleColor(ob.kind),
       keyframes: kfs.sort((a, b) => a.time - b.time),
@@ -280,6 +285,7 @@ export function buildTimelineTracks(
     if (kfs.length === 0) kfs.push({ time: 0, label: tl.initialColor });
     tracks.push({
       id: `tl-${tl.uid}`,
+      target: { kind: 'trafficLight', uid: tl.uid },
       name: t('panels.timeline.track.signal', { id: tl.signalId }),
       color: TL_TRACK_COLOR,
       keyframes: kfs,

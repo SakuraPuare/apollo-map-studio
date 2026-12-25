@@ -85,6 +85,11 @@ describe('buildTimelineTracks', () => {
     const tracks = buildTimelineTracks(doc, 10);
 
     expect(tracks.map((track) => track.id)).toEqual(['ego', `ob-${ob.uid}`, `tl-${tl.uid}`]);
+    expect(tracks.map((track) => track.target)).toEqual([
+      { kind: 'ego' },
+      { kind: 'obstacle', uid: ob.uid },
+      { kind: 'trafficLight', uid: tl.uid },
+    ]);
     expect(tracks[1]!.name).toBe(
       t('panels.timeline.track.obstacle', { name: ob.name, kind: ob.kind }),
     );
