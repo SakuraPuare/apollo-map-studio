@@ -1,0 +1,167 @@
+{
+  "name": "map-san_mateo",
+  "kind": "map",
+  "map": "san_mateo",
+  "scenario": null,
+  "media": "map-san_mateo.webp",
+  "width": 480,
+  "height": 300,
+  "bytes": 227618,
+  "fps": 8,
+  "sampleFps": 0.135,
+  "playFps": 8,
+  "effectiveFps": 8,
+  "frames": 96,
+  "duration": 12,
+  "rawDuration": 710.36,
+  "timeLapse": true,
+  "rawPath": ".tmp/retrace-videos-raw/map-san_mateo/map-san_mateo.webm",
+  "rawBytes": 45638729,
+  "rawWidth": 960,
+  "rawHeight": 600,
+  "rawFps": 25,
+  "animated": true,
+  "encoder": "ffmpeg-libwebp_anim",
+  "options": {
+    "maxSeconds": 12,
+    "width": 480,
+    "fpsMax": 10,
+    "quality": 45
+  },
+  "convertedAt": "2026-12-25T16:42:20.126Z",
+  "source": {
+    "name": "map-san_mateo",
+    "kind": "map",
+    "title": "san_mateo exact retrace from blank",
+    "map": "san_mateo",
+    "scenario": null,
+    "status": "completed",
+    "durationMs": 709370,
+    "steps": [
+      "start target=/home/sakurapuare/ams-exact/.tmp/retrace-targets/san_mateo/draw.json drawable=1722 (lanes=1305 polygons=257 lines=160 degenerate=0 unsupported=0)",
+      "blank workspace ready; drawing",
+      "draw lane 1/1305 (0.9s)",
+      "draw lane 144/1305 (31.4s)",
+      "draw lane 288/1305 (63.7s)",
+      "draw lane 432/1305 (98.4s)",
+      "draw lane 576/1305 (134.0s)",
+      "draw lane 720/1305 (170.6s)",
+      "draw lane 864/1305 (212.2s)",
+      "draw lane 1008/1305 (252.4s)",
+      "draw lane 1152/1305 (296.2s)",
+      "draw lane 1296/1305 (341.9s)",
+      "draw lane 1305/1305 (344.6s)",
+      "draw polygon 1/257 (345.7s)",
+      "draw polygon 144/257 (508.1s)",
+      "draw polygon 257/257 (578.0s)",
+      "draw line 1/160 (579.5s)",
+      "draw line 144/160 (680.3s)",
+      "draw line 160/160 (691.7s)",
+      "drawn 1722/1722 entities; status count=6233 in 691.7s (397.7ms/entity, 2.5/s)",
+      "apply snapshot /home/sakurapuare/ams-exact/.tmp/retrace-targets/san_mateo/base_map.txt",
+      "snapshot applied in 6.0s; status=\"base_map.txtlane=1305 road=943UTM 10N\" entities=7604",
+      "export Apollo map text",
+      "exported base_map-20261225154055.txt (36159944 bytes) in 8.7s -> /home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/san_mateo.txt",
+      "done in 708.0s (draw 691.7s, snapshot 6.0s, export 8.7s) exported=36159944B report=/home/sakurapuare/ams-exact/.tmp/retrace-reports/exact-maps/san_mateo.json",
+      "exact export saved: /home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/san_mateo.txt (36159944 bytes)",
+      "verified: drawn=1722/1722, entities after snapshot=7604"
+    ],
+    "recipe": {
+      "lanes": 1305,
+      "drawableLanes": 1305,
+      "degenerateLanes": 0,
+      "roads": 943,
+      "polygons": 257,
+      "lines": 160,
+      "projection": "+proj=utm +zone=10 +ellps=WGS84 +datum=WGS84 +units=m +no_defs",
+      "counts": {
+        "crosswalk": 52,
+        "junction": 67,
+        "lane": 1305,
+        "stopSign": 26,
+        "signal": 130,
+        "overlap": 4939,
+        "clearArea": 5,
+        "speedBump": 4,
+        "road": 943,
+        "parkingSpace": 69,
+        "pncJunction": 64
+      }
+    },
+    "export": {
+      "path": "/home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/san_mateo.txt",
+      "filename": "base_map-20261225154055.txt",
+      "bytes": 36159944
+    },
+    "diff": null,
+    "result": {
+      "passed": true,
+      "drawn": {
+        "lanes": 1305,
+        "polygons": 257,
+        "lines": 160,
+        "total": 1722
+      },
+      "drawable": {
+        "lanes": 1305,
+        "polygons": 257,
+        "lines": 160,
+        "total": 1722,
+        "degenerateLanes": 0
+      },
+      "targetCounts": {
+        "crosswalk": 52,
+        "junction": 67,
+        "lane": 1305,
+        "stopSign": 26,
+        "signal": 130,
+        "overlap": 4939,
+        "clearArea": 5,
+        "speedBump": 4,
+        "road": 943,
+        "parkingSpace": 69,
+        "pncJunction": 64
+      },
+      "skippedDegenerate": 0,
+      "skippedUnsupported": 0,
+      "skippedRejected": [],
+      "timings": {
+        "drawMs": 691719,
+        "snapshotMs": 5969,
+        "exportMs": 8696,
+        "totalMs": 708040,
+        "msPerEntity": 397.7020905923345,
+        "entitiesPerSecond": 2.5144449165721197
+      },
+      "entityCount": {
+        "initial": 0,
+        "afterDraw": 6233,
+        "afterSnapshot": 7604
+      },
+      "snapshot": {
+        "applied": true,
+        "skipped": false,
+        "targetFilename": "base_map.txt"
+      },
+      "statusText": "base_map.txtlane=1305 road=943UTM 10N",
+      "statusFilename": "base_map.txt",
+      "screenshot": null,
+      "exportPath": "/home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/san_mateo.txt",
+      "exportBytes": 36159944
+    },
+    "error": null,
+    "video": {
+      "file": "map-san_mateo/map-san_mateo.webm",
+      "bytes": 45638729,
+      "width": 960,
+      "height": 600,
+      "contentType": "video/webm"
+    },
+    "recordedAt": "2026-12-25T15:29:10.002Z",
+    "baseURL": "http://127.0.0.1:4460",
+    "files": {
+      "video": "map-san_mateo/map-san_mateo.webm",
+      "metadata": "map-san_mateo/map-san_mateo.json"
+    }
+  }
+}

@@ -1,0 +1,164 @@
+{
+  "name": "map-sunnyvale_with_two_offices",
+  "kind": "map",
+  "map": "sunnyvale_with_two_offices",
+  "scenario": null,
+  "media": "map-sunnyvale_with_two_offices.webp",
+  "width": 480,
+  "height": 300,
+  "bytes": 175116,
+  "fps": 8,
+  "sampleFps": 0.036,
+  "playFps": 8,
+  "effectiveFps": 8,
+  "frames": 96,
+  "duration": 12,
+  "rawDuration": 2631,
+  "timeLapse": true,
+  "rawPath": ".tmp/retrace-videos-raw/map-sunnyvale_with_two_offices/map-sunnyvale_with_two_offices.webm",
+  "rawBytes": 126803372,
+  "rawWidth": 960,
+  "rawHeight": 600,
+  "rawFps": 25,
+  "animated": true,
+  "encoder": "ffmpeg-libwebp_anim",
+  "options": {
+    "maxSeconds": 12,
+    "width": 480,
+    "fpsMax": 10,
+    "quality": 45
+  },
+  "convertedAt": "2026-12-25T16:43:08.896Z",
+  "source": {
+    "name": "map-sunnyvale_with_two_offices",
+    "kind": "map",
+    "title": "sunnyvale_with_two_offices exact retrace from blank",
+    "map": "sunnyvale_with_two_offices",
+    "scenario": null,
+    "status": "completed",
+    "durationMs": 2630578,
+    "steps": [
+      "start target=/home/sakurapuare/ams-exact/.tmp/retrace-targets/sunnyvale_with_two_offices/draw.json drawable=4171 (lanes=3688 polygons=307 lines=176 degenerate=0 unsupported=0)",
+      "blank workspace ready; drawing",
+      "draw lane 1/3688 (1.3s)",
+      "draw lane 348/3688 (122.3s)",
+      "draw lane 696/3688 (261.8s)",
+      "draw lane 1044/3688 (423.1s)",
+      "draw lane 1392/3688 (606.8s)",
+      "draw lane 1740/3688 (817.3s)",
+      "draw lane 2088/3688 (1043.8s)",
+      "draw lane 2436/3688 (1286.7s)",
+      "draw lane 2784/3688 (1513.0s)",
+      "draw lane 3132/3688 (1761.3s)",
+      "draw lane 3480/3688 (1943.8s)",
+      "draw lane 3688/3688 (2034.4s)",
+      "draw polygon 1/307 (2035.2s)",
+      "draw polygon 307/307 (2447.1s)",
+      "draw line 1/176 (2448.1s)",
+      "draw line 176/176 (2590.7s)",
+      "drawn 4171/4171 entities; status count=11776 in 2590.9s (620.1ms/entity, 1.6/s)",
+      "apply snapshot /home/sakurapuare/ams-exact/.tmp/retrace-targets/sunnyvale_with_two_offices/base_map.txt",
+      "snapshot applied in 16.0s; status=\"base_map.txtlane=3688 road=2281UTM 10N\" entities=14699",
+      "export Apollo map text",
+      "exported base_map-20261225162441.txt (134300841 bytes) in 19.4s -> /home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/sunnyvale_with_two_offices.txt",
+      "done in 2628.7s (draw 2590.9s, snapshot 16.0s, export 19.4s) exported=134300841B report=/home/sakurapuare/ams-exact/.tmp/retrace-reports/exact-maps/sunnyvale_with_two_offices.json",
+      "exact export saved: /home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/sunnyvale_with_two_offices.txt (134300841 bytes)",
+      "verified: drawn=4171/4171, entities after snapshot=14699"
+    ],
+    "recipe": {
+      "lanes": 3688,
+      "drawableLanes": 3688,
+      "degenerateLanes": 0,
+      "roads": 2281,
+      "polygons": 307,
+      "lines": 176,
+      "projection": "+proj=utm +zone=10 +ellps=WGS84 +datum=WGS84 +units=m +no_defs",
+      "counts": {
+        "crosswalk": 70,
+        "junction": 214,
+        "lane": 3688,
+        "stopSign": 48,
+        "signal": 110,
+        "yieldSign": 18,
+        "overlap": 8247,
+        "clearArea": 13,
+        "road": 2281,
+        "parkingSpace": 10
+      }
+    },
+    "export": {
+      "path": "/home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/sunnyvale_with_two_offices.txt",
+      "filename": "base_map-20261225162441.txt",
+      "bytes": 134300841
+    },
+    "diff": null,
+    "result": {
+      "passed": true,
+      "drawn": {
+        "lanes": 3688,
+        "polygons": 307,
+        "lines": 176,
+        "total": 4171
+      },
+      "drawable": {
+        "lanes": 3688,
+        "polygons": 307,
+        "lines": 176,
+        "total": 4171,
+        "degenerateLanes": 0
+      },
+      "targetCounts": {
+        "crosswalk": 70,
+        "junction": 214,
+        "lane": 3688,
+        "stopSign": 48,
+        "signal": 110,
+        "yieldSign": 18,
+        "overlap": 8247,
+        "clearArea": 13,
+        "road": 2281,
+        "parkingSpace": 10
+      },
+      "skippedDegenerate": 0,
+      "skippedUnsupported": 0,
+      "skippedRejected": [],
+      "timings": {
+        "drawMs": 2590907,
+        "snapshotMs": 15955,
+        "exportMs": 19367,
+        "totalMs": 2628669,
+        "msPerEntity": 620.0781587149364,
+        "entitiesPerSecond": 1.612699924913372
+      },
+      "entityCount": {
+        "initial": 0,
+        "afterDraw": 11776,
+        "afterSnapshot": 14699
+      },
+      "snapshot": {
+        "applied": true,
+        "skipped": false,
+        "targetFilename": "base_map.txt"
+      },
+      "statusText": "base_map.txtlane=3688 road=2281UTM 10N",
+      "statusFilename": "base_map.txt",
+      "screenshot": null,
+      "exportPath": "/home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/sunnyvale_with_two_offices.txt",
+      "exportBytes": 134300841
+    },
+    "error": null,
+    "video": {
+      "file": "map-sunnyvale_with_two_offices/map-sunnyvale_with_two_offices.webm",
+      "bytes": 126803372,
+      "width": 960,
+      "height": 600,
+      "contentType": "video/webm"
+    },
+    "recordedAt": "2026-12-25T15:40:59.592Z",
+    "baseURL": "http://127.0.0.1:4460",
+    "files": {
+      "video": "map-sunnyvale_with_two_offices/map-sunnyvale_with_two_offices.webm",
+      "metadata": "map-sunnyvale_with_two_offices/map-sunnyvale_with_two_offices.json"
+    }
+  }
+}

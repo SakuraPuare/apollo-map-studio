@@ -1,0 +1,155 @@
+{
+  "name": "map-Junction_V1.0",
+  "kind": "map",
+  "map": "Junction_V1.0",
+  "scenario": null,
+  "media": "map-Junction_V1.0.webp",
+  "width": 480,
+  "height": 300,
+  "bytes": 196028,
+  "fps": 8,
+  "sampleFps": 0.893,
+  "playFps": 8,
+  "effectiveFps": 8,
+  "frames": 96,
+  "duration": 12,
+  "rawDuration": 107.52,
+  "timeLapse": true,
+  "rawPath": ".tmp/retrace-videos-raw/map-Junction_V1.0/map-Junction_V1.0.webm",
+  "rawBytes": 9056248,
+  "rawWidth": 960,
+  "rawHeight": 600,
+  "rawFps": 25,
+  "animated": true,
+  "encoder": "ffmpeg-libwebp_anim",
+  "options": {
+    "maxSeconds": 12,
+    "width": 480,
+    "fpsMax": 10,
+    "quality": 45
+  },
+  "convertedAt": "2026-12-25T16:42:01.947Z",
+  "source": {
+    "name": "map-Junction_V1.0",
+    "kind": "map",
+    "title": "Junction_V1.0 exact retrace from blank",
+    "map": "Junction_V1.0",
+    "scenario": null,
+    "status": "completed",
+    "durationMs": 106665,
+    "steps": [
+      "start target=/home/sakurapuare/ams-exact/.tmp/retrace-targets/Junction_V1.0/draw.json drawable=300 (lanes=251 polygons=28 lines=21 degenerate=0 unsupported=0)",
+      "blank workspace ready; drawing",
+      "draw lane 1/251 (1.1s)",
+      "draw lane 25/251 (9.0s)",
+      "draw lane 50/251 (15.6s)",
+      "draw lane 75/251 (23.6s)",
+      "draw lane 100/251 (29.3s)",
+      "draw lane 125/251 (36.7s)",
+      "draw lane 150/251 (43.6s)",
+      "draw lane 175/251 (50.4s)",
+      "draw lane 200/251 (56.8s)",
+      "draw lane 225/251 (64.0s)",
+      "draw lane 250/251 (73.7s)",
+      "draw lane 251/251 (74.4s)",
+      "draw polygon 1/28 (75.6s)",
+      "draw polygon 25/28 (86.5s)",
+      "draw polygon 28/28 (87.6s)",
+      "draw line 1/21 (88.7s)",
+      "draw line 21/21 (98.7s)",
+      "drawn 300/300 entities; status count=714 in 98.7s (321.1ms/entity, 3.1/s)",
+      "apply snapshot /home/sakurapuare/ams-exact/.tmp/retrace-targets/Junction_V1.0/base_map.txt",
+      "snapshot applied in 3.2s; status=\"base_map.txtlane=251 road=232TMERC\" entities=780",
+      "export Apollo map text",
+      "exported base_map-20261225153039.txt (10011906 bytes) in 2.5s -> /home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/Junction_V1.0.txt",
+      "done in 105.9s (draw 98.7s, snapshot 3.2s, export 2.5s) exported=10011906B report=/home/sakurapuare/ams-exact/.tmp/retrace-reports/exact-maps/Junction_V1.0.json",
+      "exact export saved: /home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/Junction_V1.0.txt (10011906 bytes)",
+      "verified: drawn=300/300, entities after snapshot=780"
+    ],
+    "recipe": {
+      "lanes": 251,
+      "drawableLanes": 251,
+      "degenerateLanes": 0,
+      "roads": 232,
+      "polygons": 28,
+      "lines": 21,
+      "projection": "+proj=tmerc +lat_0=0 +lon_0=0 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs",
+      "counts": {
+        "crosswalk": 28,
+        "lane": 251,
+        "signal": 21,
+        "overlap": 248,
+        "road": 232
+      }
+    },
+    "export": {
+      "path": "/home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/Junction_V1.0.txt",
+      "filename": "base_map-20261225153039.txt",
+      "bytes": 10011906
+    },
+    "diff": null,
+    "result": {
+      "passed": true,
+      "drawn": {
+        "lanes": 251,
+        "polygons": 28,
+        "lines": 21,
+        "total": 300
+      },
+      "drawable": {
+        "lanes": 251,
+        "polygons": 28,
+        "lines": 21,
+        "total": 300,
+        "degenerateLanes": 0
+      },
+      "targetCounts": {
+        "crosswalk": 28,
+        "lane": 251,
+        "signal": 21,
+        "overlap": 248,
+        "road": 232
+      },
+      "skippedDegenerate": 0,
+      "skippedUnsupported": 0,
+      "skippedRejected": [],
+      "timings": {
+        "drawMs": 98731,
+        "snapshotMs": 3240,
+        "exportMs": 2501,
+        "totalMs": 105876,
+        "msPerEntity": 321.0833333333333,
+        "entitiesPerSecond": 3.114456267843239
+      },
+      "entityCount": {
+        "initial": 0,
+        "afterDraw": 714,
+        "afterSnapshot": 780
+      },
+      "snapshot": {
+        "applied": true,
+        "skipped": false,
+        "targetFilename": "base_map.txt"
+      },
+      "statusText": "base_map.txtlane=251 road=232TMERC",
+      "statusFilename": "base_map.txt",
+      "screenshot": null,
+      "exportPath": "/home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/Junction_V1.0.txt",
+      "exportBytes": 10011906
+    },
+    "error": null,
+    "video": {
+      "file": "map-Junction_V1.0/map-Junction_V1.0.webm",
+      "bytes": 9056248,
+      "width": 960,
+      "height": 600,
+      "contentType": "video/webm"
+    },
+    "recordedAt": "2026-12-25T15:28:53.994Z",
+    "baseURL": "http://127.0.0.1:4460",
+    "files": {
+      "video": "map-Junction_V1.0/map-Junction_V1.0.webm",
+      "metadata": "map-Junction_V1.0/map-Junction_V1.0.json"
+    }
+  }
+}

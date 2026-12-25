@@ -37,6 +37,7 @@ export const zhSidebarGuide = [
       { text: '从空白复刻场景（全部场景集）', link: '/guide/reproduce-scenarios-from-blank' },
       { text: '全部场景复刻索引（380 个）', link: '/guide/retrace-scenarios/' },
       { text: '操作录屏（每个操作一段视频）', link: '/guide/operation-videos' },
+      { text: '操作录屏画廊（全部脚本）', link: '/guide/retrace-gallery' },
     ],
   },
   {

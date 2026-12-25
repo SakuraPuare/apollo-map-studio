@@ -1,0 +1,157 @@
+{
+  "name": "map-borregas_ave",
+  "kind": "map",
+  "map": "borregas_ave",
+  "scenario": null,
+  "media": "map-borregas_ave.webp",
+  "width": 480,
+  "height": 300,
+  "bytes": 234500,
+  "fps": 8,
+  "sampleFps": 2.799,
+  "playFps": 8,
+  "effectiveFps": 7.47,
+  "frames": 84,
+  "duration": 11.25,
+  "rawDuration": 32.16,
+  "timeLapse": true,
+  "rawPath": ".tmp/retrace-videos-raw/map-borregas_ave/map-borregas_ave.webm",
+  "rawBytes": 4721869,
+  "rawWidth": 960,
+  "rawHeight": 600,
+  "rawFps": 25,
+  "animated": true,
+  "encoder": "ffmpeg-libwebp_anim",
+  "options": {
+    "maxSeconds": 12,
+    "width": 480,
+    "fpsMax": 10,
+    "quality": 45
+  },
+  "convertedAt": "2026-12-25T16:42:00.505Z",
+  "source": {
+    "name": "map-borregas_ave",
+    "kind": "map",
+    "title": "borregas_ave exact retrace from blank",
+    "map": "borregas_ave",
+    "scenario": null,
+    "status": "completed",
+    "durationMs": 31382,
+    "steps": [
+      "start target=/home/sakurapuare/ams-exact/.tmp/retrace-targets/borregas_ave/draw.json drawable=85 (lanes=60 polygons=8 lines=17 degenerate=0 unsupported=0)",
+      "blank workspace ready; drawing",
+      "draw lane 1/60 (0.9s)",
+      "draw lane 8/60 (2.0s)",
+      "draw lane 16/60 (3.4s)",
+      "draw lane 24/60 (4.6s)",
+      "draw lane 32/60 (6.1s)",
+      "draw lane 40/60 (8.0s)",
+      "draw lane 48/60 (10.0s)",
+      "draw lane 56/60 (11.7s)",
+      "draw lane 60/60 (12.5s)",
+      "draw polygon 1/8 (13.4s)",
+      "draw polygon 8/8 (17.0s)",
+      "draw line 1/17 (18.3s)",
+      "draw line 8/17 (21.1s)",
+      "draw line 16/17 (24.4s)",
+      "draw line 17/17 (25.0s)",
+      "drawn 85/85 entities; status count=351 in 25.2s (259.2ms/entity, 3.9/s)",
+      "apply snapshot /home/sakurapuare/ams-exact/.tmp/retrace-targets/borregas_ave/base_map.txt",
+      "snapshot applied in 2.6s; status=\"base_map.txtlane=60 road=37UTM 10N\" entities=265",
+      "export Apollo map text",
+      "exported base_map-20261225151331.txt (334585 bytes) in 1.3s -> /home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/borregas_ave.txt",
+      "done in 30.6s (draw 25.2s, snapshot 2.6s, export 1.3s) exported=334585B report=/home/sakurapuare/ams-exact/.tmp/retrace-reports/exact-maps/borregas_ave.json",
+      "exact export saved: /home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/borregas_ave.txt (334585 bytes)",
+      "verified: drawn=85/85, entities after snapshot=265"
+    ],
+    "recipe": {
+      "lanes": 60,
+      "drawableLanes": 60,
+      "degenerateLanes": 0,
+      "roads": 37,
+      "polygons": 8,
+      "lines": 17,
+      "projection": "+proj=utm +zone=10 +ellps=WGS84 +datum=WGS84 +units=m +no_defs",
+      "counts": {
+        "crosswalk": 6,
+        "junction": 2,
+        "lane": 60,
+        "stopSign": 2,
+        "signal": 15,
+        "overlap": 143,
+        "road": 37
+      }
+    },
+    "export": {
+      "path": "/home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/borregas_ave.txt",
+      "filename": "base_map-20261225151331.txt",
+      "bytes": 334585
+    },
+    "diff": null,
+    "result": {
+      "passed": true,
+      "drawn": {
+        "lanes": 60,
+        "polygons": 8,
+        "lines": 17,
+        "total": 85
+      },
+      "drawable": {
+        "lanes": 60,
+        "polygons": 8,
+        "lines": 17,
+        "total": 85,
+        "degenerateLanes": 0
+      },
+      "targetCounts": {
+        "crosswalk": 6,
+        "junction": 2,
+        "lane": 60,
+        "stopSign": 2,
+        "signal": 15,
+        "overlap": 143,
+        "road": 37
+      },
+      "skippedDegenerate": 0,
+      "skippedUnsupported": 0,
+      "skippedRejected": [],
+      "timings": {
+        "drawMs": 25159,
+        "snapshotMs": 2617,
+        "exportMs": 1292,
+        "totalMs": 30610,
+        "msPerEntity": 259.16470588235296,
+        "entitiesPerSecond": 3.8585500930591494
+      },
+      "entityCount": {
+        "initial": 0,
+        "afterDraw": 351,
+        "afterSnapshot": 265
+      },
+      "snapshot": {
+        "applied": true,
+        "skipped": false,
+        "targetFilename": "base_map.txt"
+      },
+      "statusText": "base_map.txtlane=60 road=37UTM 10N",
+      "statusFilename": "base_map.txt",
+      "screenshot": null,
+      "exportPath": "/home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/borregas_ave.txt",
+      "exportBytes": 334585
+    },
+    "error": null,
+    "video": {
+      "file": "map-borregas_ave/map-borregas_ave.webm",
+      "bytes": 4721869,
+      "width": 960,
+      "height": 600,
+      "contentType": "video/webm"
+    },
+    "recordedAt": "2026-12-25T15:13:00.982Z",
+    "baseURL": "http://127.0.0.1:4460",
+    "files": {
+      "video": "map-borregas_ave/map-borregas_ave.webm",
+      "metadata": "map-borregas_ave/map-borregas_ave.json"
+    }
+  }
+}

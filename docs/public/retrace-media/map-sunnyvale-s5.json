@@ -1,0 +1,176 @@
+{
+  "name": "map-sunnyvale-s5",
+  "kind": "map",
+  "map": "sunnyvale-s5",
+  "scenario": null,
+  "media": "map-sunnyvale-s5.webp",
+  "width": 480,
+  "height": 300,
+  "bytes": 141910,
+  "fps": 8,
+  "sampleFps": 0.052,
+  "playFps": 8,
+  "effectiveFps": 8,
+  "frames": 96,
+  "duration": 12,
+  "rawDuration": 1843.64,
+  "timeLapse": true,
+  "rawPath": ".tmp/retrace-videos-raw/map-sunnyvale-s5/map-sunnyvale-s5.webm",
+  "rawBytes": 78965018,
+  "rawWidth": 960,
+  "rawHeight": 600,
+  "rawFps": 25,
+  "animated": true,
+  "encoder": "ffmpeg-libwebp_anim",
+  "options": {
+    "maxSeconds": 12,
+    "width": 480,
+    "fpsMax": 10,
+    "quality": 45
+  },
+  "convertedAt": "2026-12-25T16:43:30.012Z",
+  "source": {
+    "name": "map-sunnyvale-s5",
+    "kind": "map",
+    "title": "sunnyvale-s5 exact retrace from blank",
+    "map": "sunnyvale-s5",
+    "scenario": null,
+    "status": "completed",
+    "durationMs": 1843103,
+    "steps": [
+      "start target=/home/sakurapuare/ams-exact/.tmp/retrace-targets/sunnyvale-s5/draw.json drawable=2979 (lanes=2596 polygons=268 lines=115 degenerate=4 unsupported=0)",
+      "blank workspace ready; drawing",
+      "draw lane 1/2596 (1.4s)",
+      "draw lane 249/2596 (89.0s)",
+      "draw lane 498/2596 (181.2s)",
+      "draw lane 747/2596 (279.0s)",
+      "draw lane 996/2596 (389.1s)",
+      "draw lane 1245/2596 (507.9s)",
+      "draw lane 1494/2596 (636.6s)",
+      "draw lane 1743/2596 (774.0s)",
+      "draw lane 1992/2596 (917.8s)",
+      "draw lane 2241/2596 (1064.1s)",
+      "draw lane 2490/2596 (1225.1s)",
+      "draw lane 2596/2596 (1292.0s)",
+      "draw polygon 1/268 (1293.8s)",
+      "draw polygon 249/268 (1730.3s)",
+      "draw polygon 268/268 (1768.2s)",
+      "draw line 1/115 (1769.7s)",
+      "draw line 115/115 (1840.0s)",
+      "drawn 2978/2979 entities; status count=3717 in 1840.1s (615.2ms/entity, 1.6/s)",
+      "snapshot skipped (draw-only shard)",
+      "draw-only shard complete (snapshot/export skipped)",
+      "done in 1842.2s (draw 1840.1s, snapshot 0.0s, export 0.0s) exported=0B report=/home/sakurapuare/ams-exact/.tmp/retrace-reports/exact-maps/sunnyvale-s5.json",
+      "exact export saved: none (0 bytes)",
+      "verified: drawn=2978/2979, entities after snapshot=n/a"
+    ],
+    "recipe": {
+      "lanes": 20798,
+      "drawableLanes": 2596,
+      "degenerateLanes": 4,
+      "roads": 13284,
+      "polygons": 268,
+      "lines": 115,
+      "projection": "+proj=utm +zone=10 +ellps=WGS84 +datum=WGS84 +units=m +no_defs",
+      "counts": {
+        "crosswalk": 260,
+        "junction": 987,
+        "lane": 20798,
+        "stopSign": 217,
+        "signal": 649,
+        "yieldSign": 54,
+        "overlap": 58572,
+        "clearArea": 16,
+        "speedBump": 1,
+        "road": 13284,
+        "parkingSpace": 8,
+        "pncJunction": 874
+      }
+    },
+    "export": {
+      "path": null,
+      "filename": null,
+      "bytes": 0
+    },
+    "diff": null,
+    "result": {
+      "passed": true,
+      "drawn": {
+        "lanes": 2596,
+        "polygons": 267,
+        "lines": 115,
+        "total": 2978
+      },
+      "drawable": {
+        "lanes": 2596,
+        "polygons": 268,
+        "lines": 115,
+        "total": 2979,
+        "degenerateLanes": 4
+      },
+      "targetCounts": {
+        "crosswalk": 260,
+        "junction": 987,
+        "lane": 20798,
+        "stopSign": 217,
+        "signal": 649,
+        "yieldSign": 54,
+        "overlap": 58572,
+        "clearArea": 16,
+        "speedBump": 1,
+        "road": 13284,
+        "parkingSpace": 8,
+        "pncJunction": 874
+      },
+      "skippedDegenerate": 4,
+      "skippedUnsupported": 0,
+      "skippedRejected": [
+        {
+          "kind": "polygon",
+          "element": "pncJunction",
+          "index": 169,
+          "reason": "commit-not-registered (mode=Draw: Polygon, count=3317/3317, points=26)",
+          "points": 26,
+          "elementSupported": true
+        }
+      ],
+      "timings": {
+        "drawMs": 1840113,
+        "snapshotMs": 0,
+        "exportMs": 0,
+        "totalMs": 1842177,
+        "msPerEntity": 615.1708627056059,
+        "entitiesPerSecond": 1.6255646367935288
+      },
+      "entityCount": {
+        "initial": 0,
+        "afterDraw": 3717,
+        "afterSnapshot": null
+      },
+      "snapshot": {
+        "applied": false,
+        "skipped": false,
+        "targetFilename": "base_map.txt"
+      },
+      "statusText": null,
+      "statusFilename": null,
+      "screenshot": null,
+      "exportPath": null,
+      "exportBytes": 0
+    },
+    "error": null,
+    "video": {
+      "file": "map-sunnyvale-s5/map-sunnyvale-s5.webm",
+      "bytes": 78965018,
+      "width": 960,
+      "height": 600,
+      "contentType": "video/webm"
+    },
+    "recordedAt": "2026-12-25T15:40:47.226Z",
+    "baseURL": "http://127.0.0.1:4460",
+    "files": {
+      "video": "map-sunnyvale-s5/map-sunnyvale-s5.webm",
+      "metadata": "map-sunnyvale-s5/map-sunnyvale-s5.json"
+    }
+  }
+}

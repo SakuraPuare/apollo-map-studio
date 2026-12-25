@@ -1,0 +1,145 @@
+{
+  "name": "map-Curve_Road_V1.0",
+  "kind": "map",
+  "map": "Curve_Road_V1.0",
+  "scenario": null,
+  "media": "map-Curve_Road_V1.0.webp",
+  "width": 480,
+  "height": 300,
+  "bytes": 136236,
+  "fps": 8,
+  "sampleFps": 2.511,
+  "playFps": 8,
+  "effectiveFps": 7.65,
+  "frames": 88,
+  "duration": 11.5,
+  "rawDuration": 36.64,
+  "timeLapse": true,
+  "rawPath": ".tmp/retrace-videos-raw/map-Curve_Road_V1.0/map-Curve_Road_V1.0.webm",
+  "rawBytes": 2903545,
+  "rawWidth": 960,
+  "rawHeight": 600,
+  "rawFps": 25,
+  "animated": true,
+  "encoder": "ffmpeg-libwebp_anim",
+  "options": {
+    "maxSeconds": 12,
+    "width": 480,
+    "fpsMax": 10,
+    "quality": 45
+  },
+  "convertedAt": "2026-12-25T16:42:00.107Z",
+  "source": {
+    "name": "map-Curve_Road_V1.0",
+    "kind": "map",
+    "title": "Curve_Road_V1.0 exact retrace from blank",
+    "map": "Curve_Road_V1.0",
+    "scenario": null,
+    "status": "completed",
+    "durationMs": 35834,
+    "steps": [
+      "start target=/home/sakurapuare/ams-exact/.tmp/retrace-targets/Curve_Road_V1.0/draw.json drawable=81 (lanes=81 polygons=0 lines=0 degenerate=0 unsupported=0)",
+      "blank workspace ready; drawing",
+      "draw lane 1/81 (1.0s)",
+      "draw lane 7/81 (3.2s)",
+      "draw lane 14/81 (5.2s)",
+      "draw lane 21/81 (7.1s)",
+      "draw lane 28/81 (9.5s)",
+      "draw lane 35/81 (11.8s)",
+      "draw lane 42/81 (13.6s)",
+      "draw lane 49/81 (16.6s)",
+      "draw lane 56/81 (18.9s)",
+      "draw lane 63/81 (21.6s)",
+      "draw lane 70/81 (24.2s)",
+      "draw lane 77/81 (27.3s)",
+      "draw lane 81/81 (28.9s)",
+      "drawn 81/81 entities; status count=86 in 29.1s (349.0ms/entity, 2.9/s)",
+      "apply snapshot /home/sakurapuare/ams-exact/.tmp/retrace-targets/Curve_Road_V1.0/base_map.txt",
+      "snapshot applied in 2.6s; status=\"base_map.txtlane=81 road=78TMERC\" entities=159",
+      "export Apollo map text",
+      "exported base_map-20261225152912.txt (3589956 bytes) in 1.8s -> /home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/Curve_Road_V1.0.txt",
+      "done in 35.1s (draw 29.1s, snapshot 2.6s, export 1.8s) exported=3589956B report=/home/sakurapuare/ams-exact/.tmp/retrace-reports/exact-maps/Curve_Road_V1.0.json",
+      "exact export saved: /home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/Curve_Road_V1.0.txt (3589956 bytes)",
+      "verified: drawn=81/81, entities after snapshot=159"
+    ],
+    "recipe": {
+      "lanes": 81,
+      "drawableLanes": 81,
+      "degenerateLanes": 0,
+      "roads": 78,
+      "polygons": 0,
+      "lines": 0,
+      "projection": "+proj=tmerc +lat_0=0 +lon_0=0 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs",
+      "counts": {
+        "lane": 81,
+        "road": 78
+      }
+    },
+    "export": {
+      "path": "/home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/Curve_Road_V1.0.txt",
+      "filename": "base_map-20261225152912.txt",
+      "bytes": 3589956
+    },
+    "diff": null,
+    "result": {
+      "passed": true,
+      "drawn": {
+        "lanes": 81,
+        "polygons": 0,
+        "lines": 0,
+        "total": 81
+      },
+      "drawable": {
+        "lanes": 81,
+        "polygons": 0,
+        "lines": 0,
+        "total": 81,
+        "degenerateLanes": 0
+      },
+      "targetCounts": {
+        "lane": 81,
+        "road": 78
+      },
+      "skippedDegenerate": 0,
+      "skippedUnsupported": 0,
+      "skippedRejected": [],
+      "timings": {
+        "drawMs": 29083,
+        "snapshotMs": 2619,
+        "exportMs": 1756,
+        "totalMs": 35108,
+        "msPerEntity": 348.98765432098764,
+        "entitiesPerSecond": 2.86543087590208
+      },
+      "entityCount": {
+        "initial": 0,
+        "afterDraw": 86,
+        "afterSnapshot": 159
+      },
+      "snapshot": {
+        "applied": true,
+        "skipped": false,
+        "targetFilename": "base_map.txt"
+      },
+      "statusText": "base_map.txtlane=81 road=78TMERC",
+      "statusFilename": "base_map.txt",
+      "screenshot": null,
+      "exportPath": "/home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/Curve_Road_V1.0.txt",
+      "exportBytes": 3589956
+    },
+    "error": null,
+    "video": {
+      "file": "map-Curve_Road_V1.0/map-Curve_Road_V1.0.webm",
+      "bytes": 2903545,
+      "width": 960,
+      "height": 600,
+      "contentType": "video/webm"
+    },
+    "recordedAt": "2026-12-25T15:28:37.290Z",
+    "baseURL": "http://127.0.0.1:4460",
+    "files": {
+      "video": "map-Curve_Road_V1.0/map-Curve_Road_V1.0.webm",
+      "metadata": "map-Curve_Road_V1.0/map-Curve_Road_V1.0.json"
+    }
+  }
+}

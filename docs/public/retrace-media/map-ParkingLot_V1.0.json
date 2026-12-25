@@ -1,0 +1,150 @@
+{
+  "name": "map-ParkingLot_V1.0",
+  "kind": "map",
+  "map": "ParkingLot_V1.0",
+  "scenario": null,
+  "media": "map-ParkingLot_V1.0.webp",
+  "width": 480,
+  "height": 300,
+  "bytes": 141774,
+  "fps": 8,
+  "sampleFps": 2.801,
+  "playFps": 8,
+  "effectiveFps": 7.49,
+  "frames": 88,
+  "duration": 11.75,
+  "rawDuration": 33.56,
+  "timeLapse": true,
+  "rawPath": ".tmp/retrace-videos-raw/map-ParkingLot_V1.0/map-ParkingLot_V1.0.webm",
+  "rawBytes": 2616524,
+  "rawWidth": 960,
+  "rawHeight": 600,
+  "rawFps": 25,
+  "animated": true,
+  "encoder": "ffmpeg-libwebp_anim",
+  "options": {
+    "maxSeconds": 12,
+    "width": 480,
+    "fpsMax": 10,
+    "quality": 45
+  },
+  "convertedAt": "2026-12-25T16:42:00.086Z",
+  "source": {
+    "name": "map-ParkingLot_V1.0",
+    "kind": "map",
+    "title": "ParkingLot_V1.0 exact retrace from blank",
+    "map": "ParkingLot_V1.0",
+    "scenario": null,
+    "status": "completed",
+    "durationMs": 32647,
+    "steps": [
+      "start target=/home/sakurapuare/ams-exact/.tmp/retrace-targets/ParkingLot_V1.0/draw.json drawable=97 (lanes=41 polygons=56 lines=0 degenerate=0 unsupported=0)",
+      "blank workspace ready; drawing",
+      "draw lane 1/41 (0.8s)",
+      "draw lane 9/41 (3.0s)",
+      "draw lane 18/41 (5.4s)",
+      "draw lane 27/41 (7.4s)",
+      "draw lane 36/41 (9.3s)",
+      "draw lane 41/41 (11.0s)",
+      "draw polygon 1/56 (12.0s)",
+      "draw polygon 9/56 (14.2s)",
+      "draw polygon 18/56 (16.8s)",
+      "draw polygon 27/56 (19.0s)",
+      "draw polygon 36/56 (21.4s)",
+      "draw polygon 45/56 (23.2s)",
+      "draw polygon 54/56 (25.6s)",
+      "draw polygon 56/56 (26.3s)",
+      "drawn 97/97 entities; status count=159 in 26.4s (255.6ms/entity, 3.9/s)",
+      "apply snapshot /home/sakurapuare/ams-exact/.tmp/retrace-targets/ParkingLot_V1.0/base_map.txt",
+      "snapshot applied in 2.7s; status=\"base_map.txtlane=41 road=41TMERC\" entities=198",
+      "export Apollo map text",
+      "exported base_map-20261225152908.txt (674327 bytes) in 1.2s -> /home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/ParkingLot_V1.0.txt",
+      "done in 31.9s (draw 26.4s, snapshot 2.7s, export 1.2s) exported=674327B report=/home/sakurapuare/ams-exact/.tmp/retrace-reports/exact-maps/ParkingLot_V1.0.json",
+      "exact export saved: /home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/ParkingLot_V1.0.txt (674327 bytes)",
+      "verified: drawn=97/97, entities after snapshot=198"
+    ],
+    "recipe": {
+      "lanes": 41,
+      "drawableLanes": 41,
+      "degenerateLanes": 0,
+      "roads": 41,
+      "polygons": 56,
+      "lines": 0,
+      "projection": "+proj=tmerc +lat_0=0 +lon_0=0 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs",
+      "counts": {
+        "lane": 41,
+        "overlap": 60,
+        "road": 41,
+        "parkingSpace": 56
+      }
+    },
+    "export": {
+      "path": "/home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/ParkingLot_V1.0.txt",
+      "filename": "base_map-20261225152908.txt",
+      "bytes": 674327
+    },
+    "diff": null,
+    "result": {
+      "passed": true,
+      "drawn": {
+        "lanes": 41,
+        "polygons": 56,
+        "lines": 0,
+        "total": 97
+      },
+      "drawable": {
+        "lanes": 41,
+        "polygons": 56,
+        "lines": 0,
+        "total": 97,
+        "degenerateLanes": 0
+      },
+      "targetCounts": {
+        "lane": 41,
+        "overlap": 60,
+        "road": 41,
+        "parkingSpace": 56
+      },
+      "skippedDegenerate": 0,
+      "skippedUnsupported": 0,
+      "skippedRejected": [],
+      "timings": {
+        "drawMs": 26402,
+        "snapshotMs": 2721,
+        "exportMs": 1218,
+        "totalMs": 31876,
+        "msPerEntity": 255.57731958762886,
+        "entitiesPerSecond": 3.9127102577548305
+      },
+      "entityCount": {
+        "initial": 0,
+        "afterDraw": 159,
+        "afterSnapshot": 198
+      },
+      "snapshot": {
+        "applied": true,
+        "skipped": false,
+        "targetFilename": "base_map.txt"
+      },
+      "statusText": "base_map.txtlane=41 road=41TMERC",
+      "statusFilename": "base_map.txt",
+      "screenshot": null,
+      "exportPath": "/home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/ParkingLot_V1.0.txt",
+      "exportBytes": 674327
+    },
+    "error": null,
+    "video": {
+      "file": "map-ParkingLot_V1.0/map-ParkingLot_V1.0.webm",
+      "bytes": 2616524,
+      "width": 960,
+      "height": 600,
+      "contentType": "video/webm"
+    },
+    "recordedAt": "2026-12-25T15:28:37.246Z",
+    "baseURL": "http://127.0.0.1:4460",
+    "files": {
+      "video": "map-ParkingLot_V1.0/map-ParkingLot_V1.0.webm",
+      "metadata": "map-ParkingLot_V1.0/map-ParkingLot_V1.0.json"
+    }
+  }
+}

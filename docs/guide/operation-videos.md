@@ -1,6 +1,6 @@
 ---
 title: 操作录屏（每个操作一段视频）
-description: 用 Playwright 视频录制把「从空白重绘地图 / 复刻场景 / 短操作」的真实 UI 操作录成 WebM，输出到 .tmp/retrace-videos/<name>/<name>.webm 并生成 manifest.json。
+description: 用 Playwright 录制真实 UI 操作视频：全量精确复刻录屏输出到本机 .tmp/retrace-videos-raw/，经 ffmpeg 转动画 WebP 并自动生成操作录屏画廊；旧版代表性录制输出到 .tmp/retrace-videos/。
 ---
 
 # 操作录屏（每个操作一段视频）
@@ -15,7 +15,83 @@ description: 用 Playwright 视频录制把「从空白重绘地图 / 复刻场�
 > 录屏是**真实 UI 操作的回放**（由既有的 `tests/e2e/helpers/blankMapDraw.ts` 与
 > `tests/e2e/helpers/scenarioReplay.ts` 驱动），不是脚本合成的动画；录屏内容与常规重绘 E2E 走的是同一套操作。
 
+## 0. 全量精确复刻录屏 → 动画 WebP → 画廊
+
+全量精确复刻（每张地图 + 每个场景配方）的录屏走独立流水线：**原始 WebM 只留在本机 `.tmp/retrace-videos-raw/`，不提交到 git**；
+文档站只引用压缩后的动画 WebP 缩略图，并由脚本自动生成画廊页 [操作录屏画廊（全部脚本）](/guide/retrace-gallery)。
+
+### 0.1 原始录屏布局（本机保留，不入 git）
+
+```text
+.tmp/retrace-videos-raw/
+  manifest.json                        可选：全量索引
+  map-<mapName>/
+    map-<mapName>.webm                 真实 UI 操作录屏（Playwright 录制，960×600 VP9 WebM）
+    map-<mapName>.json                 该操作的原始元数据（kind/name/map/durationMs/status/导出/精确 diff 等）
+  scenario-<recipeName>/
+    scenario-<recipeName>.webm         场景配方录屏（recipeName 形如 <setId>__<scenarioId>）
+    scenario-<recipeName>.json         该操作的原始元数据（kind/name/scenario/recipe/result 等）
+```
+
+- 操作名约定：`map-<mapName>`（每张地图一个）与 `scenario-<recipeName>`（每个场景配方一个）。
+- 录制入口：`node scripts/record-exact-videos.mjs --maps all --scenarios all --workers 3`（默认输出根就是 `.tmp/retrace-videos-raw`；
+  `--list` 查看可录操作，`--resume` 跳过已存在视频，`--maps/--scenarios` 可只选地图或场景）。
+- `.tmp/` 已在 `.gitignore` 中，原始 WebM 与原始元数据都**不要提交**；需要归档时自行复制到外部存储或制品库。
+- 下文第 1–8 节描述的是旧版代表性录制脚本 `scripts/record-retrace-videos.mjs`（输出根 `.tmp/retrace-videos/`，默认只录代表集合）；
+  全量精确复刻流水线使用 `.tmp/retrace-videos-raw/`，两者互不影响。
+
+### 0.2 转换为动画 WebP（`pnpm media:retrace`）
+
+```bash
+# 全量转换（默认 .tmp/retrace-videos-raw -> docs/public/retrace-media）
+pnpm media:retrace
+
+# 只转指定操作 / 强制重转 / 调整并行度
+node scripts/convert-retrace-media.mjs --only map-demo,scenario-66c44a85f35ff86b467afeb7__66b0414b0e2266274500a221
+node scripts/convert-retrace-media.mjs --force --jobs 4
+```
+
+- 读取每个 `<op>/<op>.webm` 与可选的 `<op>.json`（也支持根目录 `manifest.json`）；用 `ffprobe` 取真实时长/分辨率/帧率，
+  失败时回退元数据 `durationMs`。
+- **短片**（原始时长 ≤ `--max-seconds`，默认 12s）保留原始时长，最高 `--fps-max`（默认 10）fps；
+  **长片**采样压缩成约 `--max-seconds` 的延时动画：最多采样 `maxSeconds × 8` 帧，按不超过 8 fps 播放（原始 5 分钟也能缩到约 12 秒）。
+- 宽度缩到 `--width`（默认 480，保持纵横比，不放大）、`--quality`（默认 45）、`-loop 0` 无限循环。
+- **ffmpeg 要求**：优先使用带 `libwebp_anim` 编码器的 ffmpeg（可用 `ffmpeg -hide_banner -encoders | grep -i webp` 自检；
+  `develop` 上的 ffmpeg 8.0.1 已具备）。若当前 ffmpeg 没有 WebP 编码器，脚本会回退为「ffmpeg 抽帧 + `img2webp`（webp tools）」；
+  两者都不可用时脚本报错退出。可用 `--ffmpeg <path>` 指定二进制。
+- 输出 `<out>/<op>.webp` 与 sidecar `<out>/<op>.json`（宽高、字节数、fps、缩略/原始时长、`timeLapse`、原始路径、源元数据）。
+  默认输出目录 `docs/public/retrace-media/`（提交到仓库供文档站引用）。
+- 支持断点续跑：已有 `webp` + `json` 且输出比源 WebM 新时跳过；`--force` 强制重转，`--only` 只转指定操作，
+  `--jobs` 并行进程数（默认 8）。有失败时默认退出码非 0，`--allow-failures` 可忽略；源目录缺失/为空时打印提示并以 0 退出。
+- 主路径命令形态（长片会再加 `select`/`setpts` 控制采样与约 12s 播放时长）：
+
+```bash
+ffmpeg -y -i <raw.webm> -vf "fps=10,scale=480:300:flags=lanczos" -an \
+  -c:v libwebp_anim -quality 45 -loop 0 <op>.webp
+```
+
+### 0.3 生成画廊页（`pnpm gallery:retrace`）
+
+```bash
+pnpm gallery:retrace
+
+# 也可显式指定验证报告（默认自动发现 .tmp/retrace-reports/*-exactness.json）
+node scripts/build-retrace-gallery.mjs --verification .tmp/retrace-reports/map-exactness.json
+```
+
+- 读取 `.tmp/retrace-videos-raw` 的原始元数据、`docs/public/retrace-media` 的 sidecar/WebP，以及可选的精确性验证报告
+  （默认自动发现 `.tmp/retrace-reports/` 下的 `*exactness*.json` / `verification.json`），生成
+  `docs/guide/retrace-gallery.md`。
+- 页面包含：操作/缩略图总数、原始与缩略时长合计、地图与场景的精确性统计（pass / fail / 未验证）、
+  按地图名与场景集分组的全部条目；每条显示操作名、地图/场景 id、原始与缩略时长、导出文件名/字节/状态、
+  diff/精确性状态，并内嵌 `![…](/retrace-media/<op>.webp)` 动画 WebP 缩略图。
+- 只嵌入动画 WebP，**不嵌入原始 WebM**；原始视频仅在条目中以本机路径文本注明（`.tmp/retrace-videos-raw/<op>/`）。
+- 数据为空时也会生成带说明的页面（不会产生死链）；页面由脚本维护，不要手改。
+- 生成后用 `pnpm docs:build` 验证文档构建，并在 [操作录屏画廊（全部脚本）](/guide/retrace-gallery) 查看效果。
+
 ## 1. 产出在哪里
+
+> 本节及第 2–8 节描述旧版代表性录制脚本 `scripts/record-retrace-videos.mjs`；全量精确复刻的记录、WebP 转换与画廊见第 0 节。
 
 默认输出根目录 `.tmp/retrace-videos/`（已在 `.gitignore` 的 `.tmp` 下，不进 git）：
 

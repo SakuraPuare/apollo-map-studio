@@ -1,0 +1,161 @@
+{
+  "name": "map-apollo_virtual_map",
+  "kind": "map",
+  "map": "apollo_virtual_map",
+  "scenario": null,
+  "media": "map-apollo_virtual_map.webp",
+  "width": 480,
+  "height": 300,
+  "bytes": 226070,
+  "fps": 8,
+  "sampleFps": 0.514,
+  "playFps": 8,
+  "effectiveFps": 7.92,
+  "frames": 95,
+  "duration": 12,
+  "rawDuration": 186.76,
+  "timeLapse": true,
+  "rawPath": ".tmp/retrace-videos-raw/map-apollo_virtual_map/map-apollo_virtual_map.webm",
+  "rawBytes": 16045311,
+  "rawWidth": 960,
+  "rawHeight": 600,
+  "rawFps": 25,
+  "animated": true,
+  "encoder": "ffmpeg-libwebp_anim",
+  "options": {
+    "maxSeconds": 12,
+    "width": 480,
+    "fpsMax": 10,
+    "quality": 45
+  },
+  "convertedAt": "2026-12-25T16:42:04.985Z",
+  "source": {
+    "name": "map-apollo_virtual_map",
+    "kind": "map",
+    "title": "apollo_virtual_map exact retrace from blank",
+    "map": "apollo_virtual_map",
+    "scenario": null,
+    "status": "completed",
+    "durationMs": 185773,
+    "steps": [
+      "start target=/home/sakurapuare/ams-exact/.tmp/retrace-targets/apollo_virtual_map/draw.json drawable=238 (lanes=205 polygons=24 lines=9 degenerate=0 unsupported=0)",
+      "blank workspace ready; drawing",
+      "draw lane 1/205 (2.1s)",
+      "draw lane 20/205 (18.6s)",
+      "draw lane 40/205 (29.7s)",
+      "draw lane 60/205 (41.2s)",
+      "draw lane 80/205 (53.1s)",
+      "draw lane 100/205 (64.7s)",
+      "draw lane 120/205 (74.7s)",
+      "draw lane 140/205 (91.1s)",
+      "draw lane 160/205 (99.1s)",
+      "draw lane 180/205 (104.6s)",
+      "draw lane 200/205 (112.9s)",
+      "draw lane 205/205 (115.1s)",
+      "draw polygon 1/24 (116.0s)",
+      "draw polygon 20/24 (169.9s)",
+      "draw polygon 24/24 (171.8s)",
+      "draw line 1/9 (173.3s)",
+      "draw line 9/9 (179.4s)",
+      "drawn 238/238 entities; status count=1091 in 179.5s (731.4ms/entity, 1.4/s)",
+      "apply snapshot /home/sakurapuare/ams-exact/.tmp/retrace-targets/apollo_virtual_map/base_map.txt",
+      "snapshot applied in 2.0s; status=\"base_map.txtlane=205 road=145UTM 49N\" entities=1300",
+      "export Apollo map text",
+      "exported base_map-20261225151922.txt (3031523 bytes) in 1.5s -> /home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/apollo_virtual_map.txt",
+      "done in 185.1s (draw 179.5s, snapshot 2.0s, export 1.5s) exported=3031523B report=/home/sakurapuare/ams-exact/.tmp/retrace-reports/exact-maps/apollo_virtual_map.json",
+      "exact export saved: /home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/apollo_virtual_map.txt (3031523 bytes)",
+      "verified: drawn=238/238, entities after snapshot=1300"
+    ],
+    "recipe": {
+      "lanes": 205,
+      "drawableLanes": 205,
+      "degenerateLanes": 0,
+      "roads": 145,
+      "polygons": 24,
+      "lines": 9,
+      "projection": "+proj=utm +zone=49 +ellps=WGS84 +datum=WGS84 +units=m +no_defs",
+      "counts": {
+        "crosswalk": 14,
+        "junction": 6,
+        "lane": 205,
+        "signal": 6,
+        "overlap": 917,
+        "speedBump": 3,
+        "road": 145,
+        "parkingSpace": 4
+      }
+    },
+    "export": {
+      "path": "/home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/apollo_virtual_map.txt",
+      "filename": "base_map-20261225151922.txt",
+      "bytes": 3031523
+    },
+    "diff": null,
+    "result": {
+      "passed": true,
+      "drawn": {
+        "lanes": 205,
+        "polygons": 24,
+        "lines": 9,
+        "total": 238
+      },
+      "drawable": {
+        "lanes": 205,
+        "polygons": 24,
+        "lines": 9,
+        "total": 238,
+        "degenerateLanes": 0
+      },
+      "targetCounts": {
+        "crosswalk": 14,
+        "junction": 6,
+        "lane": 205,
+        "signal": 6,
+        "overlap": 917,
+        "speedBump": 3,
+        "road": 145,
+        "parkingSpace": 4
+      },
+      "skippedDegenerate": 0,
+      "skippedUnsupported": 0,
+      "skippedRejected": [],
+      "timings": {
+        "drawMs": 179477,
+        "snapshotMs": 1974,
+        "exportMs": 1521,
+        "totalMs": 185071,
+        "msPerEntity": 731.3949579831933,
+        "entitiesPerSecond": 1.3672503331954593
+      },
+      "entityCount": {
+        "initial": 0,
+        "afterDraw": 1091,
+        "afterSnapshot": 1300
+      },
+      "snapshot": {
+        "applied": true,
+        "skipped": false,
+        "targetFilename": "base_map.txt"
+      },
+      "statusText": "base_map.txtlane=205 road=145UTM 49N",
+      "statusFilename": "base_map.txt",
+      "screenshot": null,
+      "exportPath": "/home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/apollo_virtual_map.txt",
+      "exportBytes": 3031523
+    },
+    "error": null,
+    "video": {
+      "file": "map-apollo_virtual_map/map-apollo_virtual_map.webm",
+      "bytes": 16045311,
+      "width": 960,
+      "height": 600,
+      "contentType": "video/webm"
+    },
+    "recordedAt": "2026-12-25T15:16:17.270Z",
+    "baseURL": "http://127.0.0.1:4460",
+    "files": {
+      "video": "map-apollo_virtual_map/map-apollo_virtual_map.webm",
+      "metadata": "map-apollo_virtual_map/map-apollo_virtual_map.json"
+    }
+  }
+}

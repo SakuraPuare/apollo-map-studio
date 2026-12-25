@@ -5,6 +5,9 @@ description: 16 张地图（0.25 m 下采样配方）+ 20 个场景集 / 380 个
 
 # 从空白重绘 / 复刻全量结果（2026-12-25）
 
+> ⚠️ 本篇是**几何/实体级**第一轮结果（只校验几何与实体数量，不校验道路分组、拓扑、属性与 overlap）。
+> 完整逐字段精确复刻与全部操作录屏见 [全量精确复刻结果（2026-12-25）](./2026-12-25-exact-retrace-results)。
+
 > 执行环境：develop 构建机（64C/62G），Chromium + SwiftShader WebGL，Playwright real-UI E2E，对每个操作使用独立副本与隔离端口。
 > 配方：`tests/e2e/fixtures/draw-recipes/{maps,scenarios}`；教程：[从空白手绘官方地图](../guide/draw-map-from-blank.md)、[实战走查教程](../guide/tutorial-concrete-walkthroughs.md)、[全部地图重绘索引](../guide/retrace-maps/index.md)、[全部场景复刻索引](../guide/retrace-scenarios/index.md)。
 

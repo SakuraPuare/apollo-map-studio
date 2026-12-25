@@ -1,0 +1,142 @@
+{
+  "name": "map-Straight_Road_V1.0",
+  "kind": "map",
+  "map": "Straight_Road_V1.0",
+  "scenario": null,
+  "media": "map-Straight_Road_V1.0.webp",
+  "width": 480,
+  "height": 300,
+  "bytes": 81528,
+  "fps": 8,
+  "sampleFps": 5.034,
+  "playFps": 8,
+  "effectiveFps": 6.55,
+  "frames": 72,
+  "duration": 11,
+  "rawDuration": 17.48,
+  "timeLapse": true,
+  "rawPath": ".tmp/retrace-videos-raw/map-Straight_Road_V1.0/map-Straight_Road_V1.0.webm",
+  "rawBytes": 1387095,
+  "rawWidth": 960,
+  "rawHeight": 600,
+  "rawFps": 25,
+  "animated": true,
+  "encoder": "ffmpeg-libwebp_anim",
+  "options": {
+    "maxSeconds": 12,
+    "width": 480,
+    "fpsMax": 10,
+    "quality": 45
+  },
+  "convertedAt": "2026-12-25T16:41:59.537Z",
+  "source": {
+    "name": "map-Straight_Road_V1.0",
+    "kind": "map",
+    "title": "Straight_Road_V1.0 exact retrace from blank",
+    "map": "Straight_Road_V1.0",
+    "scenario": null,
+    "status": "completed",
+    "durationMs": 16585,
+    "steps": [
+      "start target=/home/sakurapuare/ams-exact/.tmp/retrace-targets/Straight_Road_V1.0/draw.json drawable=26 (lanes=26 polygons=0 lines=0 degenerate=0 unsupported=0)",
+      "blank workspace ready; drawing",
+      "draw lane 1/26 (0.9s)",
+      "draw lane 3/26 (1.4s)",
+      "draw lane 6/26 (2.6s)",
+      "draw lane 9/26 (3.2s)",
+      "draw lane 12/26 (4.4s)",
+      "draw lane 15/26 (6.0s)",
+      "draw lane 18/26 (7.1s)",
+      "draw lane 21/26 (8.1s)",
+      "draw lane 24/26 (9.4s)",
+      "draw lane 26/26 (9.9s)",
+      "drawn 26/26 entities; status count=26 in 10.1s (354.8ms/entity, 2.8/s)",
+      "apply snapshot /home/sakurapuare/ams-exact/.tmp/retrace-targets/Straight_Road_V1.0/base_map.txt",
+      "snapshot applied in 3.0s; status=\"base_map.txtlane=26 road=22TMERC\" entities=48",
+      "export Apollo map text",
+      "exported base_map-20261225152852.txt (1441068 bytes) in 1.1s -> /home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/Straight_Road_V1.0.txt",
+      "done in 15.9s (draw 10.1s, snapshot 3.0s, export 1.1s) exported=1441068B report=/home/sakurapuare/ams-exact/.tmp/retrace-reports/exact-maps/Straight_Road_V1.0.json",
+      "exact export saved: /home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/Straight_Road_V1.0.txt (1441068 bytes)",
+      "verified: drawn=26/26, entities after snapshot=48"
+    ],
+    "recipe": {
+      "lanes": 26,
+      "drawableLanes": 26,
+      "degenerateLanes": 0,
+      "roads": 22,
+      "polygons": 0,
+      "lines": 0,
+      "projection": "+proj=tmerc +lat_0=0 +lon_0=0 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs",
+      "counts": {
+        "lane": 26,
+        "road": 22
+      }
+    },
+    "export": {
+      "path": "/home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/Straight_Road_V1.0.txt",
+      "filename": "base_map-20261225152852.txt",
+      "bytes": 1441068
+    },
+    "diff": null,
+    "result": {
+      "passed": true,
+      "drawn": {
+        "lanes": 26,
+        "polygons": 0,
+        "lines": 0,
+        "total": 26
+      },
+      "drawable": {
+        "lanes": 26,
+        "polygons": 0,
+        "lines": 0,
+        "total": 26,
+        "degenerateLanes": 0
+      },
+      "targetCounts": {
+        "lane": 26,
+        "road": 22
+      },
+      "skippedDegenerate": 0,
+      "skippedUnsupported": 0,
+      "skippedRejected": [],
+      "timings": {
+        "drawMs": 10099,
+        "snapshotMs": 3036,
+        "exportMs": 1135,
+        "totalMs": 15897,
+        "msPerEntity": 354.7692307692308,
+        "entitiesPerSecond": 2.818733738074588
+      },
+      "entityCount": {
+        "initial": 0,
+        "afterDraw": 26,
+        "afterSnapshot": 48
+      },
+      "snapshot": {
+        "applied": true,
+        "skipped": false,
+        "targetFilename": "base_map.txt"
+      },
+      "statusText": "base_map.txtlane=26 road=22TMERC",
+      "statusFilename": "base_map.txt",
+      "screenshot": null,
+      "exportPath": "/home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/Straight_Road_V1.0.txt",
+      "exportBytes": 1441068
+    },
+    "error": null,
+    "video": {
+      "file": "map-Straight_Road_V1.0/map-Straight_Road_V1.0.webm",
+      "bytes": 1387095,
+      "width": 960,
+      "height": 600,
+      "contentType": "video/webm"
+    },
+    "recordedAt": "2026-12-25T15:28:37.291Z",
+    "baseURL": "http://127.0.0.1:4460",
+    "files": {
+      "video": "map-Straight_Road_V1.0/map-Straight_Road_V1.0.webm",
+      "metadata": "map-Straight_Road_V1.0/map-Straight_Road_V1.0.json"
+    }
+  }
+}

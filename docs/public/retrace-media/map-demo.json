@@ -1,0 +1,136 @@
+{
+  "name": "map-demo",
+  "kind": "map",
+  "map": "demo",
+  "scenario": null,
+  "media": "map-demo.webp",
+  "width": 480,
+  "height": 300,
+  "bytes": 37970,
+  "fps": 10,
+  "sampleFps": 10,
+  "playFps": 10,
+  "effectiveFps": 5.54,
+  "frames": 51,
+  "duration": 9.2,
+  "rawDuration": 9.16,
+  "timeLapse": false,
+  "rawPath": ".tmp/retrace-videos-raw/map-demo/map-demo.webm",
+  "rawBytes": 715297,
+  "rawWidth": 960,
+  "rawHeight": 600,
+  "rawFps": 25,
+  "animated": true,
+  "encoder": "ffmpeg-libwebp_anim",
+  "options": {
+    "maxSeconds": 12,
+    "width": 480,
+    "fpsMax": 10,
+    "quality": 45
+  },
+  "convertedAt": "2026-12-25T16:41:59.075Z",
+  "source": {
+    "name": "map-demo",
+    "kind": "map",
+    "title": "demo exact retrace from blank",
+    "map": "demo",
+    "scenario": null,
+    "status": "completed",
+    "durationMs": 8406,
+    "steps": [
+      "start target=/home/sakurapuare/ams-exact/.tmp/retrace-targets/demo/draw.json drawable=2 (lanes=1 polygons=0 lines=1 degenerate=0 unsupported=0)",
+      "blank workspace ready; drawing",
+      "draw lane 1/1 (1.4s)",
+      "draw line 1/1 (2.8s)",
+      "drawn 2/2 entities; status count=3 in 2.9s (433.5ms/entity, 2.3/s)",
+      "apply snapshot /home/sakurapuare/ams-exact/.tmp/retrace-targets/demo/base_map.txt",
+      "snapshot applied in 1.8s; status=\"base_map.txtlane=1 road=0UTM 10N\" entities=3",
+      "export Apollo map text",
+      "exported base_map-20261225151259.txt (122199 bytes) in 1.0s -> /home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/demo.txt",
+      "done in 7.6s (draw 2.9s, snapshot 1.8s, export 1.0s) exported=122199B report=/home/sakurapuare/ams-exact/.tmp/retrace-reports/exact-maps/demo.json",
+      "exact export saved: /home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/demo.txt (122199 bytes)",
+      "verified: drawn=2/2, entities after snapshot=3"
+    ],
+    "recipe": {
+      "lanes": 1,
+      "drawableLanes": 1,
+      "degenerateLanes": 0,
+      "roads": 0,
+      "polygons": 0,
+      "lines": 1,
+      "projection": "+proj=utm +zone=10 +ellps=WGS84 +datum=WGS84 +units=m +no_defs",
+      "counts": {
+        "lane": 1,
+        "stopSign": 1,
+        "overlap": 1
+      }
+    },
+    "export": {
+      "path": "/home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/demo.txt",
+      "filename": "base_map-20261225151259.txt",
+      "bytes": 122199
+    },
+    "diff": null,
+    "result": {
+      "passed": true,
+      "drawn": {
+        "lanes": 1,
+        "polygons": 0,
+        "lines": 1,
+        "total": 2
+      },
+      "drawable": {
+        "lanes": 1,
+        "polygons": 0,
+        "lines": 1,
+        "total": 2,
+        "degenerateLanes": 0
+      },
+      "targetCounts": {
+        "lane": 1,
+        "stopSign": 1,
+        "overlap": 1
+      },
+      "skippedDegenerate": 0,
+      "skippedUnsupported": 0,
+      "skippedRejected": [],
+      "timings": {
+        "drawMs": 2895,
+        "snapshotMs": 1752,
+        "exportMs": 1004,
+        "totalMs": 7629,
+        "msPerEntity": 433.5,
+        "entitiesPerSecond": 2.306805074971165
+      },
+      "entityCount": {
+        "initial": 0,
+        "afterDraw": 3,
+        "afterSnapshot": 3
+      },
+      "snapshot": {
+        "applied": true,
+        "skipped": false,
+        "targetFilename": "base_map.txt"
+      },
+      "statusText": "base_map.txtlane=1 road=0UTM 10N",
+      "statusFilename": "base_map.txt",
+      "screenshot": null,
+      "exportPath": "/home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/demo.txt",
+      "exportBytes": 122199
+    },
+    "error": null,
+    "video": {
+      "file": "map-demo/map-demo.webm",
+      "bytes": 715297,
+      "width": 960,
+      "height": 600,
+      "contentType": "video/webm"
+    },
+    "recordedAt": "2026-12-25T15:12:52.482Z",
+    "baseURL": "http://127.0.0.1:4460",
+    "files": {
+      "video": "map-demo/map-demo.webm",
+      "metadata": "map-demo/map-demo.json"
+    }
+  }
+}

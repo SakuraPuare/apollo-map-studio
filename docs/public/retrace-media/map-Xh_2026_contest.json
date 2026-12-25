@@ -1,0 +1,166 @@
+{
+  "name": "map-Xh_2026_contest",
+  "kind": "map",
+  "map": "Xh_2026_contest",
+  "scenario": null,
+  "media": "map-Xh_2026_contest.webp",
+  "width": 480,
+  "height": 300,
+  "bytes": 191728,
+  "fps": 8,
+  "sampleFps": 0.392,
+  "playFps": 8,
+  "effectiveFps": 8,
+  "frames": 96,
+  "duration": 12,
+  "rawDuration": 244.64,
+  "timeLapse": true,
+  "rawPath": ".tmp/retrace-videos-raw/map-Xh_2026_contest/map-Xh_2026_contest.webm",
+  "rawBytes": 20241057,
+  "rawWidth": 960,
+  "rawHeight": 600,
+  "rawFps": 25,
+  "animated": true,
+  "encoder": "ffmpeg-libwebp_anim",
+  "options": {
+    "maxSeconds": 12,
+    "width": 480,
+    "fpsMax": 10,
+    "quality": 45
+  },
+  "convertedAt": "2026-12-25T16:43:10.557Z",
+  "source": {
+    "name": "map-Xh_2026_contest",
+    "kind": "map",
+    "title": "Xh_2026_contest exact retrace from blank",
+    "map": "Xh_2026_contest",
+    "scenario": null,
+    "status": "completed",
+    "durationMs": 243461,
+    "steps": [
+      "start target=/home/sakurapuare/ams-exact/.tmp/retrace-targets/Xh_2026_contest/draw.json drawable=671 (lanes=552 polygons=87 lines=32 degenerate=8 unsupported=0)",
+      "blank workspace ready; drawing",
+      "draw lane 1/552 (1.8s)",
+      "draw lane 56/552 (27.0s)",
+      "draw lane 112/552 (49.6s)",
+      "draw lane 168/552 (72.5s)",
+      "draw lane 224/552 (95.7s)",
+      "draw lane 280/552 (108.5s)",
+      "draw lane 336/552 (123.8s)",
+      "draw lane 392/552 (137.4s)",
+      "draw lane 448/552 (152.3s)",
+      "draw lane 504/552 (170.2s)",
+      "draw lane 552/552 (184.6s)",
+      "draw polygon 1/87 (185.6s)",
+      "draw polygon 56/87 (208.7s)",
+      "draw polygon 87/87 (219.1s)",
+      "draw line 1/32 (220.5s)",
+      "draw line 32/32 (234.2s)",
+      "drawn 671/671 entities; status count=1779 in 234.2s (339.9ms/entity, 2.9/s)",
+      "apply snapshot /home/sakurapuare/ams-exact/.tmp/retrace-targets/Xh_2026_contest/base_map.txt",
+      "snapshot applied in 2.7s; status=\"base_map.txtlane=560 road=439UTM 50N\" entities=1736",
+      "export Apollo map text",
+      "exported base_map-20261225152018.txt (16296993 bytes) in 3.9s -> /home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/Xh_2026_contest.txt",
+      "done in 242.6s (draw 234.2s, snapshot 2.7s, export 3.9s) exported=16296993B report=/home/sakurapuare/ams-exact/.tmp/retrace-reports/exact-maps/Xh_2026_contest.json",
+      "exact export saved: /home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/Xh_2026_contest.txt (16296993 bytes)",
+      "verified: drawn=671/671, entities after snapshot=1736"
+    ],
+    "recipe": {
+      "lanes": 560,
+      "drawableLanes": 552,
+      "degenerateLanes": 8,
+      "roads": 439,
+      "polygons": 87,
+      "lines": 32,
+      "projection": "+proj=utm +zone=50 +ellps=WGS84 +datum=WGS84 +units=m +no_defs",
+      "counts": {
+        "crosswalk": 34,
+        "junction": 9,
+        "lane": 560,
+        "stopSign": 1,
+        "signal": 24,
+        "yieldSign": 1,
+        "overlap": 618,
+        "speedBump": 6,
+        "road": 439,
+        "parkingSpace": 43,
+        "area": 1
+      }
+    },
+    "export": {
+      "path": "/home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/Xh_2026_contest.txt",
+      "filename": "base_map-20261225152018.txt",
+      "bytes": 16296993
+    },
+    "diff": null,
+    "result": {
+      "passed": true,
+      "drawn": {
+        "lanes": 552,
+        "polygons": 87,
+        "lines": 32,
+        "total": 671
+      },
+      "drawable": {
+        "lanes": 552,
+        "polygons": 87,
+        "lines": 32,
+        "total": 671,
+        "degenerateLanes": 8
+      },
+      "targetCounts": {
+        "crosswalk": 34,
+        "junction": 9,
+        "lane": 560,
+        "stopSign": 1,
+        "signal": 24,
+        "yieldSign": 1,
+        "overlap": 618,
+        "speedBump": 6,
+        "road": 439,
+        "parkingSpace": 43,
+        "area": 1
+      },
+      "skippedDegenerate": 8,
+      "skippedUnsupported": 0,
+      "skippedRejected": [],
+      "timings": {
+        "drawMs": 234177,
+        "snapshotMs": 2709,
+        "exportMs": 3874,
+        "totalMs": 242606,
+        "msPerEntity": 339.86587183308495,
+        "entitiesPerSecond": 2.942337206752905
+      },
+      "entityCount": {
+        "initial": 0,
+        "afterDraw": 1779,
+        "afterSnapshot": 1736
+      },
+      "snapshot": {
+        "applied": true,
+        "skipped": false,
+        "targetFilename": "base_map.txt"
+      },
+      "statusText": "base_map.txtlane=560 road=439UTM 50N",
+      "statusFilename": "base_map.txt",
+      "screenshot": null,
+      "exportPath": "/home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/Xh_2026_contest.txt",
+      "exportBytes": 16296993
+    },
+    "error": null,
+    "video": {
+      "file": "map-Xh_2026_contest/map-Xh_2026_contest.webm",
+      "bytes": 20241057,
+      "width": 960,
+      "height": 600,
+      "contentType": "video/webm"
+    },
+    "recordedAt": "2026-12-25T15:16:17.356Z",
+    "baseURL": "http://127.0.0.1:4460",
+    "files": {
+      "video": "map-Xh_2026_contest/map-Xh_2026_contest.webm",
+      "metadata": "map-Xh_2026_contest/map-Xh_2026_contest.json"
+    }
+  }
+}

@@ -49,7 +49,9 @@
     "react-doctor": "pnpm --config.trustPolicy=off dlx react-doctor@0.4.2 . --blocking error --no-score",
     "prepare": "husky",
     "retrace:docs": "node scripts/build-retrace-docs.mjs",
-    "record:videos": "node scripts/record-retrace-videos.mjs"
+    "record:videos": "node scripts/record-retrace-videos.mjs",
+    "media:retrace": "node scripts/convert-retrace-media.mjs",
+    "gallery:retrace": "node scripts/build-retrace-gallery.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
