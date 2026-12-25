@@ -240,10 +240,7 @@ function ActivationHeader({
   return (
     <div className="flex shrink-0 items-center justify-between gap-2 px-4 py-3 border-b border-white/10 sm:px-5">
       <div className="min-w-0">
-        <h2
-          id="activation-dialog-title"
-          className="truncate text-sm font-medium text-zinc-200"
-        >
+        <h2 id="activation-dialog-title" className="truncate text-sm font-medium text-zinc-200">
           {t('license.activation.title')}
         </h2>
         <p
@@ -316,10 +313,7 @@ function ActivatedLicenseSection({ license }: { license: LicenseInfo }) {
           name: license.name || t('license.activation.unnamedLicense'),
         })}
       </p>
-      <p
-        className="break-all font-mono text-[11px] text-emerald-300/70"
-        suppressHydrationWarning
-      >
+      <p className="break-all font-mono text-[11px] text-emerald-300/70" suppressHydrationWarning>
         {t('license.activation.meta', {
           id: license.id,
           expires:

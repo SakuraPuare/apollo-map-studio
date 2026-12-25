@@ -71,10 +71,7 @@ export function installSelectionRouter(
     // reselect just because the tool switched back to select before the click
     // event fired (e.g. placing an element resets to the select tool).
     if (start && !start.interactive) return;
-    if (
-      start &&
-      Math.hypot(e.point.x - start.x, e.point.y - start.y) > getClickThreshold()
-    ) {
+    if (start && Math.hypot(e.point.x - start.x, e.point.y - start.y) > getClickThreshold()) {
       return;
     }
 

@@ -6,7 +6,7 @@
  * cascade; this component only handles draft/error UX and moves the editor
  * selection to the renamed id so the Inspector stays on the entity.
  */
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useEditorActor } from '@/context/EditorContext';
 import { useMapStore } from '@/store/mapStore';
 import { useTranslation } from '@/i18n';
@@ -18,11 +18,15 @@ export function EntityIdField({ entityId }: { entityId: string }) {
   const actorRef = useEditorActor();
   const [draft, setDraft] = useState(entityId);
   const [error, setError] = useState<string | null>(null);
+  const [prevEntityId, setPrevEntityId] = useState(entityId);
 
-  useEffect(() => {
+  // Adjust state during render when the selected entity changes; an effect
+  // would briefly render the previous entity's draft/error.
+  if (prevEntityId !== entityId) {
+    setPrevEntityId(entityId);
     setDraft(entityId);
     setError(null);
-  }, [entityId]);
+  }
 
   const commit = () => {
     if (draft === entityId) {

@@ -134,9 +134,11 @@ describe('map event hit-test helpers', () => {
     await expect(
       workerHitTest(mapAtZoom(18) as never, bridge as never, mouseEvent() as never, filter),
     ).resolves.toBe('signal-1');
+    // workerHitTest now collects every candidate so repeated clicks can cycle
+    // overlapping hits; the filter is applied to each interactive hit.
     expect(filter).toHaveBeenCalledWith('lane');
     expect(filter).toHaveBeenCalledWith('signal');
-    expect(filter).not.toHaveBeenCalledWith('polygon');
+    expect(filter).toHaveBeenCalledWith('polygon');
 
     await expect(
       workerHitTest(mapAtZoom(18) as never, bridge as never, mouseEvent() as never, () => false),

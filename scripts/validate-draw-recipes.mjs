@@ -48,7 +48,9 @@ await build({
   plugins: [protoGlobPlugin],
   outfile: outFile,
   logLevel: 'error',
-  banner: { js: "import { createRequire as __amsCreateRequire } from 'node:module'; const require = __amsCreateRequire(import.meta.url);" },
+  banner: {
+    js: "import { createRequire as __amsCreateRequire } from 'node:module'; const require = __amsCreateRequire(import.meta.url);",
+  },
 });
 const result = spawnSync(process.execPath, [outFile, ...process.argv.slice(2)], {
   stdio: 'inherit',

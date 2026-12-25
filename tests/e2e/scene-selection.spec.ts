@@ -262,10 +262,12 @@ async function waitForInspectorText(page: Page, text: string, timeout = 10_000) 
   await expect
     .poll(
       async () =>
-        (await page
-          .locator(selectors.workspace.panel('inspector'))
-          .innerText()
-          .catch(() => ''))
+        (
+          await page
+            .locator(selectors.workspace.panel('inspector'))
+            .innerText()
+            .catch(() => '')
+        )
           .toLowerCase()
           .replace(/\s+/g, ''),
       { timeout },

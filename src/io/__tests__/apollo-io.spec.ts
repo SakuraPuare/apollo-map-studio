@@ -564,7 +564,7 @@ describe('apollo-io fixture-backed import/export E2E', () => {
     }
   });
 
-  it('surfaces an import error for a mocked JSON fixture without changing existing map state', async () => {
+  it('rejects a mocked unsupported JSON fixture without reading bytes or changing existing map state', async () => {
     const bridge = createFixtureBridge();
     const mapIO = await importMapIOModule(bridge);
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -589,22 +589,19 @@ describe('apollo-io fixture-backed import/export E2E', () => {
         '.bin,.txt,.pb.txt,.xodr,application/octet-stream,text/plain,application/xml,text/xml',
       );
       expect(fileIOMock.pickFile.mock.calls[0]![0]).not.toContain('.json');
-      expect(fileIOMock.readFileAsBytes).toHaveBeenCalledTimes(1);
-      expect(bridge.importBin).toHaveBeenCalledWith(
-        'not_apollo_map.json',
-        jsonBytes,
-        expect.any(Function),
-      );
-      expect(bridge.importBin).toHaveBeenCalledTimes(1);
+      expect(fileIOMock.readFileAsBytes).not.toHaveBeenCalled();
+      expect(bridge.importBin).not.toHaveBeenCalled();
       expect(bridge.importText).not.toHaveBeenCalled();
       const importError = useApolloMapStore.getState().lastError;
-      expect(importError).toMatch(/^Import failed: .+/);
+      expect(importError).toBe(
+        'Unsupported file: not_apollo_map.json. Use an Apollo .bin/.txt/.pb.txt or OpenDRIVE .xodr map.',
+      );
       expect(useApolloMapStore.getState().info).toEqual(existingInfo);
       expect(useApolloMapStore.getState().header).toEqual(existingHeader);
       expect(useApolloMapStore.getState().bounds).toEqual(EXISTING_BOUNDS);
       expect([...useMapStore.getState().entities.values()]).toEqual([existing]);
       expect(fileIOMock.downloadBlob).not.toHaveBeenCalled();
-      expect(errorSpy).toHaveBeenCalledWith('[mapIO] import failed', expect.any(Error));
+      expect(errorSpy).not.toHaveBeenCalled();
       expectTaskCleared();
     } finally {
       errorSpy.mockRestore();

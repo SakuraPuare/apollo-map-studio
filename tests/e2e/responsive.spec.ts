@@ -179,10 +179,7 @@ test.describe('responsive workspace layout', () => {
   });
 });
 
-async function expectLayoutClass(
-  page: Page,
-  layoutClass: 'compact' | 'regular',
-): Promise<void> {
+async function expectLayoutClass(page: Page, layoutClass: 'compact' | 'regular'): Promise<void> {
   await expect(page.locator(selectors.workspace.layout)).toHaveAttribute(
     'data-layout-class',
     layoutClass,

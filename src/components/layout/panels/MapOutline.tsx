@@ -223,7 +223,9 @@ function Row({ label, value, warn }: { label: string; value: number; warn?: bool
   return (
     <div className="flex min-w-0 items-center justify-between gap-2 rounded px-1.5 py-1 hover:bg-white/[0.04]">
       <span className="min-w-0 truncate text-zinc-400">{label}</span>
-      <span className={warn ? 'shrink-0 font-mono text-amber-300' : 'shrink-0 font-mono text-cyan-300'}>
+      <span
+        className={warn ? 'shrink-0 font-mono text-amber-300' : 'shrink-0 font-mono text-cyan-300'}
+      >
         {value}
       </span>
     </div>

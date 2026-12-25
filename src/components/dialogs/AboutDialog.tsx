@@ -307,10 +307,7 @@ export function AboutDialog({ open, onClose }: AboutDialogProps) {
       <div className="relative flex max-h-[88dvh] w-[calc(100%-1rem)] max-w-2xl flex-col overflow-hidden rounded-lg border border-white/10 bg-zinc-900 shadow-2xl">
         <header className="flex shrink-0 items-center justify-between gap-2 px-4 py-3 border-b border-white/10 sm:px-5">
           <div className="min-w-0">
-            <h2
-              id="about-dialog-title"
-              className="truncate text-sm font-medium text-zinc-200"
-            >
+            <h2 id="about-dialog-title" className="truncate text-sm font-medium text-zinc-200">
               {runtimeInfo.productName}
             </h2>
             <p className="text-[11px] text-zinc-500">{t('dialogs.about.subtitle')}</p>

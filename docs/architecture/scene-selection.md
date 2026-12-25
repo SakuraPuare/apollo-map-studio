@@ -48,10 +48,7 @@ export interface SelectionAdapter {
   ignoreLayers?: readonly string[];
 }
 
-export function installSelectionRouter(
-  map: maplibregl.Map,
-  adapter: SelectionAdapter,
-): () => void;
+export function installSelectionRouter(map: maplibregl.Map, adapter: SelectionAdapter): () => void;
 ```
 
 `installSelectionRouter` owns every guard so adapters cannot drift:
@@ -88,11 +85,11 @@ export function installSelectionRouter(
 `appMode === 'scene'`; the map editor keeps its FSM router (see
 [Mouse Event Router](./map-event-router.md)). It maps hits to store actions:
 
-| Priority | Layer (`SCENARIO_SELECTABLE_LAYERS`) | Hit id   | Store action                  |
-| -------- | ------------------------------------ | -------- | ----------------------------- |
-| 1        | `scenario-traffic-light`             | `tl:uid` | `selectTrafficLight(uid)`     |
-| 2        | `scenario-ego-points`                | `ego`    | `selectEgo()`                 |
-| 3        | `scenario-obstacle-fill`             | `ob:uid` | `selectObstacle(uid)`         |
+| Priority | Layer (`SCENARIO_SELECTABLE_LAYERS`) | Hit id   | Store action              |
+| -------- | ------------------------------------ | -------- | ------------------------- |
+| 1        | `scenario-traffic-light`             | `tl:uid` | `selectTrafficLight(uid)` |
+| 2        | `scenario-ego-points`                | `ego`    | `selectEgo()`             |
+| 3        | `scenario-obstacle-fill`             | `ob:uid` | `selectObstacle(uid)`     |
 
 `hitTest` calls `map.queryRenderedFeatures(hitBbox(e.point), { layers })` and
 walks the layers in priority order so a traffic light on top of an obstacle wins.

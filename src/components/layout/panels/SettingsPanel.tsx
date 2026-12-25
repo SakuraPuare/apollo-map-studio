@@ -432,10 +432,7 @@ function SettingsPanelBody({ onClose }: { onClose: () => void }) {
         <div className="flex min-h-0 min-w-0 flex-col">
           <SettingsPanelHeader label={t(activeTab.labelKey)} onClose={onClose} />
 
-          <ScrollArea
-            className="min-h-0 flex-1"
-            viewportClassName="px-3 py-3 sm:px-5 sm:py-4"
-          >
+          <ScrollArea className="min-h-0 flex-1" viewportClassName="px-3 py-3 sm:px-5 sm:py-4">
             <div className="space-y-5 sm:space-y-6">
               {activeTab.sections.map((section) => (
                 <SettingsSection

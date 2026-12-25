@@ -98,10 +98,7 @@ export function LayerTree({ onSelect, selectedId, selectedIds, onSelectMany }: L
   );
 
   return (
-    <div
-      className="h-full min-h-0 min-w-0 flex flex-col @container"
-      data-testid="layer-tree"
-    >
+    <div className="h-full min-h-0 min-w-0 flex flex-col @container" data-testid="layer-tree">
       <LayerTreeActions
         roadLocked={isEntityTypeLocked(layerStates, 'road')}
         rsuLocked={isEntityTypeLocked(layerStates, 'rsu')}
