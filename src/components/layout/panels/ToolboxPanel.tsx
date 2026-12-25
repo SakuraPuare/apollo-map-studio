@@ -3,6 +3,7 @@ import {
   FaArrowsRotate,
   FaChartSimple,
   FaCompress,
+  FaFileArrowUp,
   FaRotate,
   FaTriangleExclamation,
 } from 'react-icons/fa6';
@@ -17,6 +18,7 @@ import {
 import { useLicenseStore } from '@/store/licenseStore';
 import { useMapStore } from '@/store/mapStore';
 import { useTaskProgressStore } from '@/store/taskProgressStore';
+import { MapSnapshotDialog, useMapSnapshotDialogStore } from './MapSnapshotDialog';
 
 export type BusyTool = 'simplify' | 'derive' | 'overlap';
 type ResultTone = 'ok' | 'warn' | 'error';
@@ -41,6 +43,7 @@ interface ToolboxPanelViewProps {
   onSimplify: (toleranceMeters: number) => void;
   onRederive: () => void;
   onOverlap: () => void;
+  onOpenSnapshot: () => void;
 }
 
 export function ToolboxPanel() {
@@ -59,17 +62,21 @@ export function ToolboxPanel() {
       : null;
 
   return (
-    <ToolboxPanelView
-      stats={stats}
-      toleranceMeters={toleranceMeters}
-      busyTool={busyTool}
-      result={result}
-      editLock={editLock}
-      onToleranceMetersChange={setToleranceMeters}
-      onSimplify={(tolerance) => void runSimplify(tolerance, setBusyTool, setResult)}
-      onRederive={() => void runRederive(setBusyTool, setResult)}
-      onOverlap={() => void runOverlap(setBusyTool, setResult)}
-    />
+    <>
+      <ToolboxPanelView
+        stats={stats}
+        toleranceMeters={toleranceMeters}
+        busyTool={busyTool}
+        result={result}
+        editLock={editLock}
+        onToleranceMetersChange={setToleranceMeters}
+        onSimplify={(tolerance) => void runSimplify(tolerance, setBusyTool, setResult)}
+        onRederive={() => void runRederive(setBusyTool, setResult)}
+        onOverlap={() => void runOverlap(setBusyTool, setResult)}
+        onOpenSnapshot={() => useMapSnapshotDialogStore.getState().openDialog()}
+      />
+      <MapSnapshotDialog />
+    </>
   );
 }
 
@@ -83,6 +90,7 @@ export function ToolboxPanelView({
   onSimplify,
   onRederive,
   onOverlap,
+  onOpenSnapshot,
 }: ToolboxPanelViewProps) {
   const { t } = useTranslation();
   const parsedTolerance = Number(toleranceMeters);
@@ -160,6 +168,16 @@ export function ToolboxPanelView({
         </div>
       </ToolSection>
 
+      <ToolSection title={t('panels.toolbox.section.snapshot')}>
+        <ToolButton
+          icon={<FaFileArrowUp className="size-3.5" />}
+          label={t('panels.toolbox.action.applySnapshot')}
+          testId="toolbox-map-snapshot"
+          disabled={disabled}
+          onClick={onOpenSnapshot}
+        />
+      </ToolSection>
+
       {result && (
         <div className="p-3">
           <ResultStrip message={result} />
@@ -228,11 +246,13 @@ function ToolButton({
   label,
   disabled,
   onClick,
+  testId,
 }: {
   icon: React.ReactNode;
   label: string;
   disabled?: boolean;
   onClick: () => void;
+  testId?: string;
 }) {
   useTranslation();
   return (
@@ -244,6 +264,7 @@ function ToolButton({
       type="button"
       disabled={disabled}
       onClick={onClick}
+      data-testid={testId}
       className="flex h-8 w-full min-w-0 items-center justify-center gap-2 rounded border border-cyan-400/20 bg-cyan-400/10 px-2 text-[11px] font-medium text-cyan-200 transition-colors hover:border-cyan-300/40 hover:bg-cyan-400/15 disabled:cursor-not-allowed disabled:border-white/10 disabled:bg-white/[0.03] disabled:text-zinc-600"
     >
       {icon}
@@ -328,6 +349,7 @@ async function runSimplify(
       return formatGeometryResult(title, result, 0);
     }
     const changed = await useMapStore.getState().applyEntitiesAsync(result.changes, {
+      preserveDerived: true,
       onProgress: (fraction) =>
         report({
           progress: 0.6 + 0.4 * fraction,

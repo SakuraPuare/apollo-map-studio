@@ -211,6 +211,8 @@ function expectToolboxActions(html: string) {
   expect(html).toContain('Apply simplification');
   expect(html).toContain('Recompute derived fields');
   expect(html).toContain('Recompute Overlap');
+  expect(html).toContain('Apply exact map snapshot…');
+  expect(html).toContain('data-testid="toolbox-map-snapshot"');
 }
 
 function textContent(value: unknown): string {
@@ -267,6 +269,7 @@ function toolboxView({
   onSimplify = vi.fn(),
   onRederive = vi.fn(),
   onOverlap = vi.fn(),
+  onOpenSnapshot = vi.fn(),
 }: {
   stats?: GeometryToolStats;
   toleranceMeters?: string;
@@ -276,6 +279,7 @@ function toolboxView({
   onSimplify?: (toleranceMeters: number) => void;
   onRederive?: () => void;
   onOverlap?: () => void;
+  onOpenSnapshot?: () => void;
 } = {}) {
   return (
     <ToolboxPanelView
@@ -287,6 +291,7 @@ function toolboxView({
       onSimplify={onSimplify}
       onRederive={onRederive}
       onOverlap={onOverlap}
+      onOpenSnapshot={onOpenSnapshot}
     />
   );
 }
@@ -302,7 +307,7 @@ describe('ToolboxPanel SSR rendering', () => {
     expectMetric(html, 'Curves', '0');
     expectMetric(html, 'Points', '0');
     expectToolboxActions(html);
-    expect(html.match(/<button/g) ?? []).toHaveLength(3);
+    expect(html.match(/<button/g) ?? []).toHaveLength(4);
     expect(html).not.toContain('disabled=""');
   });
 
@@ -322,6 +327,7 @@ describe('ToolboxPanel SSR rendering', () => {
     const onSimplify = vi.fn();
     const onRederive = vi.fn();
     const onOverlap = vi.fn();
+    const onOpenSnapshot = vi.fn();
 
     const html = renderForCapture(
       toolboxView({
@@ -331,6 +337,7 @@ describe('ToolboxPanel SSR rendering', () => {
         onSimplify,
         onRederive,
         onOverlap,
+        onOpenSnapshot,
       }),
     );
 
@@ -362,12 +369,14 @@ describe('ToolboxPanel SSR rendering', () => {
     clickCapturedButton('Apply simplification');
     clickCapturedButton('Recompute derived fields');
     clickCapturedButton('Recompute Overlap');
+    clickCapturedButton('Apply exact map snapshot…');
 
     expect(onToleranceMetersChange).toHaveBeenNthCalledWith(1, '2.25');
     expect(onToleranceMetersChange).toHaveBeenNthCalledWith(2, '0.75');
     expect(onSimplify).toHaveBeenCalledWith(1.5);
     expect(onRederive).toHaveBeenCalledTimes(1);
     expect(onOverlap).toHaveBeenCalledTimes(1);
+    expect(onOpenSnapshot).toHaveBeenCalledTimes(1);
   });
 
   it('disables simplify for invalid tolerance while leaving maintenance controls enabled', () => {
@@ -396,7 +405,7 @@ describe('ToolboxPanel SSR rendering', () => {
     expect(html).toContain(busyLabel);
     expect(capturedInput((props) => props.type === 'range').disabled).toBe(true);
     expect(capturedInput((props) => props['aria-label'] === 'Tolerance (m)').disabled).toBe(true);
-    expect(capturedButtons()).toHaveLength(3);
+    expect(capturedButtons()).toHaveLength(4);
     for (const button of capturedButtons()) {
       expect(button.disabled).toBe(true);
     }
@@ -420,6 +429,7 @@ describe('ToolboxPanel SSR rendering', () => {
     expect(capturedButton('Apply simplification').disabled).toBe(true);
     expect(capturedButton('Recompute derived fields').disabled).toBe(true);
     expect(capturedButton('Recompute Overlap').disabled).toBe(true);
+    expect(capturedButton('Apply exact map snapshot…').disabled).toBe(true);
   });
 
   it('renders ok, warn, and error result strips from geometry actions', () => {
@@ -522,6 +532,7 @@ describe('ToolboxPanel SSR rendering', () => {
     expectToolboxActions(html);
     expect(html).toContain('Read-only mode · activate a license to edit');
     expect(capturedButton('Apply simplification').disabled).toBe(true);
+    expect(capturedButton('Apply exact map snapshot…').disabled).toBe(true);
     expectMetric(html, 'Entities', '2');
     expect(simplifyResult.changes.size).toBeGreaterThan(0);
     expect(deriveResult.changes.size).toBeGreaterThan(0);

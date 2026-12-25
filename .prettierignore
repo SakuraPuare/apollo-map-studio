@@ -25,5 +25,6 @@ tests/e2e/fixtures/draw-recipes
 
 # Generated retrace step lists (produced by scripts/build-retrace-docs.mjs)
 docs/public/retrace-steps
-docs/guide/retrace-maps
-docs/guide/retrace-scenarios
+ docs/guide/retrace-maps
+ docs/guide/retrace-scenarios
+docs/public/retrace-media

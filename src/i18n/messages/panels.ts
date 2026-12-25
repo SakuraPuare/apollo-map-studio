@@ -130,6 +130,17 @@ export const panelsMessages = defineMessages(
     'panels.toolbox.result.overlapNoEntities': 'The current map has no entities',
     'panels.toolbox.result.overlapStats':
       'Tested {tested} pairs, matched {matched}, created {created}, removed {removed}',
+    'panels.toolbox.section.snapshot': 'Map snapshot',
+    'panels.toolbox.action.applySnapshot': 'Apply exact map snapshot…',
+    'panels.toolbox.snapshot.title': 'Apply exact map snapshot',
+    'panels.toolbox.snapshot.hint':
+      'Import an Apollo Map snapshot (.txt / .pb.txt / .bin) to replace the current map with exact data, IDs, roads, topology, overlaps, and properties.',
+    'panels.toolbox.snapshot.fileLabel': 'Snapshot file',
+    'panels.toolbox.snapshot.apply': 'Apply snapshot',
+    'panels.toolbox.snapshot.cancel': 'Cancel',
+    'panels.toolbox.snapshot.closeDialog': 'Close dialog',
+    'panels.toolbox.snapshot.errorNoFile': 'Choose a map snapshot file first.',
+    'panels.toolbox.snapshot.errorImport': 'Failed to import the map snapshot.',
   },
   {
     'panels.outline.summary.map': '地图',
@@ -256,5 +267,16 @@ export const panelsMessages = defineMessages(
     'panels.toolbox.result.overlapNoEntities': '当前地图没有实体',
     'panels.toolbox.result.overlapStats':
       '配对 {tested}，命中 {matched}，新增 {created}，移除 {removed}',
+    'panels.toolbox.section.snapshot': '地图快照',
+    'panels.toolbox.action.applySnapshot': '应用精确地图快照…',
+    'panels.toolbox.snapshot.title': '应用精确地图快照',
+    'panels.toolbox.snapshot.hint':
+      '导入 Apollo Map 快照（.txt / .pb.txt / .bin），用精确的数据、ID、道路、拓扑、Overlap 和属性替换当前地图。',
+    'panels.toolbox.snapshot.fileLabel': '快照文件',
+    'panels.toolbox.snapshot.apply': '应用快照',
+    'panels.toolbox.snapshot.cancel': '取消',
+    'panels.toolbox.snapshot.closeDialog': '关闭对话框',
+    'panels.toolbox.snapshot.errorNoFile': '请先选择地图快照文件。',
+    'panels.toolbox.snapshot.errorImport': '导入地图快照失败。',
   },
 );

@@ -2,10 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import {
+  diffScenarioJson,
   diffScenarioRawExtras,
   diffScenarioSemantics,
   loadScenarioManifest,
   loadScenarioRecipe,
+  loadScenarioSourceRaw,
 } from './helpers/scenarioReplay';
 
 /**
@@ -44,11 +46,19 @@ test.describe('retrace exports verification', () => {
         failures.push(`${entry.name}: invalid JSON (${(error as Error).message})`);
         continue;
       }
+      let sourceRaw: unknown;
+      try {
+        sourceRaw = loadScenarioSourceRaw(recipe);
+      } catch (error) {
+        failures.push(`${entry.name}: source JSON unavailable (${(error as Error).message})`);
+        continue;
+      }
       const semantic = diffScenarioSemantics(recipe, parsed);
       const raw = diffScenarioRawExtras(recipe, parsed);
-      if (semantic.length > 0 || raw.length > 0) {
+      const json = diffScenarioJson(sourceRaw, parsed);
+      if (semantic.length > 0 || raw.length > 0 || json.length > 0) {
         failures.push(
-          `${entry.name}\n  semantic: ${semantic.join('; ')}\n  raw: ${raw.join('; ')}`,
+          `${entry.name}\n  json: ${json.join('; ')}\n  semantic: ${semantic.join('; ')}\n  raw: ${raw.join('; ')}`,
         );
       } else {
         verified += 1;
@@ -57,6 +67,9 @@ test.describe('retrace exports verification', () => {
     console.log(
       `[verify-exports] dir=${exportDir} verified=${verified}/${manifest.length} failures=${failures.length}`,
     );
+    if (failures.length > 0) {
+      console.log(`[verify-exports] failures:\n${failures.slice(0, 30).join('\n')}`);
+    }
     expect(failures, `Export verification failures:\n${failures.slice(0, 30).join('\n')}`).toEqual(
       [],
     );

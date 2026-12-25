@@ -253,7 +253,9 @@ function simplifyLane(lane: LaneEntity, toleranceMeters: number): LaneEntity {
   const right = simplifyCurve(lane.rightBoundary.curve, toleranceMeters);
   if (!central.changed && !left.changed && !right.changed) return lane;
 
-  const next: LaneEntity = {
+  // Downsampling only reduces point counts: keep the authored samples,
+  // boundaries, and topology untouched instead of re-deriving them.
+  return {
     ...lane,
     centralCurve: central.curve,
     leftBoundary: left.changed ? { ...lane.leftBoundary, curve: left.curve } : lane.leftBoundary,
@@ -261,7 +263,6 @@ function simplifyLane(lane: LaneEntity, toleranceMeters: number): LaneEntity {
       ? { ...lane.rightBoundary, curve: right.curve }
       : lane.rightBoundary,
   };
-  return applyDerive(next, { cause: 'editGeometry', prev: lane });
 }
 
 function simplifyRoad(road: RoadEntity, toleranceMeters: number): RoadEntity {

@@ -26,6 +26,8 @@ export interface MockState {
   pickerRequests: PickerRequest[];
   downloads: DownloadRecord[];
   nextFiles?: MockFileSpec[];
+  /** When true, file inputs call their native click so Playwright's filechooser event fires. */
+  realPicker?: boolean;
   licenseHandlers?: Array<(state: unknown) => void>;
   currentLicenseState?: unknown;
   windowStateHandlers?: Array<(state: unknown) => void>;
@@ -85,6 +87,7 @@ export async function installDefaultE2EInit(page: Page): Promise<void> {
         pickerRequests: [] as PickerRequest[],
         downloads: [] as DownloadRecord[],
         nextFiles: [] as MockFileSpec[],
+        realPicker: false,
         licenseHandlers: [] as Array<(state: unknown) => void>,
       };
       state.bridgeCalls.splice(0);
@@ -92,6 +95,7 @@ export async function installDefaultE2EInit(page: Page): Promise<void> {
       state.downloads.splice(0);
       state.nextFiles ??= [];
       state.nextFiles.splice(0);
+      state.realPicker = false;
       state.licenseHandlers ??= [];
       state.currentLicenseState = { ...licenseState, checkedAt: Date.now() };
 
@@ -102,6 +106,9 @@ export async function installDefaultE2EInit(page: Page): Promise<void> {
           state,
           setNextPickerFiles(files: MockFileSpec[]) {
             state.nextFiles = files;
+          },
+          setRealPicker(enabled: boolean) {
+            state.realPicker = enabled;
           },
           emitLicenseState(nextState: unknown) {
             state.currentLicenseState = nextState;
@@ -228,6 +235,10 @@ export async function installDefaultE2EInit(page: Page): Promise<void> {
           }
 
           const currentState = window.__amsE2E.state;
+          if (currentState.realPicker) {
+            originalClick();
+            return;
+          }
           currentState.nextFiles ??= [];
           const files = currentState.nextFiles.splice(0).map(makeFile);
           const selectedFiles = input.multiple ? files : files.slice(0, 1);
@@ -289,6 +300,9 @@ export async function installDesktopBridgeMock(page: Page): Promise<void> {
         value: {
           state,
           setNextPickerFiles() {
+            return undefined;
+          },
+          setRealPicker() {
             return undefined;
           },
           emitLicenseState() {
@@ -379,6 +393,18 @@ export async function setNextPickerFiles(page: Page, files: MockFileSpec[]): Pro
   }, files);
 }
 
+/**
+ * Opt a test out of the in-page file-picker mock so a real browser file chooser
+ * opens (`page.waitForEvent('filechooser')` + `fileChooser.setFiles(absPath)`).
+ * Needed for large binary fixtures that should not be serialized through
+ * `setNextPickerFiles` bytes. Default behavior is unchanged (`enabled = false`).
+ */
+export async function setRealFilePicker(page: Page, enabled: boolean): Promise<void> {
+  await page.evaluate((useReal) => {
+    window.__amsE2E.setRealPicker?.(useReal);
+  }, enabled);
+}
+
 export async function readMockState(page: Page): Promise<MockState> {
   return page.evaluate(() => ({
     bridgeCalls: [...window.__amsE2E.state.bridgeCalls],
@@ -403,6 +429,7 @@ declare global {
       blobByUrl?: Map<string, Blob>;
       map?: E2EMapBridge;
       setNextPickerFiles(files: MockFileSpec[]): void;
+      setRealPicker?(enabled: boolean): void;
       emitWindowState?(state: unknown): void;
       emitNativeMenuAction?(actionId: unknown): void;
       emitLicenseState(state: unknown): void;

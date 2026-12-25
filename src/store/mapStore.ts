@@ -42,7 +42,7 @@ interface MapActions {
    */
   applyEntitiesAsync(
     changes: Iterable<readonly [string, MapEntity]>,
-    options?: { onProgress?: (fraction: number) => void },
+    options?: { onProgress?: (fraction: number) => void; preserveDerived?: boolean },
   ): Promise<number | 'stale' | 'blocked'>;
   removeEntity(id: string): void;
   /**
@@ -200,6 +200,16 @@ function createEntityActions(
       if (changedCount === 0) {
         options?.onProgress?.(1);
         return 0;
+      }
+      if (options?.preserveDerived) {
+        const next = new Map(current);
+        for (const [id, entity] of upserts) next.set(id, entity);
+        set({ entities: next });
+        options?.onProgress?.(1);
+        resetSharedSpatialIndex();
+        clearLaneArcLengthCache();
+        resetLaneTopologyCache();
+        return changedCount;
       }
       const mutation = await applyMapMutationAsync(
         current,

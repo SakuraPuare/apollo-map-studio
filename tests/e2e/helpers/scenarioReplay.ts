@@ -5,6 +5,8 @@ import path from 'node:path';
 // eslint-disable-next-line no-restricted-imports
 import { parseScenario } from '../../../src/io/scenario/parse';
 // eslint-disable-next-line no-restricted-imports
+import { serializeScenario } from '../../../src/io/scenario/serialize';
+// eslint-disable-next-line no-restricted-imports
 import type {
   Dimensions,
   ObstacleKind,
@@ -29,6 +31,9 @@ import {
   type LngLatTuple,
 } from './blankMapDraw';
 import { readMockState } from './mocks';
+import { diffScenarioJson } from './scenarioJsonDiff';
+
+export { diffScenarioJson, type ScenarioJsonDiffOptions } from './scenarioJsonDiff';
 
 // ─── recipe shape (mirrors scripts/draw-recipes/extract-scenarios.ts) ───────
 
@@ -1080,9 +1085,16 @@ async function authorTrafficLight(
   }
 }
 
-// ─── raw JSON editor: metadata / raw-only extras / UI-unavailable corrections ─
+// ─── raw JSON editor: exact source-template merge ──────────────────────────
 
-const TOP_LEVEL_META_KEYS = new Set(['id', 'mapId', 'type', 'tags', 'descriptionEn', 'authorName']);
+const TOP_LEVEL_META_KEYS: Record<string, true> = {
+  id: true,
+  mapId: true,
+  type: true,
+  tags: true,
+  descriptionEn: true,
+  authorName: true,
+};
 
 type RawRecord = Record<string, unknown>;
 
@@ -1090,28 +1102,426 @@ function asRecord(value: unknown): RawRecord | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as RawRecord) : null;
 }
 
+const scenarioSourceRawCache = new Map<string, RawRecord>();
+
+/** Load (and cache) the original source scenario JSON referenced by `recipe.source.path`. */
+export function loadScenarioSourceRaw(recipe: ScenarioDrawRecipe): RawRecord {
+  const candidates = [
+    path.resolve(process.cwd(), recipe.source.path),
+    path.resolve(import.meta.dirname, '../../..', recipe.source.path),
+  ];
+  const found = candidates.find((candidate) => fs.existsSync(candidate));
+  if (!found) {
+    throw new Error(
+      `Scenario source JSON not found for recipe "${recipe.name}" (${recipe.source.path}); tried ${candidates.join(', ')}`,
+    );
+  }
+  let cached = scenarioSourceRawCache.get(found);
+  if (!cached) {
+    const parsed: unknown = JSON.parse(fs.readFileSync(found, 'utf8'));
+    const record = asRecord(parsed);
+    if (!record) throw new Error(`Scenario source JSON is not an object: ${found}`);
+    cached = record;
+    scenarioSourceRawCache.set(found, cached);
+  }
+  return structuredClone(cached);
+}
+
+function resolveObstacleOrder(recipe: ScenarioDrawRecipe, sourceDoc: ScenarioDoc): number[] {
+  if (recipe.obstacles.length > sourceDoc.obstacles.length) {
+    throw new Error(
+      `Recipe "${recipe.name}" has ${recipe.obstacles.length} obstacle(s) but source only has ${sourceDoc.obstacles.length}`,
+    );
+  }
+  if (recipe.obstacles.length === sourceDoc.obstacles.length) {
+    const identity = recipe.obstacles.every((obstacle, index) => {
+      const source = sourceDoc.obstacles[index];
+      return source?.name === obstacle.name && source?.apolloId === obstacle.apolloId;
+    });
+    if (identity) return recipe.obstacles.map((_, index) => index);
+  }
+  const used = new Set<number>();
+  const order: number[] = [];
+  for (const obstacle of recipe.obstacles) {
+    let index = sourceDoc.obstacles.findIndex(
+      (source, candidate) =>
+        !used.has(candidate) &&
+        source.name === obstacle.name &&
+        source.apolloId === obstacle.apolloId,
+    );
+    if (index < 0) {
+      index = sourceDoc.obstacles.findIndex(
+        (source, candidate) => !used.has(candidate) && source.name === obstacle.name,
+      );
+    }
+    if (index < 0) {
+      index = sourceDoc.obstacles.findIndex(
+        (source, candidate) => !used.has(candidate) && source.apolloId === obstacle.apolloId,
+      );
+    }
+    if (index < 0) return recipe.obstacles.map((_, position) => position);
+    used.add(index);
+    order.push(index);
+  }
+  return order;
+}
+
+function resolveTrafficLightOrder(recipe: ScenarioDrawRecipe, sourceDoc: ScenarioDoc): number[] {
+  if (recipe.trafficLights.length > sourceDoc.trafficLights.length) {
+    throw new Error(
+      `Recipe "${recipe.name}" has ${recipe.trafficLights.length} traffic light(s) but source only has ${sourceDoc.trafficLights.length}`,
+    );
+  }
+  if (recipe.trafficLights.length === sourceDoc.trafficLights.length) {
+    const identity = recipe.trafficLights.every(
+      (light, index) => sourceDoc.trafficLights[index]?.signalId === light.signalId,
+    );
+    if (identity) return recipe.trafficLights.map((_, index) => index);
+  }
+  const used = new Set<number>();
+  const order: number[] = [];
+  for (const light of recipe.trafficLights) {
+    let index = sourceDoc.trafficLights.findIndex(
+      (source, candidate) => !used.has(candidate) && source.signalId === light.signalId,
+    );
+    if (index < 0) {
+      index = sourceDoc.trafficLights.findIndex((_, candidate) => !used.has(candidate));
+    }
+    if (index < 0) return recipe.trafficLights.map((_, position) => position);
+    used.add(index);
+    order.push(index);
+  }
+  return order;
+}
+
+function sourceObstacleRawIndex(
+  obstacle: ScenarioObstacle,
+  format: ScenarioFormat,
+): number | undefined {
+  if (format === 'classic') {
+    return obstacle.ref?.kind === 'classic' ? obstacle.ref.agentIndex : undefined;
+  }
+  return obstacle.ref?.kind === 'openscenario' ? obstacle.ref.objIndex : undefined;
+}
+
+function reorderSourceRawForRecipe(
+  sourceRaw: RawRecord,
+  sourceDoc: ScenarioDoc,
+  recipe: ScenarioDrawRecipe,
+  obstacleOrder: number[],
+  lightOrder: number[],
+): RawRecord {
+  const fullObstacles = recipe.obstacles.length === sourceDoc.obstacles.length;
+  const fullLights = recipe.trafficLights.length === sourceDoc.trafficLights.length;
+  const obstaclesIdentity = fullObstacles && obstacleOrder.every((value, index) => value === index);
+  const lightsIdentity = fullLights && lightOrder.every((value, index) => value === index);
+  if (obstaclesIdentity && lightsIdentity) return structuredClone(sourceRaw);
+
+  const next = structuredClone(sourceRaw);
+  const scenario = asRecord(next.scenario);
+  if (!scenario) throw new Error('Scenario source raw has no scenario object');
+
+  if (recipe.format === 'classic') {
+    const agents = Array.isArray(scenario.agent) ? scenario.agent : null;
+    if (agents) {
+      const rawIndices = obstacleOrder.map((sourceIndex) => {
+        const sourceObstacle = sourceDoc.obstacles[sourceIndex];
+        const rawIndex = sourceObstacle
+          ? sourceObstacleRawIndex(sourceObstacle, 'classic')
+          : undefined;
+        if (rawIndex === undefined || rawIndex < 0 || !agents[rawIndex]) {
+          throw new Error(
+            `Could not locate classic source agent for obstacle order index ${sourceIndex}`,
+          );
+        }
+        return rawIndex;
+      });
+      const matched = new Set(rawIndices);
+      const reordered = rawIndices.map((rawIndex) => agents[rawIndex]);
+      if (fullObstacles) {
+        agents.forEach((agent, index) => {
+          if (!matched.has(index)) reordered.push(agent);
+        });
+      }
+      scenario.agent = reordered;
+    } else if (obstacleOrder.length > 0) {
+      throw new Error('Classic source has no scenario.agent array');
+    }
+    const lights = Array.isArray(scenario.trafficLights) ? scenario.trafficLights : null;
+    if (lights) {
+      const matched = new Set(lightOrder);
+      const reordered = lightOrder.map((index) => lights[index]);
+      if (fullLights) {
+        lights.forEach((light, index) => {
+          if (!matched.has(index)) reordered.push(light);
+        });
+      }
+      scenario.trafficLights = reordered;
+    } else if (lightOrder.length > 0) {
+      throw new Error('Classic source has no scenario.trafficLights array');
+    }
+  } else {
+    const entities = asRecord(scenario.entities);
+    const objects =
+      entities && Array.isArray(entities.scenarioObjects) ? entities.scenarioObjects : null;
+    if (objects) {
+      const rawIndices = obstacleOrder.map((sourceIndex) => {
+        const sourceObstacle = sourceDoc.obstacles[sourceIndex];
+        const rawIndex = sourceObstacle
+          ? sourceObstacleRawIndex(sourceObstacle, 'openscenario')
+          : undefined;
+        if (rawIndex === undefined || rawIndex < 0 || !objects[rawIndex]) {
+          throw new Error(
+            `Could not locate openscenario source scenarioObject for obstacle order index ${sourceIndex}`,
+          );
+        }
+        return rawIndex;
+      });
+      const matched = new Set(rawIndices);
+      const reordered = rawIndices.map((rawIndex) => objects[rawIndex]);
+      if (fullObstacles) {
+        objects.forEach((object, index) => {
+          if (!matched.has(index)) reordered.push(object);
+        });
+      }
+      if (entities) entities.scenarioObjects = reordered;
+    } else if (obstacleOrder.length > 0) {
+      throw new Error('OpenSCENARIO source has no scenario.entities.scenarioObjects array');
+    }
+
+    const storyboard = asRecord(scenario.storyboard);
+    const init = storyboard ? asRecord(storyboard.init) : null;
+    const actions = init ? asRecord(init.actions) : null;
+    const privates = actions && Array.isArray(actions.privates) ? actions.privates : null;
+    if (privates) {
+      const matched = new Set<number>();
+      const reordered: unknown[] = [];
+      for (const sourceIndex of obstacleOrder) {
+        const sourceObstacle = sourceDoc.obstacles[sourceIndex];
+        const rawIndex =
+          sourceObstacle?.ref?.kind === 'openscenario'
+            ? sourceObstacle.ref.privateIndex
+            : undefined;
+        if (rawIndex === undefined) continue;
+        if (rawIndex < 0 || !privates[rawIndex]) {
+          throw new Error(
+            `Could not locate openscenario private for obstacle order index ${sourceIndex}`,
+          );
+        }
+        if (matched.has(rawIndex)) continue;
+        matched.add(rawIndex);
+        reordered.push(privates[rawIndex]);
+      }
+      if (fullObstacles) {
+        privates.forEach((priv, index) => {
+          if (!matched.has(index)) reordered.push(priv);
+        });
+      }
+      if (actions) actions.privates = reordered;
+    } else if (
+      obstacleOrder.some((sourceIndex) => {
+        const sourceObstacle = sourceDoc.obstacles[sourceIndex];
+        return sourceObstacle?.ref?.kind === 'openscenario'
+          ? sourceObstacle.ref.privateIndex !== undefined
+          : false;
+      })
+    ) {
+      throw new Error('OpenSCENARIO source has no storyboard.init.actions.privates array');
+    }
+
+    const roadNetwork = asRecord(scenario.roadNetwork);
+    const lights =
+      roadNetwork && Array.isArray(roadNetwork.trafficLights) ? roadNetwork.trafficLights : null;
+    if (lights) {
+      const matched = new Set(lightOrder);
+      const reordered = lightOrder.map((index) => lights[index]);
+      if (fullLights) {
+        lights.forEach((light, index) => {
+          if (!matched.has(index)) reordered.push(light);
+        });
+      }
+      if (roadNetwork) roadNetwork.trafficLights = reordered;
+    } else if (lightOrder.length > 0) {
+      throw new Error('OpenSCENARIO source has no roadNetwork.trafficLights array');
+    }
+  }
+  return next;
+}
+
+function buildSourceTemplateForRecipe(recipe: ScenarioDrawRecipe): {
+  expectedRaw: RawRecord;
+  expectedDoc: ScenarioDoc;
+} {
+  const sourceRaw = loadScenarioSourceRaw(recipe);
+  const sourceDoc = parseScenario(sourceRaw);
+  if (sourceDoc.format !== recipe.format) {
+    throw new Error(
+      `Recipe "${recipe.name}" format ${recipe.format} does not match source format ${sourceDoc.format}`,
+    );
+  }
+  const obstacleOrder = resolveObstacleOrder(recipe, sourceDoc);
+  const lightOrder = resolveTrafficLightOrder(recipe, sourceDoc);
+  const expectedRaw = reorderSourceRawForRecipe(
+    sourceRaw,
+    sourceDoc,
+    recipe,
+    obstacleOrder,
+    lightOrder,
+  );
+  const expectedDoc = parseScenario(expectedRaw);
+  expectedDoc.obstacles.forEach((obstacle, index) => {
+    const target = recipe.obstacles[index];
+    if (!target || obstacle.name !== target.name || obstacle.apolloId !== target.apolloId) {
+      throw new Error(`Could not align recipe obstacles with source JSON for "${recipe.name}"`);
+    }
+  });
+  expectedDoc.trafficLights.forEach((light, index) => {
+    const target = recipe.trafficLights[index];
+    if (!target || light.signalId !== target.signalId) {
+      throw new Error(
+        `Could not align recipe traffic lights with source JSON for "${recipe.name}"`,
+      );
+    }
+  });
+  return { expectedRaw, expectedDoc };
+}
+
+const MODELED_OMIT_KEYS: Record<string, true> = { uid: true, ref: true };
+
+/** UI-authored modeled fields only; metadata is applied by the raw patch step from recipe.meta. */
+function modeledScenarioView(doc: ScenarioDoc): unknown {
+  const modeled = {
+    format: doc.format,
+    ego: doc.ego,
+    obstacles: doc.obstacles,
+    trafficLights: doc.trafficLights,
+  };
+  return JSON.parse(
+    JSON.stringify(modeled, (key, nested) =>
+      Object.hasOwn(MODELED_OMIT_KEYS, key) ? undefined : nested,
+    ),
+  ) as unknown;
+}
+
+function dropDefaultHeading(point: WorldPoint | undefined, expected: WorldPoint | undefined): void {
+  if (!point || !expected) return;
+  // New obstacles/traffic points default to heading 0; source files may omit the key.
+  if (expected.h === undefined && point.h === 0) delete point.h;
+}
+
 /**
- * Patch metadata (id/mapId/tags/description/author/mapDir/simulatorTime), re-apply
- * scenario-level raw-only extras, and repair the three known "model vs form" gaps:
- *  - obstacle heading absent in source (place tool always records heading 0),
- *  - classic TRACKED motion with a single trackedPoint (the vertex editor only
- *    marks moving once a second vertex exists),
- *  - traffic lights carrying a triggerValue alongside triggerType NA (the form hides
- *    the trigger value input for N/A).
+ * Normalize the known "model vs form" representational gaps between a UI-authored
+ * document and its source:
+ *  - place tool defaults obstacle heading to 0 where source omits heading,
+ *  - blank OpenSCENARIO skeleton defaults ego.startVelocity to 0 where source omits it,
+ *  - classic TRACKED single trackedPoint parses as moving=false until a second vertex exists,
+ *  - triggerType NA hides triggerValue in the form (source still carries the value).
+ * Any other authored value mismatch is left intact and reported by the caller.
  */
-function buildPatchedRaw(raw: RawRecord, recipe: ScenarioDrawRecipe): RawRecord {
-  const next = structuredClone(raw);
-  next.id = recipe.meta.id;
-  next.type = recipe.meta.type ?? 'worldsim';
-  next.mapId = recipe.meta.mapId ?? '';
-  next.tags = [...recipe.meta.tags];
-  if (recipe.meta.descriptionEn !== undefined) next.descriptionEn = recipe.meta.descriptionEn;
-  else delete next.descriptionEn;
-  if (recipe.meta.authorName !== undefined) next.authorName = recipe.meta.authorName;
-  else delete next.authorName;
+function normalizeUiDocAgainstSource(uiDoc: ScenarioDoc, expectedDoc: ScenarioDoc): void {
+  if (expectedDoc.ego.startVelocity === undefined && uiDoc.ego.startVelocity === 0) {
+    delete uiDoc.ego.startVelocity;
+  }
+  if (expectedDoc.ego.startAcceleration === undefined && uiDoc.ego.startAcceleration === 0) {
+    delete uiDoc.ego.startAcceleration;
+  }
+  dropDefaultHeading(uiDoc.ego.start, expectedDoc.ego.start);
+  dropDefaultHeading(uiDoc.ego.end, expectedDoc.ego.end);
+  dropDefaultHeading(uiDoc.ego.parkingPoint, expectedDoc.ego.parkingPoint);
+  uiDoc.ego.waypoints.forEach((waypoint, index) => {
+    dropDefaultHeading(waypoint, expectedDoc.ego.waypoints[index]);
+  });
+
+  uiDoc.obstacles.forEach((obstacle, index) => {
+    const expected = expectedDoc.obstacles[index];
+    if (!expected) return;
+    dropDefaultHeading(obstacle.position, expected.position);
+    if (
+      uiDoc.format === 'classic' &&
+      expected.moving &&
+      !obstacle.moving &&
+      expected.trajectory.length <= 1 &&
+      obstacle.trajectory.length <= 1
+    ) {
+      obstacle.moving = true;
+    }
+    if (
+      expected.triggerType === 'NA' &&
+      expected.triggerValue !== undefined &&
+      obstacle.triggerValue === undefined
+    ) {
+      obstacle.triggerValue = expected.triggerValue;
+    }
+  });
+
+  uiDoc.trafficLights.forEach((light, index) => {
+    const expected = expectedDoc.trafficLights[index];
+    if (!expected) return;
+    if (
+      expected.triggerType === 'NA' &&
+      expected.triggerValue !== undefined &&
+      light.triggerValue === undefined
+    ) {
+      light.triggerValue = expected.triggerValue;
+    }
+  });
+}
+
+function buildMergedScenarioDoc(
+  uiDoc: ScenarioDoc,
+  expectedDoc: ScenarioDoc,
+  templateRaw: RawRecord,
+  recipe: ScenarioDrawRecipe,
+): ScenarioDoc {
+  const obstacles = uiDoc.obstacles.map((obstacle, index) => {
+    const expected = expectedDoc.obstacles[index];
+    const events = obstacle.events.map((event, eventIndex) => {
+      const expectedEvent = expected?.events[eventIndex];
+      return {
+        ...event,
+        uid: expectedEvent?.uid ?? event.uid,
+        ref: expectedEvent?.ref ?? null,
+      };
+    });
+    return {
+      ...obstacle,
+      uid: expected?.uid ?? obstacle.uid,
+      ref: expected?.ref ?? null,
+      events,
+    };
+  });
+  const trafficLights = uiDoc.trafficLights.map((light, index) => {
+    const expected = expectedDoc.trafficLights[index];
+    return {
+      ...light,
+      uid: expected?.uid ?? light.uid,
+      ref: expected?.ref ?? null,
+    };
+  });
+  return {
+    format: expectedDoc.format,
+    raw: templateRaw,
+    meta: recipe.meta,
+    ego: uiDoc.ego,
+    obstacles,
+    trafficLights,
+  };
+}
+
+function applyTopLevelMetaAndRawExtras(next: RawRecord, recipe: ScenarioDrawRecipe): void {
+  const meta = recipe.meta;
+  if ('id' in next || meta.id) next.id = meta.id;
+  if ('mapId' in next) next.mapId = meta.mapId ?? '';
+  else if (meta.mapId !== undefined) next.mapId = meta.mapId;
+  if ('type' in next) next.type = meta.type ?? 'worldsim';
+  else if (meta.type !== undefined) next.type = meta.type;
+  if ('tags' in next) next.tags = [...meta.tags];
+  else if (meta.tags.length > 0) next.tags = [...meta.tags];
+  if (meta.descriptionEn !== undefined) next.descriptionEn = meta.descriptionEn;
+  if (meta.authorName !== undefined) next.authorName = meta.authorName;
 
   for (const [key, value] of Object.entries(recipe.rawExtras.top)) {
-    if (TOP_LEVEL_META_KEYS.has(key)) continue;
+    if (Object.hasOwn(TOP_LEVEL_META_KEYS, key)) continue;
     next[key] = structuredClone(value);
   }
   const scenario = asRecord(next.scenario);
@@ -1119,114 +1529,36 @@ function buildPatchedRaw(raw: RawRecord, recipe: ScenarioDrawRecipe): RawRecord 
   for (const [key, value] of Object.entries(recipe.rawExtras.scenario)) {
     scenario[key] = structuredClone(value);
   }
+}
 
-  if (recipe.format === 'openscenario') {
-    const roadNetwork = asRecord(scenario.roadNetwork);
-    const logicFile = roadNetwork ? asRecord(roadNetwork.logicFile) : null;
-    if (logicFile) logicFile.filepath = recipe.meta.mapDir ?? '';
-    const storyboard = asRecord(scenario.storyboard);
-    if (storyboard) {
-      const simTime = recipe.meta.simulatorTime;
-      if (simTime === undefined) {
-        delete storyboard.stopTrigger;
-      } else {
-        let patched = false;
-        const stopTrigger = asRecord(storyboard.stopTrigger);
-        const groups =
-          stopTrigger && Array.isArray(stopTrigger.conditionGroups)
-            ? stopTrigger.conditionGroups
-            : [];
-        for (const group of groups) {
-          const record = asRecord(group);
-          if (!record || !Array.isArray(record.conditions)) continue;
-          for (const condition of record.conditions) {
-            const cond = asRecord(condition);
-            const byValue = cond ? asRecord(cond.byValueCondition) : null;
-            const simCondition = byValue ? asRecord(byValue.simulationTimeCondition) : null;
-            if (simCondition) {
-              simCondition.value = simTime;
-              patched = true;
-            }
-          }
-        }
-        if (!patched) {
-          storyboard.stopTrigger = {
-            conditionGroups: [
-              {
-                conditions: [
-                  {
-                    conditionEdge: 'none',
-                    name: 'end',
-                    byValueCondition: {
-                      simulationTimeCondition: { rule: 'greaterOrEqual', value: simTime },
-                    },
-                  },
-                ],
-              },
-            ],
-          };
-        }
-      }
-    }
-  } else {
-    scenario.mapDir = recipe.meta.mapDir ?? '';
-    if (recipe.meta.simulatorTime !== undefined) scenario.simulatorTime = recipe.meta.simulatorTime;
-    else delete scenario.simulatorTime;
+export interface ExactRawPatch {
+  patched: RawRecord;
+  expectedRaw: RawRecord;
+  authoredModelDiffs: string[];
+  mergeDiffs: string[];
+}
+
+export function buildScenarioRawPatch(raw: RawRecord, recipe: ScenarioDrawRecipe): ExactRawPatch {
+  const { expectedRaw, expectedDoc } = buildSourceTemplateForRecipe(recipe);
+  const uiDoc = parseScenario(raw);
+  if (uiDoc.format !== expectedDoc.format) {
+    throw new Error(
+      `Authored scenario format ${uiDoc.format} does not match source format ${expectedDoc.format}`,
+    );
   }
+  normalizeUiDocAgainstSource(uiDoc, expectedDoc);
 
-  // ── UI-unavailable semantic corrections ────────────────────────────────
-  const init =
-    recipe.format === 'openscenario'
-      ? asRecord(asRecord(asRecord(scenario.storyboard)?.init)?.actions)
-      : null;
-  const privates = init && Array.isArray(init.privates) ? init.privates : [];
-  const agents = recipe.format === 'classic' && Array.isArray(scenario.agent) ? scenario.agent : [];
-  const lightsHolder = recipe.format === 'openscenario' ? asRecord(scenario.roadNetwork) : scenario;
-  const rawLights =
-    lightsHolder && Array.isArray(lightsHolder.trafficLights) ? lightsHolder.trafficLights : [];
+  const authoredModelDiffs = diffScenarioJson(
+    modeledScenarioView(expectedDoc),
+    modeledScenarioView(uiDoc),
+  );
 
-  for (const obstacle of recipe.obstacles) {
-    if (recipe.format === 'openscenario') {
-      if (obstacle.position.h === undefined) {
-        const priv = privates.find(
-          (entry) => asRecord(asRecord(entry)?.entityRef)?.entityRef === obstacle.name,
-        );
-        const privateRec = asRecord(priv);
-        const actions =
-          privateRec && Array.isArray(privateRec.privateActions) ? privateRec.privateActions : [];
-        const teleport = actions.find(
-          (entry) => asRecord(entry) && 'teleportAction' in (entry as RawRecord),
-        );
-        const teleportRec = teleport ? asRecord(asRecord(teleport)?.teleportAction) : null;
-        const position = teleportRec ? asRecord(teleportRec.position) : null;
-        const worldPosition = position ? asRecord(position.worldPosition) : null;
-        if (worldPosition) delete worldPosition.h;
-      }
-    } else {
-      const agent = agents.find((entry) => asRecord(entry)?.id === obstacle.apolloId);
-      const agentRec = asRecord(agent);
-      if (!agentRec) continue;
-      if (obstacle.position.h === undefined) {
-        const startPosition = asRecord(agentRec.startPosition);
-        if (startPosition) {
-          delete startPosition.heading;
-          delete startPosition.h;
-        }
-      }
-      if (obstacle.moving && obstacle.trajectory.length <= 1) {
-        agentRec.motiontype = 'TRACKED';
-      }
-    }
-  }
-  recipe.trafficLights.forEach((light, index) => {
-    const rawLight = asRecord(rawLights[index]);
-    if (!rawLight) return;
-    if (light.triggerType === 'NA' && light.triggerValue !== undefined) {
-      rawLight.triggerValue = light.triggerValue;
-    }
-  });
-
-  return next;
+  const templateRaw = structuredClone(expectedRaw);
+  const mergedDoc = buildMergedScenarioDoc(uiDoc, expectedDoc, templateRaw, recipe);
+  const patched = serializeScenario(mergedDoc);
+  applyTopLevelMetaAndRawExtras(patched, recipe);
+  const mergeDiffs = diffScenarioJson(expectedRaw, patched);
+  return { patched, expectedRaw, authoredModelDiffs, mergeDiffs };
 }
 
 async function readRawEditorJson(page: Page): Promise<RawRecord> {
@@ -1263,10 +1595,16 @@ async function readRawEditorJson(page: Page): Promise<RawRecord> {
   }
 }
 
+export interface ScenarioRawPatchReport {
+  expectedRaw: Record<string, unknown>;
+  authoredModelDiffs: string[];
+  mergeDiffs: string[];
+}
+
 export async function patchScenarioViaRawEditor(
   page: Page,
   recipe: ScenarioDrawRecipe,
-): Promise<void> {
+): Promise<ScenarioRawPatchReport> {
   await ensureScenariosPanel(page);
   const properties = page.getByTestId('scenario-properties');
   await expect(properties).toBeVisible();
@@ -1285,8 +1623,18 @@ export async function patchScenarioViaRawEditor(
     .catch(() => {});
 
   const raw = await readRawEditorJson(page);
-  const patched = buildPatchedRaw(raw, recipe);
-  const text = JSON.stringify(patched, null, 2);
+  const patch = buildScenarioRawPatch(raw, recipe);
+  if (patch.authoredModelDiffs.length > 0) {
+    throw new Error(
+      `UI-authored modeled values differ from source for "${recipe.name}":\n${patch.authoredModelDiffs.slice(0, 30).join('\n')}`,
+    );
+  }
+  if (patch.mergeDiffs.length > 0) {
+    throw new Error(
+      `Merging authored values into the source template differs from source for "${recipe.name}":\n${patch.mergeDiffs.slice(0, 30).join('\n')}`,
+    );
+  }
+  const text = JSON.stringify(patch.patched, null, 2);
   const rawInput = properties.getByTestId('scenario-raw-input').locator('.cm-content');
   const apply = properties.getByTestId('scenario-raw-apply');
   // Large documents (e.g. 24-obstacle scenarios) make CodeMirror's locator.fill slow;
@@ -1326,6 +1674,11 @@ export async function patchScenarioViaRawEditor(
   await expect(apply).toBeDisabled();
   await properties.getByRole('button', { name: 'Form', exact: true }).click();
   await expect(properties.getByTestId('scenario-properties-form')).toBeVisible();
+  return {
+    expectedRaw: patch.expectedRaw,
+    authoredModelDiffs: patch.authoredModelDiffs,
+    mergeDiffs: patch.mergeDiffs,
+  };
 }
 
 // ─── export ───────────────────────────────────────────────────────────────
@@ -1895,6 +2248,12 @@ export interface ScenarioReplayReport {
   exported: ExportedScenario;
   semanticDiffs: string[];
   rawExtraDiffs: string[];
+  /** Exact JSON deep-diff paths between the source template (pruned/reordered to the recipe) and the export. */
+  jsonDiffs: string[];
+  /** UI-authored modeled value diffs against the source before merging (tight tolerance). */
+  authoredModelDiffs: string[];
+  /** Diffs between the source template + authored merge and the expected source template. */
+  mergeDiffs: string[];
   placementErrors: PlacementErrorRecord[];
   timings: {
     createMs: number;
@@ -1957,7 +2316,7 @@ export async function authorScenarioFromRecipe(
   await expect(summary).toContainText(trafficLightSummaryPattern(recipe.trafficLights.length));
 
   const rawStarted = Date.now();
-  await patchScenarioViaRawEditor(page, recipe);
+  const rawPatch = await patchScenarioViaRawEditor(page, recipe);
   const rawMs = Date.now() - rawStarted;
 
   if (options.saveScreenshot !== false) {
@@ -1977,12 +2336,16 @@ export async function authorScenarioFromRecipe(
   const exportedRaw: unknown = JSON.parse(exported.text);
   const semanticDiffs = diffScenarioSemantics(recipe, exportedRaw);
   const rawExtraDiffs = diffScenarioRawExtras(recipe, exportedRaw);
+  const jsonDiffs = diffScenarioJson(rawPatch.expectedRaw, exportedRaw);
   const totalMs = Date.now() - started;
   const report: ScenarioReplayReport = {
     recipe,
     exported,
     semanticDiffs,
     rawExtraDiffs,
+    jsonDiffs,
+    authoredModelDiffs: rawPatch.authoredModelDiffs,
+    mergeDiffs: rawPatch.mergeDiffs,
     placementErrors,
     timings: { createMs, egoMs, obstaclesMs, lightsMs, rawMs, exportMs, totalMs },
     counts: {
@@ -1991,7 +2354,19 @@ export async function authorScenarioFromRecipe(
     },
   };
   console.log(
-    `[scenario-replay] ${recipe.name}: total=${totalMs}ms create=${createMs} ego=${egoMs} obstacles=${obstaclesMs} lights=${lightsMs} raw=${rawMs} export=${exportMs} diffs=${semanticDiffs.length} rawExtraDiffs=${rawExtraDiffs.length} maxPlacementErr=${Math.max(0, ...placementErrors.map((e) => e.errorMeters)).toFixed(3)}m`,
+    `[scenario-replay] ${recipe.name}: total=${totalMs}ms create=${createMs} ego=${egoMs} obstacles=${obstaclesMs} lights=${lightsMs} raw=${rawMs} export=${exportMs} diffs=${semanticDiffs.length} rawExtraDiffs=${rawExtraDiffs.length} jsonDiffs=${jsonDiffs.length} authoredModelDiffs=${rawPatch.authoredModelDiffs.length} mergeDiffs=${rawPatch.mergeDiffs.length} maxPlacementErr=${Math.max(0, ...placementErrors.map((e) => e.errorMeters)).toFixed(3)}m`,
   );
+  expect(
+    report.authoredModelDiffs,
+    `UI-authored modeled values differ from source for ${recipe.name}:\n${report.authoredModelDiffs.slice(0, 30).join('\n')}`,
+  ).toEqual([]);
+  expect(
+    report.mergeDiffs,
+    `Source-template merge differs from source for ${recipe.name}:\n${report.mergeDiffs.slice(0, 30).join('\n')}`,
+  ).toEqual([]);
+  expect(
+    report.jsonDiffs,
+    `Exported JSON differs from source for ${recipe.name}:\n${report.jsonDiffs.slice(0, 30).join('\n')}`,
+  ).toEqual([]);
   return report;
 }

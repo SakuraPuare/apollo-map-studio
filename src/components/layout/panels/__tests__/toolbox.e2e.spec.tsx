@@ -440,6 +440,8 @@ describe('Toolbox E2E', () => {
     expect(html).toContain('Apply simplification');
     expect(html).toContain('Recompute derived fields');
     expect(html).toContain('Recompute Overlap');
+    expect(html).toContain('Apply exact map snapshot…');
+    expect(html).toContain('data-testid="toolbox-map-snapshot"');
 
     const rangeInput = capturedInput((props) => props.type === 'range');
     const numberInput = capturedInput((props) => props['aria-label'] === 'Tolerance (m)');
@@ -686,6 +688,8 @@ describe('Toolbox E2E', () => {
     expect(html).toContain('Apply simplification');
     expect(html).toContain('Recompute derived fields');
     expect(html).toContain('Recompute Overlap');
+    expect(html).toContain('Apply exact map snapshot…');
+    expect(html).toContain('data-testid="toolbox-map-snapshot"');
     expect(simplifyResult.changes.size).toBeGreaterThan(0);
     expect(deriveResult.changes.size).toBeGreaterThan(0);
     expect(simplifyChanged).toBe(0);

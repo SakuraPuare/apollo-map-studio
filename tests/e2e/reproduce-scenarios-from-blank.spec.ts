@@ -58,6 +58,8 @@ test.describe('reproduce scenarios from a blank workspace via real UI', () => {
     expect(report.placementErrors.every((entry) => entry.refined)).toBe(true);
     expect(report.semanticDiffs).toEqual([]);
     expect(report.rawExtraDiffs).toEqual([]);
+    expect(report.jsonDiffs).toEqual([]);
+    expect(report.authoredModelDiffs).toEqual([]);
     assertArtifactsSaved(recipe.name);
   });
 
@@ -81,6 +83,8 @@ test.describe('reproduce scenarios from a blank workspace via real UI', () => {
     expect(maxClickError).toBeLessThanOrEqual(0.25);
     expect(report.semanticDiffs).toEqual([]);
     expect(report.rawExtraDiffs).toEqual([]);
+    expect(report.jsonDiffs).toEqual([]);
+    expect(report.authoredModelDiffs).toEqual([]);
     assertArtifactsSaved(recipe.name);
   });
 
@@ -103,6 +107,8 @@ test.describe('reproduce scenarios from a blank workspace via real UI', () => {
     expect(report.placementErrors.every((entry) => entry.refined)).toBe(true);
     expect(report.semanticDiffs).toEqual([]);
     expect(report.rawExtraDiffs).toEqual([]);
+    expect(report.jsonDiffs).toEqual([]);
+    expect(report.authoredModelDiffs).toEqual([]);
     assertArtifactsSaved(recipe.name);
   });
 
@@ -154,9 +160,15 @@ test.describe('reproduce scenarios from a blank workspace via real UI', () => {
           saveScreenshot: process.env.DRAW_SCENARIO_SCREENSHOTS === '1',
         });
         completed += 1;
-        if (report.semanticDiffs.length > 0 || report.rawExtraDiffs.length > 0) {
+        if (
+          report.jsonDiffs.length > 0 ||
+          report.authoredModelDiffs.length > 0 ||
+          report.mergeDiffs.length > 0 ||
+          report.semanticDiffs.length > 0 ||
+          report.rawExtraDiffs.length > 0
+        ) {
           failures.push(
-            `${entry.name}\n  semantic: ${report.semanticDiffs.join('; ')}\n  raw: ${report.rawExtraDiffs.join('; ')}`,
+            `${entry.name}\n  json: ${report.jsonDiffs.join('; ')}\n  authored: ${report.authoredModelDiffs.join('; ')}\n  merge: ${report.mergeDiffs.join('; ')}\n  semantic: ${report.semanticDiffs.join('; ')}\n  raw: ${report.rawExtraDiffs.join('; ')}`,
           );
         }
       } catch (error) {

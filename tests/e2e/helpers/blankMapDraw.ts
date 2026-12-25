@@ -797,7 +797,7 @@ export async function openLayersPanel(page: Page): Promise<Locator> {
 }
 
 /** 通过 Custom PROJ 对话框选择与配方一致的坐标系。 */
-async function chooseProjection(page: Page, projString: string): Promise<void> {
+export async function chooseProjection(page: Page, projString: string): Promise<void> {
   const dialog = page.getByRole('dialog', { name: /Choose Coordinate System/ });
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Custom PROJ' }).click();
@@ -862,4 +862,765 @@ export async function reimportApolloText(
     timeout: 30_000,
   });
   return (await imported.textContent()) ?? '';
+}
+
+// ─── fast real-UI geometry drawing ────────────────────────────────────────
+
+export type FastDrawKind = 'lane' | 'polygon' | 'line';
+
+export interface FastDrawLane {
+  points: readonly LngLatTuple[];
+  widthMeters?: number;
+  degenerate?: boolean;
+}
+
+export interface FastDrawPolygon {
+  element: string;
+  points: readonly LngLatTuple[];
+}
+
+export interface FastDrawLine {
+  element: string;
+  points: readonly LngLatTuple[];
+}
+
+export interface FastDrawRecipe {
+  lanes: readonly FastDrawLane[];
+  polygons: readonly FastDrawPolygon[];
+  lines: readonly FastDrawLine[];
+}
+
+export const FAST_POLYGON_ELEMENTS: readonly PolygonElement[] = [
+  'junction',
+  'pncJunction',
+  'parkingSpace',
+  'crosswalk',
+  'clearArea',
+  'area',
+];
+
+export const FAST_LINE_ELEMENTS: readonly LineElement[] = [
+  'signal',
+  'stopSign',
+  'yieldSign',
+  'speedBump',
+  'barrierGate',
+];
+
+const FAST_POLYGON_ELEMENT_SET = new Set<string>(FAST_POLYGON_ELEMENTS);
+const FAST_LINE_ELEMENT_SET = new Set<string>(FAST_LINE_ELEMENTS);
+const FAST_LANE_MODE = 'Draw: Bezier';
+const FAST_POLYGON_MODE = 'Draw: Polygon';
+const FAST_LINE_MODE = 'Draw: Polyline';
+const FAST_CLOSE_POINT_DISTANCE_PX = 5;
+const FAST_CLOSE_POINT_GAP_MS = 560;
+
+export interface FastDrawSkipRecord {
+  kind: FastDrawKind;
+  element: string;
+  index: number;
+  reason: string;
+  points: number;
+  elementSupported: boolean;
+}
+
+export interface FastDrawableSummary {
+  lanes: number;
+  polygons: number;
+  lines: number;
+  total: number;
+  degenerateLanes: number;
+  unsupported: FastDrawSkipRecord[];
+}
+
+/** Count how many recipe entities the fast helper can draw (and why others are skipped). */
+export function summarizeFastDrawable(recipe: FastDrawRecipe): FastDrawableSummary {
+  let lanes = 0;
+  let polygons = 0;
+  let lines = 0;
+  let degenerateLanes = 0;
+  const unsupported: FastDrawSkipRecord[] = [];
+
+  recipe.lanes.forEach((lane, index) => {
+    if (lane.degenerate) {
+      degenerateLanes += 1;
+      return;
+    }
+    if (lane.points.length < 2) {
+      unsupported.push({
+        kind: 'lane',
+        element: 'lane',
+        index,
+        reason: 'fewer-than-2-points',
+        points: lane.points.length,
+        elementSupported: true,
+      });
+      return;
+    }
+    lanes += 1;
+  });
+
+  recipe.polygons.forEach((polygon, index) => {
+    if (!FAST_POLYGON_ELEMENT_SET.has(polygon.element)) {
+      unsupported.push({
+        kind: 'polygon',
+        element: polygon.element,
+        index,
+        reason: 'unsupported-element',
+        points: polygon.points.length,
+        elementSupported: false,
+      });
+      return;
+    }
+    if (polygon.points.length < 3) {
+      unsupported.push({
+        kind: 'polygon',
+        element: polygon.element,
+        index,
+        reason: 'fewer-than-3-points',
+        points: polygon.points.length,
+        elementSupported: true,
+      });
+      return;
+    }
+    polygons += 1;
+  });
+
+  recipe.lines.forEach((line, index) => {
+    if (!FAST_LINE_ELEMENT_SET.has(line.element)) {
+      unsupported.push({
+        kind: 'line',
+        element: line.element,
+        index,
+        reason: 'unsupported-element',
+        points: line.points.length,
+        elementSupported: false,
+      });
+      return;
+    }
+    if (line.points.length < 2) {
+      unsupported.push({
+        kind: 'line',
+        element: line.element,
+        index,
+        reason: 'fewer-than-2-points',
+        points: line.points.length,
+        elementSupported: true,
+      });
+      return;
+    }
+    lines += 1;
+  });
+
+  return {
+    lanes,
+    polygons,
+    lines,
+    total: lanes + polygons + lines,
+    degenerateLanes,
+    unsupported,
+  };
+}
+
+export interface FastDrawProgress {
+  kind: FastDrawKind;
+  element: string;
+  processed: number;
+  total: number;
+  elapsedMs: number;
+}
+
+export interface FastDrawResult {
+  drawn: { lanes: number; polygons: number; lines: number; total: number };
+  skipped: {
+    degenerateLanes: number;
+    unsupported: FastDrawSkipRecord[];
+    rejected: FastDrawSkipRecord[];
+  };
+  drawable: FastDrawableSummary;
+  timings: {
+    totalMs: number;
+    setupMs: number;
+    drawMs: number;
+    laneMs: number;
+    polygonMs: number;
+    lineMs: number;
+    framedEntities: number;
+    closePointWaits: number;
+    entitiesAttempted: number;
+    entitiesDrawn: number;
+    msPerEntity: number;
+    entitiesPerSecond: number;
+  };
+}
+
+export interface FastDrawOptions {
+  onProgress?: (progress: FastDrawProgress) => void;
+  /** Extra animation frames to await after fitBounds before reprojecting (default 0: jumpTo is synchronous). */
+  frameSettleFrames?: number;
+  perEntityTimeoutMs?: number;
+  /** Enable the toolbar sticky-draw toggle (default true) so the tool is re-armed after each commit. */
+  keepTool?: boolean;
+}
+
+interface FastProjection {
+  points: ScreenPoint[];
+  framed: boolean;
+  mode: string;
+  count: number;
+}
+
+interface FastClickState {
+  last: { x: number; y: number; ts: number } | null;
+  closePointWaits: number;
+}
+
+async function readFastStatus(page: Page): Promise<{ count: number; mode: string }> {
+  return page.evaluate(() => ({
+    count: Number(
+      document.querySelector('[data-testid="status-entity-count"]')?.textContent ?? '0',
+    ),
+    mode: document.querySelector('[data-testid="status-editor-mode"]')?.textContent?.trim() ?? '',
+  }));
+}
+
+async function waitForFastMode(page: Page, expectedMode: string, timeoutMs = 5_000): Promise<void> {
+  await page.waitForFunction(
+    (mode) =>
+      document.querySelector('[data-testid="status-editor-mode"]')?.textContent?.trim() === mode,
+    expectedMode,
+    { timeout: timeoutMs },
+  );
+}
+
+/**
+ * Project all points of one entity; if the entity is off-screen or too small/large
+ * on screen, fitBounds to its geographic bbox (maxZoom 22) and project again.
+ * MapLibre's fitBounds(animate:false) calls jumpTo synchronously, so map.project
+ * already reflects the new transform — no settle wait is needed by default.
+ */
+async function projectFastEntity(
+  page: Page,
+  points: readonly LngLatTuple[],
+  canvas: ScreenRect,
+  settleFrames: number,
+): Promise<FastProjection> {
+  const result = await page.evaluate(
+    async ({ lngLats, width, height, frames }) => {
+      const map = window.__amsE2E?.map as unknown as
+        | {
+            project(lngLat: [number, number]): { x: number; y: number };
+            fitBounds(
+              bounds: [[number, number], [number, number]],
+              options?: { padding?: number; animate?: boolean; maxZoom?: number },
+            ): void;
+          }
+        | undefined;
+      if (!map) throw new Error('E2E map bridge is not attached');
+      const projectAll = (): Array<{ x: number; y: number }> =>
+        lngLats.map((lngLat) => {
+          const p = map.project([lngLat[0], lngLat[1]]);
+          return { x: p.x, y: p.y };
+        });
+      let screen = projectAll();
+      let framed = false;
+      if (screen.length > 0) {
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        for (const p of screen) {
+          if (p.x < minX) minX = p.x;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.y > maxY) maxY = p.y;
+        }
+        const marginX = Math.min(120, width * 0.15);
+        const marginY = Math.min(100, height * 0.15);
+        const outside =
+          minX < marginX || maxX > width - marginX || minY < marginY || maxY > height - marginY;
+        const span = Math.max(maxX - minX, maxY - minY);
+        if (outside || span < 140 || span > 700) {
+          let minLon = Infinity;
+          let minLat = Infinity;
+          let maxLon = -Infinity;
+          let maxLat = -Infinity;
+          for (const [lon, lat] of lngLats) {
+            if (lon < minLon) minLon = lon;
+            if (lon > maxLon) maxLon = lon;
+            if (lat < minLat) minLat = lat;
+            if (lat > maxLat) maxLat = lat;
+          }
+          const padLon = Math.max((maxLon - minLon) * 0.15, 0.00002);
+          const padLat = Math.max((maxLat - minLat) * 0.15, 0.00002);
+          map.fitBounds(
+            [
+              [minLon - padLon, minLat - padLat],
+              [maxLon + padLon, maxLat + padLat],
+            ],
+            { padding: 70, animate: false, maxZoom: 22 },
+          );
+          framed = true;
+          for (let frame = 0; frame < frames; frame += 1) {
+            await new Promise<void>((resolve) => {
+              requestAnimationFrame(() => resolve());
+            });
+          }
+          screen = projectAll();
+        }
+      }
+      const mode =
+        document.querySelector('[data-testid="status-editor-mode"]')?.textContent?.trim() ?? '';
+      const count = Number(
+        document.querySelector('[data-testid="status-entity-count"]')?.textContent ?? '0',
+      );
+      return { screen, framed, mode, count };
+    },
+    {
+      lngLats: points.map(([lon, lat]) => [lon, lat] as LngLatTuple),
+      width: canvas.width,
+      height: canvas.height,
+      frames: settleFrames,
+    },
+  );
+  return {
+    points: result.screen.map((p) => ({ x: canvas.x + p.x, y: canvas.y + p.y })),
+    framed: result.framed,
+    mode: result.mode,
+    count: result.count,
+  };
+}
+
+/**
+ * Real Playwright mouse clicks for all anchors. Chrome tags a click within the
+ * system double-click distance/time as detail>=2 (which the draw input ignores)
+ * and emits dblclick, so only near-coincident anchors (<5 px) wait out the
+ * double-click window. The wait is tracked across entities too because adjacent
+ * lanes share endpoints.
+ */
+async function clickFastScreenPoints(
+  page: Page,
+  points: readonly ScreenPoint[],
+  state: FastClickState,
+): Promise<void> {
+  for (const point of points) {
+    if (state.last) {
+      const distance = Math.hypot(point.x - state.last.x, point.y - state.last.y);
+      if (distance < FAST_CLOSE_POINT_DISTANCE_PX) {
+        const remaining = FAST_CLOSE_POINT_GAP_MS - (Date.now() - state.last.ts);
+        if (remaining > 0) {
+          await page.waitForTimeout(remaining);
+          state.closePointWaits += 1;
+        }
+      }
+    }
+    await page.mouse.click(point.x, point.y);
+    state.last = { x: point.x, y: point.y, ts: Date.now() };
+  }
+}
+
+async function enableFastStickyTool(page: Page): Promise<void> {
+  const toggle = page.getByTestId('draw-keep-tool-toggle');
+  await toggle.waitFor({ state: 'visible' });
+  if ((await toggle.getAttribute('aria-pressed')) !== 'true') {
+    await toggle.click();
+  }
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+}
+
+async function configureFastLaneOptions(page: Page, lanes: readonly FastDrawLane[]): Promise<void> {
+  const direction = page.getByTestId('lane-direction-select');
+  if ((await direction.inputValue()) !== 'oneWay') await direction.selectOption('oneWay');
+  const count = page.getByTestId('lane-count-select');
+  if ((await count.inputValue()) !== '1') await count.selectOption('1');
+  // Width only affects the drawn geometry; the snapshot restores exact widths.
+  // Pick one preset derived from the first lane when possible, otherwise keep default.
+  const width = page.getByTestId('lane-width-select');
+  const options = await width
+    .locator('option')
+    .evaluateAll((els) => els.map((el) => (el as HTMLOptionElement).value));
+  const firstWidth = lanes.find(
+    (lane) => !lane.degenerate && typeof lane.widthMeters === 'number',
+  )?.widthMeters;
+  let desired: string | null = null;
+  if (typeof firstWidth === 'number') {
+    const candidate = firstWidth.toFixed(2);
+    if (options.includes(candidate)) desired = candidate;
+  }
+  if (!desired && options.includes('3.50')) desired = '3.50';
+  if (desired && (await width.inputValue()) !== desired) {
+    await width.selectOption(desired);
+  }
+}
+
+async function armFastLaneTool(page: Page, lanes: readonly FastDrawLane[]): Promise<void> {
+  const laneElement = page.getByTestId('element-lane');
+  await laneElement.waitFor({ state: 'visible' });
+  await laneElement.click();
+  await page.getByTestId('lane-option-controls').waitFor({ state: 'visible' });
+  await configureFastLaneOptions(page, lanes);
+  await page.getByTestId('draw-tool-lane-drawBezier').click();
+  await waitForFastMode(page, FAST_LANE_MODE);
+}
+
+async function armFastElementTool(
+  page: Page,
+  element: string,
+  tool: string,
+  expectedMode: string,
+): Promise<void> {
+  const elementButton = page.getByTestId(`element-${element}`);
+  await elementButton.waitFor({ state: 'visible' });
+  await elementButton.click();
+  await page.getByTestId(`draw-tool-${element}-${tool}`).click();
+  await waitForFastMode(page, expectedMode);
+}
+
+interface FastEntitySpec {
+  kind: FastDrawKind;
+  element: string;
+  tool: string;
+  mode: string;
+  points: readonly LngLatTuple[];
+}
+
+interface FastEntityOutcome {
+  status: 'drawn' | 'rejected';
+  framed: boolean;
+  ms: number;
+  reason?: string;
+}
+
+async function drawFastEntity(
+  page: Page,
+  spec: FastEntitySpec,
+  canvas: ScreenRect,
+  clickState: FastClickState,
+  options: FastDrawOptions,
+): Promise<FastEntityOutcome> {
+  const startedAt = Date.now();
+  const projected = await projectFastEntity(
+    page,
+    spec.points,
+    canvas,
+    options.frameSettleFrames ?? 0,
+  );
+  if (projected.mode !== spec.mode) {
+    // After a successful commit the sticky toggle re-arms the same tool; if the
+    // DOM still shows the pre-commit label, wait one frame before re-clicking.
+    const settledMode = await page.evaluate(async () => {
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => resolve());
+      });
+      return (
+        document.querySelector('[data-testid="status-editor-mode"]')?.textContent?.trim() ?? ''
+      );
+    });
+    if (settledMode !== spec.mode) {
+      // Re-select the element too: after an Escape-cancelled draft the tool
+      // strip's current element may have been cleared.
+      await armFastElementTool(page, spec.element, spec.tool, spec.mode);
+    }
+  }
+
+  await clickFastScreenPoints(page, projected.points, clickState);
+  await page.keyboard.press('Enter');
+
+  let committed: boolean;
+  try {
+    await page.waitForFunction(
+      (before) =>
+        Number(document.querySelector('[data-testid="status-entity-count"]')?.textContent ?? '0') >
+        before,
+      projected.count,
+      { timeout: options.perEntityTimeoutMs ?? 2_000, polling: 'raf' },
+    );
+    committed = true;
+  } catch {
+    committed = false;
+  }
+
+  if (!committed) {
+    const status = await readFastStatus(page);
+    if (status.count <= projected.count) {
+      if (status.mode.startsWith('Draw')) {
+        await page.keyboard.press('Escape');
+        await page
+          .waitForFunction(
+            () => {
+              const mode =
+                document.querySelector('[data-testid="status-editor-mode"]')?.textContent?.trim() ??
+                '';
+              return !mode.startsWith('Draw');
+            },
+            undefined,
+            { timeout: 1_500 },
+          )
+          .catch(() => undefined);
+      }
+      return {
+        status: 'rejected',
+        framed: projected.framed,
+        ms: Date.now() - startedAt,
+        reason: `commit-not-registered (mode=${status.mode}, count=${status.count}/${projected.count}, points=${projected.points.length})`,
+      };
+    }
+  }
+
+  return { status: 'drawn', framed: projected.framed, ms: Date.now() - startedAt };
+}
+
+function groupFastEntities<T extends { element: string }>(
+  items: readonly T[],
+): Array<{ element: string; entries: Array<{ item: T; index: number }> }> {
+  const groups = new Map<string, Array<{ item: T; index: number }>>();
+  items.forEach((item, index) => {
+    const bucket = groups.get(item.element);
+    if (bucket) bucket.push({ item, index });
+    else groups.set(item.element, [{ item, index }]);
+  });
+  return Array.from(groups.entries()).map(([element, entries]) => ({ element, entries }));
+}
+
+/**
+ * Fast real-UI drawing path (companion to drawRecipeGeometry, which stays intact):
+ * fit once, enable sticky draw, arm each element/tool once, frame only entities
+ * that need it (maxZoom 22), click anchors with page.mouse, Enter, then wait for
+ * the entity-count DOM to increment. Groups polygons/lines by element so each
+ * tool is clicked once per element instead of once per entity.
+ *
+ * Exact geometry is expected to be restored afterwards by the map snapshot, so
+ * lane width/direction come from one preset and rejected shapes are recorded as
+ * skipped rather than retried.
+ */
+export async function drawGeometryFast(
+  page: Page,
+  recipe: FastDrawRecipe,
+  options: FastDrawOptions = {},
+): Promise<FastDrawResult> {
+  const startedAt = Date.now();
+  const drawable = summarizeFastDrawable(recipe);
+  const drawn = { lanes: 0, polygons: 0, lines: 0, total: 0 };
+  const rejected: FastDrawSkipRecord[] = [];
+  const clickState: FastClickState = { last: null, closePointWaits: 0 };
+  let setupMs = 0;
+  let laneMs = 0;
+  let polygonMs = 0;
+  let lineMs = 0;
+  let framedEntities = 0;
+
+  const canvasBox = await page.getByTestId('maplibre-canvas').first().boundingBox();
+  if (!canvasBox) throw new Error('maplibre canvas has no bounding box');
+  const canvas: ScreenRect = {
+    x: canvasBox.x,
+    y: canvasBox.y,
+    width: canvasBox.width,
+    height: canvasBox.height,
+  };
+
+  const reportProgress = (
+    kind: FastDrawKind,
+    element: string,
+    processed: number,
+    total: number,
+  ): void => {
+    options.onProgress?.({
+      kind,
+      element,
+      processed,
+      total,
+      elapsedMs: Date.now() - startedAt,
+    });
+  };
+
+  const setupStartedAt = Date.now();
+  if (options.keepTool !== false) await enableFastStickyTool(page);
+  setupMs += Date.now() - setupStartedAt;
+
+  // ── lanes ──
+  if (drawable.lanes > 0) {
+    const armStartedAt = Date.now();
+    await armFastLaneTool(page, recipe.lanes);
+    setupMs += Date.now() - armStartedAt;
+    let processed = 0;
+    for (let index = 0; index < recipe.lanes.length; index += 1) {
+      const lane = recipe.lanes[index]!;
+      if (lane.degenerate || lane.points.length < 2) continue;
+      processed += 1;
+      const outcome = await drawFastEntity(
+        page,
+        {
+          kind: 'lane',
+          element: 'lane',
+          tool: 'drawBezier',
+          mode: FAST_LANE_MODE,
+          points: lane.points,
+        },
+        canvas,
+        clickState,
+        options,
+      );
+      laneMs += outcome.ms;
+      if (outcome.framed) framedEntities += 1;
+      if (outcome.status === 'drawn') {
+        drawn.lanes += 1;
+        drawn.total += 1;
+      } else {
+        rejected.push({
+          kind: 'lane',
+          element: 'lane',
+          index,
+          reason: outcome.reason ?? 'rejected',
+          points: lane.points.length,
+          elementSupported: true,
+        });
+      }
+      reportProgress('lane', 'lane', processed, drawable.lanes);
+    }
+  }
+
+  // ── polygons grouped by element ──
+  if (drawable.polygons > 0) {
+    let processed = 0;
+    for (const group of groupFastEntities(recipe.polygons)) {
+      const entries = group.entries.filter(
+        ({ item }) => FAST_POLYGON_ELEMENT_SET.has(item.element) && item.points.length >= 3,
+      );
+      if (entries.length === 0) continue;
+      const armStartedAt = Date.now();
+      await armFastElementTool(page, group.element, 'drawPolygon', FAST_POLYGON_MODE);
+      setupMs += Date.now() - armStartedAt;
+      for (const { item, index } of entries) {
+        processed += 1;
+        const outcome = await drawFastEntity(
+          page,
+          {
+            kind: 'polygon',
+            element: item.element,
+            tool: 'drawPolygon',
+            mode: FAST_POLYGON_MODE,
+            points: item.points,
+          },
+          canvas,
+          clickState,
+          options,
+        );
+        polygonMs += outcome.ms;
+        if (outcome.framed) framedEntities += 1;
+        if (outcome.status === 'drawn') {
+          drawn.polygons += 1;
+          drawn.total += 1;
+        } else {
+          rejected.push({
+            kind: 'polygon',
+            element: item.element,
+            index,
+            reason: outcome.reason ?? 'rejected',
+            points: item.points.length,
+            elementSupported: true,
+          });
+        }
+        reportProgress('polygon', item.element, processed, drawable.polygons);
+      }
+    }
+  }
+
+  // ── lines grouped by element ──
+  if (drawable.lines > 0) {
+    let processed = 0;
+    for (const group of groupFastEntities(recipe.lines)) {
+      const entries = group.entries.filter(
+        ({ item }) => FAST_LINE_ELEMENT_SET.has(item.element) && item.points.length >= 2,
+      );
+      if (entries.length === 0) continue;
+      const armStartedAt = Date.now();
+      await armFastElementTool(page, group.element, 'drawPolyline', FAST_LINE_MODE);
+      setupMs += Date.now() - armStartedAt;
+      for (const { item, index } of entries) {
+        processed += 1;
+        const outcome = await drawFastEntity(
+          page,
+          {
+            kind: 'line',
+            element: item.element,
+            tool: 'drawPolyline',
+            mode: FAST_LINE_MODE,
+            points: item.points,
+          },
+          canvas,
+          clickState,
+          options,
+        );
+        lineMs += outcome.ms;
+        if (outcome.framed) framedEntities += 1;
+        if (outcome.status === 'drawn') {
+          drawn.lines += 1;
+          drawn.total += 1;
+        } else {
+          rejected.push({
+            kind: 'line',
+            element: item.element,
+            index,
+            reason: outcome.reason ?? 'rejected',
+            points: item.points.length,
+            elementSupported: true,
+          });
+        }
+        reportProgress('line', item.element, processed, drawable.lines);
+      }
+    }
+  }
+
+  // Leave the editor idle when the sticky tool is armed with an empty draft.
+  const finalStatus = await readFastStatus(page).catch(() => null);
+  if (finalStatus?.mode.startsWith('Draw')) {
+    await page.keyboard.press('Escape').catch(() => undefined);
+  }
+
+  const totalMs = Date.now() - startedAt;
+  const drawMs = laneMs + polygonMs + lineMs;
+  const entitiesAttempted = drawable.total;
+  const entitiesDrawn = drawn.total;
+  const msPerEntity = entitiesAttempted > 0 ? drawMs / entitiesAttempted : 0;
+  const entitiesPerSecond = drawMs > 0 ? (entitiesAttempted * 1000) / drawMs : 0;
+
+  const result: FastDrawResult = {
+    drawn,
+    skipped: {
+      degenerateLanes: drawable.degenerateLanes,
+      unsupported: drawable.unsupported,
+      rejected,
+    },
+    drawable,
+    timings: {
+      totalMs,
+      setupMs,
+      drawMs,
+      laneMs,
+      polygonMs,
+      lineMs,
+      framedEntities,
+      closePointWaits: clickState.closePointWaits,
+      entitiesAttempted,
+      entitiesDrawn,
+      msPerEntity,
+      entitiesPerSecond,
+    },
+  };
+
+  console.log(
+    `[fast-draw] ${entitiesDrawn}/${entitiesAttempted} entities in ${(totalMs / 1000).toFixed(2)}s ` +
+      `(draw ${(drawMs / 1000).toFixed(2)}s, setup ${(setupMs / 1000).toFixed(2)}s) ` +
+      `${msPerEntity.toFixed(1)}ms/entity ${entitiesPerSecond.toFixed(1)} entities/s ` +
+      `framed=${framedEntities} closeWaits=${clickState.closePointWaits} ` +
+      `rejected=${rejected.length} skipped=${drawable.unsupported.length} degenerate=${drawable.degenerateLanes}`,
+  );
+  if (rejected.length > 0) {
+    console.warn(
+      `[fast-draw] ${rejected.length} entity(ies) rejected (snapshot restores them): ${JSON.stringify(
+        rejected.slice(0, 10),
+      )}`,
+    );
+  }
+  return result;
 }
