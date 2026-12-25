@@ -30,6 +30,8 @@ description: Apollo Map Studio 用户指南的入口与全站地图，覆盖入�
 |                          | [编辑与吸附](./editing-and-snapping.md)                            | 移动点位、吸附端点、撤销重做和保持拓扑一致                     |
 |                          | [坐标系与投影](./coordinate-system.md)                             | 处理 WGS84、UTM、Apollo ENU 与 PROJ.4 配置                     |
 | **端到端复刻教程**       | [从空白手绘官方地图](./draw-map-from-blank.md)                     | 0.25 m 下采样配方 + 真实 UI 一笔一笔重绘并导出/回读            |
+|                          | [地图快照与下采样](./map-snapshot-and-downsampling.md)             | Toolbox 道路点下采样、preserveDerived 不变量与精确快照对话框   |
+|                          | [精确复刻与验证指南](./exact-retrace-and-verification.md)          | canonical target、真实 UI 绘制、快照精度、逐字段验证与分片流程 |
 |                          | [逐实体重绘步骤清单](./draw-map-from-blank-steps.md)               | demo / Straight / Parking / Curve 的每一步按钮与坐标           |
 |                          | [实战走查教程（地图 + 场景）](./tutorial-concrete-walkthroughs.md) | 4 张地图 + 5 个场景的完整步骤与精确坐标                        |
 |                          | [人类工作流顺序（先大后小）](./human-workflow-order.md)            | 先主路→连接→边界→小元素；场景先 Ego→动态→静态→灯/事件          |
@@ -37,6 +39,8 @@ description: Apollo Map Studio 用户指南的入口与全站地图，覆盖入�
 |                          | [全部地图重绘索引（16 张）](./retrace-maps/index.md)               | 全部 16 张地图的教程、配方与逐实体点击清单                     |
 |                          | [从空白复刻场景](./reproduce-scenarios-from-blank.md)              | 新建空白场景 → 放障碍/主车/红绿灯 → 导出核对全部场景           |
 |                          | [全部场景复刻索引（380 个）](./retrace-scenarios/index.md)         | 20 个场景集的逐场景步骤（第 1 步到第 7 步）                    |
+|                          | [操作录屏（每个操作一段视频）](./operation-videos.md)              | Playwright 真实 UI 录屏、动画 WebP 转换与画廊流水线            |
+|                          | [操作录屏画廊（全部脚本）](./retrace-gallery.md)                   | 403 段操作录屏缩略图与精确性验证状态                           |
 | **属性 / Inspection**    | [Inspector 面板](./inspector.md)                                   | 编辑实体属性、边界类型、限速、拓扑引用和 Overlap pin           |
 |                          | [图层树](./layer-tree.md)                                          | 按实体类型浏览、选择、定位和组织地图元素                       |
 |                          | [地图元素](./map-elements.md)                                      | 查看 Lane、Junction、Signal、Crosswalk 等元素的用途            |
@@ -46,9 +50,11 @@ description: Apollo Map Studio 用户指南的入口与全站地图，覆盖入�
 |                          | [导入深入](./importing.md)                                         | 理解投影补全、header 保留、类型恢复和导入失败排查              |
 |                          | [导出概览](./export.md)                                            | 保存 base_map 二进制或文本格式，并理解文件命名规则             |
 |                          | [导出深入](./exporting.md)                                         | 了解导出前的拓扑、Overlap、header 和 protobuf 处理             |
-| **快捷键 / Keys**        | [快捷键参考](./shortcuts.md)                                       | 查找全部快捷键、平台映射和冲突处理                             |
+| **快捷键 / Keys**        | [快捷键参考](./shortcuts.md)                                       | 查找全部快捷键、平台映射、场景模式快捷键和冲突处理             |
 |                          | [跨平台映射](./keyboard-shortcuts.md)                              | 从 Photoshop、QGIS、VS Code 等工具迁移操作习惯                 |
 | **故障排查**             | [故障排查](./troubleshooting.md)                                   | 定位 Worker、投影、撤销、许可证、导入导出和桌面包问题          |
+| **审计与设计**           | [审计报告索引](/audits/)                                           | 全量重绘结果、精确复刻验证与新资产能力审计                     |
+|                          | [设计入口](/design/)                                               | 设计令牌、配色板与工作台布局的入口                             |
 
 ## 学习路径 / Learning Path
 
@@ -117,8 +123,12 @@ flowchart LR
 ## 相关文档 / See also
 
 - [Architecture](/architecture/) — 五层架构、FSM、worker、状态管理
+- [精确复刻管线架构](/architecture/exact-retrace-pipeline) — 下采样 target、快照精度与严格比较器
 - [Design](/design/) — 视觉规范、ams-\* 设计令牌、字体
 - [Reference](/reference/) — 类型 / 函数 / 事件协议级别的 API
+- [exact-map-cli](/reference/exact-map-cli) / [复刻脚本参考](/reference/retrace-scripts) — 复刻命令行与媒体脚本
+- [Audits](/audits/) — 全量重绘、精确复刻与能力审计报告
+- [Superpowers](/superpowers/) — 专题设计规格
 - [Changelog](https://github.com/apollo-map-studio/apollo-map-studio/blob/main/CHANGELOG.md) — 版本历史
 
 ## 文档使用建议 / How to Use These Docs

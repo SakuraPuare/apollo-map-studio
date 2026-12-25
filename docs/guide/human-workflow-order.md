@@ -1,9 +1,11 @@
 ---
 title: 人类工作流顺序（Human-Centric Retrace Order）
-description: 从空白工作区按真人的绘制顺序重绘地图与场景：大地图先主路后连接/分组再小元素，场景先自车路线再动态车/轨迹再静态障碍再红绿灯，并给出自动化验证、耗时与已知 UX 缺口。
+description: 从空白工作区按真人的绘制顺序重绘地图与场景：大地图先主路后连接/分组再小元素，场景先自车路线再动态车/轨迹再静态障碍再红绿灯，并给出自动化验证、耗时与已知 UX 缺口；当前精确复刻以快照恢复道路分组与全部属性。
 ---
 
 # 人类工作流顺序（Human-Centric Retrace Order）
+
+> **精确复刻说明（2026-12-25）**：本文的「人类顺序」仍是手工绘制与 UX 评估的参考顺序（先主干道 → 连接 → 小元素；场景先 Ego → 动态 → 静态 → 红绿灯 → Raw）。但当前**精确复刻流水线**在粗绘之后会用 Toolbox **Apply exact map snapshot…** 载入 canonical 目标，一次性恢复精确坐标、ID、道路分组、拓扑、边界、Overlap 与属性——因此 §1.4 的 lane→section 拖拽、§1.2 的拓扑数量抖动、§1.3 的边界刷取不再是精确验收的必需步骤；场景侧则通过「原始 JSON 模板合并」做到与 source JSON 严格深比较 0 diff。完整流程与验证见 [精确复刻与验证](./exact-retrace-and-verification.md)，Toolbox 下采样/快照 UI 见 [Toolbox 下采样与精确地图快照](./map-snapshot-and-downsampling.md)，结果见 [2026-12-25 全量精确复刻结果](../audits/2026-12-25-exact-retrace-results.md) 与 [操作录屏画廊](./retrace-gallery.md)。
 
 > 之前 `draw-map-all-from-blank.spec.ts` 按**配方数组顺序**画：lane 顺序 = 官方 lane 索引顺序，polygon/line 混在一起。
 > 真人不会这样干：人会先画主干道，再补连接/匝道，再分组/画边界，最后才逐个点停车场、斑马线、信号灯。
@@ -84,6 +86,8 @@ Boundary Brush 实现按“离点击点最近的 lane boundary，8 m 内命中�
 - **opt-in**：`assignRoadLanes: true`（测试里 `HUMAN_ORDER_ASSIGN_ROADS=1`）才调用 `drawRoadsFromRecipe(remappedRecipe)`，把每条 lane 拖进对应 section。该路径沿用已知不稳定的虚拟拖拽，默认不进通过标准。
 
 > 手工操作时，用户就是：先画完 lane → 建 road/section → 从图层树把 lane 拖进 section。自动化里把“拖拽”保留为 opt-in，是对当前 UI 稳定性的真实反映，不是跳过能力。
+>
+> **精确流水线（当前）**：真实鼠标粗绘后由 `Apply exact map snapshot…` 恢复目标中的 road/section 分组与边界，无需拖拽；本节的骨架创建/拖拽仍适用于纯手工绘制与 UX 缺口评估（见 [精确复刻与验证](./exact-retrace-and-verification.md)）。
 
 ### 1.5 小元素顺序
 
@@ -255,6 +259,7 @@ PLAYWRIGHT_BASE_URL=http://127.0.0.1:4412 pnpm exec playwright test \
 
 ## 7. 结论
 
-- 地图：人类顺序可稳定执行并通过导出/回读验收；主干道/连接车道、拓扑检查、边界、道路骨架、小元素分阶段都有确定性规则与断言。
-- 场景：通过重排 `recipe.obstacles` 复用现有 `authorScenarioFromRecipe`，实现了自车 → 动态 → 静态 → 红绿灯 → raw 的顺序，语义/raw diff 为 0；仅“事件延后到红绿灯后”需要 §5 的加法选项。
+- 地图：人类顺序可稳定执行并通过导出/回读验收；主干道/连接车道、拓扑检查、边界、道路骨架、小元素分阶段都有确定性规则与断言。**当前精确验收**改由「粗绘 + Toolbox 精确快照」完成：16/16 张地图与 canonical 目标完整 protobuf 深比较 `diffs=0`，road 分组/拓扑/Overlap/属性全部精确恢复，不再依赖虚拟树拖拽。
+- 场景：通过重排 `recipe.obstacles` 复用现有 `authorScenarioFromRecipe`，实现了自车 → 动态 → 静态 → 红绿灯 → raw 的顺序；当前 `scenarioReplay.ts` 以原始 source JSON 为模板合并 UI 值，380/380 场景导出与源 JSON 严格深比较 `failures=0`（`semanticDiffs` / `rawExtraDiffs` / `jsonDiffs` / `authoredModelDiffs` / `mergeDiffs` 全 0）。
 - 未修改既有 helper 行为；新增代码集中在 `humanOrderDraw.ts` 与本 spec。
+- 精确流水线操作手册：[精确复刻与验证](./exact-retrace-and-verification.md)；结果：[2026-12-25 全量精确复刻结果](../audits/2026-12-25-exact-retrace-results.md)；录屏：[操作录屏](./operation-videos.md) / [操作录屏画廊](./retrace-gallery.md)；Toolbox 下采样与快照：[map-snapshot-and-downsampling](./map-snapshot-and-downsampling.md)。

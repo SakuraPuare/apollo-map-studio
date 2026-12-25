@@ -77,15 +77,23 @@
 
 ## 7. 现状覆盖
 
-| 操作           | 执行位置                    | 进度/百分比              | ETA  | 非阻塞                   |
-| -------------- | --------------------------- | ------------------------ | ---- | ------------------------ |
-| Apollo 导入    | `apolloIO.worker`           | 分阶段 + 实体分块        | 自动 | Worker + 分批回传        |
-| Apollo 导出    | `apolloIO.worker`           | 分阶段                   | 自动 | Worker                   |
-| OpenDRIVE 导入 | `openDrive.worker`          | 里程碑（读取/解析/应用） | 自动 | Worker                   |
-| 冷层重建       | `spatial.worker` + MapLibre | 编译/拼接/上传           | 自动 | Worker + 单次 `setData`  |
-| 道路点下采样   | 主线程协作分片              | 下采样 + 应用两阶段      | 自动 | 8 ms 时间片 + 阶段间让出 |
-| 重算派生字段   | 主线程协作分片              | 重算 + 应用两阶段        | 自动 | 8 ms 时间片 + 阶段间让出 |
-| 重算 Overlap   | `overlap.worker`            | 逐 lane 扫描进度         | 自动 | Worker                   |
+| 操作                             | 执行位置                    | 进度/百分比              | ETA  | 非阻塞                                             |
+| -------------------------------- | --------------------------- | ------------------------ | ---- | -------------------------------------------------- |
+| Apollo 导入                      | `apolloIO.worker`           | 分阶段 + 实体分块        | 自动 | Worker + 分批回传                                  |
+| Apollo 导出                      | `apolloIO.worker`           | 分阶段                   | 自动 | Worker                                             |
+| OpenDRIVE 导入                   | `openDrive.worker`          | 里程碑（读取/解析/应用） | 自动 | Worker                                             |
+| 冷层重建                         | `spatial.worker` + MapLibre | 编译/拼接/上传           | 自动 | Worker + 单次 `setData`                            |
+| 道路点下采样（Toolbox simplify） | 主线程协作分片              | 下采样 + 应用两阶段      | 自动 | 8 ms 时间片 + 阶段间让出；`preserveDerived` 只减点 |
+| 重算派生字段                     | 主线程协作分片              | 重算 + 应用两阶段        | 自动 | 8 ms 时间片 + 阶段间让出                           |
+| 重算 Overlap                     | `overlap.worker`            | 逐 lane 扫描进度         | 自动 | Worker                                             |
+
+> **下采样只减点（`preserveDerived`）**：Toolbox 的 `Apply simplification` 现在以
+> `applyEntitiesAsync(changes, { preserveDerived: true })` 写回，只减少 lane/road 曲线点数
+> （`simplifyLane` 保留左右采样/边界类型/拓扑，`simplifyRoad` 只简化 section 边界点），
+> **不重算** lane 边界/采样、lane 拓扑、overlap 或 road boundary；写回后只重置空间索引与
+> lane 缓存。`重算派生字段` 与 `重算 Overlap` 仍走完整 mutation 管线，不要混用。该不变量是
+> [精确复刻流水线](./exact-retrace-pipeline.md) 的基础（下采样目标与原图实体计数/拓扑/overlap
+> 保持一致）。
 
 ## 8. 评审清单
 

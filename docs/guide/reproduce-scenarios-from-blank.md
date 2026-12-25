@@ -1,6 +1,6 @@
 ---
 title: 从空白复刻场景（全部场景集）
-description: 从空白场景开始，用 ToolStrip 放置工具 + Inspector 表单 + 文档 Raw 编辑器，按配方复刻 assets/scenario_sets 中的 Apollo/OpenSCENARIO 场景，并导出核对。
+description: 从空白场景开始，用 ToolStrip 放置工具 + Inspector 表单 + 文档 Raw 编辑器，按配方复刻 assets/scenario_sets 中的 Apollo/OpenSCENARIO 场景，并导出核对；验证已升级为与原始 source JSON 的严格深比较（380/380 failures=0）。
 ---
 
 # 从空白复刻场景（全部场景集）
@@ -8,6 +8,8 @@ description: 从空白场景开始，用 ToolStrip 放置工具 + Inspector 表�
 > 本文说明如何不导入原始场景 JSON，而是从 **File → New Scenario** 的空白场景开始，用界面工具逐个放置主车、障碍物、红绿灯，填 Inspector、画轨迹，最后导出并核对。
 > 场景语料位于 `assets/scenario_sets/<setId>/scenarios/<scenarioId>.json`：**20 个场景集 / 380 个场景文件**（21 个 classic、359 个 OpenSCENARIO）。
 > 全部 380 个场景的逐场景操作步骤（第 1 步新建 → 第 7 步导出核对）见 [全部场景复刻索引](./retrace-scenarios/index.md)。
+>
+> ⚠️ **验证口径（2026-12-25 起）**：场景导出不再只比归一化语义，而是与**原始 source JSON** 做严格深比较（`diffScenarioJson`：对象 key 顺序/格式忽略、数组顺序严格、数值容差 `abs 1e-6 / rel 1e-12`），并要求 `semanticDiffs` / `rawExtraDiffs` / `jsonDiffs` / `authoredModelDiffs` / `mergeDiffs` 全为 0。当前结果 **380/380 verified，failures=0**。操作手册见 [精确复刻与验证](./exact-retrace-and-verification.md)，完整结果见 [2026-12-25 全量精确复刻结果](../audits/2026-12-25-exact-retrace-results.md)。
 
 ## 1. 场景语料概况
 
@@ -49,7 +51,7 @@ node scripts/build-scenario-recipes.mjs --only 6a803b6888402142a8986548
 | `trafficLights[]`    | signalId / location / initialColor / initialBlink / initialKeepTime / triggerType / triggerValue / stateGroup[]                 |
 | `rawExtras`          | 归一化模型未覆盖、但仍需通过 Raw JSON 编辑器还原的字段                                                                          |
 
-> 复刻验证按**归一化语义**比较：实体数量/类型/名称/apolloId/尺寸/位置（≤ 0.25 m 容差）/朝向/速度/轨迹/ego/红绿灯/事件/元信息，不要求字节级等于原 JSON（uid、格式细节、未建模字段除外）。
+> **严格验证（当前口径）**：导出 JSON 与**原始 source JSON** 递归深比较（`diffScenarioJson`，key 顺序/格式忽略、数组顺序严格、数值 `abs 1e-6 / rel 1e-12`）。实现上先以原始 source JSON 为结构模板（按 recipe 对齐并裁剪实体/事件/红绿灯顺序），把 UI 编写的模型值合并回模板，并断言 UI 模型与源模型（`authoredModelDiffs`）、模板合并结果（`mergeDiffs`）都为 0；再经 Raw 编辑器应用补丁导出，最终断言 `semanticDiffs` / `rawExtraDiffs` / `jsonDiffs` 全为 0（见 `tests/e2e/helpers/scenarioReplay.ts` 与 `tests/e2e/helpers/scenarioJsonDiff.ts`）。因此未建模字段（`rawExtras` 与 per-entity 原字段）都会被保留并纳入比较；不是只比归一化语义。
 
 ## 3. 通用操作步骤（手动照着点）
 
@@ -120,7 +122,8 @@ node scripts/build-scenario-recipes.mjs --only 6a803b6888402142a8986548
 2. 下载 `<name>.json`；若当前地图有实体，还会同时导出地图。
 3. 重新用 `File → Open Scenario` 打开导出文件，核对：
    - 场景概览（障碍物数 / 红绿灯数 / 诊断数）；
-   - 与配方逐项比较归一化语义：ego start/end/waypoints/速度、每个障碍物 kind/name/apolloId/dims/position/速度/轨迹/事件、红绿灯 signalId/location/stateGroup、meta；位置容差 0.25 m。
+   - 与配方逐项比较归一化语义：ego start/end/waypoints/速度、每个障碍物 kind/name/apolloId/dims/position/速度/轨迹/事件、红绿灯 signalId/location/stateGroup、meta；位置容差 0.25 m；
+   - 当前精确验证进一步要求导出 JSON 与原始 source JSON 递归深比较 0 diff（`abs 1e-6 / rel 1e-12`，见 §2 与 §5.5）。
 4. 场景引用的地图状态：
    - 有效引用（11 个地图）与 typo `apollo_virutal_map` 的处理见 [地图能力审计](../audits/2026-12-25-new-assets-capability-audit.md)；
    - 仅当加载地图与声明匹配时 Scenarios 侧栏才显示 `match`；空白场景没有已加载地图时为 `not loaded`。
@@ -147,7 +150,7 @@ node scripts/build-scenario-recipes.mjs --only 6a803b6888402142a8986548
 4. **16 个障碍物**：按配方顺序逐个放置（工具按 kind 选 `Place Vehicle` / `Place Pedestrian` / `Place Static Obstacle`），每次放置后在 `ScenarioObstacleForm` 填 `Name` / `Apollo ID` / `X` / `Y` / `Heading` / `Length` / `Width` / `Height` / `Initial speed`；再在 `TrajectoryEditor` 填配方轨迹顶点（如行人 `1286` 有 2 个顶点，速度 0.32；车辆 `4485` 有 9 个顶点）。
 5. **红绿灯**：`Place Traffic Light` 点击配方位置，Inspector 填 `Signal ID=451089194`、`X/Y/Z`、`Color=RED`、`Trigger=TIME` / 对应 `triggerValue`、按配方 `stateGroup` 配两颗灯相位。
 6. **Raw 元信息**：Properties → Raw，合并 `meta`（`id=643e932deebb29325678d3ca`、`mapId=6b6ce49f1809b513825ef23f`、`mapDir=modules/map/data/apollo_virutal_map`、`tags`、`descriptionEn=百度星火自动驾驶大赛`、`authorName=xiaoxinyu`、`simulatorTime=100`）和 `rawExtras`（`createTime` / `descriptionEnTokens` / `time` 等）→ Apply。
-7. **导出核对**：`File → Export Scenario` → 接受导出名 → 重新解析导出 JSON；归一化语义与配方 0 差异，生成/保留的障碍物/红灯/轨迹/ego 全部一致。
+7. **导出核对**：`File → Export Scenario` → 接受导出名 → 重新解析导出 JSON；归一化语义与配方 0 差异，生成/保留的障碍物/红灯/轨迹/ego 全部一致；精确流水线还会经原始 JSON 模板合并，使最终导出与原始 source JSON 深比较 0 diff（见 §2 / §5.5）。
    - 该场景范围约 3 km，画布点击精度不足 0.25 m，自动化对每个放置点都用 Inspector 数值字段回填精确坐标（`placementErrors[].refined === true`）。
 
 ### 示例 B：简单 OpenSCENARIO（ParkingLot：ego 航点/停车点 + 3 障碍物）
@@ -219,7 +222,7 @@ pnpm exec playwright test tests/e2e/reproduce-scenarios-from-blank.spec.ts --pro
 
 测试文件包含：
 
-- 3 条代表性场景复刻用例（§4 示例 A/B/C）：从空白工作区 → `File → New Scenario` → 选格式/投影 → 工具点击放置 → Inspector 精确回填 → Raw 元信息补丁 → `File → Export Scenario` → 解析导出 JSON 并比较归一化语义与 raw extras；
+- 3 条代表性场景复刻用例（§4 示例 A/B/C）：从空白工作区 → `File → New Scenario` → 选格式/投影 → 工具点击放置 → Inspector 精确回填 → Raw 模板补丁 → `File → Export Scenario` → 解析导出 JSON；除归一化语义与 raw extras 外，还断言与原始 source JSON 的 `jsonDiffs` / `authoredModelDiffs` / `mergeDiffs` 全为 0；
 - 1 条 opt-in 全量 sweep 用例：默认 `test.skip`，设置 `DRAW_ALL_SCENARIOS=1` 才运行。
 
 ### 5.3 全量 380 场景 sweep（分片长任务）
@@ -253,7 +256,7 @@ DRAW_ALL_SCENARIOS=1 DRAW_SCENARIO_ONLY=6a803b6888402142a8986548 \
 
 命令：`PLAYWRIGHT_BASE_URL=http://127.0.0.1:4397 pnpm exec playwright test tests/e2e/reproduce-scenarios-from-blank.spec.ts --project=chromium --reporter=line --retries=0`
 
-结果：**3 passed / 1 skipped（opt-in sweep）/ 0 failed**；首次整文件约 5.8 分钟，空闲复跑 3.1 分钟；三条用例的 `semanticDiffs` 与 `rawExtraDiffs` 均为 `[]`（位置/朝向容差 1e-3 m/rad，尺寸 1e-6）。
+结果：**3 passed / 1 skipped（opt-in sweep）/ 0 failed**；首次整文件约 5.8 分钟，空闲复跑 3.1 分钟；三条用例的 `semanticDiffs` 与 `rawExtraDiffs` 均为 `[]`（位置/朝向容差 1e-3 m/rad，尺寸 1e-6）。下表为第一轮代表性用例耗时记录；当前 `authorScenarioFromRecipe` 还会断言 `jsonDiffs` / `authoredModelDiffs` / `mergeDiffs` 均为空（见 §2 与 §5.5 的严格验证）。
 
 | 用例                                   | 总耗时 | 创建 |  Ego | 障碍物 | 红绿灯 | Raw 补丁 | 导出 |                      裸点击最大误差 |
 | -------------------------------------- | -----: | ---: | ---: | -----: | -----: | -------: | ---: | ----------------------------------: |
@@ -268,34 +271,41 @@ DRAW_ALL_SCENARIOS=1 DRAW_SCENARIO_ONLY=6a803b6888402142a8986548 \
 **全量 380/380 结果（2026-12-25）**：
 
 - 25 个分片（20 个场景集，`66c44a177f5c5f42a774527a` 拆 5 片、`66c44a85f35ff86b467afeb7` 拆 2 片）在独立副本中并行执行真实 UI 复刻，随后对失败项与遗漏集补跑；**380/380 场景全部导出 JSON**（`.tmp/draw-recipes/exported/scenarios/`）。
-- 离线复检：`RETRACE_EXPORT_DIR=<dir> PLAYWRIGHT_BASE_URL=http://127.0.0.1:<port> pnpm exec playwright test tests/e2e/verify-retrace-exports.spec.ts --project=chromium` → **verified=380/380 failures=0**；逐场景比对归一化语义（位置 0.25 m 级、朝向/速度/轨迹/事件/红绿灯/ego）与 `rawExtras`。
-- 全量过程记录见 [2026-12-25 全量重绘结果](../audits/2026-12-25-blank-retrace-results.md)。
+- 严格离线复检：`RETRACE_EXPORT_DIR=.tmp/draw-recipes/exported/scenarios PLAYWRIGHT_BASE_URL=http://127.0.0.1:<port> pnpm exec playwright test tests/e2e/verify-retrace-exports.spec.ts --project=chromium` → **verified=380/380 failures=0**（1 passed, 2.5s）。每个场景导出与**原始 source JSON** 做递归深比较（key 顺序/格式忽略、数组顺序严格、数值容差 `abs 1e-6 / rel 1e-12`），同时 `semanticDiffs` / `rawExtraDiffs` / `jsonDiffs` / `authoredModelDiffs` / `mergeDiffs` 全部为 0；**不再是**仅比较归一化语义。
+- 全量精确复刻结果与录屏见 [2026-12-25 全量精确复刻结果](../audits/2026-12-25-exact-retrace-results.md)；第一轮只比归一化语义的过程记录见 [2026-12-25 全量重绘结果](../audits/2026-12-25-blank-retrace-results.md)。
+- 复现命令：`node scripts/record-exact-videos.mjs --maps none --scenarios all --workers 10`（真实 UI 复刻 + 严格 diff + 录屏），或直接运行 `verify-retrace-exports.spec.ts` 对已有导出做离线复检。
 
 修复与验证记录：
 
 - 高并发下曾出现的失败全部归因于测试 harness 竞态而非场景语义：`downloadBlob` 1 s 后 revoke 而 E2E 读取过慢 → E2E mock 延迟 60 s 清理；大 JSON（24 障碍物场景）CodeMirror `locator.fill` 超时 → 改为剪贴板粘贴 + 表单回退；近距轨迹顶点被双击提前提交 → 650 ms 间隔 + Inspector `Add vertex` 补点。修复后失败场景全部通过。
 - 之前发现的 4 灯换灯相位行残留问题已修复：`ScenarioInspectorContent` 现在按 `uid` 给障碍物/红绿灯表单加 `key`（`src/components/layout/WorkspaceLayout/lazyPanels.tsx`），切换实体时表单完整重挂载。
-- 归一化模型之外的 per-entity 原始字段（OS `scenarioObject.describe`、classic `agent.startTime/description/nearCrosswalk` 等）不在 `ScenarioDoc` 语义内，复刻时未逐字段还原；仍保留在源 JSON 中。
-- 少数语义差异通过 Raw 编辑器修正：5 个场景 / 8 盏灯 `triggerType=NA` 但带 `triggerValue=0`；1 个 classic 场景 `motiontype=TRACKED` 仅 1 个 trackedPoint；7 个障碍物源数据无 heading 键（放置工具会写 0，Raw 删除该键）。
+- 归一化模型之外的 per-entity 原始字段（OS `scenarioObject.describe`、classic `agent.startTime/description/nearCrosswalk` 等）由**原始 JSON 模板合并**保留，并纳入严格 `jsonDiffs` 比较（当前 0 diff），不是丢失。
+- 已知表示差异已通过模板合并/规范化处理并在严格比较中验证为 0：5 个场景 / 8 盏灯 `triggerType=NA` 但带 `triggerValue=0`；1 个 classic 场景 `motiontype=TRACKED` 仅 1 个 trackedPoint；7 个障碍物源数据无 heading 键（放置工具默认写 0，源省略时删除该键）；空 OpenSCENARIO 默认 `startVelocity=0` 在源省略时删除。上述均不是未修复差异。
 
 ## 6. 限制
 
-| 限制                         | 说明                                                                                                                                                                        |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| classic vs OpenSCENARIO 差异 | 两种格式的 Ego/障碍物/红绿灯语义已统一到 `ScenarioDoc`；导出 JSON 保留格式                                                                                                  |
-| 轨迹顶点                     | 只能逐点数值编辑或画轨迹后编辑；不能直接拖第二个之后的控制点手柄                                                                                                            |
-| 事件建模                     | 支持语料出现过的 speed / laneChange、simulationTime / distance / relativeDistance；AND/OR 多条件组、act/story 触发、event priority 等高级结构保留在 raw 中（需 Raw 编辑器） |
-| 未建模字段                   | 通过 `rawExtras` + Raw JSON 编辑器还原；不是纯表单路径                                                                                                                      |
-| 投影                         | 场景引用的地图需按配方投影；`apollo_virutal_map` 为语料拼写错误，配方按 `apollo_virtual_map` 处理                                                                           |
-| 精确坐标                     | 画布点击只能到像素精度；测试会用 Inspector 数值字段回填精确坐标（位置容差 0.25 m）                                                                                          |
-| 导出地图                     | `Export Scenario` 在存在地图实体时会同时导出地图；纯场景复刻时可不依赖地图                                                                                                  |
+| 限制                         | 说明                                                                                                                                                                                                              |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| classic vs OpenSCENARIO 差异 | 两种格式的 Ego/障碍物/红绿灯语义已统一到 `ScenarioDoc`；导出 JSON 保留格式；来源模板合并后按原始 source JSON 严格深比较                                                                                           |
+| 轨迹顶点                     | 只能逐点数值编辑或画轨迹后编辑；不能直接拖第二个之后的控制点手柄；坐标经 Inspector 精确回填后可做到 0 diff                                                                                                        |
+| 事件建模                     | 支持语料出现过的 speed / laneChange、simulationTime / distance / relativeDistance；AND/OR 多条件组、act/story 触发、event priority 等高级结构保留在原始 JSON 模板中（Raw 编辑器补丁路径），严格深比较确认不丢字段 |
+| 未建模字段                   | 通过「原始 JSON 模板合并 + Raw JSON 编辑器」还原（`rawExtras` 与 per-entity 原始字段都保留）；不是纯表单路径，但最终导出与源 JSON 递归一致                                                                        |
+| 投影                         | 场景引用的地图需按配方投影；`apollo_virutal_map` 为语料拼写错误，配方按 `apollo_virtual_map` 处理；无已加载地图时投影只影响渲染/点击坐标换算                                                                      |
+| 精确坐标                     | 画布点击只能到像素精度；测试用 Inspector 数值字段回填并在 Raw 模板中合并，位置/数值容差内与源一致（深比较 `abs 1e-6 / rel 1e-12`）                                                                                |
+| 导出地图                     | `Export Scenario` 在存在地图实体时会同时导出地图；纯场景复刻时可不依赖地图                                                                                                                                        |
+| 严格验证                     | 必须同时满足 `semanticDiffs` / `rawExtraDiffs` / `jsonDiffs` / `authoredModelDiffs` / `mergeDiffs` 全部为空；仅归一化语义为 0 不再视为通过                                                                        |
 
 ## 7. 相关文档
 
+- [精确复刻与验证（操作手册，含 380/380 严格验证命令）](./exact-retrace-and-verification.md)
+- [Toolbox 下采样与精确地图快照](./map-snapshot-and-downsampling.md)
+- [2026-12-25 全量精确复刻结果（审计）](../audits/2026-12-25-exact-retrace-results.md)
+- [操作录屏画廊](./retrace-gallery.md)
 - [从空白手绘官方地图（0.25 m）](./draw-map-from-blank.md)
 - [实战走查教程（地图 + 场景逐步骤）](./tutorial-concrete-walkthroughs.md)
 - [全部场景复刻索引（380 个）](./retrace-scenarios/index.md)
 - [操作录屏（每个操作一段视频）](./operation-videos.md)
 - [场景与时间轴](../guide/menubar-and-toolstrip.md)
 - [地图元素](./map-elements.md)
+- [快捷键参考](./shortcuts.md)
 - [导出概览](./export.md)

@@ -61,6 +61,106 @@ src/
         └── clickDedup.test.ts        # double-click regression
 ```
 
+## Exact retrace testing and verification
+
+Exact retrace covers two proofs: **map** exports vs the 0.25 m downsampled target decoded object tree with 0 diff; **scenario** exports vs the original source JSON with 0 diff on full deep comparison. For architecture and invariants see [Exact retrace pipeline](../architecture/exact-retrace-pipeline.md); for script flags see [exact-map-cli reference](../reference/exact-map-cli.md) and [retrace scripts reference](../reference/retrace-scripts.md).
+
+::: warning Run only on the develop build machine
+Per repo convention, all builds/tests (including Playwright E2E, recording, transcoding) run on the develop build machine; the local Mac only edits, does git, and operates services. Over SSH always wrap with `bash -lc` (non-interactive shells lack `go`/`node` PATH):
+
+```bash
+ssh -i ~/.ssh/id_ed25519 sakurapuare@192.168.100.162 \
+  'bash -lc "cd ~/<checkout> && <command>"'
+```
+
+When running concurrently, use isolated checkouts and private preview ports (e.g. 4401/4460) and do not take over another session's preview instance; `record-exact-videos.mjs` creates a unique Playwright `--output` directory per run, but `--out` still needs isolation.
+:::
+
+### Command cheat-sheet
+
+```bash
+# 1) Preview service (recommended for long E2E; start explicitly and pass PLAYWRIGHT_BASE_URL)
+pnpm build:web
+pnpm exec vite preview --host 127.0.0.1 --port 4460 --strictPort
+
+# 2) Generate 0.25 m downsampled targets through real UI (16 maps; or BUILD_RETRACE_TARGET_MAP=demo,borregas_ave)
+BUILD_RETRACE_TARGET_ALL=1 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
+  pnpm exec playwright test tests/e2e/build-retrace-targets.spec.ts --project=chromium
+
+# 3) Target → tolerance=0 drawing recipe (generates draw.json / target-meta.json)
+node scripts/exact-map-cli.mjs build-recipes
+
+# 4) Exact map retrace (single / all)
+EXACT_RETRACE_MAP=demo,borregas_ave PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
+  pnpm exec playwright test tests/e2e/exact-retrace-maps.spec.ts --project=chromium
+EXACT_RETRACE_ALL=1 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
+  pnpm exec playwright test tests/e2e/exact-retrace-maps.spec.ts --project=chromium
+
+# 5) Offline strict comparison (export vs downsampled target; writes .tmp/retrace-reports/map-exactness.json)
+node scripts/exact-map-cli.mjs verify
+
+# 6) Scenarios: 3 representative / all 380 real-UI retraces
+PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
+  pnpm exec playwright test tests/e2e/reproduce-scenarios-from-blank.spec.ts --project=chromium
+DRAW_ALL_SCENARIOS=1 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
+  pnpm exec playwright test tests/e2e/reproduce-scenarios-from-blank.spec.ts --project=chromium
+
+# 7) Offline scenario recheck (export JSON vs original source JSON)
+RETRACE_EXPORT_DIR=.tmp/draw-recipes/exported/scenarios \
+PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
+  pnpm exec playwright test tests/e2e/verify-retrace-exports.spec.ts --project=chromium
+
+# 8) Pure unit tests (comparator and JSON diff)
+pnpm test scripts/__tests__/exact-map-compare.test.ts
+pnpm exec vitest run --config tests/e2e/helpers/__tests__/vitest.config.ts
+pnpm test src/components/layout/panels/__tests__/mapSnapshotDialog.ssr.test.tsx
+```
+
+### Exact map retrace
+
+- **Target generation prerequisite**: `tests/e2e/build-retrace-targets.spec.ts` skips by default (without `BUILD_RETRACE_TARGET_*`); per-map test timeout 2 h, huge maps (sunnyvale family) run on develop. Outputs: `.tmp/retrace-targets/<map>/{base_map.txt,target-report.json}`; regenerating a target deletes old `draw.json`/`target-meta.json`, so `build-recipes` must rerun.
+- **Retrace test**: `tests/e2e/exact-retrace-maps.spec.ts` selects with `EXACT_RETRACE_MAP=a,b` or `EXACT_RETRACE_ALL=1` (`EXACT_RETRACE_ALL` = 16 standard maps + discovered extra target dirs); maps missing `draw.json`/`base_map.txt` are skipped; per-map timeout 24 h. Outputs: `.tmp/retrace-exports/maps/<map>.txt`, `.tmp/retrace-exports/screenshots/<map>.png`, `.tmp/retrace-reports/exact-maps/<map>.json`.
+- **Debug switches**: `DRAW_MAP_SKIP_SNAPSHOT=1` skips snapshot and exports via projection dialog (debug only, not exact); `EXACT_MAP_DRAW_ONLY=map1,map2` draws only, skipping snapshot/screenshot/export (used for sunnyvale shards).
+- **Strict comparison**: `node scripts/exact-map-cli.mjs verify` deep-compares `<targetDir>/<map>/base_map.txt` and `<exportDir>/<map>.txt` as complete protobuf object trees (tolerance `abs 1e-5 / rel 1e-12`, including header, every repeated bucket, `editor_meta` presence, array order, and bytes). Can also run through the wrapper:
+  ```bash
+  RETRACE_TARGET_DIR=.tmp/retrace-targets \
+  RETRACE_MAP_EXPORT_DIR=.tmp/retrace-exports/maps \
+    pnpm exec playwright test tests/e2e/verify-retrace-map-exports.spec.ts --project=chromium
+  ```
+- **Expected result**: 16/16 maps `exact=true`, `diffs=0`, floating-point-level `maxDelta` (historical maximum `2.79e-9`, about 17.34 million numeric comparisons). The historical full report `.tmp/retrace-reports/map-exactness.json` has 24 entries (16 maps + `sunnyvale-s0..s7` shard rows; shard rows point at the full `sunnyvale` target/export with a `note`). If running `verify` directly without that post-processing while shard dirs exist, `sunnyvale-s1..s7` report `missing export file`; use `--map sunnyvale` to verify full sunnyvale.
+- **sunnyvale shards**: 8 shards `sunnyvale-s0..s7` drawn in parallel (about 2,977–2,983 drawable entities each); env `EXACT_MAP_DRAW_ONLY=sunnyvale-s1,...,sunnyvale-s7` makes shards 1–7 skip snapshot/export, while shard 0 loads the full target and exports. Historical total drew 23,834/23,835 (1 `pncJunction` restored by snapshot); full export vs target `diffs=0`.
+
+### Exact scenario retrace and offline verification
+
+- `tests/e2e/reproduce-scenarios-from-blank.spec.ts` runs 3 representative scenarios by default (classic / simple OpenSCENARIO / complex OpenSCENARIO); full sweep requires `DRAW_ALL_SCENARIOS=1` (per-test timeout 6 h). Optional env vars: `DRAW_SCENARIO_ONLY=<substring list>`, `DRAW_SCENARIO_SHARD=<i>/<total>` (shards by `index % total === i - 1`), `DRAW_SCENARIO_RESUME=1` (skip when export JSON exists), `DRAW_SCENARIO_SCREENSHOTS=1`. Export JSON goes to `.tmp/draw-recipes/exported/scenarios/<recipeName>.json`.
+- After real-UI authoring, each scenario merges UI-authored values into the original source JSON as template and asserts `authoredModelDiffs / mergeDiffs / jsonDiffs / semanticDiffs / rawExtraDiffs` are all 0; source JSON path comes from recipe, and `assets/scenario_sets/**` source files must exist.
+- Offline recheck `verify-retrace-exports.spec.ts` reads `RETRACE_EXPORT_DIR` (default `.tmp/draw-recipes/exported/scenarios`), compares each manifest scenario's export with source JSON (`diffScenarioJson` tolerance `abs 1e-6 / rel 1e-12`), and asserts the full count.
+- **Expected result**: representative 3/3 pass; full recheck `verified=380/380 failures=0` (log `[verify-exports] ... verified=380/380 failures=0`).
+
+### Recording, WebP, and gallery
+
+```bash
+# Record all operations (maps/scenarios separately in parallel; or select subsets with --maps/--scenarios)
+node scripts/record-exact-videos.mjs --maps all --scenarios none --workers 8
+node scripts/record-exact-videos.mjs --maps none --scenarios all --workers 10 --resume
+
+# sunnyvale 8 shards (1–7 draw only, 0 exports)
+EXACT_MAP_DRAW_ONLY=sunnyvale-s1,sunnyvale-s2,sunnyvale-s3,sunnyvale-s4,sunnyvale-s5,sunnyvale-s6,sunnyvale-s7 \
+  node scripts/record-exact-videos.mjs --maps sunnyvale-s0,sunnyvale-s1,sunnyvale-s2,sunnyvale-s3,sunnyvale-s4,sunnyvale-s5,sunnyvale-s6,sunnyvale-s7 --scenarios none --workers 8
+
+# WebM → animated WebP → gallery page
+pnpm media:retrace
+pnpm gallery:retrace
+```
+
+- Expected full run: 403 raw WebMs (15 non-sunnyvale maps + 8 sunnyvale shards + 380 scenarios), 403/403 converted to WebP, gallery maps 23/23 and scenarios 380/380 all pass; raw WebM stays local in `.tmp/retrace-videos-raw/` (not git), WebP/sidecars and `docs/guide/retrace-gallery.md` are committed.
+- Transcoding needs `ffmpeg` (with `libwebp_anim` encoder) and `ffprobe`, or ffmpeg + WebP tools `img2webp`; self-check with `ffmpeg -hide_banner -encoders | grep -i webp`; see [retrace scripts reference](../reference/retrace-scripts.md) for detailed flags/fallback.
+- Preview E2E needs Chromium: `pnpm test:e2e:ci` (or `pnpm exec playwright install chromium`); `record-exact-videos.mjs` requires `dist/index.html` before auto-starting preview, or pass `--build`.
+
+### Known baseline failure (unrelated to exact retrace)
+
+On clean baseline commit `5c249b0`, `tests/e2e/scene-authoring.spec.ts`'s `expectTimelineTracks` is expected to fail: `buildTimelineTracks` skips `!ob.moving` trajectories while placed static obstacles default to `moving=false`. If you see this failure in a full E2E run, re-check on a clean HEAD snapshot before attributing it to your changes.
+
 ## AAA structure
 
 ```ts

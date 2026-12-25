@@ -61,6 +61,44 @@ description: AMS 全部快捷键完整对照表，包括文件、编辑、视图
 注意 `G` 同时存在于 `Toggle Grid` (`⌘G`) 与 `Draw Polygon` (`G`)。区别仅在 `ctrl: true`——单按 `G` 触发绘制工具切换；`⌘G` 触发栅格开关。`matchesKeybinding` 严格匹配 ctrl/alt/shift/meta。
 :::
 
+### 场景模式 / Scene
+
+以下快捷键只在 **Scene 模式**生效（`modes: ['scene']`），与 Drawing 模式同名键互不冲突（例如 `V` 在 Drawing 是 Boundary Brush，在 Scene 是选择工具）。场景导出用 `⌘S`（`exportScenario`），而 Drawing 模式 `⌘S` 是导出 `.bin`、`⇧⌘S` 是导出 `.txt`。
+
+| 操作                  | macOS | Win/Linux | KeyBinding 对象 | id                            |
+| --------------------- | ----- | --------- | --------------- | ----------------------------- |
+| Select                | `V`   | `V`       | `{ key: 'v' }`  | `sceneTool:select`            |
+| Place Vehicle         | `1`   | `1`       | `{ key: '1' }`  | `sceneTool:placeVehicle`      |
+| Place Pedestrian      | `2`   | `2`       | `{ key: '2' }`  | `sceneTool:placePedestrian`   |
+| Place Bicycle         | `3`   | `3`       | `{ key: '3' }`  | `sceneTool:placeBicycle`      |
+| Place Static Obstacle | `4`   | `4`       | `{ key: '4' }`  | `sceneTool:placeStatic`       |
+| Place Traffic Light   | `5`   | `5`       | `{ key: '5' }`  | `sceneTool:placeTrafficLight` |
+| Draw Trajectory       | `T`   | `T`       | `{ key: 't' }`  | `sceneTool:drawTrajectory`    |
+| Set Ego Start         | `S`   | `S`       | `{ key: 's' }`  | `sceneTool:setEgoStart`       |
+| Set Ego End           | `E`   | `E`       | `{ key: 'e' }`  | `sceneTool:setEgoEnd`         |
+| Add Ego Waypoint      | `W`   | `W`       | `{ key: 'w' }`  | `sceneTool:addWaypoint`       |
+
+| 播放/时间轴操作   | macOS   | Win/Linux | KeyBinding 对象                      | id                        |
+| ----------------- | ------- | --------- | ------------------------------------ | ------------------------- |
+| Play / Pause      | `Space` | `Space`   | `{ key: ' ' }`                       | `togglePlayback`          |
+| Step Back         | `←`     | `←`       | `{ key: 'ArrowLeft' }`               | `playbackStepBack`        |
+| Step Forward      | `→`     | `→`       | `{ key: 'ArrowRight' }`              | `playbackStepForward`     |
+| Fine Step Back    | `⇧←`    | `Shift+←` | `{ key: 'ArrowLeft', shift: true }`  | `playbackStepBackFine`    |
+| Fine Step Forward | `⇧→`    | `Shift+→` | `{ key: 'ArrowRight', shift: true }` | `playbackStepForwardFine` |
+| To Start          | `Home`  | `Home`    | `{ key: 'Home' }`                    | `playbackToStart`         |
+| To End            | `End`   | `End`     | `{ key: 'End' }`                     | `playbackToEnd`           |
+
+::: tip 场景快捷键的两个边界
+
+- 这些键都不是 `global: true`：焦点在 input/textarea/CodeMirror 等输入控件时让浏览器/编辑器原生处理；`Space` 在聚焦按钮/复选框时激活该控件而不是播放/暂停（`useActionDispatcher` 显式跳过）。
+- 场景 Raw JSON 编辑器里的 `⌘A` / `⌘C` / `⌘V` 由编辑器自身处理（Action Registry 的 `selectAll`/`copySelection`/`pasteSelection` 不是 global）。
+
+:::
+
+::: warning 没有快捷键的精确流水线操作
+Toolbox 面板（`View → Toolbox`，Action id `view:toolbox`）、**Apply simplification**、**Apply exact map snapshot…**（`toolbox-map-snapshot`）、快照对话框内的选文件/应用/取消，以及图层树中的 **lane → road section 拖拽** 都没有注册快捷键，只能通过菜单/面板/鼠标完成。精确复刻的完整操作见 [精确复刻与验证](./exact-retrace-and-verification.md) 与 [Toolbox 下采样与精确地图快照](./map-snapshot-and-downsampling.md)。
+:::
+
 ## 格式化规则 / Format Rule {#格式化规则}
 
 `formatShortcut(s)` 在 `src/core/actions/registry/helpers.ts` 中实现：
@@ -164,22 +202,29 @@ flowchart TD
 
 ## 上下文键位 / Contextual Keys
 
-下列键位**不在** Action Registry 中，由 FSM (`editorMachine`) 或事件路由 (`useMapEventRouter`) 直接消费：
+下列键位**不在** Action Registry 的 `keybinding` 中，由 FSM (`editorMachine`)、地图事件路由 (`useMapEventRouter` → `mapEventRouter/keyboard.ts`) 或场景 hook 直接消费（已按源码核对）：
 
-| 键             | 上下文 | 行为                                                           | 来源                      |
-| -------------- | ------ | -------------------------------------------------------------- | ------------------------- |
-| `Esc`          | 任意   | 取消当前绘制 / 关闭模态 / 退出 connect lanes                   | `editorMachine` `CANCEL`  |
-| `Enter`        | 绘制中 | CONFIRM 当前几何（与 dblclick 等价）                           | `editorMachine` `CONFIRM` |
-| `Space`        | 绘制中 | 在已有控制点上快速跳一个细分                                   | `useMapEventRouter`       |
-| 鼠标滚轮       | 任意   | 缩放                                                           | MapLibre 内置             |
-| 鼠标中键拖拽   | 任意   | 平移                                                           | MapLibre 内置             |
-| `Shift` + 拖拽 | 选中后 | 等比缩放                                                       | MapLibre handle           |
-| `Alt` + 拖拽   | 编辑中 | 镜像约束（见 [Editing & Snapping](./editing-and-snapping.md)） | `useDragHandle`           |
-| 双击控制点     | 编辑中 | 删除该控制点                                                   | `useDragHandle`           |
-| 双击空白       | 绘制中 | CONFIRM                                                        | `editorMachine`           |
+| 键                     | 上下文                    | 行为                                                                | 来源                                                                           |
+| ---------------------- | ------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `Esc`                  | 任意（非文本输入）        | 取消当前绘制、退出 Connect Lanes、清除中心抓取偏移；关闭模态/对话框 | `mapEventRouter/keyboard.ts` `CANCEL`                                          |
+| `Enter`                | 绘制中                    | 先过绘制拒绝校验，再 CONFIRM 当前几何（与 dblclick 等价）           | `useMapEventRouter` + `editorMachine` `CONFIRM`                                |
+| `Enter`                | 场景画轨迹中              | 提交当前轨迹草稿                                                    | `useScenarioAuthoring`                                                         |
+| `Esc`                  | 场景画轨迹中              | 清空当前轨迹草稿                                                    | `useScenarioAuthoring`                                                         |
+| `Esc`                  | 场景拖拽 Ego/障碍物手柄中 | 取消本次拖拽并恢复                                                  | `useScenarioEgoHandles` / `useScenarioObstacleHandles`                         |
+| `Delete` / `Backspace` | 选中实体/顶点             | 删除选中实体；选中单实体顶点时删除该顶点；图层锁定或非选中态不触发  | `mapEventRouter/keyboard.ts`（Action Registry 另有 `delete` 绑定 `delete` 键） |
+| 鼠标滚轮               | 任意                      | 缩放                                                                | MapLibre 内置                                                                  |
+| 鼠标中键拖拽           | 任意                      | 平移                                                                | MapLibre 内置                                                                  |
+| `Shift` + 拖拽         | 选中后                    | 等比缩放                                                            | MapLibre handle                                                                |
+| `Alt` + 拖拽           | 编辑中                    | 镜像约束（见 [Editing & Snapping](./editing-and-snapping.md)）      | `useDragHandle`                                                                |
+| 双击控制点             | 编辑中                    | 删除该控制点                                                        | `useDragHandle`                                                                |
+| 双击空白               | 绘制中                    | CONFIRM                                                             | `editorMachine`                                                                |
 
 ::: tip 与 Action Registry 区别
 这些键**不进** `definitions.ts`，因为它们：1) 上下文相关；2) 与图层鼠标事件耦合；3) 不需要在菜单/命令面板出现。强行注册会让 fuzzy 搜索充满噪声。
+:::
+
+::: info `Space` 的归属
+`Space` 不是绘制上下文键：它只作为 Scene 模式的 `togglePlayback` ActionDef 注册（`{ key: ' ' }`，`modes: ['scene']`，非 global）。旧版文档曾写过「绘制中 Space 快速跳细分」，当前源码中没有该处理，已移除。
 :::
 
 ## 调试工具 / Debug Helpers
@@ -199,27 +244,32 @@ dev build 在 console 暴露：
 - [Command Palette](./command-palette.md) — `⌘K` 弹出
 - [Settings](./settings.md) — `⌘,` 弹出
 - [Editing & Snapping](./editing-and-snapping.md) — 鼠标 + 修饰键组合
-- [Drawing Lanes](./drawing-lanes.md) — Esc / Enter / Space 在绘制中的语义
+- [Drawing Lanes](./drawing-lanes.md) — Esc / Enter 在绘制中的语义
+- [精确复刻与验证](./exact-retrace-and-verification.md) — 真实 UI 操作与无快捷键步骤（Toolbox / 快照 / 道路拖拽）
+- [Toolbox 下采样与精确地图快照](./map-snapshot-and-downsampling.md) — Toolbox 面板与快照对话框操作
 
 ## 快捷键审计清单 / Audit Checklist
 
 如果你在做发版前快捷键审计，按下表逐项验证：
 
-| ✓   | 检查项                                         |
-| --- | ---------------------------------------------- |
-| ☐   | `⌘K` 打开命令面板                              |
-| ☐   | `⌘S` 触发 export bin                           |
-| ☐   | `⇧⌘S` 触发 export txt                          |
-| ☐   | `⌘Z` 在画布、Inspector 输入框内都能撤销        |
-| ☐   | `⇧⌘Z` 重做                                     |
-| ☐   | `⌫` 删除选中实体                               |
-| ☐   | `H` 退到 default mode                          |
-| ☐   | `C` 切换 connect lanes                         |
-| ☐   | `P / B / A / R / G` 在已选 lane 时切换绘制工具 |
-| ☐   | `⌘G` 切栅格                                    |
-| ☐   | `⌘,` 打开 Settings                             |
-| ☐   | `Esc` 在绘制中 cancel；在 dialog 中 close      |
-| ☐   | mac 与 Win/Linux 显示符号对齐                  |
+| ✓   | 检查项                                                                    |
+| --- | ------------------------------------------------------------------------- |
+| ☐   | `⌘K` 打开命令面板                                                         |
+| ☐   | `⌘S` 触发 export bin                                                      |
+| ☐   | `⇧⌘S` 触发 export txt                                                     |
+| ☐   | `⌘Z` 在画布、Inspector 输入框内都能撤销                                   |
+| ☐   | `⇧⌘Z` 重做                                                                |
+| ☐   | `⌫` 删除选中实体                                                          |
+| ☐   | `H` 退到 default mode（Drawing）                                          |
+| ☐   | `C` 切换 connect lanes（Drawing）                                         |
+| ☐   | `P / B / A / R / G` 在已选 lane 时切换绘制工具                            |
+| ☐   | `V` 在 Drawing 切 Boundary Brush；在 Scene 切 Select                      |
+| ☐   | Scene 模式 `1–5` 切放置工具、`T` 画轨迹、`S/E` 设 Ego 起终点、`W` 加航点  |
+| ☐   | Scene 模式 `Space` 播放/暂停、`←/→` 步进、`⇧←/⇧→` 精步、`Home/End` 跳首尾 |
+| ☐   | `⌘G` 切栅格                                                               |
+| ☐   | `⌘,` 打开 Settings                                                        |
+| ☐   | `Esc` 在绘制中 cancel；在 dialog 中 close                                 |
+| ☐   | mac 与 Win/Linux 显示符号对齐                                             |
 
 ## 平台兼容矩阵 / Platform Compatibility
 
@@ -233,13 +283,15 @@ dev build 在 console 暴露：
 
 ## 已知冲突 / Known conflicts
 
-| 平台    | 系统快捷键    | AMS 行为                      |
-| ------- | ------------- | ----------------------------- |
-| macOS   | `⌘Q` 退出 app | 不被 AMS 拦截，正常退出       |
-| macOS   | `⌘W` 关闭窗口 | Electron 关窗                 |
-| Windows | `Alt+F4` 关闭 | 同上                          |
-| Windows | `Win+L` 锁屏  | 系统级，AMS 无干预            |
-| 各平台  | `Tab`         | 焦点循环；不属于 AMS shortcut |
+| 平台    | 系统快捷键      | AMS 行为                                         |
+| ------- | --------------- | ------------------------------------------------ |
+| macOS   | `⌘Q` 退出 app   | 不被 AMS 拦截，正常退出                          |
+| macOS   | `⌘W` 关闭窗口   | Electron 关窗                                    |
+| Windows | `Alt+F4` 关闭   | 同上                                             |
+| Windows | `Win+L` 锁屏    | 系统级，AMS 无干预                               |
+| 各平台  | `Tab`           | 焦点循环；不属于 AMS shortcut                    |
+| Scene   | `S` / `E` / `W` | 场景工具快捷键；输入框聚焦时不触发（非 global）  |
+| Scene   | `Space`         | 播放/暂停；焦点在按钮/复选框上时激活控件而非播放 |
 
 ## 设计原则 / Design Principles
 

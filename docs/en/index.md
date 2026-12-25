@@ -70,24 +70,46 @@ features:
   - icon: 🧪
     title: Complete CI Pipeline
     details: typecheck, ESLint, Prettier, and Vitest run on every change; benchmarks with regression budgets run every 20 commits. husky + lint-staged enforce pre-commit checks.
+
+  - icon: 🎯
+    title: Exact 0.25 m Retrace & Verification
+    details: Toolbox downsampling produces a 0.25 m canonical target; every map and scenario is redrawn from a blank workspace through the real UI, then an exact map snapshot restores pixel-quantized coordinates, IDs, attributes, topology, and overlaps. Exported maps are deep-compared against the target (floating-point tolerance only) — 16/16 maps and 380/380 scenarios pass.
+
+  - icon: 📐
+    title: Map Snapshots & Downsampling
+    details: Toolbox road-point downsampling only removes curve points while preserving topology, attributes, and overlaps (preserveDerived). The "Apply exact map snapshot…" dialog loads an exact target snapshot into the workspace to recover precision a mouse cannot express.
+
+  - icon: 🎬
+    title: Full Operation Videos & Gallery
+    details: Every map and scenario retrace operation is recorded through the real UI; 403 raw WebM recordings stay local and the docs site serves compressed animated WebP thumbnails with exactness verification status.
 ---
 
 <div class="vp-doc" style="max-width: 1152px; margin: 4rem auto 0; padding: 0 2rem;">
 
 ## Where to start
 
-| If you want to…                          | Start here                                                                          |
-| ---------------------------------------- | ----------------------------------------------------------------------------------- |
-| Try Apollo Map Studio for the first time | [Quick Start](/en/guide/getting-started)                                            |
-| Import an Apollo base_map                | [Import](/en/guide/import) → [Import Deep Dive](/en/guide/importing)                |
-| Draw lanes and connect them              | [Drawing Tools](/en/guide/drawing-tools) → [Drawing Lanes](/en/guide/drawing-lanes) |
-| Understand coordinates & projection      | [Coordinate System](/en/guide/coordinate-system)                                    |
-| Edit attributes in the Inspector         | [Inspector](/en/guide/inspector)                                                    |
-| Export the map back to Apollo            | [Export](/en/guide/export) → [Export Deep Dive](/en/guide/exporting)                |
-| Activate a desktop license               | [License Activation](/en/guide/license-activation)                                  |
-| Hack on internals                        | [Architecture Overview](/en/architecture/overview)                                  |
-| Add a new action / tool / element        | [Recipes](/en/recipes/adding-a-new-action)                                          |
-| Contribute via PR                        | [Development Setup](/en/contributing/development-setup)                             |
+Use the table below as a full docs map; the [User Guide Index](/en/guide/) lists every guide page.
+
+| If you want to…                       | Start here                                                                                                                                                                      |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Try AMS for the first time / full map | [User Guide Index](/en/guide/) · [Quick Start](/en/guide/getting-started)                                                                                                       |
+| Import, inspect, and export base_map  | [Import](/en/guide/import) → [Import Deep Dive](/en/guide/importing) · [Inspector](/en/guide/inspector) · [Export](/en/guide/export) → [Export Deep Dive](/en/guide/exporting)  |
+| Draw lanes and connect them           | [Drawing Tools](/en/guide/drawing-tools) → [Drawing Lanes](/en/guide/drawing-lanes) · [Editing & Snapping](/en/guide/editing-and-snapping)                                      |
+| Coordinates, topology, shortcuts      | [Coordinate System](/en/guide/coordinate-system) · [Topology](/en/guide/topology) · [Topology & Junctions](/en/guide/topology-and-junctions) · [Shortcuts](/en/guide/shortcuts) |
+| 0.25 m downsampling & map snapshots   | [Map Snapshot & Downsampling](/en/guide/map-snapshot-and-downsampling)                                                                                                          |
+| Draw official maps from blank         | [Draw Maps from Blank](/guide/draw-map-from-blank)（Chinese）                                                                                                                   |
+| Reproduce scenarios from blank        | [Reproduce Scenarios from Blank](/guide/reproduce-scenarios-from-blank)（Chinese）                                                                                              |
+| Exact retrace & field-level verify    | [Exact Retrace & Verification](/en/guide/exact-retrace-and-verification) · [Exact Retrace Results](/audits/2026-12-25-exact-retrace-results)                                    |
+| Operation videos & gallery            | [Operation Videos](/en/guide/operation-videos) · [Operation Video Gallery](/guide/retrace-gallery)（Chinese）                                                                   |
+| Hack on internals                     | [Architecture Entry](/en/architecture/) · [Architecture Overview](/en/architecture/overview) · [Exact Retrace Pipeline](/en/architecture/exact-retrace-pipeline)                |
+| API & module contracts                | [API Overview](/en/api/) · [MapSnapshotDialog](/en/api/components/map-snapshot-dialog) · [Toolbox Geometry Tools](/en/api/core/toolbox-geometry-tools)                          |
+| Reference tables & retrace tools      | [Reference Overview](/en/reference/) · [exact-map-cli](/en/reference/exact-map-cli) · [Retrace Scripts](/en/reference/retrace-scripts)                                          |
+| Add a new action / tool / element     | [Recipes](/en/recipes/) · [Adding a New Action](/en/recipes/adding-a-new-action)                                                                                                |
+| Contribute code, tests, and PRs       | [Contributing](/en/contributing/) · [Development Setup](/en/contributing/development-setup) · [Testing](/en/contributing/testing)                                               |
+| Audits & full retrace results         | [Audits Index](/en/audits/)                                                                                                                                                     |
+| Visual spec & design tokens           | [Design Entry](/en/design/)                                                                                                                                                     |
+| Focused design specs                  | [Design Specs](/en/superpowers/)                                                                                                                                                |
+| Activate a desktop license            | [License Activation](/en/guide/license-activation)                                                                                                                              |
 
 ## Key concepts
 

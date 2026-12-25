@@ -185,6 +185,21 @@ git 配置 `core.autocrlf=input` 也行。
 | `pnpm docs:dev`       | VitePress 文档站                    |
 | `pnpm docs:build`     | VitePress build                     |
 
+## 可选工具：精确复刻录屏与 WebP
+
+日常开发不需要额外系统工具；只有运行精确复刻录屏/媒体转换时才需要：
+
+- **Playwright Chromium**：`pnpm test:e2e:ci`（或 `pnpm exec playwright install chromium`）；
+  `record-exact-videos.mjs` 自动启动预览前要求 `dist/index.html` 存在，或传 `--build` 先构建。
+- **ffmpeg + ffprobe**（推荐带 `libwebp_anim` 编码器）或 **WebP tools `img2webp`**：用于
+  `pnpm media:retrace` 把原始 WebM 转成文档站用的动画 WebP。自检：
+  `ffmpeg -hide_banner -encoders | grep -i webp`；没有 `libwebp_anim` 时脚本会回退到
+  ffmpeg 抽帧 + `img2webp`，两者都缺会报错退出，可用 `--ffmpeg <path>` 指定二进制。
+- 完整参数、时间压缩规则与 sidecar 字段见 [retrace 脚本参考](../reference/retrace-scripts.md)；
+  端到端流程见 [操作录屏（每个操作一段视频）](../guide/operation-videos.md)。
+- 精确复刻测试命令、预期结果与只在 develop 构建机上执行的规定见
+  [测试](./testing.md)。
+
 ## 故障排查 (Troubleshooting)
 
 ### `pnpm install` 卡住

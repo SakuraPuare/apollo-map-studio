@@ -7,6 +7,8 @@ description: 用 Playwright 录制真实 UI 操作视频：全量精确复刻录
 
 > 本文回答：**能不能把每个重绘操作（每张地图、每个场景、每个短操作）都录成一段真实 UI 操作视频，方便直观回看和验收？**
 >
+> 全量精确复刻录屏的统计（2026-12-25）：**403 条原始 WebM**（380 场景 + 15 张常规地图 + 8 个 `sunnyvale` 分片），**960×600**，约 **2.9 GB**、原始总时长约 **13h35m**，只保存在本机 `.tmp/retrace-videos-raw/`（不入 git）；转换后 **403/403 条动画 WebP**（480×300）合计 **35.45 MB**，并自动生成 [操作录屏画廊](./retrace-gallery.md)（403 条目，地图 23/23、场景 380/380 精确性 pass）。完整流水线与命令见 [精确复刻与验证](./exact-retrace-and-verification.md)，结果见 [2026-12-25 全量精确复刻结果](../audits/2026-12-25-exact-retrace-results.md)。
+>
 > 可以。`tests/e2e/record-operations.spec.ts` 用 Playwright 自带的视频录制
 > （`video: { mode: 'on', size: { width: 1280, height: 800 } }`）把**真实鼠标点击 / 表单输入 / 对话框 / 导出回读**
 > 的操作过程录下来；`scripts/record-retrace-videos.mjs` 负责选操作、设端口、启动或复用预览服务、
@@ -18,13 +20,15 @@ description: 用 Playwright 录制真实 UI 操作视频：全量精确复刻录
 ## 0. 全量精确复刻录屏 → 动画 WebP → 画廊
 
 全量精确复刻（每张地图 + 每个场景配方）的录屏走独立流水线：**原始 WebM 只留在本机 `.tmp/retrace-videos-raw/`，不提交到 git**；
-文档站只引用压缩后的动画 WebP 缩略图，并由脚本自动生成画廊页 [操作录屏画廊（全部脚本）](/guide/retrace-gallery)。
+文档站只引用压缩后的动画 WebP 缩略图，并由脚本自动生成画廊页 [操作录屏画廊（全部脚本）](./retrace-gallery.md)。
+
+> 流程与命令的权威说明见 [精确复刻与验证 §8](./exact-retrace-and-verification.md)，结果见 [2026-12-25 全量精确复刻结果 §6](../audits/2026-12-25-exact-retrace-results.md)。
 
 ### 0.1 原始录屏布局（本机保留，不入 git）
 
 ```text
 .tmp/retrace-videos-raw/
-  manifest.json                        可选：全量索引
+  manifest.json                        全量索引（由 record-exact-videos.mjs 生成）
   map-<mapName>/
     map-<mapName>.webm                 真实 UI 操作录屏（Playwright 录制，960×600 VP9 WebM）
     map-<mapName>.json                 该操作的原始元数据（kind/name/map/durationMs/status/导出/精确 diff 等）
@@ -34,8 +38,11 @@ description: 用 Playwright 录制真实 UI 操作视频：全量精确复刻录
 ```
 
 - 操作名约定：`map-<mapName>`（每张地图一个）与 `scenario-<recipeName>`（每个场景配方一个）。
-- 录制入口：`node scripts/record-exact-videos.mjs --maps all --scenarios all --workers 3`（默认输出根就是 `.tmp/retrace-videos-raw`；
-  `--list` 查看可录操作，`--resume` 跳过已存在视频，`--maps/--scenarios` 可只选地图或场景）。
+- **`sunnyvale` 8 个分片**分别命名为 `map-sunnyvale-s0` … `map-sunnyvale-s7`（各自独立录制，每个分片绘制 2,977–2,983 个实体；分片 0 额外应用完整快照并导出），所以地图录屏共 **23** 条 = 15 张常规地图 + 8 个分片；加上 380 个场景，共 **403** 条原始录屏。
+- 本次原始录屏合计约 **2.9 GB**、原始总时长约 **13h35m**，分辨率 **960×600**（VP9 WebM），只保存在本机 `.tmp/retrace-videos-raw/<op>/`（不入 git；本机 Mac 也同步保留了一份）。
+- 录制入口：`node scripts/record-exact-videos.mjs --maps all --scenarios none --workers 8` 与 `--maps none --scenarios all --workers 10`（默认输出根就是 `.tmp/retrace-videos-raw`；
+  `--list` 查看可录操作，`--resume` 跳过已存在视频，`--maps/--scenarios` 可只选地图或场景，`--port`/`--base-url`/`--build`/`--out`/`--reporter` 控制服务与输出）。
+- 直接调 `tests/e2e/record-exact.spec.ts` 的环境变量：`RECORD_EXACT=1`、`RECORD_EXACT_MAPS=all|none|map1,map2`、`RECORD_EXACT_SCENARIOS=all|none|id1,id2`、`RECORD_EXACT_OUT=<dir>`、`RECORD_EXACT_RESUME=1`；脚本会为每次 Playwright 运行使用独立 `--output` `.tmp/playwright-exact-results/<runId>/`。
 - `.tmp/` 已在 `.gitignore` 中，原始 WebM 与原始元数据都**不要提交**；需要归档时自行复制到外部存储或制品库。
 - 下文第 1–8 节描述的是旧版代表性录制脚本 `scripts/record-retrace-videos.mjs`（输出根 `.tmp/retrace-videos/`，默认只录代表集合）；
   全量精确复刻流水线使用 `.tmp/retrace-videos-raw/`，两者互不影响。
@@ -63,6 +70,7 @@ node scripts/convert-retrace-media.mjs --force --jobs 4
   默认输出目录 `docs/public/retrace-media/`（提交到仓库供文档站引用）。
 - 支持断点续跑：已有 `webp` + `json` 且输出比源 WebM 新时跳过；`--force` 强制重转，`--only` 只转指定操作，
   `--jobs` 并行进程数（默认 8）。有失败时默认退出码非 0，`--allow-failures` 可忽略；源目录缺失/为空时打印提示并以 0 退出。
+- **本次结果（2026-12-25）**：403/403 全部转换成功（`libwebp_anim`，480×300，`--quality 45`），WebP 合计 **35.45 MB**（sidecar JSON 另约 38 MB）。
 - 主路径命令形态（长片会再加 `select`/`setpts` 控制采样与约 12s 播放时长）：
 
 ```bash
@@ -86,8 +94,10 @@ node scripts/build-retrace-gallery.mjs --verification .tmp/retrace-reports/map-e
   按地图名与场景集分组的全部条目；每条显示操作名、地图/场景 id、原始与缩略时长、导出文件名/字节/状态、
   diff/精确性状态，并内嵌 `![…](/retrace-media/<op>.webp)` 动画 WebP 缩略图。
 - 只嵌入动画 WebP，**不嵌入原始 WebM**；原始视频仅在条目中以本机路径文本注明（`.tmp/retrace-videos-raw/<op>/`）。
+- **本次结果（2026-12-25）**：[操作录屏画廊](./retrace-gallery.md) 共 403 条目（5302 行）；地图 23/23（15 张常规 + 8 个 `sunnyvale` 分片）pass、场景 380/380 pass；原始时长合计 13h35m → 缩略 1h16m；验证报告 `.tmp/retrace-reports/map-exactness.json`。
 - 数据为空时也会生成带说明的页面（不会产生死链）；页面由脚本维护，不要手改。
-- 生成后用 `pnpm docs:build` 验证文档构建，并在 [操作录屏画廊（全部脚本）](/guide/retrace-gallery) 查看效果。
+- 生成后用 `pnpm docs:build` 验证文档构建，并在 [操作录屏画廊（全部脚本）](./retrace-gallery.md) 查看效果。
+- 全量精确复刻的流程、验证标准与完整命令见 [精确复刻与验证](./exact-retrace-and-verification.md)；结果与审计数据见 [2026-12-25 全量精确复刻结果](../audits/2026-12-25-exact-retrace-results.md)。
 
 ## 1. 产出在哪里
 

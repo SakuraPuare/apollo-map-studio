@@ -13,4 +13,6 @@ description: Apollo Map Studio 的专题设计规格入口，记录尚未归入�
 | [全量代码审查与重构设计](./specs/2026-12-23-codebase-audit-and-refactor.md)         | 死代码/冗余校验/补丁/架构/性能问题的诊断、重构方案与分阶段计划         |
 | [功能需求说明书](./specs/2026-12-24-feature-requirements.md)                        | 产品功能清单、FR 编号与验收基线                                        |
 | [功能测试用例手册](./specs/2026-12-24-feature-test-cases.md)                        | 按 FR 组织的验收用例与缺口评估                                         |
+| [架构模式与约束（2026-12-24）](./specs/2026-12-24-architecture-patterns.md)         | 分层、mutation 管线、元素描述符与 IO 边界的架构模式与不变量            |
 | [新资产能力审计（2026-12-25）](../audits/2026-12-25-new-assets-capability-audit.md) | commit `ecc1689` 新地图/场景的逐项判定、已实现修复与剩余限制           |
+| [全量精确复刻结果（2026-12-25）](../audits/2026-12-25-exact-retrace-results.md)     | 0.25 m 目标生成、16/16 地图与 380/380 场景精确验证、录屏与画廊结果     |

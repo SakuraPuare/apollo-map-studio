@@ -61,6 +61,44 @@ The `⌘S` you see in menus and the palette is `formatShortcut('⌘S')`'s output
 Both `Toggle Grid` (`⌘G`) and `Draw Polygon` (`G`) use the letter `G`. The distinguisher is `ctrl: true` — bare `G` switches to polygon, `⌘G` toggles the grid. `matchesKeybinding` strictly compares ctrl/alt/shift/meta.
 :::
 
+### Scene mode
+
+The following shortcuts work **only in Scene mode** (`modes: ['scene']`) and do not conflict with same-name keys in Drawing mode (for example, `V` is Boundary Brush in Drawing and Select in Scene). Scenario export uses `⌘S` (`exportScenario`), while Drawing `⌘S` exports `.bin` and `⇧⌘S` exports `.txt`.
+
+| Action                | macOS | Win/Linux | KeyBinding     | id                            |
+| --------------------- | ----- | --------- | -------------- | ----------------------------- |
+| Select                | `V`   | `V`       | `{ key: 'v' }` | `sceneTool:select`            |
+| Place Vehicle         | `1`   | `1`       | `{ key: '1' }` | `sceneTool:placeVehicle`      |
+| Place Pedestrian      | `2`   | `2`       | `{ key: '2' }` | `sceneTool:placePedestrian`   |
+| Place Bicycle         | `3`   | `3`       | `{ key: '3' }` | `sceneTool:placeBicycle`      |
+| Place Static Obstacle | `4`   | `4`       | `{ key: '4' }` | `sceneTool:placeStatic`       |
+| Place Traffic Light   | `5`   | `5`       | `{ key: '5' }` | `sceneTool:placeTrafficLight` |
+| Draw Trajectory       | `T`   | `T`       | `{ key: 't' }` | `sceneTool:drawTrajectory`    |
+| Set Ego Start         | `S`   | `S`       | `{ key: 's' }` | `sceneTool:setEgoStart`       |
+| Set Ego End           | `E`   | `E`       | `{ key: 'e' }` | `sceneTool:setEgoEnd`         |
+| Add Ego Waypoint      | `W`   | `W`       | `{ key: 'w' }` | `sceneTool:addWaypoint`       |
+
+| Playback / timeline action | macOS   | Win/Linux | KeyBinding                           | id                        |
+| -------------------------- | ------- | --------- | ------------------------------------ | ------------------------- |
+| Play / Pause               | `Space` | `Space`   | `{ key: ' ' }`                       | `togglePlayback`          |
+| Step Back                  | `←`     | `←`       | `{ key: 'ArrowLeft' }`               | `playbackStepBack`        |
+| Step Forward               | `→`     | `→`       | `{ key: 'ArrowRight' }`              | `playbackStepForward`     |
+| Fine Step Back             | `⇧←`    | `Shift+←` | `{ key: 'ArrowLeft', shift: true }`  | `playbackStepBackFine`    |
+| Fine Step Forward          | `⇧→`    | `Shift+→` | `{ key: 'ArrowRight', shift: true }` | `playbackStepForwardFine` |
+| To Start                   | `Home`  | `Home`    | `{ key: 'Home' }`                    | `playbackToStart`         |
+| To End                     | `End`   | `End`     | `{ key: 'End' }`                     | `playbackToEnd`           |
+
+::: tip Two boundaries of Scene shortcuts
+
+- None of these keys is `global: true`: when focus is in an input/textarea/CodeMirror or other text control, the browser/editor handles it natively; `Space` on a focused button/checkbox activates that control instead of play/pause (`useActionDispatcher` explicitly skips it).
+- In the scenario Raw JSON editor, `⌘A` / `⌘C` / `⌘V` are handled by the editor itself (Action Registry's `selectAll`/`copySelection`/`pasteSelection` are not global).
+
+:::
+
+::: warning Exact-pipeline operations without shortcuts
+The Toolbox panel (`View → Toolbox`, action id `view:toolbox`), **Apply simplification**, **Apply exact map snapshot…** (`toolbox-map-snapshot`), file/apply/cancel inside the snapshot dialog, and **lane → road section dragging** in the layer tree have no registered shortcuts and must be done via menu/panel/mouse. For the full exact retrace flow see [Exact retrace and verification](./exact-retrace-and-verification.md) and [Toolbox downsampling and exact map snapshot](./map-snapshot-and-downsampling.md).
+:::
+
 ## Format rule {#format-rule}
 
 `formatShortcut(s)` lives in `src/core/actions/registry/helpers.ts`:
@@ -166,20 +204,27 @@ Runtime shortcut remapping is not exposed yet; treat shortcuts as fixed applicat
 
 The keys below are **not** in the Action Registry; they are consumed directly by the FSM (`editorMachine`) or the map event router (`useMapEventRouter`):
 
-| Key                        | Context  | Behavior                                                                | Source                    |
-| -------------------------- | -------- | ----------------------------------------------------------------------- | ------------------------- |
-| `Esc`                      | Any      | Cancel current draw / close modal / exit connect-lanes                  | `editorMachine` `CANCEL`  |
-| `Enter`                    | Drawing  | CONFIRM current geometry (equivalent to dblclick)                       | `editorMachine` `CONFIRM` |
-| `Space`                    | Drawing  | Insert a subdivision on an existing control point                       | `useMapEventRouter`       |
-| Mouse wheel                | Any      | Zoom                                                                    | MapLibre built-in         |
-| Middle-click drag          | Any      | Pan                                                                     | MapLibre built-in         |
-| `Shift` + drag             | Selected | Proportional scale                                                      | MapLibre handle           |
-| `Alt` + drag               | Editing  | Mirror constraint (see [Editing & Snapping](./editing-and-snapping.md)) | `useDragHandle`           |
-| Double-click control point | Editing  | Delete the control point                                                | `useDragHandle`           |
-| Double-click empty space   | Drawing  | CONFIRM                                                                 | `editorMachine`           |
+| Key                        | Context                       | Behavior                                                                                                                               | Source                                                                                     |
+| -------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `Esc`                      | Any (non-text input)          | Cancel current draw, exit Connect Lanes, clear center grab offset; close modal/dialog                                                  | `mapEventRouter/keyboard.ts` `CANCEL`                                                      |
+| `Enter`                    | Drawing                       | First pass draw rejection validation, then CONFIRM current geometry (equivalent to dblclick)                                           | `useMapEventRouter` + `editorMachine` `CONFIRM`                                            |
+| `Enter`                    | Drawing a scenario trajectory | Submit current trajectory draft                                                                                                        | `useScenarioAuthoring`                                                                     |
+| `Esc`                      | Drawing a scenario trajectory | Clear current trajectory draft                                                                                                         | `useScenarioAuthoring`                                                                     |
+| `Esc`                      | Dragging Ego/obstacle handles | Cancel this drag and restore                                                                                                           | `useScenarioEgoHandles` / `useScenarioObstacleHandles`                                     |
+| `Delete` / `Backspace`     | Selected entity/vertex        | Delete selected entity; delete that vertex when a single-entity vertex is selected; not triggered when layer is locked or not selected | `mapEventRouter/keyboard.ts` (Action Registry also has `delete` bound to the `delete` key) |
+| Mouse wheel                | Any                           | Zoom                                                                                                                                   | MapLibre built-in                                                                          |
+| Middle-click drag          | Any                           | Pan                                                                                                                                    | MapLibre built-in                                                                          |
+| `Shift` + drag             | Selected                      | Proportional scale                                                                                                                     | MapLibre handle                                                                            |
+| `Alt` + drag               | Editing                       | Mirror constraint (see [Editing & Snapping](./editing-and-snapping.md))                                                                | `useDragHandle`                                                                            |
+| Double-click control point | Editing                       | Delete the control point                                                                                                               | `useDragHandle`                                                                            |
+| Double-click empty space   | Drawing                       | CONFIRM                                                                                                                                | `editorMachine`                                                                            |
 
 ::: tip Why not in the Action Registry
 These don't enter `definitions.ts` because they are 1) context-dependent, 2) tightly coupled to layer mouse events, and 3) not menu/palette-worthy. Registering them would just clutter fuzzy search.
+:::
+
+::: info Ownership of `Space`
+`Space` is not a drawing contextual key: it is only registered as the Scene-mode `togglePlayback` ActionDef (`{ key: ' ' }`, `modes: ['scene']`, non-global). Older docs claimed "Space inserts a subdivision while drawing"; that handler does not exist in current source and has been removed.
 :::
 
 ## Debug helpers
@@ -199,27 +244,32 @@ Dev builds expose globals on `window`:
 - [Command Palette](./command-palette.md) — `⌘K`
 - [Settings](./settings.md) — `⌘,`
 - [Editing & Snapping](./editing-and-snapping.md) — mouse + modifier combos
-- [Drawing Lanes](./drawing-lanes.md) — Esc / Enter / Space semantics during drawing
+- [Drawing Lanes](./drawing-lanes.md) — Esc / Enter semantics during drawing
+- [Exact retrace and verification](./exact-retrace-and-verification.md) — real-UI operations and shortcut-less steps (Toolbox / snapshot / road drag)
+- [Toolbox downsampling and exact map snapshot](./map-snapshot-and-downsampling.md) — Toolbox panel and snapshot dialog operations
 
 ## Pre-release shortcut audit
 
 Before each release, verify each row:
 
-| ✓   | Check                                                           |
-| --- | --------------------------------------------------------------- |
-| ☐   | `⌘K` opens the command palette                                  |
-| ☐   | `⌘S` triggers export .bin                                       |
-| ☐   | `⇧⌘S` triggers export .txt                                      |
-| ☐   | `⌘Z` undoes from both canvas and Inspector inputs               |
-| ☐   | `⇧⌘Z` redoes                                                    |
-| ☐   | `⌫` deletes the selected entity                                 |
-| ☐   | `H` returns to default mode                                     |
-| ☐   | `C` toggles connect-lanes                                       |
-| ☐   | `P / B / A / R / G` switches draw tools when a lane is selected |
-| ☐   | `⌘G` toggles the grid                                           |
-| ☐   | `⌘,` opens Settings                                             |
-| ☐   | `Esc` cancels drawing; closes dialogs                           |
-| ☐   | mac vs Win/Linux symbol display matches                         |
+| ✓   | Check                                                                                                   |
+| --- | ------------------------------------------------------------------------------------------------------- |
+| ☐   | `⌘K` opens the command palette                                                                          |
+| ☐   | `⌘S` triggers export .bin                                                                               |
+| ☐   | `⇧⌘S` triggers export .txt                                                                              |
+| ☐   | `⌘Z` undoes from both canvas and Inspector inputs                                                       |
+| ☐   | `⇧⌘Z` redoes                                                                                            |
+| ☐   | `⌫` deletes the selected entity                                                                         |
+| ☐   | `H` returns to default mode                                                                             |
+| ☐   | `C` toggles connect-lanes                                                                               |
+| ☐   | `P / B / A / R / G` switches draw tools when a lane is selected                                         |
+| ☐   | `V` switches Boundary Brush in Drawing; Select in Scene                                                 |
+| ☐   | Scene `1–5` switches placement tools, `T` draws trajectory, `S/E` sets Ego start/end, `W` adds waypoint |
+| ☐   | Scene `Space` play/pause, `←/→` step, `⇧←/⇧→` fine step, `Home/End` jump to start/end                   |
+| ☐   | `⌘G` toggles the grid                                                                                   |
+| ☐   | `⌘,` opens Settings                                                                                     |
+| ☐   | `Esc` cancels drawing; closes dialogs                                                                   |
+| ☐   | mac vs Win/Linux symbol display matches                                                                 |
 
 ## Platform compatibility
 
@@ -233,13 +283,15 @@ Before each release, verify each row:
 
 ## Known conflicts
 
-| Platform      | OS shortcut            | AMS behavior                          |
-| ------------- | ---------------------- | ------------------------------------- |
-| macOS         | `⌘Q` quits the app     | Not intercepted; quits normally       |
-| macOS         | `⌘W` closes window     | Electron close                        |
-| Windows       | `Alt+F4` closes window | Same                                  |
-| Windows       | `Win+L` lock screen    | OS-level — AMS untouched              |
-| All platforms | `Tab`                  | Focus traversal — not an AMS shortcut |
+| Platform      | OS shortcut            | AMS behavior                                                                             |
+| ------------- | ---------------------- | ---------------------------------------------------------------------------------------- |
+| macOS         | `⌘Q` quits the app     | Not intercepted; quits normally                                                          |
+| macOS         | `⌘W` closes window     | Electron close                                                                           |
+| Windows       | `Alt+F4` closes window | Same                                                                                     |
+| Windows       | `Win+L` lock screen    | OS-level — AMS untouched                                                                 |
+| All platforms | `Tab`                  | Focus traversal — not an AMS shortcut                                                    |
+| Scene         | `S` / `E` / `W`        | Scene tool shortcuts; do not fire when an input is focused (non-global)                  |
+| Scene         | `Space`                | Play/pause; when a button/checkbox is focused, activates the control instead of playback |
 
 ## Design principles
 

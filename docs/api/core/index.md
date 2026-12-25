@@ -66,6 +66,9 @@ src/core/
 │   ├── laneJunctions/internal.ts decorateBoundary / endpointDirection / sideJoinOffset
 │   ├── coords.ts / anchorConvert.ts / compile.ts
 │   └── ...
+├── toolbox/            ← Toolbox 面板纯函数后端
+│   ├── index.ts             barrel 重导出
+│   └── geometryTools.ts     simplifyRoadGeometry(Async) / rederiveEditableGeometry(Async) / collectGeometryStats
 └── workers/
     ├── spatial.worker.ts         主 cold-layer worker（dispatch only）
     ├── spatialState.ts           SpatialState：tree + featureCache + decorationCache + junctionGraph
@@ -81,25 +84,26 @@ src/core/
 
 ## 模块导航
 
-| 模块            | 文档                                                | 关键导出                                                                              |
-| --------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| 动作注册表      | [actions/registry](./actions-registry)              | `ACTION_DEFS`、`getMenuActions`、`matchesKeybinding`、`formatShortcut`                |
-| 编辑器 FSM      | [fsm/editorMachine](./fsm-editor-machine)           | `editorMachine`、`DrawTool`、`EditorContext`、`EditorEvent`                           |
-| 元素目录        | [elements](./elements)                              | `MAP_ELEMENTS`、`ELEMENT_MAP`、`elementColor`、`laneTypeColor`                        |
-| 派生引擎        | [elements/derive](./elements-derive)                | `applyDerive`、`markUserOverride`、`clearUserOverride`、`DeriveRule`                  |
-| Overlap 重算    | [elements/overlap](./elements-overlap)              | `reconcileOverlaps`、`SpatialIndex`、`makeOverlapId`                                  |
-| Apollo 几何编译 | [geometry/apolloCompile](./geometry-apollo-compile) | `createApolloEntity`、`compileApolloFeatures`、`inferLaneTurn`、`getApolloEditPoints` |
-| 车道连接        | [geometry/connectLanes](./geometry-connect-lanes)   | `planConnection`、`applyLaneConnection`、`ConnectionMode`                             |
-| 车道拓扑        | [geometry/laneTopology](./geometry-lane-topology)   | `reconcileLaneTopology(Incremental)`                                                  |
-| 曲线插值        | [geometry/interpolate](./geometry-interpolate)      | `cubicBezier`、`catmullRom`、`threePointArc`、`rectCorners`                           |
-| 吸附            | [geometry/snap](./geometry-snap)                    | `findSnapTarget`、`pixelsToMeters`、`SnapTarget`                                      |
-| 几何校验        | [geometry/validation](./geometry-validation)        | `segmentsIntersect`、`wouldSelfIntersect`、`polygonSelfIntersects`                    |
-| 命中检测        | [geometry/hitTest](./geometry-hit-test)             | `pointToPolylineDistGeo`、`pointToPolygonDistGeo`、`pointInPolygon`                   |
-| Lane 端点拼接   | [geometry/laneJunctions](./geometry-lane-junctions) | `applyLaneJunctions`、`decorateBoundary`、`sideJoinOffset`                            |
-| Spatial Worker  | [workers/spatial](./workers-spatial)                | dispatch 入口；状态由 `SpatialState` 持有                                             |
-| Overlap Worker  | [workers/overlap](./workers-overlap)                | `OverlapWorkerBridge.reconcileFull`                                                   |
-| Worker 协议     | [workers/protocol](./workers-protocol)              | `WorkerRequest`、`WorkerResponse`、`EntityFeatureGroup`、`HitResult`                  |
-| 端点依赖图      | [workers/junction-graph](./workers-junction-graph)  | `LaneJunctionGraph`、`endpointKeyOf`、`laneEndpointKeys`                              |
+| 模块            | 文档                                                | 关键导出                                                                                                       |
+| --------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| 动作注册表      | [actions/registry](./actions-registry)              | `ACTION_DEFS`、`getMenuActions`、`matchesKeybinding`、`formatShortcut`                                         |
+| 编辑器 FSM      | [fsm/editorMachine](./fsm-editor-machine)           | `editorMachine`、`DrawTool`、`EditorContext`、`EditorEvent`                                                    |
+| 元素目录        | [elements](./elements)                              | `MAP_ELEMENTS`、`ELEMENT_MAP`、`elementColor`、`laneTypeColor`                                                 |
+| 派生引擎        | [elements/derive](./elements-derive)                | `applyDerive`、`markUserOverride`、`clearUserOverride`、`DeriveRule`                                           |
+| Overlap 重算    | [elements/overlap](./elements-overlap)              | `reconcileOverlaps`、`SpatialIndex`、`makeOverlapId`                                                           |
+| Apollo 几何编译 | [geometry/apolloCompile](./geometry-apollo-compile) | `createApolloEntity`、`compileApolloFeatures`、`inferLaneTurn`、`getApolloEditPoints`                          |
+| 车道连接        | [geometry/connectLanes](./geometry-connect-lanes)   | `planConnection`、`applyLaneConnection`、`ConnectionMode`                                                      |
+| 车道拓扑        | [geometry/laneTopology](./geometry-lane-topology)   | `reconcileLaneTopology(Incremental)`                                                                           |
+| 曲线插值        | [geometry/interpolate](./geometry-interpolate)      | `cubicBezier`、`catmullRom`、`threePointArc`、`rectCorners`                                                    |
+| 吸附            | [geometry/snap](./geometry-snap)                    | `findSnapTarget`、`pixelsToMeters`、`SnapTarget`                                                               |
+| 几何校验        | [geometry/validation](./geometry-validation)        | `segmentsIntersect`、`wouldSelfIntersect`、`polygonSelfIntersects`                                             |
+| 命中检测        | [geometry/hitTest](./geometry-hit-test)             | `pointToPolylineDistGeo`、`pointToPolygonDistGeo`、`pointInPolygon`                                            |
+| Lane 端点拼接   | [geometry/laneJunctions](./geometry-lane-junctions) | `applyLaneJunctions`、`decorateBoundary`、`sideJoinOffset`                                                     |
+| 工具箱几何工具  | [toolbox/geometryTools](./toolbox-geometry-tools)   | `simplifyRoadGeometry(Async)`、`rederiveEditableGeometry(Async)`、`collectGeometryStats`、`GeometryToolResult` |
+| Spatial Worker  | [workers/spatial](./workers-spatial)                | dispatch 入口；状态由 `SpatialState` 持有                                                                      |
+| Overlap Worker  | [workers/overlap](./workers-overlap)                | `OverlapWorkerBridge.reconcileFull`                                                                            |
+| Worker 协议     | [workers/protocol](./workers-protocol)              | `WorkerRequest`、`WorkerResponse`、`EntityFeatureGroup`、`HitResult`                                           |
+| 端点依赖图      | [workers/junction-graph](./workers-junction-graph)  | `LaneJunctionGraph`、`endpointKeyOf`、`laneEndpointKeys`                                                       |
 
 ## 分层 import 规则
 
@@ -151,6 +155,7 @@ flowchart TD
 | validation        | `src/core/geometry/__tests__/validation.test.ts`                 | ~3.4 KB         |
 | spatial.worker    | `src/core/workers/__tests__/spatial.worker.test.ts`              | ~15 KB          |
 | LaneJunctionGraph | `src/core/workers/__tests__/laneJunctionGraph.test.ts`           | ~6.1 KB         |
+| Toolbox geometry  | `src/core/toolbox/__tests__/geometryTools.test.ts`               | 369 行          |
 | Overlap           | `src/core/elements/overlap/__tests__/*.test.ts`                  | 多文件          |
 | Derive            | `src/core/elements/derive/__tests__/*.test.ts`                   | 多文件          |
 
@@ -158,6 +163,10 @@ flowchart TD
 
 - [架构总览](/architecture/)
 - [English version](/en/api/core/)
+- [toolbox/geometryTools](./toolbox-geometry-tools.md) — 下采样、派生重算与 `preserveDerived` 调用约定
+- [MapSnapshotDialog](../components/map-snapshot-dialog.md) — Toolbox 精确快照模态
+- [精确复刻管线](../../architecture/exact-retrace-pipeline.md) — 0.25 m 地图/场景精确复刻架构
+- [地图快照与下采样](../../guide/map-snapshot-and-downsampling.md) — 用户操作指南
 - [lib/entityOps](/api/lib/entity-ops) — proto 反腐层（R2 anti-corruption），
   UI 与 `core/` 之间的唯一桥梁。
 - [hooks/useColdLayer](/api/hooks/use-cold-layer) — 主线程 cold-layer scheduler，

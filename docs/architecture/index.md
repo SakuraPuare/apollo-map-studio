@@ -11,4 +11,5 @@
 - [场景选择与编辑手柄](./scene-selection.md)
 - [渲染管线](./rendering.md)
 - [Worker 协议](./worker-protocol.md)
+- [精确复刻流水线](./exact-retrace-pipeline.md)
 - [长耗时操作设计规范](./long-running-tasks.md)

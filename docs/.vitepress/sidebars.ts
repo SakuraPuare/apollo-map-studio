@@ -2,6 +2,7 @@ export const zhSidebarGuide = [
   {
     text: '入门指南',
     items: [
+      { text: '指南索引（全站地图）', link: '/guide/' },
       { text: '快速开始', link: '/guide/getting-started' },
       { text: '安装与启动', link: '/guide/installation' },
       { text: '导入地图（概览）', link: '/guide/import' },
@@ -29,6 +30,8 @@ export const zhSidebarGuide = [
     text: '端到端复刻教程',
     items: [
       { text: '从空白手绘官方地图（0.25 m）', link: '/guide/draw-map-from-blank' },
+      { text: '地图快照与下采样（Toolbox）', link: '/guide/map-snapshot-and-downsampling' },
+      { text: '精确复刻与验证指南', link: '/guide/exact-retrace-and-verification' },
       { text: '逐实体重绘步骤清单', link: '/guide/draw-map-from-blank-steps' },
       { text: '实战走查教程（地图 + 场景）', link: '/guide/tutorial-concrete-walkthroughs' },
       { text: '人类工作流顺序（先大后小）', link: '/guide/human-workflow-order' },
@@ -73,6 +76,7 @@ export const zhSidebarArchitecture = [
   {
     text: '架构设计',
     items: [
+      { text: '架构入口', link: '/architecture/' },
       { text: '总览', link: '/architecture/overview' },
       { text: '技术栈', link: '/architecture/tech-stack' },
       { text: '分层架构', link: '/architecture/layered-architecture' },
@@ -128,6 +132,7 @@ export const zhSidebarArchitecture = [
       { text: '设计令牌', link: '/architecture/design-tokens' },
       { text: '测试策略', link: '/architecture/testing-strategy' },
       { text: '构建打包', link: '/architecture/build-and-bundle' },
+      { text: '精确复刻管线', link: '/architecture/exact-retrace-pipeline' },
     ],
   },
 ];
@@ -149,6 +154,7 @@ export const zhSidebarApi = [
       { text: 'export/buildSimMap', link: '/api/export-sim-map' },
       { text: 'export/buildRoutingMap', link: '/api/export-routing-map' },
       { text: 'import/parseBaseMap', link: '/api/import-parse-base-map' },
+      { text: 'EditorContext', link: '/api/context/editor-context' },
     ],
   },
   {
@@ -158,6 +164,7 @@ export const zhSidebarApi = [
       { text: 'Components Overview', link: '/api/components/' },
       { text: 'WorkspaceLayout', link: '/api/components/workspace-layout' },
       { text: 'MapCanvas', link: '/api/components/map-canvas' },
+      { text: 'MapSnapshotDialog', link: '/api/components/map-snapshot-dialog' },
       { text: 'MenuBar', link: '/api/components/menu-bar' },
       { text: 'ToolStrip', link: '/api/components/tool-strip' },
       { text: 'ActivityBar', link: '/api/components/activity-bar' },
@@ -167,6 +174,7 @@ export const zhSidebarApi = [
       { text: 'InspectorForms', link: '/api/components/inspector-forms' },
       { text: 'LaneRefList', link: '/api/components/lane-ref-list' },
       { text: 'SettingsPanel', link: '/api/components/settings-panel' },
+      { text: 'SettingsDialog（兼容入口）', link: '/api/components/settings-dialog' },
       { text: 'StatusBar', link: '/api/components/status-bar' },
       { text: 'TimelinePanel', link: '/api/components/timeline-panel' },
       { text: 'CommandPalette', link: '/api/components/command-palette' },
@@ -181,6 +189,7 @@ export const zhSidebarApi = [
     collapsed: true,
     items: [
       { text: 'Hooks 总览', link: '/api/hooks' },
+      { text: 'useMap', link: '/api/hooks/use-map' },
       { text: 'useActionDispatcher', link: '/api/hooks/use-action-dispatcher' },
       { text: 'useApolloLayer', link: '/api/hooks/use-apollo-layer' },
       { text: 'useColdLayer', link: '/api/hooks/use-cold-layer' },
@@ -202,18 +211,30 @@ export const zhSidebarApi = [
     items: [
       { text: 'Core 总览', link: '/api/core/' },
       { text: 'Actions Registry', link: '/api/core/actions-registry' },
+      { text: 'core/actions/registry（兼容入口）', link: '/api/core/actions/registry' },
       { text: 'editorMachine', link: '/api/core/fsm-editor-machine' },
       { text: 'Elements', link: '/api/core/elements' },
       { text: 'Elements Derive', link: '/api/core/elements-derive' },
       { text: 'Elements Overlap', link: '/api/core/elements-overlap' },
+      { text: 'core/elements/overlap（兼容入口）', link: '/api/core/elements/overlap' },
+      { text: 'Cold Layer（兼容入口）', link: '/api/core/cold-layer' },
       { text: 'Apollo Compile', link: '/api/core/geometry-apollo-compile' },
+      {
+        text: 'core/geometry/apollo-compile（兼容入口）',
+        link: '/api/core/geometry/apollo-compile',
+      },
       { text: 'Connect Lanes', link: '/api/core/geometry-connect-lanes' },
       { text: 'Lane Topology', link: '/api/core/geometry-lane-topology' },
       { text: 'Interpolate', link: '/api/core/geometry-interpolate' },
+      { text: 'core/geometry/interpolate（兼容入口）', link: '/api/core/geometry/interpolate' },
+      { text: 'Geometry: coords', link: '/api/core/geometry-coords' },
+      { text: 'core/geometry/coords', link: '/api/core/geometry/coords' },
+      { text: 'Geometry: anchorConvert', link: '/api/core/geometry-anchor-convert' },
       { text: 'Snap', link: '/api/core/geometry-snap' },
       { text: 'Validation', link: '/api/core/geometry-validation' },
       { text: 'Hit Test', link: '/api/core/geometry-hit-test' },
       { text: 'Lane Junctions', link: '/api/core/geometry-lane-junctions' },
+      { text: 'Toolbox Geometry Tools', link: '/api/core/toolbox-geometry-tools' },
       { text: 'Spatial Worker', link: '/api/core/workers-spatial' },
       { text: 'Overlap Worker', link: '/api/core/workers-overlap' },
       { text: 'Worker 协议', link: '/api/core/workers-protocol' },
@@ -225,6 +246,7 @@ export const zhSidebarApi = [
     collapsed: true,
     items: [
       { text: 'Map IO', link: '/api/io/map-io' },
+      { text: 'io/import-parse-base-map（兼容入口）', link: '/api/io/import-parse-base-map' },
       { text: 'Apollo IO Bridge', link: '/api/io/apollo-io-bridge' },
       { text: 'Apollo IO Protocol', link: '/api/io/apollo-io-protocol' },
       { text: 'File IO', link: '/api/io/file-io' },
@@ -260,6 +282,7 @@ export const zhSidebarApi = [
       { text: 'types/editor', link: '/api/types/editor' },
       { text: 'types/inspectorSchema', link: '/api/types/inspector-schema' },
       { text: 'Electron 总览', link: '/api/electron' },
+      { text: 'Electron API Index', link: '/api/electron/' },
       { text: 'Electron Main', link: '/api/electron/main-process' },
       { text: 'Electron Preload', link: '/api/electron/preload' },
       { text: 'License Manager', link: '/api/electron/license-manager' },
@@ -280,6 +303,8 @@ export const zhSidebarReference = [
       { text: '配色板', link: '/reference/color-palette' },
       { text: '设计令牌', link: '/reference/design-tokens' },
       { text: '术语表', link: '/reference/glossary' },
+      { text: 'exact-map-cli', link: '/reference/exact-map-cli' },
+      { text: '复刻脚本参考', link: '/reference/retrace-scripts' },
     ],
   },
 ];
@@ -288,6 +313,7 @@ export const zhSidebarRecipes = [
   {
     text: '操作手册',
     items: [
+      { text: '操作手册索引', link: '/recipes/' },
       { text: '新增动作', link: '/recipes/adding-a-new-action' },
       { text: '新增绘制工具', link: '/recipes/adding-a-new-drawing-tool' },
       { text: '新增地图元素', link: '/recipes/adding-a-new-element' },
@@ -306,6 +332,7 @@ export const zhSidebarContributing = [
   {
     text: '贡献指南',
     items: [
+      { text: '贡献指南索引', link: '/contributing/' },
       { text: '开发环境', link: '/contributing/development-setup' },
       { text: '代码风格', link: '/contributing/code-style' },
       { text: 'Commit 规范', link: '/contributing/commit-conventions' },
@@ -335,9 +362,47 @@ export const zhSidebarSuperpowers = [
         link: '/superpowers/specs/2026-12-24-feature-test-cases',
       },
       {
+        text: '架构模式设计',
+        link: '/superpowers/specs/2026-12-24-architecture-patterns',
+      },
+      {
         text: '新资产能力审计',
         link: '/audits/2026-12-25-new-assets-capability-audit',
       },
+    ],
+  },
+];
+
+export const zhSidebarAudits = [
+  {
+    text: '审计与结果',
+    items: [
+      { text: '审计报告索引', link: '/audits/' },
+      {
+        text: '新资产能力审计（2026-12-25）',
+        link: '/audits/2026-12-25-new-assets-capability-audit',
+      },
+      {
+        text: '从空白重绘全量结果（2026-12-25）',
+        link: '/audits/2026-12-25-blank-retrace-results',
+      },
+      {
+        text: '全量精确复刻结果（2026-12-25）',
+        link: '/audits/2026-12-25-exact-retrace-results',
+      },
+    ],
+  },
+];
+
+export const zhSidebarDesign = [
+  {
+    text: '设计',
+    items: [
+      { text: '设计入口', link: '/design/' },
+      { text: '设计令牌参考', link: '/reference/design-tokens' },
+      { text: '配色板', link: '/reference/color-palette' },
+      { text: '设计令牌架构', link: '/architecture/design-tokens' },
+      { text: '工作台布局', link: '/architecture/workspace-layout' },
     ],
   },
 ];
@@ -346,6 +411,7 @@ export const enSidebarGuide = [
   {
     text: 'Getting Started',
     items: [
+      { text: 'Guide Index (Site Map)', link: '/en/guide/' },
       { text: 'Quick Start', link: '/en/guide/getting-started' },
       { text: 'Installation', link: '/en/guide/installation' },
       { text: 'Import (Overview)', link: '/en/guide/import' },
@@ -367,6 +433,21 @@ export const enSidebarGuide = [
       { text: 'Topology & Connections', link: '/en/guide/topology' },
       { text: 'Topology & Junctions', link: '/en/guide/topology-and-junctions' },
       { text: 'Map Elements', link: '/en/guide/map-elements' },
+    ],
+  },
+  {
+    text: 'End-to-End Retrace',
+    items: [
+      {
+        text: 'Map Snapshot & Downsampling',
+        link: '/en/guide/map-snapshot-and-downsampling',
+      },
+      {
+        text: 'Exact Retrace & Verification',
+        link: '/en/guide/exact-retrace-and-verification',
+      },
+      { text: 'Operation Videos', link: '/en/guide/operation-videos' },
+      { text: 'Operation Video Gallery', link: '/guide/retrace-gallery' },
     ],
   },
   {
@@ -402,6 +483,7 @@ export const enSidebarArchitecture = [
   {
     text: 'Architecture',
     items: [
+      { text: 'Architecture Entry', link: '/en/architecture/' },
       { text: 'Overview', link: '/en/architecture/overview' },
       { text: 'Tech Stack', link: '/en/architecture/tech-stack' },
       { text: 'Layered Architecture', link: '/en/architecture/layered-architecture' },
@@ -457,6 +539,7 @@ export const enSidebarArchitecture = [
       { text: 'Design Tokens', link: '/en/architecture/design-tokens' },
       { text: 'Testing Strategy', link: '/en/architecture/testing-strategy' },
       { text: 'Build & Bundle', link: '/en/architecture/build-and-bundle' },
+      { text: 'Exact Retrace Pipeline', link: '/en/architecture/exact-retrace-pipeline' },
     ],
   },
 ];
@@ -478,6 +561,7 @@ export const enSidebarApi = [
       { text: 'export/buildSimMap', link: '/en/api/export-sim-map' },
       { text: 'export/buildRoutingMap', link: '/en/api/export-routing-map' },
       { text: 'import/parseBaseMap', link: '/en/api/import-parse-base-map' },
+      { text: 'EditorContext', link: '/en/api/context/editor-context' },
     ],
   },
   {
@@ -487,6 +571,7 @@ export const enSidebarApi = [
       { text: 'Overview', link: '/en/api/components/' },
       { text: 'WorkspaceLayout', link: '/en/api/components/workspace-layout' },
       { text: 'MapCanvas', link: '/en/api/components/map-canvas' },
+      { text: 'MapSnapshotDialog', link: '/en/api/components/map-snapshot-dialog' },
       { text: 'MenuBar', link: '/en/api/components/menu-bar' },
       { text: 'ToolStrip', link: '/en/api/components/tool-strip' },
       { text: 'ActivityBar', link: '/en/api/components/activity-bar' },
@@ -496,6 +581,10 @@ export const enSidebarApi = [
       { text: 'InspectorForms', link: '/en/api/components/inspector-forms' },
       { text: 'LaneRefList', link: '/en/api/components/lane-ref-list' },
       { text: 'SettingsPanel', link: '/en/api/components/settings-panel' },
+      {
+        text: 'SettingsDialog (compatibility entry)',
+        link: '/en/api/components/settings-dialog',
+      },
       { text: 'StatusBar', link: '/en/api/components/status-bar' },
       { text: 'TimelinePanel', link: '/en/api/components/timeline-panel' },
       { text: 'CommandPalette', link: '/en/api/components/command-palette' },
@@ -510,6 +599,7 @@ export const enSidebarApi = [
     collapsed: true,
     items: [
       { text: 'Overview', link: '/en/api/hooks' },
+      { text: 'useMap', link: '/en/api/hooks/use-map' },
       { text: 'useActionDispatcher', link: '/en/api/hooks/use-action-dispatcher' },
       { text: 'useApolloLayer', link: '/en/api/hooks/use-apollo-layer' },
       { text: 'useColdLayer', link: '/en/api/hooks/use-cold-layer' },
@@ -531,18 +621,39 @@ export const enSidebarApi = [
     items: [
       { text: 'Overview', link: '/en/api/core/' },
       { text: 'Actions Registry', link: '/en/api/core/actions-registry' },
+      {
+        text: 'core/actions/registry (compatibility entry)',
+        link: '/en/api/core/actions/registry',
+      },
       { text: 'editorMachine', link: '/en/api/core/fsm-editor-machine' },
       { text: 'Elements', link: '/en/api/core/elements' },
       { text: 'Elements Derive', link: '/en/api/core/elements-derive' },
       { text: 'Elements Overlap', link: '/en/api/core/elements-overlap' },
+      {
+        text: 'core/elements/overlap (compatibility entry)',
+        link: '/en/api/core/elements/overlap',
+      },
+      { text: 'Cold Layer (compatibility entry)', link: '/en/api/core/cold-layer' },
       { text: 'Apollo Compile', link: '/en/api/core/geometry-apollo-compile' },
+      {
+        text: 'core/geometry/apollo-compile (compatibility entry)',
+        link: '/en/api/core/geometry/apollo-compile',
+      },
       { text: 'Connect Lanes', link: '/en/api/core/geometry-connect-lanes' },
       { text: 'Lane Topology', link: '/en/api/core/geometry-lane-topology' },
       { text: 'Interpolate', link: '/en/api/core/geometry-interpolate' },
+      {
+        text: 'core/geometry/interpolate (compatibility entry)',
+        link: '/en/api/core/geometry/interpolate',
+      },
+      { text: 'Geometry: coords', link: '/en/api/core/geometry-coords' },
+      { text: 'core/geometry/coords', link: '/en/api/core/geometry/coords' },
+      { text: 'Geometry: anchorConvert', link: '/en/api/core/geometry-anchor-convert' },
       { text: 'Snap', link: '/en/api/core/geometry-snap' },
       { text: 'Validation', link: '/en/api/core/geometry-validation' },
       { text: 'Hit Test', link: '/en/api/core/geometry-hit-test' },
       { text: 'Lane Junctions', link: '/en/api/core/geometry-lane-junctions' },
+      { text: 'Toolbox Geometry Tools', link: '/en/api/core/toolbox-geometry-tools' },
       { text: 'Spatial Worker', link: '/en/api/core/workers-spatial' },
       { text: 'Overlap Worker', link: '/en/api/core/workers-overlap' },
       { text: 'Worker Protocol', link: '/en/api/core/workers-protocol' },
@@ -554,6 +665,10 @@ export const enSidebarApi = [
     collapsed: true,
     items: [
       { text: 'Map IO', link: '/en/api/io/map-io' },
+      {
+        text: 'io/import-parse-base-map (compatibility entry)',
+        link: '/en/api/io/import-parse-base-map',
+      },
       { text: 'Apollo IO Bridge', link: '/en/api/io/apollo-io-bridge' },
       { text: 'Apollo IO Protocol', link: '/en/api/io/apollo-io-protocol' },
       { text: 'File IO', link: '/en/api/io/file-io' },
@@ -589,6 +704,7 @@ export const enSidebarApi = [
       { text: 'types/editor', link: '/en/api/types/editor' },
       { text: 'types/inspectorSchema', link: '/en/api/types/inspector-schema' },
       { text: 'Electron Overview', link: '/en/api/electron' },
+      { text: 'Electron API Index', link: '/en/api/electron/' },
       { text: 'Electron Main', link: '/en/api/electron/main-process' },
       { text: 'Electron Preload', link: '/en/api/electron/preload' },
       { text: 'License Manager', link: '/en/api/electron/license-manager' },
@@ -609,6 +725,8 @@ export const enSidebarReference = [
       { text: 'Color Palette', link: '/en/reference/color-palette' },
       { text: 'Design Tokens', link: '/en/reference/design-tokens' },
       { text: 'Glossary', link: '/en/reference/glossary' },
+      { text: 'exact-map-cli', link: '/en/reference/exact-map-cli' },
+      { text: 'Retrace Scripts', link: '/en/reference/retrace-scripts' },
     ],
   },
 ];
@@ -617,6 +735,7 @@ export const enSidebarRecipes = [
   {
     text: 'Recipes',
     items: [
+      { text: 'Recipes Index', link: '/en/recipes/' },
       { text: 'Adding a New Action', link: '/en/recipes/adding-a-new-action' },
       { text: 'Adding a Drawing Tool', link: '/en/recipes/adding-a-new-drawing-tool' },
       { text: 'Adding a Map Element', link: '/en/recipes/adding-a-new-element' },
@@ -635,6 +754,7 @@ export const enSidebarContributing = [
   {
     text: 'Contributing',
     items: [
+      { text: 'Contributing Index', link: '/en/contributing/' },
       { text: 'Development Setup', link: '/en/contributing/development-setup' },
       { text: 'Code Style', link: '/en/contributing/code-style' },
       { text: 'Commit Conventions', link: '/en/contributing/commit-conventions' },
@@ -655,6 +775,40 @@ export const enSidebarSuperpowers = [
         text: 'Viewport Culling Design',
         link: '/en/superpowers/specs/2026-04-02-viewport-culling-design',
       },
+    ],
+  },
+];
+
+export const enSidebarAudits = [
+  {
+    text: 'Audits & Results',
+    items: [
+      { text: 'Audits Index', link: '/en/audits/' },
+      {
+        text: 'New Assets Capability Audit (2026-12-25, zh)',
+        link: '/audits/2026-12-25-new-assets-capability-audit',
+      },
+      {
+        text: 'Blank Retrace Results (2026-12-25, zh)',
+        link: '/audits/2026-12-25-blank-retrace-results',
+      },
+      {
+        text: 'Exact Retrace Results (2026-12-25, zh)',
+        link: '/audits/2026-12-25-exact-retrace-results',
+      },
+    ],
+  },
+];
+
+export const enSidebarDesign = [
+  {
+    text: 'Design',
+    items: [
+      { text: 'Design Entry', link: '/en/design/' },
+      { text: 'Design Tokens Reference', link: '/en/reference/design-tokens' },
+      { text: 'Color Palette', link: '/en/reference/color-palette' },
+      { text: 'Design Tokens Architecture', link: '/en/architecture/design-tokens' },
+      { text: 'Workspace Layout', link: '/en/architecture/workspace-layout' },
     ],
   },
 ];

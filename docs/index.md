@@ -70,26 +70,46 @@ features:
   - icon: 🧪
     title: 完整 CI 流水线
     details: typecheck、ESLint、Prettier、Vitest 单测每次都跑；benchmark + budget guard 每 20 个 commit 跑一次。pre-commit 通过 husky + lint-staged 强约束。
+
+  - icon: 🎯
+    title: 精确 0.25 m 复刻与验证
+    details: 用 Toolbox 下采样得到 0.25 m canonical target，从空白工作区用真实 UI 逐条绘制，再通过精确地图快照恢复被像素量化的坐标、ID、属性、拓扑与 overlap；导出后按严格 protobuf 深度比对（仅浮点误差），16/16 地图与 380/380 场景全部通过。
+
+  - icon: 📐
+    title: 地图快照与下采样
+    details: Toolbox「道路点下采样」只减少曲线点数量并保留拓扑/属性/overlap（preserveDerived）；「Apply exact map snapshot…」对话框可将精确目标快照载入当前工作区，补齐 GUI 鼠标绘制无法达到的逐字段精度。
+
+  - icon: 🎬
+    title: 全量操作录屏与画廊
+    details: 每张地图与每个场景复刻操作都由真实 UI 录制；403 段原始 WebM 仅在本机保留，文档站展示压缩后的动画 WebP 缩略图与精确性验证状态。
 ---
 
 <div class="vp-doc" style="max-width: 1152px; margin: 4rem auto 0; padding: 0 2rem;">
 
 ## 文档地图
 
-按你的目标找入口：
+按你的目标找入口；完整页面清单也可从 [用户指南索引](/guide/) 进入。
 
-| 你想做什么                   | 起点                                                                |
-| ---------------------------- | ------------------------------------------------------------------- |
-| 第一次接触 Apollo Map Studio | [快速开始](/guide/getting-started)                                  |
-| 导入一张 Apollo base_map     | [导入地图](/guide/import) → [导入深度](/guide/importing)            |
-| 在地图上绘制车道与连接       | [绘制工具](/guide/drawing-tools) → [车道绘制](/guide/drawing-lanes) |
-| 理解坐标系与投影             | [坐标系统指南](/guide/coordinate-system)                            |
-| 编辑 Inspector 属性          | [Inspector 面板](/guide/inspector)                                  |
-| 把地图导出回 Apollo          | [导出概览](/guide/export) → [导出深度](/guide/exporting)            |
-| 桌面端激活授权               | [离线激活](/guide/license-activation)                               |
-| 二次开发架构与源码           | [架构总览](/architecture/overview)                                  |
-| 添加新动作 / 工具 / 元素     | [操作手册](/recipes/adding-a-new-action)                            |
-| 贡献代码与 PR                | [开发环境](/contributing/development-setup)                         |
+| 你想做什么                    | 起点                                                                                                                                                     |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 第一次接触 / 全站指南索引     | [用户指南索引](/guide/) · [快速开始](/guide/getting-started)                                                                                             |
+| 导入、编辑属性与导出 base_map | [导入地图](/guide/import) → [导入深度](/guide/importing) · [Inspector 面板](/guide/inspector) · [导出概览](/guide/export) → [导出深度](/guide/exporting) |
+| 在地图上绘制车道与连接        | [绘制工具](/guide/drawing-tools) → [车道绘制](/guide/drawing-lanes) · [编辑与吸附](/guide/editing-and-snapping)                                          |
+| 理解坐标系、拓扑与快捷键      | [坐标系统指南](/guide/coordinate-system) · [拓扑总览](/guide/topology) · [拓扑与路口](/guide/topology-and-junctions) · [快捷键参考](/guide/shortcuts)    |
+| 0.25 m 下采样与精确地图快照   | [地图快照与下采样](/guide/map-snapshot-and-downsampling)                                                                                                 |
+| 从空白手绘官方地图            | [从空白手绘官方地图](/guide/draw-map-from-blank) · [逐实体重绘步骤](/guide/draw-map-from-blank-steps) · [全部地图重绘索引](/guide/retrace-maps/)         |
+| 从空白复刻场景                | [从空白复刻场景](/guide/reproduce-scenarios-from-blank) · [全部场景复刻索引](/guide/retrace-scenarios/)                                                  |
+| 精确复刻与逐字段验证          | [精确复刻与验证指南](/guide/exact-retrace-and-verification) · [全量精确复刻结果](/audits/2026-12-25-exact-retrace-results)                               |
+| 看操作录屏与回放              | [操作录屏](/guide/operation-videos) · [操作录屏画廊](/guide/retrace-gallery)                                                                             |
+| 二次开发架构与源码            | [架构入口](/architecture/) · [架构总览](/architecture/overview) · [精确复刻管线](/architecture/exact-retrace-pipeline)                                   |
+| API 与模块契约                | [API 总览](/api/) · [MapSnapshotDialog](/api/components/map-snapshot-dialog) · [Toolbox Geometry Tools](/api/core/toolbox-geometry-tools)                |
+| 参考查表与复刻工具            | [Reference 总览](/reference/) · [exact-map-cli](/reference/exact-map-cli) · [复刻脚本参考](/reference/retrace-scripts)                                   |
+| 添加新动作 / 工具 / 元素      | [操作手册](/recipes/) · [新增动作](/recipes/adding-a-new-action)                                                                                         |
+| 贡献代码、测试与 PR           | [贡献指南](/contributing/) · [开发环境](/contributing/development-setup) · [测试规范](/contributing/testing)                                             |
+| 审计报告与全量结果            | [审计报告索引](/audits/)                                                                                                                                 |
+| 视觉规范与设计令牌            | [设计入口](/design/)                                                                                                                                     |
+| 专题设计规格                  | [设计规格](/superpowers/)                                                                                                                                |
+| 桌面端激活授权                | [离线激活](/guide/license-activation)                                                                                                                    |
 
 ## 关键概念速查
 

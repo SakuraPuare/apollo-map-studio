@@ -16,31 +16,37 @@ First-time users: read **Onboarding → Drawing → Inspection → Topology → 
 
 The table below is organized by user task, not by source directory.
 
-| Section             | Page                                                  | Use it when you need to...                                                            |
-| ------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| **Onboarding**      | [Getting Started](./getting-started.md)               | Boot the app, understand the workspace, and complete one import/export loop           |
-|                     | [Installation](./installation.md)                     | Prepare Node, pnpm, Vite, Electron, and desktop packaging prerequisites               |
-|                     | [License Activation](./license-activation.md)         | Understand offline desktop activation, machine codes, expiry, and read-only mode      |
-| **Workspace**       | [MenuBar & ToolStrip](./menubar-and-toolstrip.md)     | Find import, export, drawing, and view-switching entry points                         |
-|                     | [Activity Bar & Panels](./activity-bar-and-panels.md) | Use Layer Tree, Search, Inspector, Timeline, and docked side panels                   |
-|                     | [Command Palette](./command-palette.md)               | Run actions quickly through `⌘K` / `Ctrl+K` search                                    |
-|                     | [Settings](./settings.md)                             | Tune map center, zoom, lane half-width, history depth, and render options             |
-| **Drawing**         | [Drawing Tools](./drawing-tools.md)                   | Choose between polyline, Bezier, arc, rectangle, and polygon tools                    |
-|                     | [Drawing Lanes](./drawing-lanes.md)                   | Create Lane entities and understand boundaries, half-width, neighbors, and junctions  |
-|                     | [Editing & Snapping](./editing-and-snapping.md)       | Move points, snap endpoints, undo/redo edits, and keep topology coherent              |
-|                     | [Coordinate System](./coordinate-system.md)           | Work with WGS84, UTM, Apollo ENU, and PROJ.4 settings                                 |
-| **Inspection**      | [Inspector](./inspector.md)                           | Edit entity fields, boundary types, speed limits, topology refs, and overlap pins     |
-|                     | [Layer Tree](./layer-tree.md)                         | Browse, select, locate, and organize map elements by type                             |
-|                     | [Map Elements](./map-elements.md)                     | Learn what Lane, Junction, Signal, Crosswalk, and other entities represent            |
-| **Topology**        | [Topology](./topology.md)                             | Understand predecessor, successor, neighbor, and self-reverse derivation              |
-|                     | [Topology & Junctions](./topology-and-junctions.md)   | Work with junction polygons, lane endpoints, Junction, and PNC Junction               |
-| **IO**              | [Import](./import.md)                                 | Open `.bin`, `.txt`, and `.pb.txt` maps for the first time                            |
-|                     | [Importing (deep dive)](./importing.md)               | Diagnose projection prompts, header retention, type restoration, and import failures  |
-|                     | [Export](./export.md)                                 | Save base_map output as binary or text and understand filename behavior               |
-|                     | [Exporting (deep dive)](./exporting.md)               | Understand topology, overlap, header, and protobuf handling before export             |
-| **Keys**            | [Shortcuts](./shortcuts.md)                           | Look up shortcuts, platform mapping, and conflict behavior                            |
-|                     | [Keyboard Shortcuts](./keyboard-shortcuts.md)         | Transfer muscle memory from Photoshop, QGIS, VS Code, and similar tools               |
-| **Troubleshooting** | [Troubleshooting](./troubleshooting.md)               | Diagnose Worker, projection, undo, license, import/export, and desktop package issues |
+| Section             | Page                                                                | Use it when you need to...                                                            |
+| ------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| **Onboarding**      | [Getting Started](./getting-started.md)                             | Boot the app, understand the workspace, and complete one import/export loop           |
+|                     | [Installation](./installation.md)                                   | Prepare Node, pnpm, Vite, Electron, and desktop packaging prerequisites               |
+|                     | [License Activation](./license-activation.md)                       | Understand offline desktop activation, machine codes, expiry, and read-only mode      |
+| **Workspace**       | [MenuBar & ToolStrip](./menubar-and-toolstrip.md)                   | Find import, export, drawing, and view-switching entry points                         |
+|                     | [Activity Bar & Panels](./activity-bar-and-panels.md)               | Use Layer Tree, Search, Inspector, Timeline, and docked side panels                   |
+|                     | [Command Palette](./command-palette.md)                             | Run actions quickly through `⌘K` / `Ctrl+K` search                                    |
+|                     | [Settings](./settings.md)                                           | Tune map center, zoom, lane half-width, history depth, and render options             |
+| **Drawing**         | [Drawing Tools](./drawing-tools.md)                                 | Choose between polyline, Bezier, arc, rectangle, and polygon tools                    |
+|                     | [Drawing Lanes](./drawing-lanes.md)                                 | Create Lane entities and understand boundaries, half-width, neighbors, and junctions  |
+|                     | [Editing & Snapping](./editing-and-snapping.md)                     | Move points, snap endpoints, undo/redo edits, and keep topology coherent              |
+|                     | [Coordinate System](./coordinate-system.md)                         | Work with WGS84, UTM, Apollo ENU, and PROJ.4 settings                                 |
+| **Inspection**      | [Inspector](./inspector.md)                                         | Edit entity fields, boundary types, speed limits, topology refs, and overlap pins     |
+|                     | [Layer Tree](./layer-tree.md)                                       | Browse, select, locate, and organize map elements by type                             |
+|                     | [Map Elements](./map-elements.md)                                   | Learn what Lane, Junction, Signal, Crosswalk, and other entities represent            |
+| **Topology**        | [Topology](./topology.md)                                           | Understand predecessor, successor, neighbor, and self-reverse derivation              |
+|                     | [Topology & Junctions](./topology-and-junctions.md)                 | Work with junction polygons, lane endpoints, Junction, and PNC Junction               |
+| **Exact Retrace**   | [Map Snapshot & Downsampling](./map-snapshot-and-downsampling.md)   | Toolbox downsampling, the preserveDerived invariant, and exact snapshot apply         |
+|                     | [Exact Retrace & Verification](./exact-retrace-and-verification.md) | Canonical 0.25 m target, real-UI redraw, snapshot precision, and strict verification  |
+|                     | [Operation Videos](./operation-videos.md)                           | Real-UI Playwright recording, animated WebP conversion, and gallery pipeline          |
+|                     | [Operation Video Gallery](/guide/retrace-gallery)                   | 403 recorded operation thumbnails and exactness status (Chinese page)                 |
+| **IO**              | [Import](./import.md)                                               | Open `.bin`, `.txt`, and `.pb.txt` maps for the first time                            |
+|                     | [Importing (deep dive)](./importing.md)                             | Diagnose projection prompts, header retention, type restoration, and import failures  |
+|                     | [Export](./export.md)                                               | Save base_map output as binary or text and understand filename behavior               |
+|                     | [Exporting (deep dive)](./exporting.md)                             | Understand topology, overlap, header, and protobuf handling before export             |
+| **Keys**            | [Shortcuts](./shortcuts.md)                                         | Look up shortcuts, scene-mode bindings, platform mapping, and conflict behavior       |
+|                     | [Keyboard Shortcuts](./keyboard-shortcuts.md)                       | Transfer muscle memory from Photoshop, QGIS, VS Code, and similar tools               |
+| **Troubleshooting** | [Troubleshooting](./troubleshooting.md)                             | Diagnose Worker, projection, undo, license, import/export, and desktop package issues |
+| **Audits & Design** | [Audits Index](/en/audits/)                                         | Full retrace results, exact retrace verification, and capability audits               |
+|                     | [Design Entry](/en/design/)                                         | Entry point for design tokens, color palette, and workspace layout                    |
 
 ## Learning Paths
 
@@ -109,8 +115,12 @@ Excerpted from the project [DESIGN.md](https://github.com/apollo-map-studio/apol
 ## See also
 
 - [Architecture](/en/architecture/) — five-layer architecture, FSM, worker, state management
+- [Exact Retrace Pipeline](/en/architecture/exact-retrace-pipeline) — downsampled target, snapshot precision, and strict comparator
 - [Design](/en/design/) — visual spec, `ams-*` design tokens, fonts
 - [Reference](/en/reference/) — type / function / event protocol API
+- [exact-map-cli](/en/reference/exact-map-cli) / [Retrace Scripts](/en/reference/retrace-scripts) — retrace CLI and media scripts
+- [Audits](/en/audits/) — full retrace, exact retrace, and capability audit reports
+- [Superpowers](/en/superpowers/) — focused design specs
 - [Changelog](https://github.com/apollo-map-studio/apollo-map-studio/blob/main/CHANGELOG.md) — release history
 
 ## Using the Guide

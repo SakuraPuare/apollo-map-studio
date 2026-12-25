@@ -1,15 +1,23 @@
 ---
 title: 从空白手绘官方地图（0.25 m 下采样）
-description: 把 assets/map_data 里的官方地图下采样到 0.25 m 容差，然后从空白工作区用真实 UI 一笔一笔画出来，并导出/回读验证的端到端教程与自动化测试说明。
+description: 把 assets/map_data 里的官方地图下采样到 0.25 m 容差，然后从空白工作区用真实 UI 一笔一笔画出来，并导出/回读验证的端到端教程；第一轮几何级说明已被精确快照流水线取代。
 ---
 
 # 从空白手绘官方地图（0.25 m 下采样）
 
+> ⚠️ **第一轮几何/实体级说明已被精确复刻流水线取代（2026-12-25）**：本文的「下采样 + 逐锚点手绘 + 导出回读」仍然适合学习绘制工具与手工流程；但验收口径已改为**精确快照 + 逐字段验证**：
+>
+> - 真实 Toolbox 下采样（0.25 m）只减少 lane/road 曲线点数，保留实体/ID/采样/拓扑/Overlap/道路分组；
+> - 空白工作区粗绘几何后，用 Toolbox **Apply exact map snapshot…** 载入 canonical 目标，恢复精确坐标、ID、道路、拓扑、属性、Overlap 与边界；
+> - 精确验证器对导出与 canonical target 做**完整 protobuf 对象树深比较**（含 header、所有 bucket、`editor_meta` 存在性、数组顺序/长度，数值容差 `abs 1e-5 / rel 1e-12`），16/16 张地图 `diffs=0`；场景导出与原始 source JSON 严格深比较 380/380 `failures=0`。
+>
+> 当前操作手册见 [精确复刻与验证](./exact-retrace-and-verification.md)，Toolbox 下采样与快照 UI 见 [Toolbox 下采样与精确地图快照](./map-snapshot-and-downsampling.md)，结果见 [2026-12-25 全量精确复刻结果](../audits/2026-12-25-exact-retrace-results.md) 与 [操作录屏画廊](./retrace-gallery.md)。下文中「只验证几何 / road 分组不自动化 / 属性不复刻」等表述都是**第一轮手动/几何-only 路径的限制**，不是当前精确流水线的限制。
+
 > 本文回答一个具体问题：**不用导入 `base_map.bin`，能不能在 Apollo Map Studio 里从 0 开始，把示例地图一笔一笔画出来？**
 > 答案分为两层：
 >
-> - **几何重绘（本项目已实现并自动化验证）**：先把官方地图几何下采样到 **0.25 m 容差**，再按配方用 ToolStrip 的绘制工具在空白画布上逐个落点，最后导出为 `base_map.txt` 并重新导入核对。
-> - **逐字段复刻**：仍受当前 GUI 能力限制（变宽逐点采样、overlap 手工编辑、signal 子灯编辑等）。本文的“重绘”指**几何 + 实体类型**的近似复刻，误差预算由下采样容差控制；**road 分组**在手动流程和配方中已给出，自动化拖拽目前是 opt-in（`DRAW_MAP_ROADS=1`），因虚拟图层树拖拽命中问题尚未纳入默认通过范围（见 §4.2 和 §6）。
+> - **几何手绘（第一轮，仍可作为手工教程）**：先把官方地图几何下采样到 **0.25 m 容差**，再按配方用 ToolStrip 的绘制工具在空白画布上逐个落点，最后导出为 `base_map.txt` 并重新导入核对。仅看手绘几何时误差预算由下采样容差 + 屏幕像素取整决定。
+> - **逐字段精确复刻（当前验收路径）**：手绘只负责建立结构与视觉近似，随后用 Toolbox 精确快照替换为完整 Apollo Map 数据；道路分组、拓扑、边界、Overlap、属性、ID 与 `editor_meta` 存在性都由快照恢复，并由精确验证器逐字段检查（见 [精确复刻与验证](./exact-retrace-and-verification.md)）。
 
 ## 1. 核心设计
 
@@ -32,7 +40,7 @@ description: 把 assets/map_data 里的官方地图下采样到 0.25 m 容差，
 官方 ENU 米 →(投影 toLonLat)→ 配方经纬度 →(UI click / map.project)→ 画布实体 →(导出 fromLonLat)→ 新 ENU 米
 ```
 
-往返误差由 **0.25 m 抽稀 + 屏幕像素取整** 共同决定；小图 fitBounds 后放大倍数高，误差在 0.1 m 量级；大图在像素尺度上会进一步被“同像素去重”折叠（见 §4）。
+往返误差由 **0.25 m 抽稀 + 屏幕像素取整** 共同决定；小图 fitBounds 后放大倍数高，误差在 0.1 m 量级；大图在像素尺度上会进一步被“同像素去重”折叠（见 §4）。**注意**：这只是纯手绘路径的误差；精确流水线会在手绘后应用 Toolbox 精确快照，导出的坐标/ID/属性将来自目标快照而不是像素点击结果。
 
 ## 2. 生成全部 16 张地图的配方
 
@@ -146,8 +154,10 @@ node scripts/build-draw-recipes.mjs --out .tmp/draw-recipes/maps
 
 ### 第 6 步：创建 Road 并把 lane 拖进 Road Section
 
+> **精确流水线说明（2026-12-25）**：在精确复刻中，Road/Road Section 分组、road boundary、拓扑、Overlap 都由随后应用的 **Apply exact map snapshot…** 一次性恢复，**不需要**手工拖拽 lane；本步骤仍适用于「只手工绘制、不使用快照」的流程与 UX 练习。
+
 - 官方地图中大多数 lane 属于一个 road；配方 `roads[].sections[][]` 记录了分组。
-- 手动操作按下述步骤可完成分组；自动化 `draw-map-small-from-blank.spec.ts` 默认只画几何（`DRAW_MAP_ROADS=0`），因为 react-arborist 虚拟树 + dnd-kit 的“按住滚动后投放”在 E2E 中未能稳定激活（spike 日志 `.tmp/scale-roads-spike.log`），设置 `DRAW_MAP_ROADS=1` 可尝试。
+- 手动操作按下述步骤可完成分组；第一轮自动化 `draw-map-small-from-blank.spec.ts` 默认只画几何（`DRAW_MAP_ROADS=0`），因为 react-arborist 虚拟树 + dnd-kit 的“按住滚动后投放”在 E2E 中未能稳定激活（spike 日志 `.tmp/scale-roads-spike.log`），设置 `DRAW_MAP_ROADS=1` 可尝试。当前精确流水线不用拖拽，由快照恢复分组。
 - 打开左侧 Activity Bar 的 **Layers** 面板（LayerTree）。
 - 对每个 road：
   1. 点击 LayerTree 顶部 **Road** 按钮（`+ Road`）；新 road 自动命名为 `road_1, road_2, ...`。
@@ -212,19 +222,19 @@ node scripts/build-draw-recipes.mjs --out .tmp/draw-recipes/maps
 - 投影：`+proj=tmerc +lat_0=0 +lon_0=0 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs`（**Local ENU**，导出时在 Custom PROJ 里粘贴；注意本图没有 Header.projection，空白导出不会自动猜成本地）
 - 每条 lane 2–9 个锚点，宽度 3.50 / 3.75 m；22 条 road 都是单 section，`sections[0]` 记录 lane 下标（例如 `road_3` 含 `lane_3` 与 `lane_6`）。
 - 操作顺序：按 §3 画完 26 条 lane → 在 LayerTree 依次 `+ Road` 22 次 → 按 `recipe.roads` 把 lane 拖入对应 road section → 导出（Custom PROJ）→ 回导核对 `lane=26 road=22`。
-- 实测（2026-12-25）：默认 geometry-only E2E 通过——26 条 lane 画完、图层树 `Lanes 26`、状态栏 `Entities: 26`、导出回导 `lane=26 road=0`；road 分组拖拽自动化未纳入默认通过范围（见 §6）。
+- 第一轮实测（2026-12-25，已被精确复刻取代）：默认 geometry-only E2E 通过——26 条 lane 画完、图层树 `Lanes 26`、状态栏 `Entities: 26`、导出回导 `lane=26 road=0`；road 分组拖拽自动化未纳入默认通过范围（见 §6）。当前精确流水线在粗绘后用快照恢复 22 条 road 与全部属性，导出与 canonical 目标 `diffs=0`（见 [精确复刻与验证](./exact-retrace-and-verification.md)）。
 
 ### 4.3 `ParkingLot_V1.0`：41 lane / 41 road / 56 parkingSpace
 
 - 配方：`tests/e2e/fixtures/draw-recipes/maps/ParkingLot_V1.0.json`
 - 先画 41 条 lane（宽度统一 3.75 m），再用 **Parking Space → Draw Polygon** 画 56 个 4 点停车位（`parkingSpace` 保持 4 点开放环；不要点闭合重复点），最后建 41 条 road 并拖入 lane。
-- 实测默认 geometry-only E2E 通过：`Lanes 41`、`Parking Spaces 56`、`Overlaps 62`、状态栏 `Entities: 159`（41+56+62 自动派生 overlap），导出回导 `lane=41 road=0`；road 分组同 §4.2 为手动/opt-in。
+- 第一轮实测默认 geometry-only E2E 通过：`Lanes 41`、`Parking Spaces 56`、`Overlaps 62`、状态栏 `Entities: 159`（41+56+62 自动派生 overlap），导出回导 `lane=41 road=0`；road 分组同 §4.2 为手动/opt-in。精确流水线用快照恢复 41 条 road 与全部 56 个 parking space 属性，最终与 canonical 目标逐字段一致。
 
 ### 4.4 `Curve_Road_V1.0`：81 lane / 78 road
 
 - 配方：`tests/e2e/fixtures/draw-recipes/maps/Curve_Road_V1.0.json`
 - 每条 lane 2–17 个锚点（弯道多锚点）；`drawBezier` 不拖控制柄时锚点间为直线段，因此 0.25 m 抽稀后的 2–17 点可直接还原弯道折线。
-- 78 条 road 单 section；手动建 road 后导出/回导可核对 `lane=81 road=78`；默认自动化只验证 geometry（`lane=81 road=0`）。
+- 78 条 road 单 section；手动建 road 后导出/回导可核对 `lane=81 road=78`；第一轮默认自动化只验证 geometry（`lane=81 road=0`）。精确流水线中该图无 Header 投影，导入/快照时都选 Local ENU，最终导出与 canonical 目标 `diffs=0`。
 
 > 逐实体的超详细步骤（每一步点哪些按钮、每个锚点经纬度、每条 road 的 lane 分组）见配套页面：[从空白重绘步骤清单](./draw-map-from-blank-steps.md)。
 
@@ -232,12 +242,22 @@ node scripts/build-draw-recipes.mjs --out .tmp/draw-recipes/maps
 
 - 配方已覆盖全部 16 张（见 §2.2 表）；
 - 小地图（`Junction_V1.0` 及以下规模）可按同一流程手工/自动化重绘；
-- 超大图（`san_mateo`、`sunnyvale*`）的配方已生成并通过几何校验，但**逐实体真实鼠标绘制在单次 E2E 中耗时很长**：`sunnyvale` 有 20,798 条 lane / 13,284 条 road，完整重绘需要分片/离线批次运行。建议：
-  - 用 `node scripts/build-draw-recipes.mjs --only <map>` 按需生成配方；
-  - 自动化命令支持只跑指定地图（见 §5），超大图使用独立长超时任务/分区 runner；
-  - 端到端教程以 `demo`、`Straight_Road_V1.0`、`ParkingLot_V1.0`、`Curve_Road_V1.0` 作为可重复验收样例；`Junction_V1.0` 为 opt-in（`DRAW_LARGE_MAPS=1`，251 lane 单次约 10 分钟量级）。
+- 超大图（`san_mateo`、`sunnyvale*`）在精确流水线中已全部完成：`san_mateo` 等单页真实绘制 + 快照，`sunnyvale` 用 8 个并行分片（`sunnyvale-s0..s7`）绘制后由分片 0 应用完整快照并导出（见 [精确复刻与验证 §6.4](./exact-retrace-and-verification.md)）。第一轮几何-only 路径的耗时参考：`sunnyvale` 有 20,798 条 lane / 13,284 条 road，单页真实点击耗时很长；建议用 `node scripts/build-draw-recipes.mjs --only <map>` 按需生成配方，或直接使用精确流水线（`exact-map-cli.mjs build-recipes` + `EXACT_RETRACE_MAP`）。
+- 端到端手工教程仍以 `demo`、`Straight_Road_V1.0`、`ParkingLot_V1.0`、`Curve_Road_V1.0` 作为可重复样例；`Junction_V1.0` 为 opt-in（`DRAW_LARGE_MAPS=1`，251 lane 单次约 10 分钟量级）。
 
 ## 5. 运行 E2E 自动化测试
+
+> **当前精确验收命令**（真实 UI 绘制 + Toolbox 精确快照 + 逐字段深比较）：
+>
+> - `tests/e2e/build-retrace-targets.spec.ts`：真实 Toolbox 0.25 m 下采样生成 canonical 目标（`BUILD_RETRACE_TARGET_ALL=1` / `BUILD_RETRACE_TARGET_MAP=...`）；
+> - `tests/e2e/exact-retrace-maps.spec.ts`：从空白粗绘 + 精确快照 + 导出（`EXACT_RETRACE_ALL=1` / `EXACT_RETRACE_MAP=...`，`EXACT_MAP_DRAW_ONLY` 用于 sunnyvale 分片）；
+> - `node scripts/exact-map-cli.mjs verify`：导出 vs canonical target 的完整 protobuf 对象树深比较；
+> - `tests/e2e/verify-retrace-exports.spec.ts`：场景导出 vs 原始 source JSON 的严格深比较；
+> - `tests/e2e/record-exact.spec.ts` + `scripts/record-exact-videos.mjs`：全部地图/场景的真实 UI 录屏。
+>
+> 完整命令、环境变量与产物见 [精确复刻与验证](./exact-retrace-and-verification.md)，下采样/快照 UI 见 [Toolbox 下采样与精确地图快照](./map-snapshot-and-downsampling.md)。
+
+以下是第一轮几何-only E2E（用手绘路径验证绘制工具能力，不代表当前精确验收）：
 
 ```bash
 # 默认 Playwright 会构建 dist 并启动 preview（端口 4173）
@@ -256,11 +276,12 @@ DRAW_LARGE_MAPS=1 pnpm exec playwright test tests/e2e/draw-map-small-from-blank.
 测试文件：
 
 - `tests/e2e/helpers/blankMapDraw.ts`：真实 UI 绘制辅助（openBlankWorkspace / fitRecipe / projectRecipePoint / drawLaneFromRecipe / drawPolygonFromRecipe / drawLineFromRecipe / drawRoadsFromRecipe / exportMapText / reimportApolloText）
-- `tests/e2e/draw-map-from-blank.spec.ts`：`demo` 端到端（画 lane + stopSign → 导出 txt → 回导）
-- `tests/e2e/draw-map-small-from-blank.spec.ts`：`Straight_Road_V1.0` / `ParkingLot_V1.0` / `Curve_Road_V1.0` 几何重绘 + 导出/回导；`DRAW_MAP_ROADS=1` 时尝试 road 分组，`DRAW_LARGE_MAPS=1` 时跑 Junction 几何
-- `scripts/validate-draw-recipes.mjs`：独立校验 0.25 m 抽稀偏差与导出几何
+- `tests/e2e/draw-map-from-blank.spec.ts`：`demo` 第一轮端到端（画 lane + stopSign → 导出 txt → 回导；几何-only 参考）
+- `tests/e2e/draw-map-small-from-blank.spec.ts`：`Straight_Road_V1.0` / `ParkingLot_V1.0` / `Curve_Road_V1.0` 第一轮几何重绘 + 导出/回导；`DRAW_MAP_ROADS=1` 时尝试 road 分组，`DRAW_LARGE_MAPS=1` 时跑 Junction 几何
+- `scripts/validate-draw-recipes.mjs`：独立校验 0.25 m 抽稀偏差与导出几何（第一轮离线配方）
+- 当前精确测试：`tests/e2e/build-retrace-targets.spec.ts`、`tests/e2e/exact-retrace-maps.spec.ts`、`tests/e2e/verify-retrace-exports.spec.ts`、`tests/e2e/record-exact.spec.ts`；模板合并与深比较在 `tests/e2e/helpers/scenarioReplay.ts` / `scenarioJsonDiff.ts`
 
-### 5.0 本次端到端重绘实测（2026-12-25，真实 UI）
+### 5.0 第一轮端到端重绘实测（2026-12-25，真实 UI；已被精确复刻取代）
 
 所有地图均用统一命令 `DRAW_RETRACE_MAP=<name> PLAYWRIGHT_BASE_URL=http://127.0.0.1:<port> pnpm exec playwright test tests/e2e/draw-map-all-from-blank.spec.ts --project=chromium -g "<name>:"` 在独立副本上运行（`demo` / `Straight` / `ParkingLot` / `Curve` 同时也由旧的专用 spec 通过）。下表为 2026-12-25 真实运行结果：
 
@@ -292,7 +313,7 @@ DRAW_RETRACE_MAP=Junction_V1.0 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4400 \
 
 截图与逐图报告保存在 `.tmp/draw-recipes/screenshots/*-all.png`、`.tmp/retrace-reports/maps/*.md`（gitignored）；完整结果表见 [2026-12-25 全量重绘结果](../audits/2026-12-25-blank-retrace-results.md)。
 
-### 5.1 独立几何校验结果（`node scripts/validate-draw-recipes.mjs`）
+### 5.1 第一轮独立几何校验结果（`node scripts/validate-draw-recipes.mjs`）
 
 校验器（`scripts/validate.ts`）不复用配方生成代码，而是独立解码源地图、按配方投影转换并计算点到折线的米制距离，结果：
 
@@ -305,8 +326,8 @@ DRAW_RETRACE_MAP=Junction_V1.0 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4400 \
 - `demo` 导出文件（`.tmp/draw-recipes/exported/demo-retraced.txt`）校验通过：
   - Header 投影 = 配方投影（UTM 10N），解码得到 lane=1 / stopSign=1 / overlap=1；
   - 导出的 lane 中心线为 7 段 × 48 采样 + 1 = **337 个点**（`drawBezier` 对直线段做 48 等分采样），与配方的 8 个锚点折线相比最大偏差 **0.1657 m**；stop line 最大偏差 **0.1965 m**，均在 0.25 m 内。
-- 校验器发现的一个真实保真限制：**多 stop line 的 signal 只画第一条 stop line**（6 张图共 538 个 signal 受影响的额外 stop line 未被重绘）；
-- 属性备注：E2E 绘制后 demo lane 的 `turn=RIGHT_TURN`、`speedLimit=16.67`（UI 默认/自动推断）与官方 `NO_TURN` / `4.5` 不同——几何通过，但这说明“属性逐字段复刻”仍需要 Inspector 手工修正。
+- 第一轮纯手绘（不含精确快照）的保真限制：**多 stop line 的 signal 只画第一条 stop line**（6 张图共 538 个 signal 受影响的额外 stop line 未被重绘）；当前精确流水线由快照恢复全部 stop lines，导出与目标 0 diff。
+- 第一轮属性备注：E2E 绘制后 demo lane 的 `turn=RIGHT_TURN`、`speedLimit=16.67`（UI 默认/自动推断）与官方 `NO_TURN` / `4.5` 不同——纯手绘几何通过但属性需手工修正；当前精确流水线由快照恢复精确属性，逐字段比较 `diffs=0`。
 
 ### 5.2 测试里的关键实现细节
 
@@ -321,24 +342,29 @@ DRAW_RETRACE_MAP=Junction_V1.0 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4400 \
 
 ## 6. 已知限制与误差
 
-| 限制                   | 说明 / 影响                                                                                                                                                                                                                               |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0.25 m 容差            | 几何相对源地图最多偏离 0.25 m（RDP 保证）；屏幕点击还会带来像素级误差                                                                                                                                                                     |
-| lane 宽度              | ToolStrip 仅提供 2.5–3.75 m 预设全宽（0.25 m 步长）；配方把源宽度吸附到最近预设，变宽 lane 用单一宽度近似                                                                                                                                 |
-| lane 属性              | 配方记录 type/turn/direction/speedLimit，但当前 E2E 只保真几何与宽度；需要时可选中 lane 在 Inspector 中改属性                                                                                                                             |
-| road 边界              | road boundary 由成员 lane 自动派生，不逐边复刻官方道路边界                                                                                                                                                                                |
-| road 分组自动化        | 手动建 road + 拖拽 lane 到 section 可完成；自动化的虚拟图层树跨视口拖拽（`DRAW_MAP_ROADS=1`）在 14 lane/22 road spike 上未稳定激活（`waitForHitTest`/`.row.preview` 超时），因此默认 E2E 只验几何、不验 road 计数                         |
-| overlap                | 由工具自动派生，数量/ID 与官方不会完全一致；官方专用 `isMerge`/region 等不可手工新建                                                                                                                                                      |
-| signal 模板            | 只按 stop line 中点生成模板信号，子灯位置/官方 boundary 不复刻                                                                                                                                                                            |
-| 多 stop line 的 signal | 配方的 `lines[]` 每条 signal 只保留第一条 stop line（`sunnyvale` 368、`san_mateo` 51、`sunnyvale_big_loop` 50、`sunnyvale_with_two_offices` 50、`sunnyvale_loop` 15、`apollo_virtual_map` 4 个 signal 的额外 stop line 未重绘）           |
-| lane 属性默认值        | 当前 E2E 只设置方向/数量/宽度；turn 由几何推断，speedLimit 用默认 60 km/h，与官方字段可能不同                                                                                                                                             |
-| 显示比例尺极大时       | 屏幕点到像素的取整会把 0.25 m 级细节再合并；用更大 zoom 或缩小范围重绘可提高精度                                                                                                                                                          |
-| 退化车道               | 源长度 <0.55 m 的 lane 低于 UI 0.5 m 异点阈值（+ zoom 22 像素取整），配方标记 `degenerate` 并跳过；`Xh_2026_contest` 8 条、`sunnyvale` 29 条、`xh_2025_gs_contest` 1 条                                                                   |
-| 超大图                 | 单次交互式 E2E 耗时巨大（实体数 × 每实体点击/派生开销）：实测 `san_mateo` 1722 实体 51 分钟、`sunnyvale_*` 3.4k–4.2k 实体约 1.5–2 小时；`sunnyvale` 23,864 实体预计 >4 小时，见 §4.5 与 `docs/audits/2026-12-25-blank-retrace-results.md` |
-| 未建模字段             | 源地图的 `metaInfo.json`、`map.json`、`editor_meta` 等附属文件不在重绘范围内；Header 只写 projection + bounds                                                                                                                             |
+| 限制                       | 说明 / 影响                                                                                                                                                                                                                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0.25 m 容差（基准）        | 这是**手绘配方**的几何误差：相对源地图最多偏离 0.25 m。精确流水线以「真实 Toolbox 0.25 m 下采样后导出的 canonical target」为基准，不是未下采样原图；导出 vs canonical target 是 `diffs=0`（浮点误差级）；若要求与未下采样原始坐标严格相等，不能先下采样                              |
+| 纯手绘像素量化             | 下列「不含快照时」的限制只适用于第一轮纯手绘：屏幕点击会带来像素级误差，极小 lane 点不出来；**精确流水线应用 `Apply exact map snapshot…` 后全部由快照恢复**                                                                                                                          |
+| lane 宽度（不含快照时）    | ToolStrip 仅提供 2.5–3.75 m 预设全宽（0.25 m 步长）；配方把源宽度吸附到最近预设，变宽 lane 用单一宽度近似；精确快照恢复真实采样/变宽 profile                                                                                                                                         |
+| lane 属性（不含快照时）    | 第一轮 E2E 只保真几何与宽度，type/turn/speedLimit 可能用默认/推断值；精确快照恢复目标中的精确属性                                                                                                                                                                                    |
+| road 边界（不含快照时）    | 纯手绘由成员 lane 自动派生 road boundary，不逐边复刻官方；精确快照恢复目标中的 road/section/boundary                                                                                                                                                                                 |
+| road 分组自动化            | 第一轮虚拟图层树拖拽（`DRAW_MAP_ROADS=1`）不稳定，默认 E2E 只验几何；**精确流水线不拖拽，road/section 分组由快照恢复，并作为精确比较的一部分验证**                                                                                                                                   |
+| overlap（不含快照时）      | 纯手绘由工具自动派生，数量/ID 与官方不会完全一致；精确快照恢复目标中全部 Overlap（数量/ID/region/属性）                                                                                                                                                                              |
+| signal 模板（不含快照时）  | 纯手绘只按 stop line 中点生成模板信号；精确快照恢复官方 signal 边界、子灯与 stop lines                                                                                                                                                                                               |
+| 多 stop line 的 signal     | 纯手绘每条 signal 只保留第一条 stop line（`sunnyvale` 368、`san_mateo` 51 等）；精确快照恢复全部 stop lines，导出与目标 0 diff                                                                                                                                                       |
+| 退化车道                   | 源长度 <0.55 m 的 lane 低于 UI 0.5 m 异点阈值（+ zoom 22 像素取整），绘制阶段标记 `degenerate` 并跳过（`Xh_2026_contest` 8 条、`sunnyvale` 29 条、`xh_2025_gs_contest` 1 条）；精确快照会恢复它们                                                                                    |
+| 超大图                     | 精确流水线已完成：`san_mateo` 等单页真实绘制 + 快照；`sunnyvale` 用 8 个并行分片（`sunnyvale-s0..s7`）绘制、分片 0 快照并导出（23,834/23,835 个实体，1 个 26 点 `pncJunction` 提交未注册由快照恢复）。第一轮长任务估算见 [第一轮结果](../audits/2026-12-25-blank-retrace-results.md) |
+| 未建模字段 / `editor_meta` | 纯手绘不含源地图 `editor_meta`；精确快照通过导入管线载入完整 Apollo Map 数据，导出未编辑导入不写 `editor_meta`；精确比较会检查 `editor_meta` 存在性并与目标一致（目标同样是未编辑下采样导出）                                                                                        |
+| 精确快照的替换语义         | `Apply exact map snapshot…` 走 `importFile`，会替换当前地图并清空 undo 历史；需要保留手绘内容时不要使用；无 Header 快照必须选对投影                                                                                                                                                  |
 
 ## 7. 相关文档
 
+- [精确复刻与验证（当前验收路径）](./exact-retrace-and-verification.md)
+- [Toolbox 下采样与精确地图快照](./map-snapshot-and-downsampling.md)
+- [2026-12-25 全量精确复刻结果（审计）](../audits/2026-12-25-exact-retrace-results.md)
+- [2026-12-25 从空白重绘/复刻全量结果（第一轮）](../audits/2026-12-25-blank-retrace-results.md)
+- [操作录屏画廊](./retrace-gallery.md)
 - [从空白重绘步骤清单（逐实体生成）](./draw-map-from-blank-steps.md)
 - [实战走查教程（地图 + 场景逐步骤）](./tutorial-concrete-walkthroughs.md)
 - [全部地图重绘索引（16 张）](./retrace-maps/index.md)
@@ -348,3 +374,6 @@ DRAW_RETRACE_MAP=Junction_V1.0 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4400 \
 - [车道绘制](./drawing-lanes.md)
 - [图层树](./layer-tree.md)
 - [导出概览](./export.md)
+- [精确复刻流水线（架构）](../architecture/exact-retrace-pipeline.md)
+- [`exact-map-cli` 参考](../reference/exact-map-cli.md)
+- [MapSnapshotDialog（API）](../api/components/map-snapshot-dialog.md)

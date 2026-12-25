@@ -67,6 +67,9 @@ src/core/
 │   ├── laneJunctions.ts              applyLaneJunctions (stitch + decorate)
 │   ├── laneJunctions/internal.ts     decorateBoundary / endpointDirection / sideJoinOffset
 │   └── coords.ts / anchorConvert.ts / compile.ts
+├── toolbox/            ← Toolbox panel pure-function backend
+│   ├── index.ts             barrel re-exports
+│   └── geometryTools.ts     simplifyRoadGeometry(Async) / rederiveEditableGeometry(Async) / collectGeometryStats
 └── workers/
     ├── spatial.worker.ts             main cold-layer worker (dispatch only)
     ├── spatialState.ts               SpatialState: tree + featureCache + decorationCache + junctionGraph
@@ -82,25 +85,26 @@ src/core/
 
 ## Module navigation
 
-| Module                  | Doc                                                 | Key exports                                                                           |
-| ----------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Action registry         | [actions/registry](./actions-registry)              | `ACTION_DEFS`, `getMenuActions`, `matchesKeybinding`, `formatShortcut`                |
-| Editor FSM              | [fsm/editorMachine](./fsm-editor-machine)           | `editorMachine`, `DrawTool`, `EditorContext`, `EditorEvent`                           |
-| Element catalogue       | [elements](./elements)                              | `MAP_ELEMENTS`, `ELEMENT_MAP`, `elementColor`, `laneTypeColor`                        |
-| Derive engine           | [elements/derive](./elements-derive)                | `applyDerive`, `markUserOverride`, `clearUserOverride`, `DeriveRule`                  |
-| Overlap reconcile       | [elements/overlap](./elements-overlap)              | `reconcileOverlaps`, `SpatialIndex`, `makeOverlapId`                                  |
-| Apollo geometry compile | [geometry/apolloCompile](./geometry-apollo-compile) | `createApolloEntity`, `compileApolloFeatures`, `inferLaneTurn`, `getApolloEditPoints` |
-| Lane connection         | [geometry/connectLanes](./geometry-connect-lanes)   | `planConnection`, `applyLaneConnection`, `ConnectionMode`                             |
-| Lane topology           | [geometry/laneTopology](./geometry-lane-topology)   | `reconcileLaneTopology(Incremental)`                                                  |
-| Curve interpolation     | [geometry/interpolate](./geometry-interpolate)      | `cubicBezier`, `catmullRom`, `threePointArc`, `rectCorners`                           |
-| Snap                    | [geometry/snap](./geometry-snap)                    | `findSnapTarget`, `pixelsToMeters`, `SnapTarget`                                      |
-| Validation              | [geometry/validation](./geometry-validation)        | `segmentsIntersect`, `wouldSelfIntersect`, `polygonSelfIntersects`                    |
-| Hit test                | [geometry/hitTest](./geometry-hit-test)             | `pointToPolylineDistGeo`, `pointToPolygonDistGeo`, `pointInPolygon`                   |
-| Lane junctions          | [geometry/laneJunctions](./geometry-lane-junctions) | `applyLaneJunctions`, `decorateBoundary`, `sideJoinOffset`                            |
-| Spatial worker          | [workers/spatial](./workers-spatial)                | dispatch only; state lives in `SpatialState`                                          |
-| Overlap worker          | [workers/overlap](./workers-overlap)                | `OverlapWorkerBridge.reconcileFull`                                                   |
-| Worker protocol         | [workers/protocol](./workers-protocol)              | `WorkerRequest`, `WorkerResponse`, `EntityFeatureGroup`, `HitResult`                  |
-| Junction graph          | [workers/junction-graph](./workers-junction-graph)  | `LaneJunctionGraph`, `endpointKeyOf`, `laneEndpointKeys`                              |
+| Module                  | Doc                                                 | Key exports                                                                                                    |
+| ----------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Action registry         | [actions/registry](./actions-registry)              | `ACTION_DEFS`, `getMenuActions`, `matchesKeybinding`, `formatShortcut`                                         |
+| Editor FSM              | [fsm/editorMachine](./fsm-editor-machine)           | `editorMachine`, `DrawTool`, `EditorContext`, `EditorEvent`                                                    |
+| Element catalogue       | [elements](./elements)                              | `MAP_ELEMENTS`, `ELEMENT_MAP`, `elementColor`, `laneTypeColor`                                                 |
+| Derive engine           | [elements/derive](./elements-derive)                | `applyDerive`, `markUserOverride`, `clearUserOverride`, `DeriveRule`                                           |
+| Overlap reconcile       | [elements/overlap](./elements-overlap)              | `reconcileOverlaps`, `SpatialIndex`, `makeOverlapId`                                                           |
+| Apollo geometry compile | [geometry/apolloCompile](./geometry-apollo-compile) | `createApolloEntity`, `compileApolloFeatures`, `inferLaneTurn`, `getApolloEditPoints`                          |
+| Lane connection         | [geometry/connectLanes](./geometry-connect-lanes)   | `planConnection`, `applyLaneConnection`, `ConnectionMode`                                                      |
+| Lane topology           | [geometry/laneTopology](./geometry-lane-topology)   | `reconcileLaneTopology(Incremental)`                                                                           |
+| Curve interpolation     | [geometry/interpolate](./geometry-interpolate)      | `cubicBezier`, `catmullRom`, `threePointArc`, `rectCorners`                                                    |
+| Snap                    | [geometry/snap](./geometry-snap)                    | `findSnapTarget`, `pixelsToMeters`, `SnapTarget`                                                               |
+| Validation              | [geometry/validation](./geometry-validation)        | `segmentsIntersect`, `wouldSelfIntersect`, `polygonSelfIntersects`                                             |
+| Hit test                | [geometry/hitTest](./geometry-hit-test)             | `pointToPolylineDistGeo`, `pointToPolygonDistGeo`, `pointInPolygon`                                            |
+| Lane junctions          | [geometry/laneJunctions](./geometry-lane-junctions) | `applyLaneJunctions`, `decorateBoundary`, `sideJoinOffset`                                                     |
+| Toolbox geometry tools  | [toolbox/geometryTools](./toolbox-geometry-tools)   | `simplifyRoadGeometry(Async)`, `rederiveEditableGeometry(Async)`, `collectGeometryStats`, `GeometryToolResult` |
+| Spatial worker          | [workers/spatial](./workers-spatial)                | dispatch only; state lives in `SpatialState`                                                                   |
+| Overlap worker          | [workers/overlap](./workers-overlap)                | `OverlapWorkerBridge.reconcileFull`                                                                            |
+| Worker protocol         | [workers/protocol](./workers-protocol)              | `WorkerRequest`, `WorkerResponse`, `EntityFeatureGroup`, `HitResult`                                           |
+| Junction graph          | [workers/junction-graph](./workers-junction-graph)  | `LaneJunctionGraph`, `endpointKeyOf`, `laneEndpointKeys`                                                       |
 
 ## Layered import rules
 
@@ -153,12 +157,17 @@ flowchart TD
 | validation        | `src/core/geometry/__tests__/validation.test.ts`                 | ~3.4 KB         |
 | spatial.worker    | `src/core/workers/__tests__/spatial.worker.test.ts`              | ~15 KB          |
 | LaneJunctionGraph | `src/core/workers/__tests__/laneJunctionGraph.test.ts`           | ~6.1 KB         |
+| Toolbox geometry  | `src/core/toolbox/__tests__/geometryTools.test.ts`               | 369 lines       |
 | Overlap           | `src/core/elements/overlap/__tests__/*.test.ts`                  | multi-file      |
 | Derive            | `src/core/elements/derive/__tests__/*.test.ts`                   | multi-file      |
 
 ## See also
 
 - [Architecture overview](/en/architecture/)
+- [toolbox/geometryTools](./toolbox-geometry-tools.md) — downsampling, rederive, and `preserveDerived` call contract
+- [MapSnapshotDialog](../components/map-snapshot-dialog.md) — Toolbox exact snapshot modal
+- [Exact retrace pipeline](../../architecture/exact-retrace-pipeline.md) — 0.25 m map/scenario exact retrace architecture
+- [Map snapshot and downsampling](../../guide/map-snapshot-and-downsampling.md) — user guide
 - [lib/entityOps](/en/api/lib/entity-ops) — proto anti-corruption layer (R2),
   the only bridge between UI code and `core/`.
 - [hooks/useColdLayer](/en/api/hooks/use-cold-layer) — main-thread cold-layer

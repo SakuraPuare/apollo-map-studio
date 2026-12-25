@@ -59,6 +59,148 @@ src/
         └── clickDedup.test.ts        # double-click 回归
 ```
 
+## 精确复刻（exact retrace）测试与校验
+
+精确复刻覆盖两套证明：**地图**导出与 0.25 m 下采样目标解码后对象树 0 diff；**场景**导出与原始
+source JSON 全量深比较 0 diff。架构与不变量见
+[精确复刻流水线](../architecture/exact-retrace-pipeline.md)，脚本参数见
+[exact-map-cli 参考](../reference/exact-map-cli.md) 与
+[retrace 脚本参考](../reference/retrace-scripts.md)。
+
+::: warning 只在 develop 构建机上跑
+按仓库约定，一切编译/构建/测试（含 Playwright E2E、录屏、转码）都在 develop 构建机执行，本机
+（Mac）只负责编辑、git 与运维操作。ssh 过去时必须包 `bash -lc`（非交互 shell 没有 `go`/`node`
+的 PATH）：
+
+```bash
+ssh -i ~/.ssh/id_ed25519 sakurapuare@192.168.100.162 \
+  'bash -lc "cd ~/<checkout> && <command>"'
+```
+
+并发运行时用隔离 checkout 与私有预览端口（如 4401/4460），不要抢占其他会话的预览实例；
+`record-exact-videos.mjs` 每次运行会生成独立 Playwright `--output` 目录，但 `--out` 仍需各自隔离。
+:::
+
+### 命令速查
+
+```bash
+# 1) 预览服务（长跑 E2E 推荐显式起一个，然后传 PLAYWRIGHT_BASE_URL）
+pnpm build:web
+pnpm exec vite preview --host 127.0.0.1 --port 4460 --strictPort
+
+# 2) 真实 UI 生成 0.25 m 下采样目标（16 张地图；或 BUILD_RETRACE_TARGET_MAP=demo,borregas_ave）
+BUILD_RETRACE_TARGET_ALL=1 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
+  pnpm exec playwright test tests/e2e/build-retrace-targets.spec.ts --project=chromium
+
+# 3) 目标 → tolerance=0 绘制配方（生成 draw.json / target-meta.json）
+node scripts/exact-map-cli.mjs build-recipes
+
+# 4) 地图精确复刻（单图 / 全量）
+EXACT_RETRACE_MAP=demo,borregas_ave PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
+  pnpm exec playwright test tests/e2e/exact-retrace-maps.spec.ts --project=chromium
+EXACT_RETRACE_ALL=1 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
+  pnpm exec playwright test tests/e2e/exact-retrace-maps.spec.ts --project=chromium
+
+# 5) 离线严格比对（导出 vs 下采样目标；写 .tmp/retrace-reports/map-exactness.json）
+node scripts/exact-map-cli.mjs verify
+
+# 6) 场景：代表 3 个 / 全量 380 个真实 UI 复刻
+PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
+  pnpm exec playwright test tests/e2e/reproduce-scenarios-from-blank.spec.ts --project=chromium
+DRAW_ALL_SCENARIOS=1 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
+  pnpm exec playwright test tests/e2e/reproduce-scenarios-from-blank.spec.ts --project=chromium
+
+# 7) 场景离线复核（导出 JSON vs 原始 source JSON）
+RETRACE_EXPORT_DIR=.tmp/draw-recipes/exported/scenarios \
+PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
+  pnpm exec playwright test tests/e2e/verify-retrace-exports.spec.ts --project=chromium
+
+# 8) 纯单元测试（比较器与 JSON diff）
+pnpm test scripts/__tests__/exact-map-compare.test.ts
+pnpm exec vitest run --config tests/e2e/helpers/__tests__/vitest.config.ts
+pnpm test src/components/layout/panels/__tests__/mapSnapshotDialog.ssr.test.tsx
+```
+
+### 地图精确复刻
+
+- **目标生成前置**：`tests/e2e/build-retrace-targets.spec.ts` 默认跳过（没有 `BUILD_RETRACE_TARGET_*`
+  就 skip）；每张图单测超时 2 h，超大图（sunnyvale 系列）在 develop 上跑。产物：
+  `.tmp/retrace-targets/<map>/{base_map.txt,target-report.json}`；重新生成目标后会删除旧
+  `draw.json`/`target-meta.json`，必须重跑 `build-recipes`。
+- **复刻测例**：`tests/e2e/exact-retrace-maps.spec.ts` 用 `EXACT_RETRACE_MAP=a,b` 或
+  `EXACT_RETRACE_ALL=1` 选择（`EXACT_RETRACE_ALL` = 16 张标准地图 + 发现的额外目标目录）；目标缺
+  `draw.json`/`base_map.txt` 时该地图被 skip；每张图单测超时 24 h。产物：
+  `.tmp/retrace-exports/maps/<map>.txt`、
+  `.tmp/retrace-exports/screenshots/<map>.png`、
+  `.tmp/retrace-reports/exact-maps/<map>.json`。
+- **调试开关**：`DRAW_MAP_SKIP_SNAPSHOT=1` 会跳过 snapshot、走投影对话框导出（仅调试，不精确）；
+  `EXACT_MAP_DRAW_ONLY=map1,map2` 只绘制、跳过 snapshot/截图/导出（用于 sunnyvale 分片）。
+- **严格比对**：`node scripts/exact-map-cli.mjs verify` 对 `<targetDir>/<map>/base_map.txt` 与
+  `<exportDir>/<map>.txt` 做完整 protobuf 对象树深比较（容差 `abs 1e-5 / rel 1e-12`，含 header、
+  所有 repeated bucket、`editor_meta` 存在性、数组顺序与 bytes）。也可走包装器：
+  ```bash
+  RETRACE_TARGET_DIR=.tmp/retrace-targets \
+  RETRACE_MAP_EXPORT_DIR=.tmp/retrace-exports/maps \
+    pnpm exec playwright test tests/e2e/verify-retrace-map-exports.spec.ts --project=chromium
+  ```
+- **预期结果**：16/16 地图 `exact=true`、`diffs=0`，`maxDelta` 为浮点级（历史最大 `2.79e-9`，
+  约 1,734 万次数值比较）。`.tmp/retrace-reports/map-exactness.json` 的历史完整报告为 24 条记录
+  （16 张地图 + `sunnyvale-s0..s7` 分片行，分片行指向完整 `sunnyvale` 目标/导出并带 `note`）。
+  若直接 `verify` 未做该后处理且目标目录含分片，`sunnyvale-s1..s7` 会因无自己的导出而报
+  `missing export file`；验证完整 sunnyvale 请用 `--map sunnyvale`。
+- **sunnyvale 分片**：8 个分片 `sunnyvale-s0..s7` 并行绘制（每片约 2,977–2,983 个可绘实体），
+  环境变量 `EXACT_MAP_DRAW_ONLY=sunnyvale-s1,...,sunnyvale-s7` 让 1–7 号分片跳过 snapshot/导出，
+  0 号分片载入完整目标并导出。历史合计绘制 23,834/23,835（1 个 `pncJunction` 由 snapshot 恢复），
+  完整导出与目标 `diffs=0`。
+
+### 场景精确复刻与离线验证
+
+- `tests/e2e/reproduce-scenarios-from-blank.spec.ts` 默认会跑 3 个代表场景（classic / simple
+  OpenSCENARIO / complex OpenSCENARIO）；全量 sweep 需 `DRAW_ALL_SCENARIOS=1`（单测超时 6 h）。
+  可选环境变量：`DRAW_SCENARIO_ONLY=<子串列表>`、`DRAW_SCENARIO_SHARD=<i>/<total>`（按
+  `index % total === i - 1` 分片）、`DRAW_SCENARIO_RESUME=1`（已存在导出 JSON 则跳过）、
+  `DRAW_SCENARIO_SCREENSHOTS=1`。导出 JSON 落在
+  `.tmp/draw-recipes/exported/scenarios/<recipeName>.json`。
+- 每个场景在真实 UI 编组后，以原始 source JSON 为模板合并 UI 编写值并断言
+  `authoredModelDiffs / mergeDiffs / jsonDiffs / semanticDiffs / rawExtraDiffs` 全为 0；
+  source JSON 路径来自 recipe，`assets/scenario_sets/**` 源文件必须存在。
+- 离线复核 `verify-retrace-exports.spec.ts` 读取 `RETRACE_EXPORT_DIR`（默认
+  `.tmp/draw-recipes/exported/scenarios`），对每个 manifest 场景比较导出与 source JSON
+  （`diffScenarioJson` 容差 `abs 1e-6 / rel 1e-12`）并断言全量数量。
+- **预期结果**：代表 3/3 通过；全量复核 `verified=380/380 failures=0`（日志
+  `[verify-exports] ... verified=380/380 failures=0`）。
+
+### 录屏、WebP 与画廊
+
+```bash
+# 录制全部操作（地图 / 场景分开并行；或按 --maps/--scenarios 选子集）
+node scripts/record-exact-videos.mjs --maps all --scenarios none --workers 8
+node scripts/record-exact-videos.mjs --maps none --scenarios all --workers 10 --resume
+
+# sunnyvale 8 分片（1–7 只绘制，0 导出）
+EXACT_MAP_DRAW_ONLY=sunnyvale-s1,sunnyvale-s2,sunnyvale-s3,sunnyvale-s4,sunnyvale-s5,sunnyvale-s6,sunnyvale-s7 \
+  node scripts/record-exact-videos.mjs --maps sunnyvale-s0,sunnyvale-s1,sunnyvale-s2,sunnyvale-s3,sunnyvale-s4,sunnyvale-s5,sunnyvale-s6,sunnyvale-s7 --scenarios none --workers 8
+
+# WebM → 动画 WebP → 画廊页
+pnpm media:retrace
+pnpm gallery:retrace
+```
+
+- 预期全量：403 条原始 WebM（15 张非 sunnyvale 地图 + 8 个 sunnyvale 分片 + 380 个场景），
+  403/403 转 WebP 成功，画廊地图 23/23、场景 380/380 全部 pass；原始 WebM 只留本机
+  `.tmp/retrace-videos-raw/`（不入 git），WebP/sidecar 与 `docs/guide/retrace-gallery.md` 提交。
+- 转码需要 `ffmpeg`（带 `libwebp_anim` 编码器）与 `ffprobe`，或 ffmpeg + WebP tools
+  `img2webp`；可用 `ffmpeg -hide_banner -encoders | grep -i webp` 自检，详细参数/回退见
+  [retrace 脚本参考](../reference/retrace-scripts.md)。
+- 预览 E2E 需要 Chromium：`pnpm test:e2e:ci`（或 `pnpm exec playwright install chromium`）；
+  `record-exact-videos.mjs` 自动启动预览前要求 `dist/index.html` 存在或传 `--build`。
+
+### 已知基线失败（与精确复刻无关）
+
+在干净基线 commit `5c249b0` 上，`tests/e2e/scene-authoring.spec.ts` 的 `expectTimelineTracks`
+预期失败：`buildTimelineTracks` 跳过 `!ob.moving` 的轨迹，而放置的静态障碍物默认 `moving=false`。
+若在完整 E2E 中看到该失败，先在干净 HEAD 快照上复核再判定是否由本次改动引入。
+
 ## 测试三件套 (Arrange-Act-Assert)
 
 ```ts
