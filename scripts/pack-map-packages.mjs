@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
 
-const DEFAULT_TAG = 'packages-v0.1.0';
+const DEFAULT_TAG = 'packages-v0.1.1';
 const DEFAULT_REPO = 'SakuraPuare/apollo-map-studio';
 const CORE_NAME = '@apollo-map-studio/core';
 

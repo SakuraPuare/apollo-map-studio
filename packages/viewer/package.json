@@ -1,6 +1,6 @@
 {
   "name": "@apollo-map-studio/viewer",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Read-only Apollo map and scenario viewer component for Apollo Map Studio.",
   "license": "CC-BY-NC-4.0",
   "author": "Apollo Map Studio",

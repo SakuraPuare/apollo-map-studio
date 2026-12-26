@@ -14,14 +14,14 @@ import { useCanvasViewport } from './map/canvas/useCanvasViewport';
 import { clamp, niceStep } from './map/canvas/view';
 
 const CANVAS_CHIP =
-  'inline-flex h-7 items-center gap-[5px] rounded-[8px] border border-[rgba(190,204,222,0.9)] bg-[rgba(255,255,255,0.92)] px-[9px] text-[10px] [font-weight:750] text-[#46556c] shadow-[0_4px_12px_rgba(27,43,70,0.08)] backdrop-blur-[5px]';
+  'inline-flex h-7 items-center gap-[5px] rounded-[8px] border border-slate-200 bg-white/90 px-[9px] text-[10px] [font-weight:750] text-slate-700 shadow-xs backdrop-blur-[5px]';
 const ZOOM_BTN_BASE =
   'h-[30px] cursor-pointer border-y-0 border-l-0 border-r border-[#dbe4ef] bg-transparent font-bold text-[#35455e] [font-family:inherit] hover:bg-[#eef4ff] hover:text-[#246bfd] last:border-r-0';
 const ZOOM_BTN = `${ZOOM_BTN_BASE} w-[31px] text-[16px]`;
 const ZOOM_BTN_TEXT = `${ZOOM_BTN_BASE} w-auto px-[9px] text-[10px]`;
-const LEGEND_SWATCH_CENTER = 'h-[3px] w-[13px] rounded-full bg-[#2d6cdf]';
-const LEGEND_SWATCH_BOUNDARY = 'h-[3px] w-[13px] rounded-full bg-[#19a2c4]';
-const LEGEND_SWATCH_JUNCTION = 'h-2 w-[13px] rounded-[2px] bg-[rgba(124,58,237,0.25)]';
+const LEGEND_SWATCH_CENTER = 'h-[3px] w-[13px] rounded-full bg-blue-600';
+const LEGEND_SWATCH_BOUNDARY = 'h-[3px] w-[13px] rounded-full bg-cyan-600';
+const LEGEND_SWATCH_JUNCTION = 'h-2 w-[13px] rounded-[2px] bg-violet-500/25';
 const LEGEND_SWATCH_CROSSWALK =
   'h-2 w-[13px] rounded-[2px] [background:repeating-linear-gradient(90deg,#f5b82e_0_2px,transparent_2px_4px)]';
 
@@ -130,7 +130,7 @@ export const ApolloMapViewer: FC<ApolloMapViewerProps> = ({
       </div>
 
       <div className="pointer-events-none absolute right-[10px] top-[10px] z-[2] flex items-center gap-[6px]">
-        <div className="pointer-events-auto inline-flex overflow-hidden rounded-[9px] border border-[rgba(190,204,222,0.9)] bg-[rgba(255,255,255,0.94)] shadow-[0_4px_12px_rgba(27,43,70,0.08)]">
+        <div className="pointer-events-auto inline-flex overflow-hidden rounded-[9px] border border-slate-200 bg-white/95 shadow-xs">
           <button
             type="button"
             className={ZOOM_BTN}
@@ -159,7 +159,7 @@ export const ApolloMapViewer: FC<ApolloMapViewerProps> = ({
       </div>
 
       <div className="pointer-events-none absolute bottom-[10px] left-[10px] z-[2] flex items-center gap-[6px]">
-        <div className="flex flex-wrap gap-2 rounded-[8px] border border-[rgba(190,204,222,0.9)] bg-[rgba(255,255,255,0.92)] px-2 py-[5px] text-[9px] font-bold text-[#536078] shadow-[0_4px_12px_rgba(27,43,70,0.08)]">
+        <div className="flex flex-wrap gap-2 rounded-[8px] border border-slate-200 bg-white/90 px-2 py-[5px] text-[9px] font-bold text-slate-600 shadow-xs">
           <span className="inline-flex items-center gap-1">
             <i className={LEGEND_SWATCH_CENTER} /> 中心线
           </span>
