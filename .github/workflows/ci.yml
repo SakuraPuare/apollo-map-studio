@@ -54,6 +54,12 @@ jobs:
             command: pnpm test:electron
           - task: React Doctor
             command: CI=true pnpm run react-doctor
+          - task: Knip
+            command: pnpm lint:knip
+          - task: Dependency cruiser
+            command: pnpm lint:deps
+          - task: Code duplication
+            command: pnpm lint:dupes
 
     steps:
       - name: Checkout repository
