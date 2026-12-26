@@ -27,6 +27,7 @@ export default tseslint.config(
   {
     ignores: [
       'dist',
+      '**/dist',
       'dist-electron',
       'packages/*/dist',
       'packages/*/node_modules',
