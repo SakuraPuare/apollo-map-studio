@@ -3,9 +3,11 @@ import * as maplibregl from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { readMapCenter, readMapZoom, useSettingsStore } from '@/store/settingsStore';
 import { t } from '@/i18n';
+import { useSceneToolStore } from '@/store/sceneToolStore';
 import { DARK_STYLE } from './mapLibreInit/assets';
 import { applyBasemap } from './mapLibreInit/basemap';
 import { addEditorLayers } from './mapLibreInit/layers';
+import { applySceneViewCamera } from './mapLibreInit/sceneViewCamera';
 
 interface E2EWindow extends Window {
   __amsE2E?: { map?: maplibregl.Map };
@@ -16,6 +18,7 @@ export function useMapLibreInit(containerRef: React.RefObject<HTMLDivElement | n
   const mapLoadedRef = useRef(false);
   const basemap = useSettingsStore((s) => s.basemap);
   const basemapOpacity = useSettingsStore((s) => s.basemapOpacity);
+  const view3D = useSceneToolStore((s) => s.view3D);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -48,6 +51,8 @@ export function useMapLibreInit(containerRef: React.RefObject<HTMLDivElement | n
         useSettingsStore.getState().basemapOpacity,
       );
       mapLoadedRef.current = true;
+      // 地图重挂载时若 3D 仍开启，直接落到俯仰视角而不是先平面再动画。
+      applySceneViewCamera(map, useSceneToolStore.getState().view3D, { animate: false });
       // Dockview can finish laying out after MapLibre initialises; make sure
       // the canvas backing store matches the final panel size.
       map.resize();
@@ -78,6 +83,12 @@ export function useMapLibreInit(containerRef: React.RefObject<HTMLDivElement | n
     if (!map || !mapLoadedRef.current) return;
     applyBasemap(map, basemap, basemapOpacity);
   }, [basemap, basemapOpacity]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapLoadedRef.current) return;
+    applySceneViewCamera(map, view3D);
+  }, [view3D]);
 
   const laneArrowSpacing = useSettingsStore((s) => s.laneArrowSpacing);
   const laneArrowSize = useSettingsStore((s) => s.laneArrowSize);

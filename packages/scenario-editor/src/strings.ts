@@ -53,6 +53,8 @@ export interface EditorStrings {
   rawInvalidJson: string;
   rawMustBeObject: string;
   rawUnrecognized: string;
+  view3D: string;
+  trafficFlowLabel: string;
 }
 
 const EN: EditorStrings = {
@@ -109,6 +111,8 @@ const EN: EditorStrings = {
   rawMustBeObject: 'Scenario JSON must be an object',
   rawUnrecognized:
     'Unrecognized scenario JSON (expected classic agent/start or openscenario storyboard)',
+  view3D: '3D view',
+  trafficFlowLabel: 'Follow traffic flow (trafficFlow)',
 };
 
 const ZH: EditorStrings = {
@@ -164,6 +168,8 @@ const ZH: EditorStrings = {
   rawInvalidJson: '无效 JSON',
   rawMustBeObject: '场景 JSON 必须是对象',
   rawUnrecognized: '无法识别的场景 JSON（需要 classic agent/start 或 openscenario storyboard）',
+  view3D: '3D 视角',
+  trafficFlowLabel: '跟随交通流 (trafficFlow)',
 };
 
 const DICTIONARIES: Record<EditorLocale, EditorStrings> = { en: EN, zh: ZH };

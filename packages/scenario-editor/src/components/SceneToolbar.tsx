@@ -14,6 +14,7 @@ import {
 } from 'react-icons/fa6';
 import { clsx } from 'clsx';
 import { commitTrajectory } from '@/hooks/scenarioAuthoring/toolActions';
+import { readScenarioTrafficFlow } from '@/io/scenario/trafficFlow';
 import { useScenarioStore } from '@/store/scenarioStore';
 import { useSceneToolStore, type SceneTool } from '@/store/sceneToolStore';
 import type { EditorStrings } from '../strings';
@@ -117,7 +118,9 @@ const SMALL_BUTTON_CLASS =
 export function SceneToolbar({ strings, readOnly }: { strings: EditorStrings; readOnly: boolean }) {
   const tool = useSceneToolStore((s) => s.tool);
   const draftCount = useSceneToolStore((s) => s.draftVertices.length);
+  const view3D = useSceneToolStore((s) => s.view3D);
   const hasDocument = useScenarioStore((s) => s.current !== null);
+  const trafficFlow = useScenarioStore((s) => readScenarioTrafficFlow(s.current?.doc.raw));
 
   // Read-only mode / closing the scenario must drop any armed authoring tool.
   /* eslint-disable react-you-might-not-need-an-effect/no-event-handler -- force tool back to select when authoring is disabled */
@@ -166,6 +169,40 @@ export function SceneToolbar({ strings, readOnly }: { strings: EditorStrings; re
           })}
         </div>
       ))}
+
+      <div className="flex items-center gap-0.5">
+        <span aria-hidden className="mx-1 h-4 w-px bg-white/10" />
+        <label
+          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded px-1.5 text-[11px] text-zinc-300 hover:bg-white/10 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+          data-testid="apollo-scenario-traffic-flow-control"
+          aria-disabled={disabled || undefined}
+          title={strings.trafficFlowLabel}
+        >
+          <input
+            type="checkbox"
+            data-testid="scene-toggle-traffic-flow"
+            checked={trafficFlow}
+            disabled={disabled}
+            onChange={(event) => useScenarioStore.getState().setTrafficFlow(event.target.checked)}
+            aria-label={strings.trafficFlowLabel}
+            className="size-3.5 shrink-0 accent-cyan-500 disabled:cursor-not-allowed"
+          />
+          <span>{strings.trafficFlowLabel}</span>
+        </label>
+        <button
+          type="button"
+          aria-pressed={view3D}
+          aria-label={strings.view3D}
+          title={strings.view3D}
+          data-testid="apollo-scenario-3d-toggle"
+          data-active={view3D ? 'true' : 'false'}
+          onClick={() => useSceneToolStore.getState().toggleView3D()}
+          className={clsx(TOOL_BUTTON_CLASS, view3D ? ACTIVE_TOOL_CLASS : IDLE_TOOL_CLASS)}
+        >
+          <FaCube className="size-3.5 shrink-0" />
+          <span>{strings.view3D}</span>
+        </button>
+      </div>
 
       <div className="ml-auto flex min-w-0 items-center gap-1">
         {tool === 'drawTrajectory' && !readOnly && (

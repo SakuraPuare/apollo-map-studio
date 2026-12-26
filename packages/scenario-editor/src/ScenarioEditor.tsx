@@ -18,6 +18,7 @@ import { ScenarioBrowser } from '@/components/layout/panels/ScenarioBrowser';
 import { TimelinePanel } from '@/components/layout/panels/TimelinePanel';
 import { usePlaybackClock } from '@/hooks/usePlaybackClock';
 import { getLocale, setLocale, type Locale } from '@/i18n';
+import { readScenarioTrafficFlow } from '@/io/scenario/trafficFlow';
 import { useScenarioStore, type ScenarioSession } from '@/store/scenarioStore';
 import { useSceneToolStore, type SceneTool } from '@/store/sceneToolStore';
 import { useApolloMapStore } from '@/store/apolloMapStore';
@@ -336,6 +337,8 @@ export function ScenarioEditor({
   // ─── Derived editor state ───
   const storeDirty = useScenarioStore((s) => s.current?.dirty === true);
   const hasCurrent = useScenarioStore((s) => s.current !== null);
+  const view3D = useSceneToolStore((s) => s.view3D);
+  const trafficFlow = useScenarioStore((s) => readScenarioTrafficFlow(s.current?.doc.raw));
   const docFormat = useScenarioStore((s) => s.current?.doc.format ?? null);
   const formatValue = docFormat ?? 'openscenario';
   const canSwitchFormat = !readOnly && !scenario;
@@ -486,6 +489,8 @@ export function ScenarioEditor({
         data-readonly={readOnly ? 'true' : 'false'}
         data-dirty={dirty ? 'true' : 'false'}
         data-map-state={mapState}
+        data-view-3d={view3D ? 'true' : 'false'}
+        data-traffic-flow={trafficFlow ? 'true' : 'false'}
       >
         <div className="apollo-scenario-editor__surface flex h-full min-h-0 w-full flex-col bg-zinc-950 text-zinc-100">
           <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-white/10 bg-zinc-900/90 px-3 py-2">

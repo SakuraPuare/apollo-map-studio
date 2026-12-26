@@ -1,5 +1,6 @@
 import { nanoid } from 'nanoid';
 import type {
+  Dimensions,
   ObstacleKind,
   ScenarioDoc,
   ScenarioEgo,
@@ -26,7 +27,7 @@ export const UNTITLED_SCENARIO_FILENAME = 'untitled-openscenario.json';
  */
 
 /** 按障碍物类别给合理默认尺寸（米）。来自语料常见值。 */
-const DEFAULT_DIMS: Record<ObstacleKind, { length: number; width: number; height: number }> = {
+const DEFAULT_DIMS: Record<ObstacleKind, Dimensions> = {
   vehicle: { length: 4.5, width: 2, height: 1.5 },
   bicycle: { length: 2, width: 0.6, height: 1.5 },
   pedestrian: { length: 0.5, width: 0.5, height: 1.8 },
@@ -34,6 +35,22 @@ const DEFAULT_DIMS: Record<ObstacleKind, { length: number; width: number; height
   miscObject: { length: 1, width: 1, height: 1 },
   unknown: { length: 1, width: 1, height: 1 },
 };
+
+/** miscObject 常见作者类别默认尺寸（米）：路障 / 停车栏杆 / 锥桶。 */
+const MISC_OBJECT_DEFAULT_DIMS: Record<string, Dimensions> = {
+  barrier: { length: 3, width: 0.5, height: 1 },
+  parkingBarrier: { length: 3, width: 0.3, height: 1 },
+  trafficCone: { length: 0.4, width: 0.4, height: 0.7 },
+};
+
+/** 取 kind（miscObject 可再按 category 细化）的默认尺寸（米）。 */
+export function obstacleDefaultDimensions(kind: ObstacleKind, category?: string): Dimensions {
+  if (kind === 'miscObject' && category) {
+    const dims = MISC_OBJECT_DEFAULT_DIMS[category];
+    if (dims) return { ...dims };
+  }
+  return { ...DEFAULT_DIMS[kind] };
+}
 
 /** 取 doc 中现有最大 apolloId + 1（新实体 id，避免冲突）。 */
 export function nextApolloId(doc: ScenarioDoc): number {
@@ -47,13 +64,15 @@ export function makeObstacle(
   kind: ObstacleKind,
   position: WorldPoint,
   apolloId: number,
+  category?: string,
 ): ScenarioObstacle {
   return {
     uid: nanoid(),
     name: String(apolloId),
     apolloId,
     kind,
-    dimensions: { ...DEFAULT_DIMS[kind] },
+    ...(category !== undefined ? { category } : {}),
+    dimensions: obstacleDefaultDimensions(kind, category),
     position: { x: position.x, y: position.y, h: position.h ?? 0 },
     initialSpeed: 0,
     moving: false,

@@ -52,6 +52,17 @@ const settingsStoreMock = vi.hoisted(() => {
   };
 });
 
+const sceneToolStoreMock = vi.hoisted(() => {
+  const tools = { view3D: false };
+  return {
+    tools,
+    useSceneToolStore: Object.assign(
+      vi.fn((selector: (state: typeof tools) => unknown) => selector(tools)),
+      { getState: () => tools },
+    ),
+  };
+});
+
 const layersMock = vi.hoisted(() => ({
   addEditorLayers: vi.fn(),
 }));
@@ -80,6 +91,10 @@ vi.mock('@/store/settingsStore', () => ({
   readMapZoom: settingsStoreMock.readMapZoom,
 }));
 
+vi.mock('@/store/sceneToolStore', () => ({
+  useSceneToolStore: sceneToolStoreMock.useSceneToolStore,
+}));
+
 vi.mock('../mapLibreInit/assets', () => ({
   DARK_STYLE: { version: 8, sources: {}, layers: [] },
 }));
@@ -102,6 +117,8 @@ function makeMap() {
     off: vi.fn(),
     remove: vi.fn(),
     resize: vi.fn(),
+    easeTo: vi.fn(),
+    jumpTo: vi.fn(),
     setLayoutProperty: vi.fn(),
     setPaintProperty: vi.fn(),
     getLayer: vi.fn(),
@@ -122,6 +139,7 @@ beforeEach(() => {
   settingsStoreMock.settings.laneArrowSpacing = 32;
   settingsStoreMock.settings.laneArrowSize = 24;
   settingsStoreMock.settings.laneArrowOpacity = 0.75;
+  sceneToolStoreMock.tools.view3D = false;
 });
 
 afterEach(() => {
@@ -242,6 +260,35 @@ describe('useMapLibreInit', () => {
       expect.objectContaining({ id: 'basemap-osm', type: 'raster', source: 'basemap-osm-source' }),
       'grid-line',
     );
+  });
+
+  it('applies the current 2D camera on load and when view3D is off', () => {
+    const map = makeMap();
+    map.on.mockImplementation((event: string, handler: () => void) => {
+      if (event === 'load') handler();
+      return map;
+    });
+    mapLibreMock.state.map = map;
+
+    useMapLibreInit({ current: { nodeName: 'DIV' } } as never);
+
+    expect(map.jumpTo).toHaveBeenCalledWith({ pitch: 0, bearing: 0 });
+    expect(map.easeTo).toHaveBeenCalledWith({ pitch: 0, bearing: 0, duration: 450 });
+  });
+
+  it('starts pitched when a remount happens with 3D enabled', () => {
+    sceneToolStoreMock.tools.view3D = true;
+    const map = makeMap();
+    map.on.mockImplementation((event: string, handler: () => void) => {
+      if (event === 'load') handler();
+      return map;
+    });
+    mapLibreMock.state.map = map;
+
+    useMapLibreInit({ current: { nodeName: 'DIV' } } as never);
+
+    expect(map.jumpTo).toHaveBeenCalledWith({ pitch: 55, bearing: -20 });
+    expect(map.easeTo).toHaveBeenCalledWith({ pitch: 55, bearing: -20, duration: 450 });
   });
 
   it('does not create a map when the container ref is empty', () => {

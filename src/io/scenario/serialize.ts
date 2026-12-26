@@ -18,6 +18,7 @@ import { buildState, buildTrafficLight } from './serializeTrafficLight';
 
 /** 归一 kind → classic `agent.type` 字面量（classicTypeToKind 的逆）。 */
 const KIND_TO_CLASSIC: Record<ScenarioObstacle['kind'], string> = {
+  // 新写入 / kind 变更时用 VEHICLE；未变更的既有 raw（如 BIG_TRUCK）原样保留。
   vehicle: 'VEHICLE',
   pedestrian: 'PEDESTRIAN',
   staticObstacle: 'UNKNOWN_UNMOVABLE',
@@ -368,7 +369,9 @@ function buildScenarioObject(ob: ScenarioObstacle): Record<string, unknown> {
 /** 既有 entityObject 当前对应的归一 kind（parseEntityObject 的逆，用于判断是否变更）。 */
 function entityObjectKind(eo: Record<string, unknown>): ObstacleKind {
   if (isRecord(eo.vehicle)) {
-    return str(eo.vehicle.vehicleCategory) === 'bicycle' ? 'bicycle' : 'vehicle';
+    return str(eo.vehicle.vehicleCategory).trim().toLowerCase() === 'bicycle'
+      ? 'bicycle'
+      : 'vehicle';
   }
   if (isRecord(eo.pedestrian)) return 'pedestrian';
   if (isRecord(eo.miscObject)) return 'miscObject';
@@ -1069,7 +1072,14 @@ function patchEntityObjectCategory(eo: Record<string, unknown>, ob: ScenarioObst
   if (ob.category === undefined) return;
   if (ob.kind === 'vehicle' || ob.kind === 'bicycle') {
     const v = asRecord(eo, 'vehicle');
-    if (v) v.vehicleCategory = ob.kind === 'bicycle' ? 'bicycle' : ob.category;
+    if (!v) return;
+    // bicycle 保留原始字面量（含大小写变体）；非 bicycle 类别统一落规范值，避免回读时翻转 kind。
+    v.vehicleCategory =
+      ob.kind === 'bicycle'
+        ? ob.category && ob.category.trim().toLowerCase() === 'bicycle'
+          ? ob.category
+          : 'bicycle'
+        : ob.category;
     return;
   }
   if (ob.kind === 'pedestrian') {

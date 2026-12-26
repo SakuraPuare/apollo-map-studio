@@ -8,9 +8,9 @@ apollo-map-studio 把地图类型、几何工具、只读地图查看器和完�
 
 | 目录                       | 包名                                 | 版本    | 内容                                                                                                                                                                                                                                                                                                                                                                                        |
 | -------------------------- | ------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/core`            | `@apollo-map-studio/core`            | `0.2.0` | 纯 TypeScript（无 React / DOM）：Apollo 地图、场景、路线、选区类型，以及只读几何工具（`getCurvePoints`、`getBoundaryPoints`、`getStopLinePoints`、`getSignalLocation`、`getStopSignLocation`、`getDocumentBounds` 等）。`tsc` 输出 ESM + `.d.ts` 到 `dist/`。                                                                                                                               |
-| `packages/viewer`          | `@apollo-map-studio/viewer`          | `0.2.0` | React 只读地图查看器：`ApolloMapViewer`（别名 `ApolloCanvas`），保持 apollocloud 原 `ApolloCanvas` 的 props / DOM / `data-testid="apollo-v3-*"` / class 字符串，并重新导出 core 类型。依赖 `@apollo-map-studio/core`，React 为 peer 依赖（`>=18`）。                                                                                                                                        |
-| `packages/scenario-editor` | `@apollo-map-studio/scenario-editor` | `0.2.0` | React 全功能场景编辑 UI：`ScenarioEditor`。输入 `base_map` 字节（bin/txt）与可选场景（classic / openscenario），渲染只读地图背景 + 场景作者界面（放置/选择/移动/旋转障碍物、ego 起终点/航点、轨迹绘制、红绿灯配时、动态事件、时间轴播放/拖动、撤销/重做、场景浏览器、属性表单、schema/JSON 文档编辑、保存回调）。不包含绘图模式地图编辑、地图导入导出、许可证/Electron 外壳或地图修改控件。 |
+| `packages/core`            | `@apollo-map-studio/core`            | `0.3.0` | 纯 TypeScript（无 React / DOM）：Apollo 地图、场景、路线、选区类型，以及只读几何工具（`getCurvePoints`、`getBoundaryPoints`、`getStopLinePoints`、`getSignalLocation`、`getStopSignLocation`、`getDocumentBounds` 等）。`tsc` 输出 ESM + `.d.ts` 到 `dist/`。                                                                                                                               |
+| `packages/viewer`          | `@apollo-map-studio/viewer`          | `0.3.0` | React 只读地图查看器：`ApolloMapViewer`（别名 `ApolloCanvas`），保持 apollocloud 原 `ApolloCanvas` 的 props / DOM / `data-testid="apollo-v3-*"` / class 字符串，并重新导出 core 类型。依赖 `@apollo-map-studio/core`，React 为 peer 依赖（`>=18`）。                                                                                                                                        |
+| `packages/scenario-editor` | `@apollo-map-studio/scenario-editor` | `0.3.0` | React 全功能场景编辑 UI：`ScenarioEditor`。输入 `base_map` 字节（bin/txt）与可选场景（classic / openscenario），渲染只读地图背景 + 场景作者界面（放置/选择/移动/旋转障碍物、ego 起终点/航点、轨迹绘制、红绿灯配时、动态事件、时间轴播放/拖动、撤销/重做、场景浏览器、属性表单、schema/JSON 文档编辑、保存回调）。不包含绘图模式地图编辑、地图导入导出、许可证/Electron 外壳或地图修改控件。 |
 
 ### `@apollo-map-studio/scenario-editor` 说明
 
@@ -67,15 +67,15 @@ tag 下的绝对 tarball URL。
 
 ## apollocloud 如何通过 Release 附件 URL 安装
 
-包不是发布到 npm registry，而是挂在 GitHub Release 的 tag（默认 `packages-v0.2.0`）下。
+包不是发布到 npm registry，而是挂在 GitHub Release 的 tag（默认 `packages-v0.3.0`）下。
 `apollocloud/web/package.json` 直接依赖 tarball URL：
 
 ```json
 {
   "dependencies": {
-    "@apollo-map-studio/core": "https://github.com/SakuraPuare/apollo-map-studio/releases/download/packages-v0.2.0/apollo-map-studio-core-0.2.0.tgz",
-    "@apollo-map-studio/viewer": "https://github.com/SakuraPuare/apollo-map-studio/releases/download/packages-v0.2.0/apollo-map-studio-viewer-0.2.0.tgz",
-    "@apollo-map-studio/scenario-editor": "https://github.com/SakuraPuare/apollo-map-studio/releases/download/packages-v0.2.0/apollo-map-studio-scenario-editor-0.2.0.tgz"
+    "@apollo-map-studio/core": "https://github.com/SakuraPuare/apollo-map-studio/releases/download/packages-v0.3.0/apollo-map-studio-core-0.3.0.tgz",
+    "@apollo-map-studio/viewer": "https://github.com/SakuraPuare/apollo-map-studio/releases/download/packages-v0.3.0/apollo-map-studio-viewer-0.3.0.tgz",
+    "@apollo-map-studio/scenario-editor": "https://github.com/SakuraPuare/apollo-map-studio/releases/download/packages-v0.3.0/apollo-map-studio-scenario-editor-0.3.0.tgz"
   }
 }
 ```
@@ -115,9 +115,9 @@ tag 下的绝对 tarball URL。
 
    产物在 `dist-packages/`：
 
-   - `dist-packages/apollo-map-studio-core-0.2.0.tgz`
-   - `dist-packages/apollo-map-studio-viewer-0.2.0.tgz`
-   - `dist-packages/apollo-map-studio-scenario-editor-0.2.0.tgz`
+   - `dist-packages/apollo-map-studio-core-0.3.0.tgz`
+   - `dist-packages/apollo-map-studio-viewer-0.3.0.tgz`
+   - `dist-packages/apollo-map-studio-scenario-editor-0.3.0.tgz`
 
    脚本会清掉 `dist-packages/` 里旧的 `.tgz`，打印每个产物的绝对路径与 `sha256`，
    并检查 tarball 内确有 `package/dist/index.js`、`package/dist/index.d.ts`（scenario-editor 还要
@@ -125,7 +125,7 @@ tag 下的绝对 tarball URL。
    `workspace:` 引用、viewer 的 core 依赖与任何 workspace 运行依赖为预期 URL。
    可选参数：
    - `--no-build`：跳过构建，直接用已有 `dist/` 打包；
-   - `--tag <tag>` 或环境变量 `PACKAGE_RELEASE_TAG`：Release tag，默认 `packages-v0.2.0`；
+   - `--tag <tag>` 或环境变量 `PACKAGE_RELEASE_TAG`：Release tag，默认 `packages-v0.3.0`；
    - 环境变量 `PACKAGE_REPO`：GitHub `owner/repo`，默认 `SakuraPuare/apollo-map-studio`。
 
 4. 把 `dist-packages/*.tgz` 从 develop 拷到本机（或直接在能访问 GitHub 的机器上执行）：
@@ -139,22 +139,22 @@ tag 下的绝对 tarball URL。
 5. 创建 Release 并上传附件（本机 `gh` 已登录时）：
 
    ```bash
-   gh release create packages-v0.2.0 \
-     dist-packages/apollo-map-studio-core-0.2.0.tgz \
-     dist-packages/apollo-map-studio-viewer-0.2.0.tgz \
-     dist-packages/apollo-map-studio-scenario-editor-0.2.0.tgz \
+   gh release create packages-v0.3.0 \
+     dist-packages/apollo-map-studio-core-0.3.0.tgz \
+     dist-packages/apollo-map-studio-viewer-0.3.0.tgz \
+     dist-packages/apollo-map-studio-scenario-editor-0.3.0.tgz \
      --repo SakuraPuare/apollo-map-studio \
-     --title "Map packages v0.2.0" \
-     --notes "apollo-map-studio core/viewer/scenario-editor packages v0.2.0"
+     --title "Map packages v0.3.0" \
+     --notes "apollo-map-studio core/viewer/scenario-editor packages v0.3.0"
    ```
 
    Release 已存在、只需补传或替换同一版本的附件：
 
    ```bash
-   gh release upload packages-v0.2.0 \
-     dist-packages/apollo-map-studio-core-0.2.0.tgz \
-     dist-packages/apollo-map-studio-viewer-0.2.0.tgz \
-     dist-packages/apollo-map-studio-scenario-editor-0.2.0.tgz \
+   gh release upload packages-v0.3.0 \
+     dist-packages/apollo-map-studio-core-0.3.0.tgz \
+     dist-packages/apollo-map-studio-viewer-0.3.0.tgz \
+     dist-packages/apollo-map-studio-scenario-editor-0.3.0.tgz \
      --repo SakuraPuare/apollo-map-studio --clobber
    ```
 
@@ -164,14 +164,14 @@ tag 下的绝对 tarball URL。
 ## 版本与 tag 联动
 
 - **三个包的版本号必须一起 bump，并与 tag、URL 同步修改**：tag 名（如 `packages-v0.1.2` →
-  `packages-v0.2.0`）和 tarball 文件名（`<包名>-<版本>.tgz`）同时出现在 Release URL 里；
+  `packages-v0.3.0`）和 tarball 文件名（`<包名>-<版本>.tgz`）同时出现在 Release URL 里；
   viewer 内部指向 core 的 URL 还依赖 core 的版本号（由 `packages/core/package.json` 读取）。
   只改 tag 不改版本、或只改一个包版本，都会让 URL 指向不存在的附件。
 - 建议发版步骤：同时把 `packages/core/package.json`、`packages/viewer/package.json` 与
-  `packages/scenario-editor/package.json` 的 `version` 改为新版本（如 `0.2.0`）→ 在 develop
-  打包时用 `--tag packages-v0.2.0`（或设 `PACKAGE_RELEASE_TAG=packages-v0.2.0`）→
-  创建同名 Release 并上传 → 把 apollocloud 里 tarball URL 同步改成 `packages-v0.2.0` 与
-  `-0.2.0.tgz` → 重新安装并提交锁文件。
+  `packages/scenario-editor/package.json` 的 `version` 改为新版本（如 `0.3.0`）→ 在 develop
+  打包时用 `--tag packages-v0.3.0`（或设 `PACKAGE_RELEASE_TAG=packages-v0.3.0`）→
+  创建同名 Release 并上传 → 把 apollocloud 里 tarball URL 同步改成 `packages-v0.3.0` 与
+  `-0.3.0.tgz` → 重新安装并提交锁文件。
 - 已发布的版本号 + tag 视为不可变：修复或变更请发新版本，不要复用旧 URL 覆盖附件
   （`--clobber` 仅用于新版本发布过程中补传/重传尚未被宿主锁定的附件）。
 - 验证包契约是否变化：宿主断言 `data-testid="apollo-v3-*"` / `data-testid="apollo-scenario-editor"`

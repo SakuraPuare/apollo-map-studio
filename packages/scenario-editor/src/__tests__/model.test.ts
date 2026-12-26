@@ -212,4 +212,11 @@ describe('locale helpers', () => {
     expect(editorStrings('en').save).toBe('Save');
     expect(editorStrings('zh').save).toBe('保存');
   });
+
+  it('exposes localized 3D view and trafficFlow labels', () => {
+    expect(editorStrings('zh').view3D).toBe('3D 视角');
+    expect(editorStrings('zh').trafficFlowLabel).toBe('跟随交通流 (trafficFlow)');
+    expect(editorStrings('en').view3D).toBe('3D view');
+    expect(editorStrings('en').trafficFlowLabel).toContain('trafficFlow');
+  });
 });

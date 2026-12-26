@@ -241,8 +241,9 @@ function parseEntityObject(entityObject: unknown): {
 } {
   const eo = isRecord(entityObject) ? entityObject : {};
   if (isRecord(eo.vehicle)) {
+    // 类别字面量原样保留（含 'unknow'、大小写变体）；仅 bicycle 判定按小写归一。
     const cat = str(eo.vehicle.vehicleCategory);
-    const kind: ObstacleKind = cat === 'bicycle' ? 'bicycle' : 'vehicle';
+    const kind: ObstacleKind = cat.trim().toLowerCase() === 'bicycle' ? 'bicycle' : 'vehicle';
     return {
       kind,
       ...(cat ? { category: cat } : {}),
@@ -682,8 +683,10 @@ function parseObstaclesClassic(scenario: Record<string, unknown>): ScenarioObsta
 }
 
 export function classicTypeToKind(type: string): ObstacleKind {
-  switch (type) {
+  // classic 语料存在小写/带空白变体；按 trim + 大写归一匹配。
+  switch (type.trim().toUpperCase()) {
     case 'VEHICLE':
+    case 'BIG_TRUCK':
       return 'vehicle';
     case 'PEDESTRIAN':
       return 'pedestrian';
@@ -691,6 +694,8 @@ export function classicTypeToKind(type: string): ObstacleKind {
       return 'staticObstacle';
     case 'BICYCLE':
       return 'bicycle';
+    case 'UNKNOWN_MOVABLE':
+      return 'unknown';
     default:
       return 'unknown';
   }

@@ -25,6 +25,7 @@ export function resetEditorStores(): void {
   useScenarioStore.temporal.getState().clear();
   usePlaybackStore.getState().reset(30);
   useSceneToolStore.getState().setTool('select');
+  useSceneToolStore.getState().setView3D(false);
 }
 
 export interface DecodedMapResult extends ApolloImportWorkerResult {

@@ -87,6 +87,8 @@ export interface ScenarioActions {
   updateEvent(uid: string, index: number, patch: Partial<ScenarioEvent>): void;
   removeEvent(uid: string, index: number): void;
   // raw/schema 路径编辑（相对文档根）
+  /** 设置/移除 raw 中的 scenario.trafficFlow，并标记当前场景未保存。 */
+  setTrafficFlow(enabled: boolean): void;
   setDocumentValue(path: readonly (string | number)[], value: unknown): void;
   deleteDocumentValue(path: readonly (string | number)[]): void;
   /** 用整份 JSON 替换当前文档（原始 JSON 编辑器“应用”）。 */

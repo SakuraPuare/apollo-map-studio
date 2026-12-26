@@ -1,6 +1,6 @@
 {
   "name": "@apollo-map-studio/scenario-editor",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Self-contained Apollo scenario authoring editor (map background + scene authoring) for Apollo Map Studio.",
   "license": "CC-BY-NC-4.0",
   "author": "Apollo Map Studio",

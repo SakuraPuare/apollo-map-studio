@@ -45,6 +45,10 @@ export const MISC_OBJECT_CATEGORY_VALUES = [
   'trafficIsland',
   'tree',
   'vegetation',
+  // Apollo/CARLA authoring extensions（非 OpenSCENARIO 标准枚举）：表达停车栏杆/锥桶。
+  // 校验器接受这些值，序列化时原样保留在 miscObjectCategory。
+  'parkingBarrier',
+  'trafficCone',
 ] as const;
 
 const BoundingBoxCenter = protoObject({

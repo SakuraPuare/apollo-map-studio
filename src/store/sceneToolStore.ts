@@ -38,12 +38,16 @@ interface SceneToolState {
   tool: SceneTool;
   /** drawTrajectory 进行中的草稿顶点（世界米）。提交后清空。 */
   draftVertices: WorldPoint[];
+  /** 地图是否切到 3D 俯仰视角（false = 默认 2D 俯视）。 */
+  view3D: boolean;
 }
 
 interface SceneToolActions {
   setTool(tool: SceneTool): void;
   pushDraftVertex(p: WorldPoint): void;
   clearDraft(): void;
+  setView3D(enabled: boolean): void;
+  toggleView3D(): void;
 }
 
 export type SceneToolStore = SceneToolState & SceneToolActions;
@@ -51,6 +55,7 @@ export type SceneToolStore = SceneToolState & SceneToolActions;
 export const useSceneToolStore = create<SceneToolStore>((set) => ({
   tool: 'select',
   draftVertices: [],
+  view3D: false,
   setTool(tool) {
     // 切工具时丢弃未提交的草稿，避免跨工具残留。
     set({ tool, draftVertices: [] });
@@ -60,5 +65,11 @@ export const useSceneToolStore = create<SceneToolStore>((set) => ({
   },
   clearDraft() {
     set({ draftVertices: [] });
+  },
+  setView3D(enabled) {
+    set({ view3D: enabled });
+  },
+  toggleView3D() {
+    set((s) => ({ view3D: !s.view3D }));
   },
 }));

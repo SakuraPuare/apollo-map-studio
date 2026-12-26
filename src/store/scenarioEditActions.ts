@@ -8,6 +8,7 @@ import type {
 } from '@/types/scenario';
 import { isRecord } from '@/io/scenario/detect';
 import { setAtPath, unsetAtPath } from '@/io/scenario/schema';
+import { setScenarioTrafficFlow } from '@/io/scenario/trafficFlow';
 import {
   MISC_OBJECT_CATEGORY_VALUES,
   PEDESTRIAN_CATEGORY_VALUES,
@@ -400,6 +401,17 @@ export function createEditActions(set: SetFn): Pick<ScenarioActions, EditActionK
     },
     ...createTrajectoryActions(set),
     ...createEventActions(set),
+    setTrafficFlow(enabled) {
+      set((s) => {
+        const entry = s.current;
+        if (!entry) return;
+        const changed = mutateScenarioRaw(entry.doc, (raw) => setScenarioTrafficFlow(raw, enabled));
+        if (changed) {
+          entry.dirty = true;
+          pruneSelection(s, entry.doc);
+        }
+      });
+    },
     setDocumentValue(path, value) {
       set((s) => {
         const entry = s.current;
