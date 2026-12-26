@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import type * as maplibregl from 'maplibre-gl';
 import { makeProjection, type Projection } from '@/io/proto/projection';
-import { lngLatToWorld, worldToLngLat } from '@/io/scenario/scenarioProjection';
+import { worldToLngLat } from '@/io/scenario/scenarioProjection';
 import { metersPerPixel } from '@/core/geometry/mapScale';
 import { HANDLE_MIN_GAP_PX } from '@/components/map/handleStyle';
 import {
@@ -19,19 +19,27 @@ import {
 import { useScenarioStore } from '@/store/scenarioStore';
 import { useSceneToolStore } from '@/store/sceneToolStore';
 import { useUIStore } from '@/store/uiStore';
-import { isTaskEditingBlocked } from '@/lib/editable-guard';
 import {
   obstacleHeadingFromRotatePointer,
   obstaclePositionFromBodyDrag,
 } from '@/core/geometry/scenarioObstacleHandles';
 import { setInteractionCursor } from './useCursorManager';
 import { isScenarioHandleDragActive, setScenarioHandleDragActive } from './scenarioHandleDragState';
+import {
+  bindScenarioWindowHandlers,
+  canManipulateScenario,
+  CLICK_SUPPRESS_MS,
+  createClickSuppressor,
+  createDragWindowCallbacks,
+  createHoverLeaveHandler,
+  DRAG_CLICK_THRESHOLD_PX,
+  eventWorldFromStore,
+  setSourceData,
+} from './scenarioHandleInteraction';
 import type { ScenarioDoc } from '@/types/scenario';
 
 const HANDLE_POINTS_LAYER = 'scenario-obstacle-handle-points';
 const OBSTACLE_FILL_LAYER = SCENARIO_SELECTABLE_LAYERS.obstacleFill;
-const DRAG_CLICK_THRESHOLD_PX = 3;
-const CLICK_SUPPRESS_MS = 400;
 
 interface ObstaclePose {
   x: number;
@@ -54,37 +62,10 @@ type ObstacleDrag =
   | (ObstacleDragBase & { kind: 'rotate' })
   | (ObstacleDragBase & { kind: 'move'; grabOffset: { x: number; y: number } });
 
-function canManipulate(): boolean {
-  if (isTaskEditingBlocked()) return false;
-  if (useUIStore.getState().appMode !== 'scene') return false;
-  if (useSceneToolStore.getState().tool !== 'select') return false;
-  const store = useScenarioStore.getState();
-  return Boolean(store.current && store.selectedObstacleUid && store.projString);
-}
-
 function selectedObstacle(uid: string) {
   const store = useScenarioStore.getState();
   if (store.selectedObstacleUid !== uid) return null;
   return store.current?.doc.obstacles.find((o) => o.uid === uid) ?? null;
-}
-
-function eventWorld(
-  e: maplibregl.MapMouseEvent,
-): { proj: Projection; x: number; y: number } | null {
-  const projString = useScenarioStore.getState().projString;
-  if (!projString) return null;
-  try {
-    const proj = makeProjection(projString);
-    const { x, y } = lngLatToWorld(proj, e.lngLat.lng, e.lngLat.lat);
-    return { proj, x, y };
-  } catch {
-    return null;
-  }
-}
-
-function setSourceData(map: maplibregl.Map, sourceId: string, data: GeoJSON.FeatureCollection) {
-  const src = map.getSource(sourceId) as maplibregl.GeoJSONSource | undefined;
-  src?.setData(data);
 }
 
 /** Screen-space minimum handle gap (px) converted to world meters at the map's current zoom. */
@@ -162,7 +143,7 @@ function startRotateDrag(
   map: maplibregl.Map,
   e: maplibregl.MapLayerMouseEvent,
 ): ObstacleDrag | null {
-  if (e.originalEvent.button !== 0 || !canManipulate()) return null;
+  if (e.originalEvent.button !== 0 || !canManipulateScenario(true)) return null;
   if (!e.features?.some((f) => f.properties?.role === 'handle')) return null;
   const uid = useScenarioStore.getState().selectedObstacleUid;
   const obstacle = uid ? selectedObstacle(uid) : null;
@@ -181,7 +162,7 @@ function startRotateDrag(
 }
 
 function startMoveDrag(map: maplibregl.Map, e: maplibregl.MapLayerMouseEvent): ObstacleDrag | null {
-  if (e.originalEvent.button !== 0 || !canManipulate()) return null;
+  if (e.originalEvent.button !== 0 || !canManipulateScenario(true)) return null;
   // Higher-priority selectable points (traffic lights, ego points) own the mousedown.
   const higherPriorityLayers = [
     SCENARIO_SELECTABLE_LAYERS.trafficLight,
@@ -196,7 +177,7 @@ function startMoveDrag(map: maplibregl.Map, e: maplibregl.MapLayerMouseEvent): O
   const uid = e.features?.[0]?.properties?.uid;
   if (typeof uid !== 'string') return null;
   const obstacle = selectedObstacle(uid);
-  const pointer = obstacle ? eventWorld(e) : null;
+  const pointer = obstacle ? eventWorldFromStore(e) : null;
   if (!obstacle || !pointer) return null;
   e.preventDefault();
   return {
@@ -243,7 +224,7 @@ function updateObstacleDrag(
   drag: ObstacleDrag,
   e: maplibregl.MapMouseEvent,
 ): 'ok' | 'end' {
-  const loc = eventWorld(e);
+  const loc = eventWorldFromStore(e);
   if (!loc) return 'ok';
   if (Math.hypot(e.point.x - drag.start.x, e.point.y - drag.start.y) > DRAG_CLICK_THRESHOLD_PX) {
     drag.moved = true;
@@ -274,33 +255,21 @@ function updateObstacleDrag(
 }
 
 function createHoverHandlers(map: maplibregl.Map, isDragging: () => boolean) {
+  const onLeave = createHoverLeaveHandler(map, isDragging);
   return {
     onHandleEnter: (e: maplibregl.MapLayerMouseEvent) => {
       const onRotateHandle = e.features?.some((f) => f.properties?.role === 'handle') === true;
-      if (onRotateHandle && canManipulate()) setInteractionCursor(map, 'grab');
+      if (onRotateHandle && canManipulateScenario(true)) setInteractionCursor(map, 'grab');
     },
-    onHandleLeave: () => {
-      if (!isDragging()) setInteractionCursor(map, null);
-    },
+    onHandleLeave: onLeave,
     onBodyEnter: (e: maplibregl.MapLayerMouseEvent) => {
-      if (!canManipulate()) return;
+      if (!canManipulateScenario(true)) return;
       const uid = e.features?.[0]?.properties?.uid;
       if (typeof uid === 'string' && uid === useScenarioStore.getState().selectedObstacleUid) {
         setInteractionCursor(map, 'grab');
       }
     },
-    onBodyLeave: () => {
-      if (!isDragging()) setInteractionCursor(map, null);
-    },
-  };
-}
-
-function createClickSuppressor(state: { suppressClickUntil: number }) {
-  return (ev: MouseEvent) => {
-    if (Date.now() > state.suppressClickUntil) return;
-    state.suppressClickUntil = 0;
-    ev.stopPropagation();
-    ev.preventDefault();
+    onBodyLeave: onLeave,
   };
 }
 
@@ -337,10 +306,7 @@ function installHandleInteractions(map: maplibregl.Map): () => void {
     if (!drag) return;
     if (updateObstacleDrag(map, drag, e) === 'end') finishDrag(false);
   };
-  const onMouseUp = () => finishDrag(true);
-  const onKeyDown = (ev: KeyboardEvent) => {
-    if (ev.key === 'Escape') finishDrag(false);
-  };
+  const { onMouseUp, onKeyDown } = createDragWindowCallbacks(finishDrag);
   const hover = createHoverHandlers(map, () => drag !== null);
   const onClickCapture = createClickSuppressor(clickState);
 
@@ -351,9 +317,7 @@ function installHandleInteractions(map: maplibregl.Map): () => void {
   map.on('mouseleave', HANDLE_POINTS_LAYER, hover.onHandleLeave);
   map.on('mouseenter', OBSTACLE_FILL_LAYER, hover.onBodyEnter);
   map.on('mouseleave', OBSTACLE_FILL_LAYER, hover.onBodyLeave);
-  window.addEventListener('mouseup', onMouseUp);
-  window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('click', onClickCapture, true);
+  const unbindWindow = bindScenarioWindowHandlers({ onMouseUp, onKeyDown, onClickCapture });
 
   return () => {
     finishDrag(false);
@@ -365,9 +329,7 @@ function installHandleInteractions(map: maplibregl.Map): () => void {
     map.off('mouseleave', HANDLE_POINTS_LAYER, hover.onHandleLeave);
     map.off('mouseenter', OBSTACLE_FILL_LAYER, hover.onBodyEnter);
     map.off('mouseleave', OBSTACLE_FILL_LAYER, hover.onBodyLeave);
-    window.removeEventListener('mouseup', onMouseUp);
-    window.removeEventListener('keydown', onKeyDown);
-    window.removeEventListener('click', onClickCapture, true);
+    unbindWindow();
   };
 }
 

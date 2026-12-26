@@ -7,22 +7,10 @@
  * replacements. Mirrors the obstacle handle helpers in scenarioObstacleHandles.
  */
 import type { ScenarioEgo, WorldPoint } from '@/types/scenario';
+import { sameRoutePoint } from './scenarioRoutePoints';
 
 export type EgoDragTarget =
   { kind: 'start' } | { kind: 'end' } | { kind: 'waypoint'; index: number };
-
-const POINT_EPS = 1e-3;
-
-/** Same 2D tolerance the scenario store uses for routing waypoint endpoints. */
-function samePoint2D(a: WorldPoint, b: WorldPoint): boolean {
-  return (
-    Number.isFinite(a.x) &&
-    Number.isFinite(a.y) &&
-    Number.isFinite(b.x) &&
-    Number.isFinite(b.y) &&
-    Math.hypot(a.x - b.x, a.y - b.y) <= POINT_EPS
-  );
-}
 
 /** Keep routing waypoint endpoints in sync when start/end moves (x/y only). */
 function syncWaypointEndpoints(
@@ -33,7 +21,7 @@ function syncWaypointEndpoints(
   if (!endpoint) return waypoints;
   let changed = false;
   const next = waypoints.map((wp) => {
-    if (!samePoint2D(wp, endpoint)) return wp;
+    if (!sameRoutePoint(wp, endpoint)) return wp;
     changed = true;
     return { ...wp, x: position.x, y: position.y };
   });
@@ -84,10 +72,10 @@ export function replaceEgoPoint(
   const next: ScenarioEgo = { ...ego, waypoints };
   const heading = typeof position.h === 'number' ? { h: position.h } : {};
   // Editing a waypoint that is also a route endpoint moves the ego start/end too.
-  if (ego.start && samePoint2D(old, ego.start)) {
+  if (ego.start && sameRoutePoint(old, ego.start)) {
     next.start = { ...ego.start, x: position.x, y: position.y, ...heading };
   }
-  if (ego.end && samePoint2D(old, ego.end)) {
+  if (ego.end && sameRoutePoint(old, ego.end)) {
     next.end = { ...ego.end, x: position.x, y: position.y, ...heading };
   }
   return next;

@@ -59,56 +59,29 @@ export function pointToProto(p: PointENU): RawPoint {
   return p.z === undefined ? { x: p.x, y: p.y } : { x: p.x, y: p.y, z: p.z };
 }
 
+function pointsFromProto(points: readonly RawPoint[] | undefined): PointENU[] {
+  if (!points || points.length === 0) return [];
+  return points.map((point) => pointFromProto(point));
+}
+
+function pointsToProto(points: readonly PointENU[]): RawPoint[] {
+  return points.map((point) => pointToProto(point));
+}
+
 export function convertPolygonFromProto(p: RawPolygon | undefined): ApolloPolygon {
-  const points = p?.point;
-  if (!points || points.length === 0) return { points: [] };
-  const out = new Array<PointENU>(points.length);
-  for (let i = 0; i < points.length; i++) {
-    const point = points[i]!;
-    out[i] =
-      point.z === undefined
-        ? { x: point.x ?? 0, y: point.y ?? 0 }
-        : { x: point.x ?? 0, y: point.y ?? 0, z: point.z };
-  }
-  return { points: out };
+  return { points: pointsFromProto(p?.point) };
 }
 
 export function convertPolygonToProto(p: ApolloPolygon): RawPolygon {
-  const points = p.points;
-  if (points.length === 0) return { point: [] };
-  const out = new Array<RawPoint>(points.length);
-  for (let i = 0; i < points.length; i++) {
-    const point = points[i]!;
-    out[i] =
-      point.z === undefined ? { x: point.x, y: point.y } : { x: point.x, y: point.y, z: point.z };
-  }
-  return { point: out };
+  return { point: pointsToProto(p.points) };
 }
 
 function lineSegmentFromProto(ls: RawLineSegment | undefined): LineSegment {
-  const points = ls?.point;
-  if (!points || points.length === 0) return { points: [] };
-  const out = new Array<PointENU>(points.length);
-  for (let i = 0; i < points.length; i++) {
-    const point = points[i]!;
-    out[i] =
-      point.z === undefined
-        ? { x: point.x ?? 0, y: point.y ?? 0 }
-        : { x: point.x ?? 0, y: point.y ?? 0, z: point.z };
-  }
-  return { points: out };
+  return { points: pointsFromProto(ls?.point) };
 }
 
 function lineSegmentToProto(ls: LineSegment): RawLineSegment {
-  const points = ls.points;
-  if (points.length === 0) return { point: [] };
-  const out = new Array<RawPoint>(points.length);
-  for (let i = 0; i < points.length; i++) {
-    const point = points[i]!;
-    out[i] =
-      point.z === undefined ? { x: point.x, y: point.y } : { x: point.x, y: point.y, z: point.z };
-  }
-  return { point: out };
+  return { point: pointsToProto(ls.points) };
 }
 
 function curveSegmentFromProto(seg: RawCurveSegment): CurveSegment {

@@ -1,16 +1,6 @@
 import { isRecord } from '../detect';
 import type { SchemaNode, SchemaRegistry } from './types';
-
-function resolve(node: SchemaNode | undefined, registry: SchemaRegistry): SchemaNode | undefined {
-  let current = node;
-  const seen = new Set<string>();
-  while (current?.kind === 'ref') {
-    if (seen.has(current.ref)) return undefined;
-    seen.add(current.ref);
-    current = registry[current.ref];
-  }
-  return current;
-}
+import { resolveSchemaRef } from './resolveRef';
 
 function primitiveDefault(
   node: Extract<SchemaNode, { kind: 'string' | 'number' | 'boolean' | 'enum' }>,
@@ -37,7 +27,7 @@ function defaultFor(
   forceRequired: boolean,
 ): unknown {
   if (depth > 64) return undefined;
-  const resolved = resolve(node, registry);
+  const resolved = resolveSchemaRef(node, registry);
   if (!resolved) return undefined;
   const required = forceRequired || node.required === true || resolved.required === true;
   if (resolved.default !== undefined) return structuredClone(resolved.default);

@@ -5,6 +5,7 @@ import {
 import { nextSubId } from '@/lib/idGenerator';
 import type { OverlapEntity, ObjectOverlapInfo } from '@/types/apollo';
 import type { GeoPoint } from '@/types/entities';
+import { samePoints2D } from '@/core/geometry/pointEquality';
 import { t } from '@/i18n';
 import { clearOverride, REGION_OVERLAPS_OVERRIDE_PATH, withOverride } from './overlapOverrides';
 import { closePolygonPoints, openPolygonPoints } from './geometryPointsModel';
@@ -260,14 +261,6 @@ export function releaseRegionOverlaps(entity: OverlapEntity): OverlapEntity {
   return clearOverride(entity, REGION_OVERLAPS_OVERRIDE_PATH);
 }
 
-function samePoints(a: readonly GeoPoint[], b: readonly GeoPoint[]): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) {
-    if (a[i]!.x !== b[i]!.x || a[i]!.y !== b[i]!.y) return false;
-  }
-  return true;
-}
-
 function mapRegion(
   entity: OverlapEntity,
   regionIndex: number,
@@ -410,7 +403,7 @@ export function updateRegionPolygonPoints(
       first.x === last.x &&
       first.y === last.y;
     const nextPoints = closed ? closePolygonPoints(points) : openPolygonPoints(points);
-    if (samePoints(original, nextPoints)) return region;
+    if (samePoints2D(original, nextPoints)) return region;
     return {
       ...region,
       polygons: region.polygons.map((current, i) =>

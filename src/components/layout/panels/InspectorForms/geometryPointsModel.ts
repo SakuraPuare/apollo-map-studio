@@ -19,9 +19,11 @@
 import { isPolygonClosedElement } from '@/core/elementDescriptors';
 import { closePolygonRing, openPolygonRing, type LngLat } from '@/core/geometry/interpolate';
 import { curvePoints } from '@/core/geometry/primitives';
+import { samePoints3D } from '@/core/geometry/pointEquality';
 import { pointsToCurve, polylineStartHeading } from '@/core/geometry/apolloCompile/conversions';
 import { applyDerive, markUserOverride } from '@/core/elements/derive';
 import { deriveLaneBoundaryGeometry } from '@/core/elements/derive/rules/laneGeometry';
+import { sameLaneSamples } from '@/core/elements/laneSamples';
 import { DEFAULT_LANE_HALF_WIDTH } from '@/config/mapConstants';
 import { polylineLengthMeters } from '@/lib/geo';
 import { setAllEditPoints } from '@/lib/entityOps/edit';
@@ -106,18 +108,6 @@ function isLineEntity(entity: MapEntity): entity is LineEntity {
   return LINE_TYPES[entity.entityType] === true;
 }
 
-function samePoints(a: readonly GeoPoint[], b: readonly GeoPoint[]): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) {
-    const left = a[i]!;
-    const right = b[i]!;
-    if (left.x !== right.x || left.y !== right.y || (left.z ?? 0) !== (right.z ?? 0)) {
-      return false;
-    }
-  }
-  return true;
-}
-
 function toLngLat(point: GeoPoint): LngLat {
   return [point.x, point.y];
 }
@@ -165,17 +155,6 @@ const LANE_SAMPLE_KEYS: readonly LaneSampleKey[] = [
   'rightRoadSamples',
 ];
 
-function sameSamples(
-  a: readonly LaneSampleAssociation[],
-  b: readonly LaneSampleAssociation[],
-): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) {
-    if (a[i]!.s !== b[i]!.s || a[i]!.width !== b[i]!.width) return false;
-  }
-  return true;
-}
-
 /** Editable vertices of a lane's authored left/right boundary curve. */
 export function getLaneBoundaryPointsView(lane: LaneEntity, side: LaneSide): GeometryPointsView {
   const boundary = side === 'left' ? lane.leftBoundary : lane.rightBoundary;
@@ -201,7 +180,7 @@ export function applyLaneBoundaryPoints(
 ): LaneEntity {
   const boundaryKey = side === 'left' ? 'leftBoundary' : 'rightBoundary';
   const boundary = lane[boundaryKey];
-  if (samePoints(curvePoints(boundary.curve), points)) return lane;
+  if (samePoints3D(curvePoints(boundary.curve), points)) return lane;
   const nextBoundary = {
     ...boundary,
     curve: pointsToCurve([...points]),
@@ -228,7 +207,7 @@ export function applyLaneSamples(
   samples: readonly LaneSampleAssociation[],
 ): LaneEntity {
   if (!LANE_SAMPLE_KEYS.includes(key)) return lane;
-  if (sameSamples(lane[key], samples)) return lane;
+  if (sameLaneSamples(lane[key], samples)) return lane;
   const next: LaneEntity = {
     ...lane,
     [key]: samples.map((sample) => ({ s: sample.s, width: sample.width })),
@@ -302,7 +281,7 @@ function applyLinePoints(entity: LineEntity, points: readonly GeoPoint[]): MapEn
   const hasCurve = curves.length > 0 && firstCurvePoints(curves).length > 0;
   if (!hasCurve) {
     if (entity.entityType === 'barrierGate') {
-      if (samePoints(entity.polygon.points, points)) return entity;
+      if (samePoints3D(entity.polygon.points, points)) return entity;
       return { ...entity, polygon: { points: [...points] } };
     }
     const curve = pointsToCurve([...points]);
@@ -310,7 +289,7 @@ function applyLinePoints(entity: LineEntity, points: readonly GeoPoint[]): MapEn
       ? { ...entity, position: [curve] }
       : { ...entity, stopLines: [curve] };
   }
-  if (samePoints(firstCurvePoints(curves), points)) return entity;
+  if (samePoints3D(firstCurvePoints(curves), points)) return entity;
   return setAllEditPoints(entity, [...points]);
 }
 
@@ -321,13 +300,13 @@ function applyLinePoints(entity: LineEntity, points: readonly GeoPoint[]): MapEn
  */
 export function applyGeometryPoints(entity: MapEntity, points: readonly GeoPoint[]): MapEntity {
   if (entity.entityType === 'lane') {
-    if (samePoints(curvePoints(entity.centralCurve), points)) return entity;
+    if (samePoints3D(curvePoints(entity.centralCurve), points)) return entity;
     return applyLaneCenterlinePoints(entity, points);
   }
   if (isPolygonEntity(entity)) {
     const closed = polygonIsClosed(entity);
     const ring = closed ? closePolygonPoints(points) : openPolygonPoints(points);
-    if (samePoints(entity.polygon.points, ring)) return entity;
+    if (samePoints3D(entity.polygon.points, ring)) return entity;
     return { ...entity, polygon: { points: ring } satisfies ApolloPolygon };
   }
   if (isLineEntity(entity)) return applyLinePoints(entity, points);
@@ -410,7 +389,7 @@ export function replaceCurvePoints(
 ): Curve[] | null {
   const current = curves[index];
   if (!current || index < 0) return null;
-  if (samePoints(curvePoints(current), points)) return null;
+  if (samePoints3D(curvePoints(current), points)) return null;
   return curves.map((curve, i) => (i === index ? pointsToCurve([...points]) : curve));
 }
 

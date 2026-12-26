@@ -1,5 +1,5 @@
 import { isRecord } from '../detect';
-import type { XmlNode } from './diagnostics';
+import type { DiagnosticCollector, XmlNode } from './diagnostics';
 import { childNode, childNodeList, elementKeys, warnUnknownChildren } from './diagnostics';
 import type { ParamMap } from './parameters';
 import { paramAttr, paramAttrBool, paramAttrNumber } from './parameters';
@@ -12,6 +12,43 @@ function normalizeDistanceType(raw: string | undefined): string | undefined {
   return raw;
 }
 
+function positionOrPlaceholder(
+  node: XmlNode,
+  ctx: PositionContext,
+  params: ParamMap,
+  path: string,
+  missingMessage: string,
+): Record<string, unknown> {
+  if (childNode(node, 'Position')) {
+    return convertPositionElement(node, ctx, params, path).json;
+  }
+  ctx.diagnostics.warn('MISSING_POSITION', path, missingMessage);
+  return unresolvedPlaceholder();
+}
+
+function distanceCommonFields(
+  node: XmlNode,
+  params: ParamMap,
+  path: string,
+  diagnostics: DiagnosticCollector,
+  includeCoordinateSystem: boolean,
+): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  const relativeDistanceType = normalizeDistanceType(
+    paramAttr(node, 'relativeDistanceType', params, path, diagnostics),
+  );
+  if (relativeDistanceType) result.relativeDistanceType = relativeDistanceType;
+  const freespace = paramAttrBool(node, 'freespace', params, path, diagnostics);
+  if (freespace !== undefined) result.freespace = freespace;
+  if (includeCoordinateSystem) {
+    const coordinateSystem = paramAttr(node, 'coordinateSystem', params, path, diagnostics);
+    if (coordinateSystem) result.coordinateSystem = coordinateSystem;
+  }
+  result.rule = paramAttr(node, 'rule', params, path, diagnostics) ?? 'greaterOrEqual';
+  result.value = paramAttrNumber(node, 'value', params, path, diagnostics) ?? 0;
+  return result;
+}
+
 function convertDistanceCondition(
   node: XmlNode,
   ctx: PositionContext,
@@ -20,25 +57,14 @@ function convertDistanceCondition(
 ): Record<string, unknown> {
   const diagnostics = ctx.diagnostics;
   warnUnknownChildren(node, ['Position'], path, diagnostics);
-  let position: Record<string, unknown>;
-  if (childNode(node, 'Position')) {
-    position = convertPositionElement(node, ctx, params, path).json;
-  } else {
-    diagnostics.warn('MISSING_POSITION', path, 'DistanceCondition is missing a Position element');
-    position = unresolvedPlaceholder();
-  }
-  const result: Record<string, unknown> = { position };
-  const relativeDistanceType = normalizeDistanceType(
-    paramAttr(node, 'relativeDistanceType', params, path, diagnostics),
+  const position = positionOrPlaceholder(
+    node,
+    ctx,
+    params,
+    path,
+    'DistanceCondition is missing a Position element',
   );
-  if (relativeDistanceType) result.relativeDistanceType = relativeDistanceType;
-  const freespace = paramAttrBool(node, 'freespace', params, path, diagnostics);
-  if (freespace !== undefined) result.freespace = freespace;
-  const coordinateSystem = paramAttr(node, 'coordinateSystem', params, path, diagnostics);
-  if (coordinateSystem) result.coordinateSystem = coordinateSystem;
-  result.rule = paramAttr(node, 'rule', params, path, diagnostics) ?? 'greaterOrEqual';
-  result.value = paramAttrNumber(node, 'value', params, path, diagnostics) ?? 0;
-  return result;
+  return { position, ...distanceCommonFields(node, params, path, diagnostics, true) };
 }
 
 function convertRelativeDistanceCondition(
@@ -53,18 +79,10 @@ function convertRelativeDistanceCondition(
     diagnostics.warn('MISSING_ENTITY_REF', path, 'RelativeDistanceCondition is missing entityRef');
     return null;
   }
-  const result: Record<string, unknown> = {
+  return {
     entityRef: { entityRef: mapEntityRefName(entityRef, ctx) },
+    ...distanceCommonFields(node, params, path, diagnostics, false),
   };
-  const relativeDistanceType = normalizeDistanceType(
-    paramAttr(node, 'relativeDistanceType', params, path, diagnostics),
-  );
-  if (relativeDistanceType) result.relativeDistanceType = relativeDistanceType;
-  const freespace = paramAttrBool(node, 'freespace', params, path, diagnostics);
-  if (freespace !== undefined) result.freespace = freespace;
-  result.rule = paramAttr(node, 'rule', params, path, diagnostics) ?? 'greaterOrEqual';
-  result.value = paramAttrNumber(node, 'value', params, path, diagnostics) ?? 0;
-  return result;
 }
 
 function convertSpeedCondition(
@@ -96,17 +114,13 @@ function convertReachPositionCondition(
 ): Record<string, unknown> {
   const diagnostics = ctx.diagnostics;
   warnUnknownChildren(node, ['Position'], path, diagnostics);
-  let position: Record<string, unknown>;
-  if (childNode(node, 'Position')) {
-    position = convertPositionElement(node, ctx, params, path).json;
-  } else {
-    diagnostics.warn(
-      'MISSING_POSITION',
-      path,
-      'ReachPositionCondition is missing a Position element',
-    );
-    position = unresolvedPlaceholder();
-  }
+  const position = positionOrPlaceholder(
+    node,
+    ctx,
+    params,
+    path,
+    'ReachPositionCondition is missing a Position element',
+  );
   const tolerance = paramAttrNumber(node, 'tolerance', params, path, diagnostics) ?? 0;
   return {
     position,

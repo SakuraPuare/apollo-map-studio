@@ -3,6 +3,36 @@ import { DEG_TO_M, projectPoint, type Vec2 } from './projection';
 import { collapseOffsetLoops, projectedLength, rebuildDenseOffset } from './offsetPolylineOps';
 
 type BackProject = (mx: number, my: number, zi?: number) => GeoPoint;
+const MAX_OFFSET_MITER = 3;
+
+interface ProjectedOffsetInput {
+  pts: Vec2[];
+  segN: Vec2[];
+  back: BackProject;
+  cosLat: number;
+}
+
+/** Project a polyline to local metric coordinates and precompute signed segment normals. */
+function projectOffsetInput(points: readonly GeoPoint[], sign: number): ProjectedOffsetInput {
+  const midLat = points.reduce((s, p) => s + p.y, 0) / points.length;
+  const cosLat = Math.cos((midLat * Math.PI) / 180);
+  const pts: Vec2[] = points.map((p) => [p.x * cosLat * DEG_TO_M, p.y * DEG_TO_M]);
+  const segN: Vec2[] = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i]!;
+    const b = pts[i + 1]!;
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const len = Math.hypot(dx, dy);
+    segN.push(len < 1e-10 ? [0, sign] : [(-dy / len) * sign, (dx / len) * sign]);
+  }
+  const back = (mx: number, my: number, zi?: number): GeoPoint => ({
+    x: mx / (cosLat * DEG_TO_M),
+    y: my / DEG_TO_M,
+    ...(zi !== undefined ? { z: zi } : {}),
+  });
+  return { pts, segN, back, cosLat };
+}
 type OffsetOptions = { widthMeters: number; sign: number; maxMiter: number };
 type OffsetContext = {
   sourcePoints: GeoPoint[];
@@ -45,25 +75,8 @@ export function offsetPolylineVariableDeg(
   }
 
   const sign = side === 'left' ? 1 : -1;
-  const MAX_MITER = 3;
-  const midLat = points.reduce((s, p) => s + p.y, 0) / points.length;
-  const cosLat = Math.cos((midLat * Math.PI) / 180);
-  const pts: Vec2[] = points.map((p) => [p.x * cosLat * DEG_TO_M, p.y * DEG_TO_M]);
+  const { pts, segN, back } = projectOffsetInput(points, sign);
   const n = pts.length;
-  const segN: Vec2[] = [];
-  for (let i = 0; i < n - 1; i++) {
-    const a = pts[i]!;
-    const b = pts[i + 1]!;
-    const dx = b[0] - a[0];
-    const dy = b[1] - a[1];
-    const len = Math.hypot(dx, dy);
-    segN.push(len < 1e-10 ? [0, sign] : [(-dy / len) * sign, (dx / len) * sign]);
-  }
-  const back = (mx: number, my: number, zi?: number): GeoPoint => ({
-    x: mx / (cosLat * DEG_TO_M),
-    y: my / DEG_TO_M,
-    ...(zi !== undefined ? { z: zi } : {}),
-  });
   const widthAt = (index: number): number => {
     const value = widths[Math.min(index, widths.length - 1)] ?? 0;
     return Math.max(0, value);
@@ -86,7 +99,7 @@ export function offsetPolylineVariableDeg(
           n2: segN[i]!,
           width,
           sign,
-          maxMiter: MAX_MITER,
+          maxMiter: MAX_OFFSET_MITER,
           zi,
           back,
         }),
@@ -139,36 +152,15 @@ export function offsetPolylineDeg(
   if (points.length < 2 || widthMeters <= 0) return points;
 
   const sign = side === 'left' ? 1 : -1;
-  const MAX_MITER = 3;
-
-  const midLat = points.reduce((s, p) => s + p.y, 0) / points.length;
-  const cosLat = Math.cos((midLat * Math.PI) / 180);
-
-  const pts: Vec2[] = points.map((p) => [p.x * cosLat * DEG_TO_M, p.y * DEG_TO_M]);
+  const { pts, segN, back, cosLat } = projectOffsetInput(points, sign);
   const n = pts.length;
-
-  const segN: Vec2[] = [];
-  for (let i = 0; i < n - 1; i++) {
-    const a = pts[i]!;
-    const b = pts[i + 1]!;
-    const dx = b[0] - a[0];
-    const dy = b[1] - a[1];
-    const len = Math.hypot(dx, dy);
-    segN.push(len < 1e-10 ? [0, sign] : [(-dy / len) * sign, (dx / len) * sign]);
-  }
-
-  const back = (mx: number, my: number, zi?: number): GeoPoint => ({
-    x: mx / (cosLat * DEG_TO_M),
-    y: my / DEG_TO_M,
-    ...(zi !== undefined ? { z: zi } : {}),
-  });
 
   const result: GeoPoint[] = [];
   const offsetContext: OffsetContext = {
     sourcePoints: points,
     projected: pts,
     normals: segN,
-    opts: { widthMeters, sign, maxMiter: MAX_MITER },
+    opts: { widthMeters, sign, maxMiter: MAX_OFFSET_MITER },
     back,
   };
 

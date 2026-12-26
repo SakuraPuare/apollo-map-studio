@@ -1,6 +1,7 @@
-import { useEffect, useReducer, useRef } from 'react';
+import { useReducer, useRef } from 'react';
 import { FaXmark } from 'react-icons/fa6';
 import { useTranslation, type TranslationKey } from '@/i18n';
+import { useModalDialog } from '@/hooks/useModalDialog';
 import { useProjDialogStore, type ProjDialogSuggestionReason } from '@/store/projDialogStore';
 import { matchUtmProj } from '@/io/proto/projection';
 import {
@@ -79,15 +80,7 @@ export function ProjPickerDialog() {
 
 function DialogShell({ children, onCancel }: { children: React.ReactNode; onCancel: () => void }) {
   const { t } = useTranslation();
-  const dialogRef = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal();
-    return () => {
-      if (dialog?.open) dialog.close();
-    };
-  }, []);
+  const dialogRef = useModalDialog();
 
   return (
     <dialog

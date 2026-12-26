@@ -1,7 +1,8 @@
 import { DEFAULT_LANE_HALF_WIDTH } from '@/config/mapConstants';
 import { curveToCoords, pointsToCoords, toLngLat } from '@/core/geometry/primitives';
 import { elementColor, laneTypeColor } from '@/core/elementColors';
-import type { ApolloEntity } from '@/types/apollo';
+import type { ApolloEntity, ApolloPolygon, Curve } from '@/types/apollo';
+import type { LngLat } from '@/core/geometry/interpolate';
 import { curvePoints, explicitLaneBoundaryEdges } from './laneBoundaryGeometry';
 import { laneFillGeometry } from './laneFillGeometry';
 import { offsetPolylineDeg } from './offsetPolyline';
@@ -24,6 +25,33 @@ type EntityRenderer<E extends ApolloEntity = ApolloEntity> = (
 ) => GeoJSON.Feature[];
 
 type EntityOfType<T extends ApolloEntity['entityType']> = Extract<ApolloEntity, { entityType: T }>;
+
+function renderPolygonShape(
+  polygon: ApolloPolygon,
+  base: Record<string, unknown>,
+  style: Record<string, unknown>,
+): { coords: LngLat[]; features: GeoJSON.Feature[] } {
+  const coords = polygonToCoords(polygon);
+  return {
+    coords,
+    features: coords.length < 3 ? [] : [mkPolygon(coords, { ...base, ...style })],
+  };
+}
+
+function renderStopLines(
+  curves: readonly Curve[],
+  base: Record<string, unknown>,
+  style: Record<string, unknown>,
+): { features: GeoJSON.Feature[]; all: LngLat[] } {
+  const features: GeoJSON.Feature[] = [];
+  curves.forEach((curve, stopLineIndex) => {
+    const c = curveToCoords(curve);
+    if (c.length >= 2) {
+      features.push(mkLine(c, { ...base, role: 'stopLine', stopLineIndex, ...style }));
+    }
+  });
+  return { features, all: curves.flatMap(curveToCoords) };
+}
 
 function renderLane(
   entity: EntityOfType<'lane'>,
@@ -110,52 +138,47 @@ function renderJunction(
   entity: EntityOfType<'junction'>,
   base: Record<string, unknown>,
 ): GeoJSON.Feature[] {
-  const coords = polygonToCoords(entity.polygon);
-  if (coords.length < 3) return [];
-  return [mkPolygon(coords, { ...base, fillOpacity: 0.35, lineWidth: 2 })];
+  return renderPolygonShape(entity.polygon, base, { fillOpacity: 0.35, lineWidth: 2 }).features;
 }
 
 function renderPncJunction(
   entity: EntityOfType<'pncJunction'>,
   base: Record<string, unknown>,
 ): GeoJSON.Feature[] {
-  const coords = polygonToCoords(entity.polygon);
-  if (coords.length < 3) return [];
-  return [mkPolygon(coords, { ...base, fillOpacity: 0.2, lineWidth: 2, dashed: true })];
+  return renderPolygonShape(entity.polygon, base, {
+    fillOpacity: 0.2,
+    lineWidth: 2,
+    dashed: true,
+  }).features;
 }
 
 function renderParkingSpace(
   entity: EntityOfType<'parkingSpace'>,
   base: Record<string, unknown>,
 ): GeoJSON.Feature[] {
-  const coords = polygonToCoords(entity.polygon);
+  const { coords, features } = renderPolygonShape(entity.polygon, base, {
+    fillOpacity: 0.4,
+    lineWidth: 1.5,
+  });
   if (coords.length < 3) return [];
-  return [
-    mkPolygon(coords, { ...base, fillOpacity: 0.4, lineWidth: 1.5 }),
+  features.push(
     mkPoint(centroid(coords), { ...base, role: 'label', icon: 'icon-parking', labelSize: 22 }),
-  ];
+  );
+  return features;
 }
 
 function renderCrosswalk(
   entity: EntityOfType<'crosswalk'>,
   base: Record<string, unknown>,
 ): GeoJSON.Feature[] {
-  const coords = polygonToCoords(entity.polygon);
-  if (coords.length < 3) return [];
-  return [mkPolygon(coords, { ...base, fillOpacity: 0.25, lineWidth: 2.5 })];
+  return renderPolygonShape(entity.polygon, base, { fillOpacity: 0.25, lineWidth: 2.5 }).features;
 }
 
 function renderSignal(
   entity: EntityOfType<'signal'>,
   base: Record<string, unknown>,
 ): GeoJSON.Feature[] {
-  const features: GeoJSON.Feature[] = [];
-  entity.stopLines.forEach((curve, stopLineIndex) => {
-    const c = curveToCoords(curve);
-    if (c.length >= 2) {
-      features.push(mkLine(c, { ...base, role: 'stopLine', stopLineIndex, lineWidth: 4 }));
-    }
-  });
+  const { features, all } = renderStopLines(entity.stopLines, base, { lineWidth: 4 });
   // Per Dreamview: heading derives from boundary plane normal +
   // stop-line orientation (boundary itself is metadata, not drawable).
   const headingRad = computeSignalHeading(entity);
@@ -167,7 +190,6 @@ function renderSignal(
     labelSize: 22,
     ...(iconRotate !== undefined ? { iconRotate } : {}),
   };
-  const all = entity.stopLines.flatMap(curveToCoords);
   if (all.length > 0) {
     features.push(mkPoint(lineMid(all), labelProps));
   } else {
@@ -187,25 +209,17 @@ function renderClearArea(
   entity: EntityOfType<'clearArea'>,
   base: Record<string, unknown>,
 ): GeoJSON.Feature[] {
-  const coords = polygonToCoords(entity.polygon);
-  if (coords.length < 3) return [];
-  return [mkPolygon(coords, { ...base, fillOpacity: 0.25, lineWidth: 2 })];
+  return renderPolygonShape(entity.polygon, base, { fillOpacity: 0.25, lineWidth: 2 }).features;
 }
 
 function renderBarrierGate(
   entity: EntityOfType<'barrierGate'>,
   base: Record<string, unknown>,
 ): GeoJSON.Feature[] {
-  const features: GeoJSON.Feature[] = [];
-  entity.stopLines.forEach((curve, stopLineIndex) => {
-    const c = curveToCoords(curve);
-    if (c.length >= 2) {
-      features.push(
-        mkLine(c, { ...base, role: 'stopLine', stopLineIndex, lineWidth: 5, dashed: true }),
-      );
-    }
+  const { features, all } = renderStopLines(entity.stopLines, base, {
+    lineWidth: 5,
+    dashed: true,
   });
-  const all = entity.stopLines.flatMap(curveToCoords);
   if (all.length > 0)
     features.push(
       mkPoint(lineMid(all), { ...base, role: 'label', icon: 'icon-barrier', labelSize: 20 }),
@@ -217,23 +231,14 @@ function renderArea(
   entity: EntityOfType<'area'>,
   base: Record<string, unknown>,
 ): GeoJSON.Feature[] {
-  const coords = polygonToCoords(entity.polygon);
-  if (coords.length < 3) return [];
-  return [mkPolygon(coords, { ...base, fillOpacity: 0.25, lineWidth: 1.5 })];
+  return renderPolygonShape(entity.polygon, base, { fillOpacity: 0.25, lineWidth: 1.5 }).features;
 }
 
 function renderStopSign(
   entity: EntityOfType<'stopSign'>,
   base: Record<string, unknown>,
 ): GeoJSON.Feature[] {
-  const features: GeoJSON.Feature[] = [];
-  entity.stopLines.forEach((curve, stopLineIndex) => {
-    const c = curveToCoords(curve);
-    if (c.length >= 2) {
-      features.push(mkLine(c, { ...base, role: 'stopLine', stopLineIndex, lineWidth: 4 }));
-    }
-  });
-  const all = entity.stopLines.flatMap(curveToCoords);
+  const { features, all } = renderStopLines(entity.stopLines, base, { lineWidth: 4 });
   if (all.length > 0)
     features.push(
       mkPoint(lineMid(all), { ...base, role: 'label', icon: 'icon-stop', labelSize: 20 }),
@@ -282,16 +287,10 @@ function renderYieldSign(
   entity: EntityOfType<'yieldSign'>,
   base: Record<string, unknown>,
 ): GeoJSON.Feature[] {
-  const features: GeoJSON.Feature[] = [];
-  entity.stopLines.forEach((curve, stopLineIndex) => {
-    const c = curveToCoords(curve);
-    if (c.length >= 2) {
-      features.push(
-        mkLine(c, { ...base, role: 'stopLine', stopLineIndex, lineWidth: 3, dashed: true }),
-      );
-    }
+  const { features, all } = renderStopLines(entity.stopLines, base, {
+    lineWidth: 3,
+    dashed: true,
   });
-  const all = entity.stopLines.flatMap(curveToCoords);
   if (all.length > 0)
     features.push(
       mkPoint(lineMid(all), { ...base, role: 'label', icon: 'icon-yield', labelSize: 20 }),

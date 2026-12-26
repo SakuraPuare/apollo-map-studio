@@ -15,63 +15,14 @@
  * 返回值是闭合环（首尾点重复一次），方便直接喂给 martinez-polygon-clipping。
  */
 import type { GeoPoint } from '@/types/entities';
-import type { LaneEntity, LaneSampleAssociation } from '@/types/apollo';
+import type { LaneEntity } from '@/types/apollo';
 import {
   curvePoints,
   explicitLaneBoundaryEdges,
 } from '@/core/geometry/apolloCompile/laneBoundaryGeometry';
 import { offsetPolylineVariableDeg } from '@/core/geometry/apolloCompile/offsetPolyline';
+import { cumulativeS, widthsAtPoints } from '@/core/elements/laneSamples';
 import { DEFAULT_LANE_HALF_WIDTH } from '@/config/mapConstants';
-import { haversineMeters } from '@/lib/geo';
-
-function cumulativeS(points: readonly GeoPoint[]): number[] {
-  const out = new Array<number>(points.length);
-  let total = 0;
-  for (let i = 0; i < points.length; i++) {
-    if (i > 0) total += haversineMeters(points[i - 1]!, points[i]!);
-    out[i] = total;
-  }
-  return out;
-}
-
-/**
- * Sample half-width at every centerline vertex. Mirrors the lane derive
- * rule: exact per-point match when sample count == point count, otherwise
- * linear interpolation by cumulative s.
- */
-function widthsAtPoints(
-  samples: readonly LaneSampleAssociation[],
-  sValues: readonly number[],
-  fallback: number,
-): number[] {
-  if (samples.length === 0) return sValues.map(() => fallback);
-  if (samples.length === 1) return sValues.map(() => samples[0]!.width);
-  if (samples.length === sValues.length) return samples.map((sample) => sample.width);
-
-  const sorted = samples.toSorted((a, b) => a.s - b.s);
-  const first = sorted[0]!;
-  const last = sorted[sorted.length - 1]!;
-  const widths = new Array<number>(sValues.length);
-  let cursor = 1;
-  for (let i = 0; i < sValues.length; i++) {
-    const s = sValues[i]!;
-    if (s <= first.s) {
-      widths[i] = first.width;
-      continue;
-    }
-    if (s >= last.s) {
-      widths[i] = last.width;
-      continue;
-    }
-    while (cursor < sorted.length && s > sorted[cursor]!.s) cursor++;
-    const prev = sorted[cursor - 1]!;
-    const next = sorted[cursor]!;
-    const span = next.s - prev.s;
-    widths[i] =
-      span <= 1e-9 ? next.width : prev.width + ((next.width - prev.width) * (s - prev.s)) / span;
-  }
-  return widths;
-}
 
 function hasCorridorArea(leftEdge: GeoPoint[], rightEdge: GeoPoint[]): boolean {
   if (leftEdge.length < 2 || rightEdge.length < 2) return false;

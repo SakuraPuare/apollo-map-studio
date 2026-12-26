@@ -1,9 +1,7 @@
 import { Suspense, lazy } from 'react';
 import { FaSliders } from 'react-icons/fa6';
-import { useTranslation, type TranslationKey } from '@/i18n';
 import { registerSidebarView } from '@/core/workspaceViewRegistry';
-
-const duplicate = { duplicate: 'ignore' } as const;
+import { duplicate, PanelFallback } from './shared';
 
 export const workspaceContributionOrder = 20;
 
@@ -35,14 +33,5 @@ export function registerWorkspaceContribution(): void {
       ),
     },
     duplicate,
-  );
-}
-
-function PanelFallback({ labelKey }: { labelKey: TranslationKey }) {
-  const { t } = useTranslation();
-  return (
-    <div className="h-full w-full flex items-center justify-center text-xs text-zinc-500">
-      {t(labelKey)}
-    </div>
   );
 }

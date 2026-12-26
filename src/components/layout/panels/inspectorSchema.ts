@@ -64,15 +64,10 @@ import { EntityIdField } from '@/components/layout/panels/InspectorForms/entityI
 
 // ─── FieldDef ──────────────────────────────────────────────
 
-/** Numeric input rendered as `<Input type="number">`. */
-interface NumberFieldDef<TEntity extends MapEntity, TFormValues, TKey extends keyof TFormValues> {
-  kind: 'number';
+interface FieldDefBase<TEntity extends MapEntity, TFormValues, TKey extends keyof TFormValues> {
   name: TKey;
   labelKey: TranslationKey;
   sectionKey: TranslationKey;
-  min?: number;
-  max?: number;
-  step?: number;
   /** Pull the form-side value out of the entity (post-derivation). */
   read: (entity: TEntity) => TFormValues[TKey];
   /** Apply the form-side value back into the entity (with derivations). */
@@ -92,12 +87,25 @@ interface NumberFieldDef<TEntity extends MapEntity, TFormValues, TKey extends ke
   compare?: (formValue: TFormValues[TKey], entityValue: TFormValues[TKey]) => boolean;
 }
 
+/** Numeric input rendered as `<Input type="number">`. */
+interface NumberFieldDef<
+  TEntity extends MapEntity,
+  TFormValues,
+  TKey extends keyof TFormValues,
+> extends FieldDefBase<TEntity, TFormValues, TKey> {
+  kind: 'number';
+  min?: number;
+  max?: number;
+  step?: number;
+}
+
 /** Enumerated select rendered as `<Select>`. */
-interface EnumFieldDef<TEntity extends MapEntity, TFormValues, TKey extends keyof TFormValues> {
+interface EnumFieldDef<
+  TEntity extends MapEntity,
+  TFormValues,
+  TKey extends keyof TFormValues,
+> extends FieldDefBase<TEntity, TFormValues, TKey> {
   kind: 'enum';
-  name: TKey;
-  labelKey: TranslationKey;
-  sectionKey: TranslationKey;
   options: readonly string[];
   /**
    * Display-label dictionary key. The Select shows
@@ -105,26 +113,15 @@ interface EnumFieldDef<TEntity extends MapEntity, TFormValues, TKey extends keyo
    * value on the wire — single hook for future i18n.
    */
   enumCategory?: EnumCategory;
-  read: (entity: TEntity) => TFormValues[TKey];
-  write: (entity: TEntity, value: TFormValues[TKey]) => TEntity;
-  /** See NumberFieldDef.overridesPaths. */
-  overridesPaths?: readonly string[];
-  /** See NumberFieldDef.compare. */
-  compare?: (formValue: TFormValues[TKey], entityValue: TFormValues[TKey]) => boolean;
 }
 
 /** Text input rendered as `<Input type="text">`. */
-interface TextFieldDef<TEntity extends MapEntity, TFormValues, TKey extends keyof TFormValues> {
+interface TextFieldDef<
+  TEntity extends MapEntity,
+  TFormValues,
+  TKey extends keyof TFormValues,
+> extends FieldDefBase<TEntity, TFormValues, TKey> {
   kind: 'text';
-  name: TKey;
-  labelKey: TranslationKey;
-  sectionKey: TranslationKey;
-  read: (entity: TEntity) => TFormValues[TKey];
-  write: (entity: TEntity, value: TFormValues[TKey]) => TEntity;
-  /** See NumberFieldDef.overridesPaths. */
-  overridesPaths?: readonly string[];
-  /** See NumberFieldDef.compare. */
-  compare?: (formValue: TFormValues[TKey], entityValue: TFormValues[TKey]) => boolean;
 }
 
 type FieldDef<

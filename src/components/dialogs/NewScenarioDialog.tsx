@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from '@/i18n';
+import { useModalDialog } from '@/hooks/useModalDialog';
 import { useNewScenarioDialogStore } from '@/store/newScenarioDialogStore';
 import type { ScenarioFormat } from '@/types/scenario';
 
@@ -12,16 +13,8 @@ export function NewScenarioDialog() {
 function NewScenarioDialogBody() {
   const { t } = useTranslation();
   const resolve = useNewScenarioDialogStore((s) => s.resolve);
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const [format, setFormat] = useState<ScenarioFormat>('openscenario');
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal();
-    return () => {
-      if (dialog?.open) dialog.close();
-    };
-  }, []);
+  const dialogRef = useModalDialog();
 
   return (
     <dialog

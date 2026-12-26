@@ -100,15 +100,15 @@ function patchEgoOpenScenario(scenario: Record<string, unknown>, ego: ScenarioEg
       // 顶点数一致逐点就地覆写（无损）。
       existing.forEach((w, i) => {
         const wp = ego.waypoints[i];
-        if (isRecord(w) && wp) patchOpenScenarioWaypoint(w, wp);
+        if (isRecord(w) && wp) patchWaypoint(w, wp);
       });
     } else if (existing || ego.waypoints.length > 0) {
       // 数目变化或新增：重建数组（仅当原本有 waypoint 或确有航点要写，避免凭空加键）。
-      rr.waypoint = ego.waypoints.map(buildOpenScenarioWaypoint);
+      rr.waypoint = ego.waypoints.map(buildWaypoint);
     }
   } else if (ego.waypoints.length > 0) {
     aci.routingRequest = {
-      waypoint: ego.waypoints.map(buildOpenScenarioWaypoint),
+      waypoint: ego.waypoints.map(buildWaypoint),
     };
   }
   setIfPresent(aci, 'startVelocity', ego.startVelocity);
@@ -126,8 +126,8 @@ function patchEgoOpenScenario(scenario: Record<string, unknown>, ego: ScenarioEg
   }
 }
 
-/** openscenario LaneWaypoint：{ pose: PointEnu{x,y,z}, heading }。z/h 缺省时不写键。 */
-function buildOpenScenarioWaypoint(wp: WorldPoint): Record<string, unknown> {
+/** LaneWaypoint：{ pose: PointEnu{x,y,z}, heading }。z/h 缺省时不写键。 */
+function buildWaypoint(wp: WorldPoint): Record<string, unknown> {
   const pose: Record<string, unknown> = { x: wp.x, y: wp.y };
   if (typeof wp.z === 'number') pose.z = wp.z;
   const out: Record<string, unknown> = { pose };
@@ -136,7 +136,7 @@ function buildOpenScenarioWaypoint(wp: WorldPoint): Record<string, unknown> {
 }
 
 /** 同数覆写既有 waypoint：保留 laneId 等额外键；h 优先沿用既有 pose 键，否则写 schema 的 heading。 */
-function patchOpenScenarioWaypoint(raw: Record<string, unknown>, wp: WorldPoint): void {
+function patchWaypoint(raw: Record<string, unknown>, wp: WorldPoint): void {
   const pose = asRecord(raw, 'pose') ?? (raw.pose = {});
   pose.x = wp.x;
   pose.y = wp.y;
@@ -148,6 +148,7 @@ function patchOpenScenarioWaypoint(raw: Record<string, unknown>, wp: WorldPoint)
     delete raw.heading;
     return;
   }
+  // 既有 pose 中的朝向键就地覆写；否则写到 schema 允许的 waypoint.heading（pose 仅 x/y/z）。
   if (typeof pose.h === 'number' || 'h' in pose) pose.h = wp.h;
   else if (typeof pose.heading === 'number' || 'heading' in pose) pose.heading = wp.h;
   else raw.heading = wp.h;
@@ -1215,13 +1216,13 @@ function patchClassicWaypoints(scenario: Record<string, unknown>, waypoints: Wor
   const rr = asRecord(scenario, 'routingRequest');
   if (!rr) {
     if (waypoints.length > 0) {
-      scenario.routingRequest = { waypoint: waypoints.map(buildClassicWaypoint) };
+      scenario.routingRequest = { waypoint: waypoints.map(buildWaypoint) };
     }
     return;
   }
   const existing = Array.isArray(rr.waypoint) ? rr.waypoint : null;
   if (!existing) {
-    if (waypoints.length > 0) rr.waypoint = waypoints.map(buildClassicWaypoint);
+    if (waypoints.length > 0) rr.waypoint = waypoints.map(buildWaypoint);
     return;
   }
   if (existing.length > waypoints.length) existing.splice(waypoints.length);
@@ -1229,39 +1230,12 @@ function patchClassicWaypoints(scenario: Record<string, unknown>, waypoints: Wor
     const wp = waypoints[i]!;
     if (i < existing.length) {
       const raw = existing[i];
-      if (isRecord(raw)) patchClassicWaypoint(raw, wp);
-      else existing[i] = buildClassicWaypoint(wp);
+      if (isRecord(raw)) patchWaypoint(raw, wp);
+      else existing[i] = buildWaypoint(wp);
     } else {
-      existing.push(buildClassicWaypoint(wp));
+      existing.push(buildWaypoint(wp));
     }
   }
-}
-
-function buildClassicWaypoint(wp: WorldPoint): Record<string, unknown> {
-  const pose: Record<string, unknown> = { x: wp.x, y: wp.y };
-  if (typeof wp.z === 'number') pose.z = wp.z;
-  const out: Record<string, unknown> = { pose };
-  if (typeof wp.h === 'number') out.heading = wp.h;
-  return out;
-}
-
-function patchClassicWaypoint(raw: Record<string, unknown>, wp: WorldPoint): void {
-  const pose = asRecord(raw, 'pose') ?? (raw.pose = {});
-  pose.x = wp.x;
-  pose.y = wp.y;
-  if (typeof wp.z === 'number') pose.z = wp.z;
-  else delete pose.z;
-  if (typeof wp.h !== 'number') {
-    delete pose.h;
-    delete pose.heading;
-    delete raw.heading;
-    return;
-  }
-  // 既有 pose 中的朝向键就地覆写；否则写到 schema 允许的 waypoint.heading（pose 仅 x/y/z）。
-  if (typeof pose.h === 'number' || 'h' in pose) pose.h = wp.h;
-  else if (typeof pose.heading === 'number' || 'heading' in pose) pose.heading = wp.h;
-  else if (typeof raw.heading === 'number' || 'heading' in raw) raw.heading = wp.h;
-  else raw.heading = wp.h;
 }
 
 function patchObstaclesClassic(

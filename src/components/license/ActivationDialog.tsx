@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, type RefObject } from 'react';
 import { FaXmark, FaCopy, FaCheck, FaCircleExclamation } from 'react-icons/fa6';
 import { useTranslation } from '@/i18n';
+import { useModalDialog } from '@/hooks/useModalDialog';
 import { licenseBridge, type LicenseState } from '@/lib/license-bridge';
 import { getLicenseStatusLabel } from '@/lib/licenseDisplay';
 import { useLicenseStore } from '@/store/licenseStore';
@@ -195,15 +196,7 @@ export function ActivationDialog() {
 
 function DialogFrame({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   const { t } = useTranslation();
-  const dialogRef = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal();
-    return () => {
-      if (dialog?.open) dialog.close();
-    };
-  }, []);
+  const dialogRef = useModalDialog();
 
   return (
     <dialog

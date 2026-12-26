@@ -5,7 +5,7 @@ import { useSceneToolStore } from '@/store/sceneToolStore';
 import { useUIStore } from '@/store/uiStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { isTaskEditingBlocked } from '@/lib/editable-guard';
-import { makeProjection } from '@/io/proto/projection';
+import { useSafeProjection } from './useSafeProjection';
 import { buildScenarioSelectionFeatures } from '@/io/scenario/scenarioSelectionFeatures';
 import {
   SCENARIO_SELECTABLE_LAYERS,
@@ -148,14 +148,7 @@ export function useScenarioSelection(
     };
   }, [mapRef, appMode]);
 
-  const proj = useMemo(() => {
-    if (!projString) return null;
-    try {
-      return makeProjection(projString);
-    } catch {
-      return null;
-    }
-  }, [projString]);
+  const proj = useSafeProjection(projString);
 
   const features = useMemo<GeoJSON.FeatureCollection>(() => {
     if (!proj || !doc || !selectedKind || selectedKind === 'obstacle') return EMPTY_FC;

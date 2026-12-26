@@ -5,7 +5,9 @@ import { curvePoints } from '@/core/geometry/apolloCompile/laneBoundaryGeometry'
 import { offsetPolylineVariableDeg } from '@/core/geometry/apolloCompile/offsetPolyline';
 import { pointsToCurve } from '@/core/geometry/apolloCompile/conversions';
 import { DEG_TO_M } from '@/core/geometry/apolloCompile/projection';
-import { haversineMeters, polylineLengthMeters } from '@/lib/geo';
+import { cumulativeS, sameLaneSamples, widthsAtPoints } from '@/core/elements/laneSamples';
+import { samePointsStrict3D } from '@/core/geometry/pointEquality';
+import { polylineLengthMeters } from '@/lib/geo';
 
 /** Max perpendicular deviation (m) from the chord still treated as straight. */
 const STRAIGHT_TOLERANCE_M = 0.05;
@@ -13,58 +15,6 @@ const STRAIGHT_TOLERANCE_M = 0.05;
 const MIN_LATERAL_SIGN_M = 0.05;
 /** Max lateral distance (m) from the centerline; beyond this a boundary is stale, not mirrored. */
 const MAX_LATERAL_SIGN_M = 20;
-
-function cumulativeS(points: readonly GeoPoint[]): number[] {
-  const out: number[] = new Array(points.length);
-  let total = 0;
-  for (let i = 0; i < points.length; i++) {
-    if (i > 0) total += haversineMeters(points[i - 1]!, points[i]!);
-    out[i] = total;
-  }
-  return out;
-}
-
-function sortedSamples(
-  samples: readonly LaneSampleAssociation[],
-): readonly LaneSampleAssociation[] {
-  return samples.length > 1 ? samples.toSorted((a, b) => a.s - b.s) : samples;
-}
-
-function widthsAtPoints(
-  samples: readonly LaneSampleAssociation[],
-  sValues: readonly number[],
-  fallback: number,
-): number[] {
-  if (samples.length === 0) return sValues.map(() => fallback);
-  if (samples.length === 1) return sValues.map(() => samples[0]!.width);
-  // Same point count: keep the per-point width profile attached to vertices
-  // (s is rewritten to the new geometry downstream).
-  if (samples.length === sValues.length) return samples.map((sample) => sample.width);
-
-  const sorted = sortedSamples(samples);
-  const first = sorted[0]!;
-  const last = sorted[sorted.length - 1]!;
-  const widths = new Array<number>(sValues.length);
-  let cursor = 1;
-  for (let i = 0; i < sValues.length; i++) {
-    const s = sValues[i]!;
-    if (s <= first.s) {
-      widths[i] = first.width;
-      continue;
-    }
-    if (s >= last.s) {
-      widths[i] = last.width;
-      continue;
-    }
-    while (cursor < sorted.length && s > sorted[cursor]!.s) cursor++;
-    const prev = sorted[cursor - 1]!;
-    const next = sorted[cursor]!;
-    const span = next.s - prev.s;
-    widths[i] =
-      span <= 1e-9 ? next.width : prev.width + ((next.width - prev.width) * (s - prev.s)) / span;
-  }
-  return widths;
-}
 
 function scaleBoundaryTypes(
   entries: LaneEntity['leftBoundary']['boundaryType'],
@@ -101,22 +51,12 @@ function roadSamples(
   return samplesFromWidths(sValues, widthsAtPoints(existing, sValues, fallbackWidth));
 }
 
-function samePoints(a: readonly GeoPoint[], b: readonly GeoPoint[]): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) {
-    const left = a[i]!;
-    const right = b[i]!;
-    if (left.x !== right.x || left.y !== right.y || left.z !== right.z) return false;
-  }
-  return true;
-}
-
 function sameCurve(a: Curve, b: Curve): boolean {
   if (a.segments.length !== b.segments.length) return false;
   for (let i = 0; i < a.segments.length; i++) {
     const left = a.segments[i]!;
     const right = b.segments[i]!;
-    if (!samePoints(left.lineSegment.points, right.lineSegment.points)) return false;
+    if (!samePointsStrict3D(left.lineSegment.points, right.lineSegment.points)) return false;
     if (
       left.s !== right.s ||
       left.heading !== right.heading ||
@@ -126,14 +66,6 @@ function sameCurve(a: Curve, b: Curve): boolean {
     ) {
       return false;
     }
-  }
-  return true;
-}
-
-function sameSamples(a: readonly LaneSampleAssociation[], b: readonly LaneSampleAssociation[]) {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) {
-    if (a[i]!.s !== b[i]!.s || a[i]!.width !== b[i]!.width) return false;
   }
   return true;
 }
@@ -279,10 +211,10 @@ export function deriveLaneBoundaryGeometry(lane: LaneEntity): LaneEntity {
     sameCurve(lane.rightBoundary.curve, rightBoundary.curve) &&
     lane.rightBoundary.length === rightBoundary.length &&
     lane.rightBoundary.boundaryType === rightBoundary.boundaryType &&
-    sameSamples(lane.leftSamples, leftSamples) &&
-    sameSamples(lane.rightSamples, rightSamples) &&
-    sameSamples(lane.leftRoadSamples, leftRoadSamples) &&
-    sameSamples(lane.rightRoadSamples, rightRoadSamples)
+    sameLaneSamples(lane.leftSamples, leftSamples) &&
+    sameLaneSamples(lane.rightSamples, rightSamples) &&
+    sameLaneSamples(lane.leftRoadSamples, leftRoadSamples) &&
+    sameLaneSamples(lane.rightRoadSamples, rightRoadSamples)
   ) {
     return lane;
   }

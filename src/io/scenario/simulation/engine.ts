@@ -1032,6 +1032,26 @@ interface LeaderCandidate {
   vel: Vec2;
 }
 
+function candidateHalfExtents(
+  candidate: LeaderCandidate,
+  referenceHeading: number,
+): { longitudinal: number; lateral: number } {
+  const dh = candidate.h - referenceHeading;
+  const dc = Math.abs(Math.cos(dh));
+  const ds = Math.abs(Math.sin(dh));
+  return {
+    longitudinal: candidate.halfLength * dc + candidate.halfWidth * ds,
+    lateral: candidate.halfLength * ds + candidate.halfWidth * dc,
+  };
+}
+
+function forEachSimActor(state: SimState, visit: (actor: ActorState) => void): void {
+  for (const actor of state.docActors) visit(actor);
+  for (const runtime of state.flowRuntimes) {
+    for (const actor of runtime.active) visit(actor);
+  }
+}
+
 /**
  * Nearest obstacle whose oriented box laterally overlaps the follower's box
  * within the lane corridor. Using real box extents (instead of a fixed
@@ -1053,13 +1073,9 @@ function pickLeader(
     const longitudinal = rx * tx + ry * ty;
     if (longitudinal <= 0) continue;
     const lateral = Math.abs(rx * lx + ry * ly);
-    const dh = candidate.h - self.h;
-    const dc = Math.abs(Math.cos(dh));
-    const ds = Math.abs(Math.sin(dh));
-    const candidateLong = candidate.halfLength * dc + candidate.halfWidth * ds;
-    const candidateLat = candidate.halfLength * ds + candidate.halfWidth * dc;
-    if (lateral > self.halfWidth + candidateLat + LEADER_LATERAL_CLEARANCE) continue;
-    const gap = longitudinal - self.halfLength - candidateLong;
+    const extents = candidateHalfExtents(candidate, self.h);
+    if (lateral > self.halfWidth + extents.lateral + LEADER_LATERAL_CLEARANCE) continue;
+    const gap = longitudinal - self.halfLength - extents.longitudinal;
     const leaderSpeed = candidate.vel.x * tx + candidate.vel.y * ty;
     if (best === null || gap < best.gap) best = { gap, speed: leaderSpeed };
   }
@@ -1127,13 +1143,11 @@ function pickLeaderAlongRoute(
     }
     if (!(bestS < Infinity)) continue;
     const heading = Math.atan2(tangentY, tangentX);
-    const dh = candidate.h - heading;
-    const dc = Math.abs(Math.cos(dh));
-    const ds = Math.abs(Math.sin(dh));
-    const candidateLong = candidate.halfLength * dc + candidate.halfWidth * ds;
-    const candidateLat = candidate.halfLength * ds + candidate.halfWidth * dc;
-    if (bestDistance > EGO_HALF_WIDTH + candidateLat + LEADER_LATERAL_CLEARANCE) continue;
-    const gap = bestS - egoS - EGO_HALF_LENGTH - candidateLong;
+    const extents = candidateHalfExtents(candidate, heading);
+    if (bestDistance > EGO_HALF_WIDTH + extents.lateral + LEADER_LATERAL_CLEARANCE) {
+      continue;
+    }
+    const gap = bestS - egoS - EGO_HALF_LENGTH - extents.longitudinal;
     const leaderSpeed = candidate.vel.x * tangentX + candidate.vel.y * tangentY;
     if (best === null || gap < best.gap) best = { gap, speed: leaderSpeed };
   }
@@ -1144,10 +1158,7 @@ function computeEgoLeader(state: SimState): IdmLeader | null {
   const ego = state.ego;
   if (ego.mode !== 'idm' || !ego.route || !ego.pose) return null;
   const candidates: LeaderCandidate[] = [];
-  for (const actor of state.docActors) candidates.push(leaderCandidate(actor));
-  for (const runtime of state.flowRuntimes) {
-    for (const actor of runtime.active) candidates.push(leaderCandidate(actor));
-  }
+  forEachSimActor(state, (actor) => candidates.push(leaderCandidate(actor)));
   let best = pickLeaderAlongRoute(ego.route, ego.s, candidates);
   const remaining = ego.route.length - ego.s;
   if (remaining <= SIM_END_STOP_THRESHOLD) {
@@ -1170,16 +1181,9 @@ function computeActorLeader(state: SimState, actor: ActorState): IdmLeader | nul
       vel: getEgoVelocity(state),
     });
   }
-  for (const other of state.docActors) {
-    if (other === actor) continue;
-    candidates.push(leaderCandidate(other));
-  }
-  for (const runtime of state.flowRuntimes) {
-    for (const other of runtime.active) {
-      if (other === actor) continue;
-      candidates.push(leaderCandidate(other));
-    }
-  }
+  forEachSimActor(state, (other) => {
+    if (other !== actor) candidates.push(leaderCandidate(other));
+  });
   return pickLeader(
     {
       x: actor.pose.x,
@@ -1292,7 +1296,7 @@ function advanceEgo(state: SimState, dt: number, accel: number | null): void {
 function advanceAll(state: SimState, dt: number): void {
   const idmAccels = new Map<ActorState, number>();
   const egoAccel = egoAcceleration(state, true);
-  for (const actor of state.docActors) {
+  forEachSimActor(state, (actor) => {
     if (actor.started && actor.path && actor.baseline === 'idm' && !actor.override) {
       const leader = computeActorLeader(state, actor);
       idmAccels.set(
@@ -1300,22 +1304,8 @@ function advanceAll(state: SimState, dt: number): void {
         idmAcceleration(actor.v, actor.desiredSpeed, leader, actor.idmCfg ?? DEFAULT_NPC_IDM),
       );
     }
-  }
-  for (const runtime of state.flowRuntimes) {
-    for (const actor of runtime.active) {
-      if (actor.started && actor.path && actor.baseline === 'idm' && !actor.override) {
-        const leader = computeActorLeader(state, actor);
-        idmAccels.set(
-          actor,
-          idmAcceleration(actor.v, actor.desiredSpeed, leader, actor.idmCfg ?? DEFAULT_NPC_IDM),
-        );
-      }
-    }
-  }
-  for (const actor of state.docActors) advanceActor(state, actor, dt, idmAccels.get(actor));
-  for (const runtime of state.flowRuntimes) {
-    for (const actor of runtime.active) advanceActor(state, actor, dt, idmAccels.get(actor));
-  }
+  });
+  forEachSimActor(state, (actor) => advanceActor(state, actor, dt, idmAccels.get(actor)));
   advanceEgo(state, dt, egoAccel);
 }
 

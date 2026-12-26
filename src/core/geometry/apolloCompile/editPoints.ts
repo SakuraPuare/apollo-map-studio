@@ -3,6 +3,7 @@ import { isPolygonClosedElement, type MapElementType } from '@/core/elementDescr
 import { deriveLaneBoundaryGeometry } from '@/core/elements/derive/rules/laneGeometry';
 import { closePolygonRing, openPolygonRing, type LngLat } from '@/core/geometry/interpolate';
 import { pointsToCoords } from '@/core/geometry/coords';
+import { samePoints3D } from '@/core/geometry/pointEquality';
 import { polylineLengthMeters } from '@/lib/geo';
 import type { ApolloEntity, Curve, CurveSegment } from '@/types/apollo';
 import type { GeoPoint } from '@/types/entities';
@@ -78,16 +79,6 @@ function withFirstCurvePoints(curves: Curve[], points: GeoPoint[]): Curve[] | nu
   return [pointsToCurve(points), ...curves.slice(1)];
 }
 
-function samePointList(a: readonly GeoPoint[], b: readonly GeoPoint[]): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) {
-    const left = a[i]!;
-    const right = b[i]!;
-    if (left.x !== right.x || left.y !== right.y || (left.z ?? 0) !== (right.z ?? 0)) return false;
-  }
-  return true;
-}
-
 function signalStopLineCurvePoints(curves: readonly Curve[]): GeoPoint[][] {
   return curves.map((curve) => curvePoints(curve));
 }
@@ -126,7 +117,7 @@ function withSignalStopLinePoints(stopLines: Curve[], points: GeoPoint[]): Curve
       const oldPoints = lists[i]!;
       const slice = points.slice(offset, offset + oldPoints.length);
       offset += oldPoints.length;
-      return samePointList(oldPoints, slice) ? curve : pointsToCurve(slice);
+      return samePoints3D(oldPoints, slice) ? curve : pointsToCurve(slice);
     });
   }
   return [pointsToCurve(points), ...stopLines.slice(1)];

@@ -154,12 +154,8 @@ function simTimeFromConditionGroup(group: unknown): number | undefined {
 
 // ─── openscenario: ego ─────────────────────────────────────────────────────
 
-function parseEgoOpenScenario(scenario: Record<string, unknown>): ScenarioEgo {
-  const aci = isRecord(scenario.autoCarInfo) ? scenario.autoCarInfo : {};
-  const start = parsePointLike(aci.start) ?? undefined;
-  const end = parsePointLike(aci.end) ?? undefined;
+function parseRouteWaypoints(rr: Record<string, unknown> | undefined): WorldPoint[] {
   const waypoints: WorldPoint[] = [];
-  const rr = isRecord(aci.routingRequest) ? aci.routingRequest : undefined;
   if (rr && Array.isArray(rr.waypoint)) {
     for (const w of rr.waypoint) {
       if (isRecord(w)) {
@@ -171,6 +167,15 @@ function parseEgoOpenScenario(scenario: Record<string, unknown>): ScenarioEgo {
       }
     }
   }
+  return waypoints;
+}
+
+function parseEgoOpenScenario(scenario: Record<string, unknown>): ScenarioEgo {
+  const aci = isRecord(scenario.autoCarInfo) ? scenario.autoCarInfo : {};
+  const start = parsePointLike(aci.start) ?? undefined;
+  const end = parsePointLike(aci.end) ?? undefined;
+  const rr = isRecord(aci.routingRequest) ? aci.routingRequest : undefined;
+  const waypoints = parseRouteWaypoints(rr);
   return {
     start,
     end,
@@ -625,19 +630,9 @@ function parseTrafficLightsOpenScenario(scenario: Record<string, unknown>): Scen
 function parseEgoClassic(scenario: Record<string, unknown>): ScenarioEgo {
   const start = parsePointLike(scenario.start) ?? undefined;
   const end = parsePointLike(scenario.end) ?? undefined;
-  const waypoints: WorldPoint[] = [];
-  const rr = isRecord(scenario.routingRequest) ? scenario.routingRequest : undefined;
-  if (rr && Array.isArray(rr.waypoint)) {
-    for (const w of rr.waypoint) {
-      if (isRecord(w)) {
-        const p = parsePointLike(w.pose);
-        if (p) {
-          if (p.h === undefined && typeof w.heading === 'number') p.h = w.heading;
-          waypoints.push(p);
-        }
-      }
-    }
-  }
+  const waypoints = parseRouteWaypoints(
+    isRecord(scenario.routingRequest) ? scenario.routingRequest : undefined,
+  );
   return {
     start,
     end,

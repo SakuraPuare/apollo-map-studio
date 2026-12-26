@@ -12,7 +12,7 @@ import type {
 } from './positionCore';
 import {
   applyOrientation,
-  getReferencePose,
+  entityReferencePose,
   readOrientation,
   report,
   resolveGeoPose,
@@ -173,8 +173,7 @@ function resolveRelativeRoadNode(
   ctx: PositionContext,
   quiet: boolean,
 ): ResolvedPosition {
-  const entityRef = paramAttr(node, 'entityRef', params, path, ctx.diagnostics);
-  const ref = getReferencePose(entityRef, ctx, path, quiet);
+  const { entityRef, ref } = entityReferencePose(node, params, path, ctx, quiet);
   if (!ref) return { world: null, kind: 'RelativeRoadPosition' };
   const refRoad = ref.road ?? worldToRoadAnchor(ref, ctx);
   if (!refRoad) {
@@ -231,8 +230,7 @@ function resolveRelativeLaneNode(
   ctx: PositionContext,
   quiet: boolean,
 ): ResolvedPosition {
-  const entityRef = paramAttr(node, 'entityRef', params, path, ctx.diagnostics);
-  const ref = getReferencePose(entityRef, ctx, path, quiet);
+  const { entityRef, ref } = entityReferencePose(node, params, path, ctx, quiet);
   if (!ref) return { world: null, kind: 'RelativeLanePosition' };
   const refLane = ref.lane ?? worldToLaneAnchor(ref, ctx);
   if (!refLane) {

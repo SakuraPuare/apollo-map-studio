@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { create } from 'zustand';
 import { useTranslation } from '@/i18n';
+import { useModalDialog } from '@/hooks/useModalDialog';
 import { useMapStore } from '@/store/mapStore';
 import {
   MAP_ATTRIBUTES_TYPES,
@@ -73,21 +74,13 @@ function MapAttributesDialogBody() {
   const status = useMapAttributesDialogStore((s) => s.status);
   const closeDialog = useMapAttributesDialogStore((s) => s.closeDialog);
   const setType = useMapAttributesDialogStore((s) => s.setType);
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialogRef = useModalDialog();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   // Large TSV batches are normally supplied through the file input; the
   // textarea stays uncontrolled so small manual edits do not re-render the
   // modal on every keystroke.
   const initialText = useMapAttributesDialogStore.getState().text;
   const [loadedFile, setLoadedFile] = useState<{ name: string; text: string } | null>(null);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal();
-    return () => {
-      if (dialog?.open) dialog.close();
-    };
-  }, []);
 
   const apply = () => {
     const store = useMapAttributesDialogStore.getState();

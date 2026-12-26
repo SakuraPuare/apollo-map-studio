@@ -35,6 +35,19 @@ export const SCENARIO_HANDLE_IGNORE_LAYERS = [
 /** 选中障碍物的编辑手柄 source（旋转手柄 + 虚线连接线）。 */
 export const SCENARIO_HANDLE_SOURCE = 'scenario-obstacle-handles';
 
+const HANDLE_LINE_PAINT = {
+  'line-color': HANDLE_STYLE.connectorColor,
+  'line-width': HANDLE_STYLE.connectorWidth,
+  'line-dasharray': [...HANDLE_STYLE.connectorDash],
+};
+
+const HANDLE_POINT_PAINT = {
+  'circle-radius': HANDLE_STYLE.radius,
+  'circle-color': HANDLE_STYLE.fill,
+  'circle-stroke-color': HANDLE_STYLE.stroke,
+  'circle-stroke-width': HANDLE_STYLE.strokeWidth,
+};
+
 /** 选中障碍物的编辑手柄图层：与地图 hot 手柄同款（白圆点 + 白色虚线连接线）。 */
 export const SCENARIO_HANDLE_LAYERS: maplibregl.LayerSpecification[] = [
   {
@@ -42,23 +55,14 @@ export const SCENARIO_HANDLE_LAYERS: maplibregl.LayerSpecification[] = [
     type: 'line',
     source: SCENARIO_HANDLE_SOURCE,
     filter: ['==', ['get', 'role'], 'handleLine'],
-    paint: {
-      'line-color': HANDLE_STYLE.connectorColor,
-      'line-width': HANDLE_STYLE.connectorWidth,
-      'line-dasharray': [...HANDLE_STYLE.connectorDash],
-    },
+    paint: { ...HANDLE_LINE_PAINT },
   },
   {
     id: 'scenario-obstacle-handle-points',
     type: 'circle',
     source: SCENARIO_HANDLE_SOURCE,
     filter: ['==', ['get', 'role'], 'handle'],
-    paint: {
-      'circle-radius': HANDLE_STYLE.radius,
-      'circle-color': HANDLE_STYLE.fill,
-      'circle-stroke-color': HANDLE_STYLE.stroke,
-      'circle-stroke-width': HANDLE_STYLE.strokeWidth,
-    },
+    paint: { ...HANDLE_POINT_PAINT },
   },
 ];
 
@@ -100,23 +104,14 @@ export const SCENARIO_PREVIEW_LAYERS: maplibregl.LayerSpecification[] = [
     type: 'line',
     source: SCENARIO_PREVIEW_SOURCE,
     filter: ['==', ['get', 'role'], 'handleLine'],
-    paint: {
-      'line-color': HANDLE_STYLE.connectorColor,
-      'line-width': HANDLE_STYLE.connectorWidth,
-      'line-dasharray': [...HANDLE_STYLE.connectorDash],
-    },
+    paint: { ...HANDLE_LINE_PAINT },
   },
   {
     id: 'scenario-obstacle-preview-handle-points',
     type: 'circle',
     source: SCENARIO_PREVIEW_SOURCE,
     filter: ['==', ['get', 'role'], 'handle'],
-    paint: {
-      'circle-radius': HANDLE_STYLE.radius,
-      'circle-color': HANDLE_STYLE.fill,
-      'circle-stroke-color': HANDLE_STYLE.stroke,
-      'circle-stroke-width': HANDLE_STYLE.strokeWidth,
-    },
+    paint: { ...HANDLE_POINT_PAINT },
   },
 ];
 

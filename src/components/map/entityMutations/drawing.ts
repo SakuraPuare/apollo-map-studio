@@ -11,6 +11,7 @@ import type { LngLat } from '@/core/geometry/interpolate';
 import { polygonSelfIntersects } from '@/core/geometry/validation';
 import { pointsToCoords, toGeoPoint } from '@/core/geometry/coords';
 import { rectCenter, rectRotationFromHandle, resizeRotatedRect } from './rect';
+import { draggedBezierAnchor, toggleSmoothAnchors } from './bezierAnchors';
 
 const DRAWING_TYPES = new Set(['polyline', 'catmullRom', 'bezier', 'arc', 'rect', 'polygon']);
 
@@ -56,44 +57,7 @@ export function deleteDrawingVertex(entity: DrawingEntity, index: number): Drawi
 
 /** Alt+点击锚点：尖角↔平滑切换 */
 export function toggleSmooth(entity: BezierEntity, index: number): BezierEntity {
-  const anchors = entity.anchors.map((a) => ({ ...a }));
-  const anchor = anchors[index]!;
-  const hasHandles = anchor.handleIn !== null || anchor.handleOut !== null;
-
-  if (hasHandles) {
-    anchor.handleIn = null;
-    anchor.handleOut = null;
-  } else {
-    const prev = index > 0 ? anchors[index - 1] : null;
-    const next = index < anchors.length - 1 ? anchors[index + 1] : null;
-    const px = anchor.point.x;
-    const py = anchor.point.y;
-
-    let dx = 0;
-    let dy = 0;
-    if (prev && next) {
-      dx = next.point.x - prev.point.x;
-      dy = next.point.y - prev.point.y;
-    } else if (next) {
-      dx = next.point.x - px;
-      dy = next.point.y - py;
-    } else if (prev) {
-      dx = px - prev.point.x;
-      dy = py - prev.point.y;
-    }
-
-    const len = Math.hypot(dx, dy);
-    if (len > 0) {
-      const scale = prev && next ? len / 6 : len / 3;
-      const nx = dx / len;
-      const ny = dy / len;
-      anchor.handleOut = { x: px + nx * scale, y: py + ny * scale };
-      anchor.handleIn = { x: px - nx * scale, y: py - ny * scale };
-    }
-  }
-
-  anchors[index] = anchor;
-  return { ...entity, anchors };
+  return { ...entity, anchors: toggleSmoothAnchors(entity.anchors, index) };
 }
 
 export function applyDrawingDrag(
@@ -153,32 +117,8 @@ function dragBezierPoint(
   altKey: boolean,
 ): BezierEntity {
   const anchors = entity.anchors.map((a) => ({ ...a }));
-  const anchor = { ...anchors[index]! };
-
-  if (pointType === 'vertex') {
-    const dx = newPoint[0] - anchor.point.x;
-    const dy = newPoint[1] - anchor.point.y;
-    anchor.point = toGeoPoint(newPoint);
-    if (anchor.handleIn) anchor.handleIn = { x: anchor.handleIn.x + dx, y: anchor.handleIn.y + dy };
-    if (anchor.handleOut)
-      anchor.handleOut = { x: anchor.handleOut.x + dx, y: anchor.handleOut.y + dy };
-  } else if (pointType === 'handleOut') {
-    anchor.handleOut = toGeoPoint(newPoint);
-    if (!altKey) anchor.handleIn = mirrorHandle(anchor.point, newPoint);
-  } else if (pointType === 'handleIn') {
-    anchor.handleIn = toGeoPoint(newPoint);
-    if (!altKey) anchor.handleOut = mirrorHandle(anchor.point, newPoint);
-  }
-
-  anchors[index] = anchor;
+  anchors[index] = draggedBezierAnchor(anchors[index]!, pointType, newPoint, altKey);
   return { ...entity, anchors };
-}
-
-function mirrorHandle(anchor: { x: number; y: number }, newPoint: LngLat) {
-  return {
-    x: 2 * anchor.x - newPoint[0],
-    y: 2 * anchor.y - newPoint[1],
-  };
 }
 
 function dragArcPoint(entity: ArcEntity, index: number, newPoint: LngLat): ArcEntity {

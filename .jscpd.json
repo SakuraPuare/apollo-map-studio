@@ -1,0 +1,16 @@
+{
+  "format": ["typescript", "tsx", "css"],
+  "mode": "weak",
+  "minTokens": 50,
+  "minLines": 5,
+  "ignore": [
+    "**/__tests__/**",
+    "**/__fixtures__/**",
+    "**/test/fixtures/**",
+    "**/*.test.*",
+    "**/*.spec.*",
+    "**/*.bench.*"
+  ],
+  "reporters": ["console"],
+  "threshold": 0.75
+}

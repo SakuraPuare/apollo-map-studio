@@ -161,18 +161,7 @@ function parseGeometry(raw: unknown): PlanViewGeometry {
   return base;
 }
 
-function parseElevation(raw: unknown): RoadElevationRecord {
-  const node = asRecord(raw);
-  return {
-    s: attrNumber(node, 's'),
-    a: attrNumber(node, 'a'),
-    b: attrNumber(node, 'b'),
-    c: attrNumber(node, 'c'),
-    d: attrNumber(node, 'd'),
-  };
-}
-
-function parseSuperelevation(raw: unknown): RoadSuperelevationRecord {
+function parseLinearRecord(raw: unknown): RoadElevationRecord {
   const node = asRecord(raw);
   return {
     s: attrNumber(node, 's'),
@@ -230,13 +219,13 @@ function parseRoad(raw: unknown): OpenDriveRoad {
     rule: attrString(node, 'rule', 'RHT'),
     planView,
     elevation: toRecordArray(elevationProfile.elevation)
-      .map(parseElevation)
+      .map(parseLinearRecord)
       .sort((a, b) => a.s - b.s),
     superelevation: [
       ...toRecordArray(lateralProfile.superelevation),
       ...toRecordArray(superelevationProfile.superelevation),
     ]
-      .map(parseSuperelevation)
+      .map(parseLinearRecord)
       .sort((a, b) => a.s - b.s),
     laneOffsets: parseLaneOffsets(laneOffsetRecords),
     laneSections: primaryLayer ? parseLaneSections(primaryLayer) : [],

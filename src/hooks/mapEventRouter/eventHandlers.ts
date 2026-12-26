@@ -462,6 +462,20 @@ function handleEditingMouseUp(
   ctx.mutable.centerGrabOffset = null;
 }
 
+function canCommitDraw(ctx: RouterContext): boolean {
+  const snap = ctx.actorRef.getSnapshot();
+  const state = snap.value as string;
+  if (!isDrawingState(state)) return true;
+  const rejection = getDrawRejectionReason(
+    state,
+    snap.context.drawPoints,
+    snap.context.bezierAnchors,
+  );
+  if (!rejection) return true;
+  notifyDrawRejection(rejection);
+  return false;
+}
+
 function onDblClick(ctx: RouterContext, e: maplibregl.MapMouseEvent): void {
   if (isTaskEditingBlocked()) return;
   e.preventDefault();
@@ -473,38 +487,14 @@ function onDblClick(ctx: RouterContext, e: maplibregl.MapMouseEvent): void {
   // Only finish when the dblclick lands on the anchor placed by its first
   // click. Otherwise it was two distinct fast clicks; keep both anchors.
   if (!shouldCommitOnDblClick(lastPoint, { x: e.point.x, y: e.point.y })) return;
-  const snap = ctx.actorRef.getSnapshot();
-  const state = snap.value as string;
-  if (isDrawingState(state)) {
-    const rejection = getDrawRejectionReason(
-      state,
-      snap.context.drawPoints,
-      snap.context.bezierAnchors,
-    );
-    if (rejection) {
-      notifyDrawRejection(rejection);
-      return;
-    }
-  }
+  if (!canCommitDraw(ctx)) return;
   ctx.actorRef.send({ type: 'DOUBLE_CLICK', point: applySnap(ctx, toLngLat(e)) });
 }
 
 function onKeyDown(ctx: RouterContext, e: KeyboardEvent): void {
   if (isTaskEditingBlocked()) return;
   if (e.key === 'Enter' && !isTextEditingTarget(e.target)) {
-    const snap = ctx.actorRef.getSnapshot();
-    const state = snap.value as string;
-    if (isDrawingState(state)) {
-      const rejection = getDrawRejectionReason(
-        state,
-        snap.context.drawPoints,
-        snap.context.bezierAnchors,
-      );
-      if (rejection) {
-        notifyDrawRejection(rejection);
-        return;
-      }
-    }
+    if (!canCommitDraw(ctx)) return;
   }
   handleMapKeyDown(ctx.actorRef, e, () => {
     ctx.mutable.centerGrabOffset = null;

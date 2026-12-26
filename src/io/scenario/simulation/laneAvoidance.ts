@@ -1,6 +1,7 @@
 import type { WorldPoint } from '@/types/scenario';
 import type { LaneNetwork, LaneObstacle, LanePath, LaneRoute } from './types';
 import { laneHeadingAt, projectOnLane, sampleLaneRoute, walkNeighborLanes } from './laneNetwork';
+import { appendPoint, popHeap, pushHeap, smoothstep } from './lanePolyline';
 
 /** Default ego footprint in world meters (matches Apollo's standard car). */
 export const EGO_FOOTPRINT = { length: 4.5, width: 2 } as const;
@@ -26,11 +27,6 @@ interface Cell {
 interface HeapNode {
   state: number;
   cost: number;
-}
-
-function smoothstep(t: number): number {
-  const x = Math.min(1, Math.max(0, t));
-  return x * x * (3 - 2 * x);
 }
 
 function projectOnRoute(route: LaneRoute, target: WorldPoint): number {
@@ -121,43 +117,6 @@ function isRouteBlocked(
     if (!isClear(sample.position.x, sample.position.y, heading)) return true;
   }
   return false;
-}
-
-function pushHeap(heap: HeapNode[], node: HeapNode): void {
-  heap.push(node);
-  let index = heap.length - 1;
-  while (index > 0) {
-    const parent = (index - 1) >> 1;
-    if (heap[parent]!.cost <= heap[index]!.cost) break;
-    [heap[parent], heap[index]] = [heap[index]!, heap[parent]!];
-    index = parent;
-  }
-}
-
-function popHeap(heap: HeapNode[]): HeapNode | undefined {
-  if (heap.length === 0) return undefined;
-  const top = heap[0]!;
-  const last = heap.pop()!;
-  if (heap.length === 0) return top;
-  heap[0] = last;
-  let index = 0;
-  for (;;) {
-    const left = index * 2 + 1;
-    const right = left + 1;
-    let smallest = index;
-    if (left < heap.length && heap[left]!.cost < heap[smallest]!.cost) smallest = left;
-    if (right < heap.length && heap[right]!.cost < heap[smallest]!.cost) smallest = right;
-    if (smallest === index) break;
-    [heap[smallest], heap[index]] = [heap[index]!, heap[smallest]!];
-    index = smallest;
-  }
-  return top;
-}
-
-function appendPoint(target: WorldPoint[], point: WorldPoint): void {
-  const last = target[target.length - 1];
-  if (last && Math.hypot(last.x - point.x, last.y - point.y) <= 1e-9) return;
-  target.push({ x: point.x, y: point.y });
 }
 
 interface SearchResult {

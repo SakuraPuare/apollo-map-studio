@@ -16,6 +16,10 @@ import type { LngLat } from '@/core/geometry/interpolate';
 import { isEntityTypeInteractive, useUIStore } from '@/store/uiStore';
 import type { SnapTarget } from '@/core/geometry/snap';
 import { entityTypeForDrawState } from './mapEventRouter/drawLayer';
+import { samePoint } from './layerRenderState';
+import { bindLayerRenderSources } from './layerRenderSubscription';
+
+export { samePoint };
 
 const EMPTY_FC: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 
@@ -26,12 +30,6 @@ export type OverlayRenderState = {
   bezierAnchors: BezierAnchor[];
   canRenderOverlay: boolean;
 };
-
-export function samePoint(a: LngLat | null, b: LngLat | null) {
-  if (a === b) return true;
-  if (!a || !b) return false;
-  return a[0] === b[0] && a[1] === b[1];
-}
 
 export function sameOverlayRenderState(a: OverlayRenderState | null, b: OverlayRenderState) {
   return (
@@ -305,23 +303,15 @@ export function installOverlayLayer(
     frameId = requestAnimationFrame(renderOverlayLayer);
   };
 
-  const actorSubscription = actorRef.subscribe(scheduleRender);
-  const unsubscribeUI = useUIStore.subscribe((state, prevState) => {
-    if (state.layerStates !== prevState.layerStates) {
-      scheduleRender();
-    }
+  const unbindSources = bindLayerRenderSources({
+    map,
+    mapLoadedRef,
+    actorRef,
+    scheduleRender,
   });
 
-  if (mapLoadedRef.current) {
-    scheduleRender();
-  } else {
-    map.once('load', scheduleRender);
-  }
-
   return () => {
-    actorSubscription.unsubscribe();
-    unsubscribeUI();
-    map.off('load', scheduleRender);
+    unbindSources();
     if (frameId !== null) {
       cancelAnimationFrame(frameId);
     }

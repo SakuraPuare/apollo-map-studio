@@ -193,6 +193,18 @@ export function getReferencePose(
   return pose;
 }
 
+export function entityReferencePose(
+  node: XmlNode,
+  params: ParamMap,
+  path: string,
+  ctx: PositionContext,
+  quiet: boolean,
+): { entityRef: string | undefined; ref: EntityPose | null } {
+  const entityRef = paramAttr(node, 'entityRef', params, path, ctx.diagnostics);
+  const ref = getReferencePose(entityRef, ctx, path, quiet);
+  return { entityRef, ref };
+}
+
 export function resolveWorldPose(
   node: XmlNode,
   params: ParamMap,
@@ -283,8 +295,7 @@ export function resolveRelativeCartesianPose(
   ctx: PositionContext,
   quiet: boolean,
 ): ResolvedPosition {
-  const entityRef = paramAttr(node, 'entityRef', params, path, ctx.diagnostics);
-  const ref = getReferencePose(entityRef, ctx, path, quiet);
+  const { ref } = entityReferencePose(node, params, path, ctx, quiet);
   if (!ref) return { world: null, kind };
   const dx = paramAttrNumber(node, 'dx', params, path, ctx.diagnostics) ?? 0;
   const dy = paramAttrNumber(node, 'dy', params, path, ctx.diagnostics) ?? 0;

@@ -1,14 +1,19 @@
 import type { ScenarioDoc, ScenarioObstacle, TrajectoryVertex, WorldPoint } from '@/types/scenario';
 import type { LaneNetwork, LanePath, WorldsimConfigs } from './types';
 import type { EgoPathData, PathData, SimPose } from './engineTypes';
+import {
+  appendPoints,
+  clamp,
+  cumulativeDistance,
+  findNearestLane,
+  slicePolyline,
+} from './lanePolyline';
+
+export { clamp };
 
 const EPS = 1e-9;
 const HEADING_PENALTY = 10;
 const MAX_LANE_CHAIN = 32;
-
-export function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
 
 /** Compensated (Kahan) arc-length addition to keep long integrations drift-free. */
 export function kahanAdd(sum: number, comp: number, delta: number): { sum: number; comp: number } {
@@ -56,16 +61,6 @@ export interface TrajectoryPathData extends PathData {
 
 function finiteVertices(vertices: readonly TrajectoryVertex[]): TrajectoryVertex[] {
   return vertices.filter((v) => Number.isFinite(v.x) && Number.isFinite(v.y));
-}
-
-function cumulativeDistance(points: readonly WorldPoint[]): number[] {
-  const out = [0];
-  for (let i = 1; i < points.length; i += 1) {
-    const a = points[i - 1]!;
-    const b = points[i]!;
-    out.push(out[i - 1]! + Math.hypot(b.x - a.x, b.y - a.y));
-  }
-  return out;
 }
 
 function buildSegmentSpeeds(
@@ -262,114 +257,6 @@ export function egoUniformForwardSpeed(
 }
 
 // ─── Intelligent lane following ──────────────────────────────────────────────
-
-interface Projection {
-  s: number;
-  point: WorldPoint;
-  distance: number;
-  tangent: { x: number; y: number };
-}
-
-interface LaneMatch {
-  path: LanePath;
-  projection: Projection;
-  score: number;
-}
-
-function projectOnPolyline(
-  points: readonly WorldPoint[],
-  cumDist: readonly number[],
-  target: WorldPoint,
-): Projection {
-  let best: Projection | null = null;
-  for (let i = 0; i < points.length - 1; i += 1) {
-    const a = points[i]!;
-    const b = points[i + 1]!;
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
-    const span2 = dx * dx + dy * dy;
-    if (span2 <= EPS * EPS) continue;
-    const t = clamp(((target.x - a.x) * dx + (target.y - a.y) * dy) / span2, 0, 1);
-    const px = a.x + dx * t;
-    const py = a.y + dy * t;
-    const distance = Math.hypot(px - target.x, py - target.y);
-    if (best === null || distance < best.distance) {
-      const span = Math.sqrt(span2);
-      best = {
-        s: cumDist[i]! + t * (cumDist[i + 1]! - cumDist[i]!),
-        point: { x: px, y: py },
-        distance,
-        tangent: { x: dx / span, y: dy / span },
-      };
-    }
-  }
-  if (best) return best;
-  const a = points[0]!;
-  const b = points[points.length - 1]!;
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const span = Math.hypot(dx, dy);
-  return {
-    s: 0,
-    point: { x: a.x, y: a.y },
-    distance: Math.hypot(a.x - target.x, a.y - target.y),
-    tangent: span > EPS ? { x: dx / span, y: dy / span } : { x: 1, y: 0 },
-  };
-}
-
-function findNearestLane(
-  lanes: ReadonlyMap<string, LanePath>,
-  target: WorldPoint,
-  heading?: number,
-): LaneMatch | null {
-  let best: LaneMatch | null = null;
-  const cos = heading === undefined ? undefined : Math.cos(heading);
-  const sin = heading === undefined ? undefined : Math.sin(heading);
-  for (const path of lanes.values()) {
-    const projection = projectOnPolyline(path.points, path.cumDist, target);
-    let score = projection.distance;
-    if (cos !== undefined && sin !== undefined) {
-      const dot = projection.tangent.x * cos + projection.tangent.y * sin;
-      score += (1 - dot) * HEADING_PENALTY;
-    }
-    if (best === null || score < best.score) {
-      best = { path, projection, score };
-    }
-  }
-  return best;
-}
-
-function slicePolyline(
-  points: readonly WorldPoint[],
-  cumDist: readonly number[],
-  sStart: number,
-  sEnd: number,
-): WorldPoint[] {
-  const length = cumDist[cumDist.length - 1] ?? 0;
-  const start = clamp(sStart, 0, length);
-  const end = clamp(sEnd, 0, length);
-  const out: WorldPoint[] = [];
-  const startPoint = samplePath({ points: [...points], cumDist: [...cumDist], length }, start);
-  out.push(startPoint);
-  if (end <= start + EPS) return out;
-  for (let i = 0; i < points.length; i += 1) {
-    const d = cumDist[i]!;
-    if (d <= start + EPS || d >= end - EPS) continue;
-    out.push(poseFromPoint(points[i]!));
-  }
-  const endPoint = samplePath({ points: [...points], cumDist: [...cumDist], length }, end);
-  const last = out[out.length - 1]!;
-  if (Math.hypot(last.x - endPoint.x, last.y - endPoint.y) > EPS) out.push(endPoint);
-  return out;
-}
-
-function appendPoints(target: WorldPoint[], source: readonly WorldPoint[]): void {
-  for (const point of source) {
-    const last = target[target.length - 1];
-    if (last && Math.hypot(last.x - point.x, last.y - point.y) <= EPS) continue;
-    target.push({ x: point.x, y: point.y });
-  }
-}
 
 function successorScore(
   lane: LanePath,

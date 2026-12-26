@@ -1,5 +1,6 @@
 import { isRecord } from '../detect';
 import type { SchemaDiagnostic, SchemaNode, SchemaRegistry, SchemaSeverity } from './types';
+import { resolveSchemaRef } from './resolveRef';
 
 const ROOT_PATH = '$';
 
@@ -10,20 +11,6 @@ export function makeDiagnostic(
   message: string,
 ): SchemaDiagnostic {
   return { severity, code, path, message };
-}
-
-function resolveRef(
-  node: SchemaNode | undefined,
-  registry: SchemaRegistry,
-): SchemaNode | undefined {
-  let current = node;
-  const seen = new Set<string>();
-  while (current?.kind === 'ref') {
-    if (seen.has(current.ref)) return undefined;
-    seen.add(current.ref);
-    current = registry[current.ref];
-  }
-  return current;
 }
 
 function childPath(path: string, key: string): string {
@@ -68,7 +55,7 @@ export function validateSchema(
   const out: SchemaDiagnostic[] = [];
   let node: SchemaNode | undefined;
   if (typeof root === 'string') {
-    node = resolveRef(registry[root], registry);
+    node = resolveSchemaRef(registry[root], registry);
     if (!node) {
       return [
         makeDiagnostic(
@@ -95,7 +82,7 @@ function validateNode(
   out: SchemaDiagnostic[],
 ): void {
   if (node.kind === 'ref') {
-    const resolved = resolveRef(node, registry);
+    const resolved = resolveSchemaRef(node, registry);
     if (!resolved) {
       out.push(
         makeDiagnostic('error', 'ref-not-found', path, `Unresolved schema reference "${node.ref}"`),
@@ -195,6 +182,21 @@ function validateNode(
   }
 }
 
+function reportUnknownFields(
+  value: Record<string, unknown>,
+  path: string,
+  isKnown: (key: string) => boolean,
+  out: SchemaDiagnostic[],
+): void {
+  for (const key of Object.keys(value)) {
+    if (!isKnown(key)) {
+      out.push(
+        makeDiagnostic('warning', 'unknown-key', childPath(path, key), `Unknown field "${key}"`),
+      );
+    }
+  }
+}
+
 function validateObject(
   value: unknown,
   node: Extract<SchemaNode, { kind: 'object' }>,
@@ -207,13 +209,7 @@ function validateObject(
     out.push(typeMismatch(node, path, value));
     return;
   }
-  for (const key of Object.keys(value)) {
-    if (!(key in node.fields)) {
-      out.push(
-        makeDiagnostic('warning', 'unknown-key', childPath(path, key), `Unknown field "${key}"`),
-      );
-    }
-  }
+  reportUnknownFields(value, path, (key) => key in node.fields, out);
   for (const [key, child] of Object.entries(node.fields)) {
     const childValue = key in value ? value[key] : undefined;
     validateNode(childValue, child, childPath(path, key), root, registry, out);
@@ -233,13 +229,7 @@ function validateOneOf(
     return;
   }
   const baseFields = node.fields ?? {};
-  for (const key of Object.keys(value)) {
-    if (!(key in node.variants) && !(key in baseFields)) {
-      out.push(
-        makeDiagnostic('warning', 'unknown-key', childPath(path, key), `Unknown field "${key}"`),
-      );
-    }
-  }
+  reportUnknownFields(value, path, (key) => key in node.variants || key in baseFields, out);
   for (const [key, child] of Object.entries(baseFields)) {
     const childValue = key in value ? value[key] : undefined;
     validateNode(childValue, child, childPath(path, key), root, registry, out);
@@ -272,7 +262,7 @@ export function resolveSchemaNode(
   node: SchemaNode | undefined,
   registry: SchemaRegistry,
 ): SchemaNode | undefined {
-  return resolveRef(node, registry);
+  return resolveSchemaRef(node, registry);
 }
 
 function typeMismatch(node: SchemaNode, path: string, value: unknown): SchemaDiagnostic {

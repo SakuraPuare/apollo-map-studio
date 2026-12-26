@@ -3,7 +3,13 @@ import { childNode, childNodeList, elementKeys, warnUnknownChildren } from './di
 import { convertActionNode, convertPrivateAction } from './actions';
 import { convertTrigger } from './conditions';
 import type { ParamMap } from './parameters';
-import { paramAttr, paramAttrBool, paramAttrNumber, readParameterDeclarations } from './parameters';
+import {
+  paramAttr,
+  paramAttrBool,
+  paramAttrNumber,
+  readParameterDeclarations,
+  type ParameterScopeResult,
+} from './parameters';
 import type { PositionContext } from './position';
 import { mapEntityRefName } from './position';
 
@@ -16,6 +22,57 @@ const KNOWN_PRIVATE_ACTION_KEYS = [
   'AccelerationAction',
   'ParkingAction',
 ];
+
+interface ScopedObjectOptions {
+  warnKeys?: readonly string[];
+  overrides?: ParamMap;
+  maxExecutions?: boolean;
+}
+
+function openScopedObject(
+  node: XmlNode,
+  ctx: PositionContext,
+  parentParams: ParamMap,
+  path: string,
+  options: ScopedObjectOptions = {},
+): { scoped: ParameterScopeResult; result: Record<string, unknown> } {
+  const diagnostics = ctx.diagnostics;
+  const scoped = readParameterDeclarations(
+    node,
+    parentParams,
+    path,
+    diagnostics,
+    options.overrides,
+  );
+  if (options.warnKeys) warnUnknownChildren(node, [...options.warnKeys], path, diagnostics);
+  const result: Record<string, unknown> = {};
+  const name = paramAttr(node, 'name', scoped.params, path, diagnostics);
+  if (name) result.name = name;
+  if (options.maxExecutions) {
+    const maxExecutions = paramAttrNumber(
+      node,
+      'maximumExecutionCount',
+      scoped.params,
+      path,
+      diagnostics,
+    );
+    if (maxExecutions !== undefined) result.maximumExecutionCount = maxExecutions;
+  }
+  if (scoped.declarations.length > 0) result.parameterDeclarations = scoped.declarations;
+  return { scoped, result };
+}
+
+function readTrigger(
+  node: XmlNode,
+  childKey: string,
+  ctx: PositionContext,
+  params: ParamMap,
+  path: string,
+): Record<string, unknown> | undefined {
+  const triggerNode = childNode(node, childKey);
+  if (!triggerNode) return undefined;
+  return convertTrigger(triggerNode, ctx, params, `${path}/${childKey}`) ?? undefined;
+}
 
 export interface InitPrivateRaw {
   entityRef: string;
@@ -260,25 +317,10 @@ function convertManeuverGroup(
   path: string,
 ): Record<string, unknown> {
   const diagnostics = ctx.diagnostics;
-  const scoped = readParameterDeclarations(node, parentParams, path, diagnostics);
-  warnUnknownChildren(
-    node,
-    ['ParameterDeclarations', 'Actors', 'Maneuver', 'CatalogReference'],
-    path,
-    diagnostics,
-  );
-  const result: Record<string, unknown> = {};
-  const name = paramAttr(node, 'name', scoped.params, path, diagnostics);
-  if (name) result.name = name;
-  const maxExecutions = paramAttrNumber(
-    node,
-    'maximumExecutionCount',
-    scoped.params,
-    path,
-    diagnostics,
-  );
-  if (maxExecutions !== undefined) result.maximumExecutionCount = maxExecutions;
-  if (scoped.declarations.length > 0) result.parameterDeclarations = scoped.declarations;
+  const { scoped, result } = openScopedObject(node, ctx, parentParams, path, {
+    warnKeys: ['ParameterDeclarations', 'Actors', 'Maneuver', 'CatalogReference'],
+    maxExecutions: true,
+  });
 
   const actorsNode = childNode(node, 'Actors');
   const rawActorRefs: string[] = [];
@@ -386,11 +428,8 @@ function convertEvent(
   );
   if (maxExecutions !== undefined) result.maximumExecutionCount = maxExecutions;
   if (scoped.declarations.length > 0) result.parameterDeclarations = scoped.declarations;
-  const startTriggerNode = childNode(node, 'StartTrigger');
-  if (startTriggerNode) {
-    const trigger = convertTrigger(startTriggerNode, ctx, scoped.params, `${path}/StartTrigger`);
-    if (trigger) result.startTrigger = trigger;
-  }
+  const startTrigger = readTrigger(node, 'StartTrigger', ctx, scoped.params, path);
+  if (startTrigger) result.startTrigger = startTrigger;
   return result;
 }
 
@@ -401,13 +440,10 @@ function convertManeuver(
   path: string,
   overrides?: ParamMap,
 ): Record<string, unknown> {
-  const diagnostics = ctx.diagnostics;
-  const scoped = readParameterDeclarations(node, parentParams, path, diagnostics, overrides);
-  warnUnknownChildren(node, ['ParameterDeclarations', 'Event'], path, diagnostics);
-  const result: Record<string, unknown> = {};
-  const name = paramAttr(node, 'name', scoped.params, path, diagnostics);
-  if (name) result.name = name;
-  if (scoped.declarations.length > 0) result.parameterDeclarations = scoped.declarations;
+  const { scoped, result } = openScopedObject(node, ctx, parentParams, path, {
+    warnKeys: ['ParameterDeclarations', 'Event'],
+    overrides,
+  });
   result.events = childNodeList(node, 'Event')
     .map((eventNode, index) =>
       convertEvent(eventNode, ctx, scoped.params, `${path}/Event[${index}]`),
@@ -422,31 +458,16 @@ function convertAct(
   parentParams: ParamMap,
   path: string,
 ): Record<string, unknown> {
-  const diagnostics = ctx.diagnostics;
-  const scoped = readParameterDeclarations(node, parentParams, path, diagnostics);
-  warnUnknownChildren(
-    node,
-    ['ParameterDeclarations', 'ManeuverGroup', 'StartTrigger', 'StopTrigger'],
-    path,
-    diagnostics,
-  );
-  const result: Record<string, unknown> = {};
-  const name = paramAttr(node, 'name', scoped.params, path, diagnostics);
-  if (name) result.name = name;
-  if (scoped.declarations.length > 0) result.parameterDeclarations = scoped.declarations;
+  const { scoped, result } = openScopedObject(node, ctx, parentParams, path, {
+    warnKeys: ['ParameterDeclarations', 'ManeuverGroup', 'StartTrigger', 'StopTrigger'],
+  });
   result.maneuverGroups = childNodeList(node, 'ManeuverGroup').map((groupNode, index) =>
     convertManeuverGroup(groupNode, ctx, scoped.params, `${path}/ManeuverGroup[${index}]`),
   );
-  const startTriggerNode = childNode(node, 'StartTrigger');
-  if (startTriggerNode) {
-    const trigger = convertTrigger(startTriggerNode, ctx, scoped.params, `${path}/StartTrigger`);
-    if (trigger) result.startTrigger = trigger;
-  }
-  const stopTriggerNode = childNode(node, 'StopTrigger');
-  if (stopTriggerNode) {
-    const trigger = convertTrigger(stopTriggerNode, ctx, scoped.params, `${path}/StopTrigger`);
-    if (trigger) result.stopTrigger = trigger;
-  }
+  const startTrigger = readTrigger(node, 'StartTrigger', ctx, scoped.params, path);
+  if (startTrigger) result.startTrigger = startTrigger;
+  const stopTrigger = readTrigger(node, 'StopTrigger', ctx, scoped.params, path);
+  if (stopTrigger) result.stopTrigger = stopTrigger;
   return result;
 }
 
@@ -456,13 +477,9 @@ function convertStory(
   parentParams: ParamMap,
   path: string,
 ): Record<string, unknown> {
-  const diagnostics = ctx.diagnostics;
-  const scoped = readParameterDeclarations(node, parentParams, path, diagnostics);
-  warnUnknownChildren(node, ['ParameterDeclarations', 'Act'], path, diagnostics);
-  const result: Record<string, unknown> = {};
-  const name = paramAttr(node, 'name', scoped.params, path, diagnostics);
-  if (name) result.name = name;
-  if (scoped.declarations.length > 0) result.parameterDeclarations = scoped.declarations;
+  const { scoped, result } = openScopedObject(node, ctx, parentParams, path, {
+    warnKeys: ['ParameterDeclarations', 'Act'],
+  });
   result.acts = childNodeList(node, 'Act').map((actNode, index) =>
     convertAct(actNode, ctx, scoped.params, `${path}/Act[${index}]`),
   );

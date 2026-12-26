@@ -51,7 +51,11 @@ function ReadOnlyAttributes({
   );
 }
 
-export function CrosswalkForm({ entity }: { entity: CrosswalkEntity }) {
+function PolygonReadOnlyAttributes({
+  entity,
+}: {
+  entity: CrosswalkEntity | ClearAreaEntity | ParkingLotEntity;
+}) {
   const { t } = useTranslation();
   return (
     <ReadOnlyAttributes
@@ -65,6 +69,10 @@ export function CrosswalkForm({ entity }: { entity: CrosswalkEntity }) {
       <OverlapIdsField entity={entity} />
     </ReadOnlyAttributes>
   );
+}
+
+export function CrosswalkForm({ entity }: { entity: CrosswalkEntity }) {
+  return <PolygonReadOnlyAttributes entity={entity} />;
 }
 
 export function SpeedBumpForm({ entity }: { entity: SpeedBumpEntity }) {
@@ -154,19 +162,7 @@ export function YieldSignForm({ entity }: { entity: YieldSignEntity }) {
 }
 
 export function ClearAreaForm({ entity }: { entity: ClearAreaEntity }) {
-  const { t } = useTranslation();
-  return (
-    <ReadOnlyAttributes
-      entity={entity}
-      rows={[
-        { label: t('common.id'), value: <EntityIdField entityId={entity.id} /> },
-        { label: t('common.vertices'), value: entity.polygon.points.length || '—' },
-        { label: t('common.overlaps'), value: entity.overlapIds.length || '—' },
-      ]}
-    >
-      <OverlapIdsField entity={entity} />
-    </ReadOnlyAttributes>
-  );
+  return <PolygonReadOnlyAttributes entity={entity} />;
 }
 
 export function RSUForm({ entity }: { entity: RSUEntity }) {
@@ -245,17 +241,5 @@ export function SpeedControlForm({ entity }: { entity: SpeedControlEntity }) {
 }
 
 export function ParkingLotForm({ entity }: { entity: ParkingLotEntity }) {
-  const { t } = useTranslation();
-  return (
-    <ReadOnlyAttributes
-      entity={entity}
-      rows={[
-        { label: t('common.id'), value: <EntityIdField entityId={entity.id} /> },
-        { label: t('common.vertices'), value: entity.polygon.points.length || '—' },
-        { label: t('common.overlaps'), value: entity.overlapIds.length || '—' },
-      ]}
-    >
-      <OverlapIdsField entity={entity} />
-    </ReadOnlyAttributes>
-  );
+  return <PolygonReadOnlyAttributes entity={entity} />;
 }

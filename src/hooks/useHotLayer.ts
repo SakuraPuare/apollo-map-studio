@@ -11,6 +11,10 @@ import { applyDrag } from '@/components/map/entityMutations';
 import type { DragPointType } from '@/types/editor';
 import type { LngLat } from '@/core/geometry/interpolate';
 import type { MapEntity } from '@/types/entities';
+import { samePoint } from './layerRenderState';
+import { bindLayerRenderSources } from './layerRenderSubscription';
+
+export { samePoint };
 
 const EMPTY_FC: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 
@@ -26,12 +30,6 @@ export type HotRenderState = {
   /** Extra selected entities (multi-select; primary carries edit handles). */
   secondaryEntities?: readonly MapEntity[];
 };
-
-export function samePoint(a: LngLat | null, b: LngLat | null) {
-  if (a === b) return true;
-  if (!a || !b) return false;
-  return a[0] === b[0] && a[1] === b[1];
-}
 
 export function sameHotRenderState(a: HotRenderState | null, b: HotRenderState) {
   if (!a) return false;
@@ -163,29 +161,21 @@ export function installHotLayer(
     frameId = requestAnimationFrame(renderHotLayer);
   };
 
-  const actorSubscription = actorRef.subscribe(scheduleRender);
-  const unsubscribeStore = useMapStore.subscribe((state, prevState) => {
-    if (state.entities !== prevState.entities) {
-      scheduleRender();
-    }
+  const unbindSources = bindLayerRenderSources({
+    map,
+    mapLoadedRef,
+    actorRef,
+    scheduleRender,
+    extraSubscriptions: () =>
+      useMapStore.subscribe((state, prevState) => {
+        if (state.entities !== prevState.entities) {
+          scheduleRender();
+        }
+      }),
   });
-  const unsubscribeUI = useUIStore.subscribe((state, prevState) => {
-    if (state.layerStates !== prevState.layerStates) {
-      scheduleRender();
-    }
-  });
-
-  if (mapLoadedRef.current) {
-    scheduleRender();
-  } else {
-    map.once('load', scheduleRender);
-  }
 
   return () => {
-    actorSubscription.unsubscribe();
-    unsubscribeStore();
-    unsubscribeUI();
-    map.off('load', scheduleRender);
+    unbindSources();
     if (frameId !== null) {
       cancelAnimationFrame(frameId);
     }

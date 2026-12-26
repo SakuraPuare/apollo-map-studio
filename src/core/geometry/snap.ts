@@ -114,41 +114,22 @@ export function pixelsToMeters(pixels: number, lat: number, zoom: number): numbe
 
 // ─── Candidate extraction per entity kind ──────────────────────────────────
 
-function pushPolylineVertices(
+function pushShapeVertices(
   out: VertexCandidate[],
   edges: EdgeCandidate[] | null,
   pts: GeoPoint[],
-  entityId: string,
-  entityType: string,
+  identity: { entityId: string; entityType: string },
+  closed: boolean,
 ): void {
   if (pts.length === 0) return;
-  // For non-lane polylines, expose every interior vertex (mid-curve
-  // insertion is useful for things like rough trace alignment).
   for (let i = 0; i < pts.length; i++) {
-    out.push({ point: pts[i]!, entityId, entityType, vertexIndex: i });
+    out.push({ point: pts[i]!, ...identity, vertexIndex: i });
   }
   if (!edges) return;
   for (let i = 0; i < pts.length - 1; i++) {
-    edges.push({ a: pts[i]!, b: pts[i + 1]!, entityId, entityType });
+    edges.push({ a: pts[i]!, b: pts[i + 1]!, ...identity });
   }
-}
-
-function pushPolygonVertices(
-  out: VertexCandidate[],
-  edges: EdgeCandidate[] | null,
-  pts: GeoPoint[],
-  entityId: string,
-  entityType: string,
-): void {
-  if (pts.length === 0) return;
-  for (let i = 0; i < pts.length; i++) {
-    out.push({ point: pts[i]!, entityId, entityType, vertexIndex: i });
-  }
-  if (!edges) return;
-  for (let i = 0; i < pts.length; i++) {
-    const next = (i + 1) % pts.length;
-    edges.push({ a: pts[i]!, b: pts[next]!, entityId, entityType });
-  }
+  if (closed) edges.push({ a: pts[pts.length - 1]!, b: pts[0]!, ...identity });
 }
 
 function rectPoints(rect: Pick<RectEntity, 'p1' | 'p2' | 'rotation'>): GeoPoint[] {
@@ -176,11 +157,10 @@ function pushSourceCandidates(
     pushLaneEndpointVertices(vertices, edges, source.points, entity.id);
     return;
   }
-  if (source.kind === 'polygon') {
-    pushPolygonVertices(vertices, edges, source.points, entity.id, entity.entityType);
-    return;
-  }
-  pushPolylineVertices(vertices, edges, source.points, entity.id, entity.entityType);
+  const identity = { entityId: entity.id, entityType: entity.entityType };
+  // For non-lane polylines, expose every interior vertex (mid-curve
+  // insertion is useful for things like rough trace alignment).
+  pushShapeVertices(vertices, edges, source.points, identity, source.kind === 'polygon');
 }
 
 /**

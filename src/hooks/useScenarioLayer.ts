@@ -7,6 +7,7 @@ import { useUIStore } from '@/store/uiStore';
 import { useScenarioSelection } from './useScenarioSelection';
 import { useScenarioFocus } from './useScenarioFocus';
 import { makeProjection } from '@/io/proto/projection';
+import { useSafeProjection } from './useSafeProjection';
 import {
   buildScenarioDynamicFeatures,
   buildScenarioStaticFeatures,
@@ -59,14 +60,7 @@ export function useScenarioLayer(
   }, [mapRef, appMode]);
   /* eslint-enable react-you-might-not-need-an-effect/no-event-handler */
 
-  const proj = useMemo(() => {
-    if (!projString) return null;
-    try {
-      return makeProjection(projString);
-    } catch {
-      return null;
-    }
-  }, [projString]);
+  const proj = useSafeProjection(projString);
 
   // Map lanes drive ego lane-following / lane-change preview; absent lanes fall
   // back to the straight/waypoint approximation inside the sampler.

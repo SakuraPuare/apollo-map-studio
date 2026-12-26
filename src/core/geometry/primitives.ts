@@ -341,16 +341,17 @@ function nonAdjacentSegmentsTouchOrCross(
   return segmentsTouchOrCross(coords[a.index]!, coords[nextA]!, coords[b.index]!, coords[nextB]!);
 }
 
-function needsPolygonNormalizationBruteForce(
+function segmentsSelfIntersectBruteForce(
   coords: readonly LngLat[],
   items: readonly SegmentItem[],
+  closed: boolean,
 ): boolean {
   for (let i = 0; i < items.length; i++) {
     const item = items[i]!;
     for (let j = i + 1; j < items.length; j++) {
       const other = items[j]!;
       if (!boundsOverlap(item, other)) continue;
-      if (nonAdjacentSegmentsTouchOrCross(coords, item, other, true)) return true;
+      if (nonAdjacentSegmentsTouchOrCross(coords, item, other, closed)) return true;
     }
   }
   return false;
@@ -380,24 +381,9 @@ export function polygonRingHasSelfIntersection(coords: readonly LngLat[]): boole
   const items = buildSegmentItems(coords, true);
   if (items.length < 4) return false;
   if (items.length < INDEXED_SEGMENT_THRESHOLD) {
-    return needsPolygonNormalizationBruteForce(coords, items);
+    return segmentsSelfIntersectBruteForce(coords, items, true);
   }
   return sweepSegmentItems(items, (a, b) => nonAdjacentSegmentsTouchOrCross(coords, a, b, true));
-}
-
-function polylineSelfIntersectsBruteForce(
-  coords: readonly LngLat[],
-  items: readonly SegmentItem[],
-): boolean {
-  for (let i = 0; i < items.length; i++) {
-    const item = items[i]!;
-    for (let j = i + 1; j < items.length; j++) {
-      const other = items[j]!;
-      if (!boundsOverlap(item, other)) continue;
-      if (nonAdjacentSegmentsTouchOrCross(coords, item, other, false)) return true;
-    }
-  }
-  return false;
 }
 
 export function polylineSelfIntersects(coords: readonly LngLat[]): boolean {
@@ -405,7 +391,7 @@ export function polylineSelfIntersects(coords: readonly LngLat[]): boolean {
   const items = buildSegmentItems(coords, false);
   if (items.length < 3) return false;
   if (items.length < INDEXED_SEGMENT_THRESHOLD) {
-    return polylineSelfIntersectsBruteForce(coords, items);
+    return segmentsSelfIntersectBruteForce(coords, items, false);
   }
   return sweepSegmentItems(items, (a, b) => nonAdjacentSegmentsTouchOrCross(coords, a, b, false));
 }

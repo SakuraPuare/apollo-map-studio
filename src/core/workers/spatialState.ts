@@ -2,6 +2,7 @@ import RBush from 'rbush';
 import type { LaneEntity } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
 import { compileColdFeatures, entityBBox } from '@/core/geometry/compile';
+import { extendBoundsTuple } from '@/core/geometry/bounds';
 import {
   DEFAULT_COLD_FEATURE_STYLE,
   type ColdFeatureStyle,
@@ -70,22 +71,6 @@ function resetSpatialState(state: SpatialState) {
   state.laneCount = 0;
 }
 
-function extendCoords(
-  coords: GeoJSON.Position[],
-  bounds: [number, number, number, number],
-): [number, number, number, number] {
-  let [minX, minY, maxX, maxY] = bounds;
-  for (const coord of coords) {
-    const x = coord[0]!;
-    const y = coord[1]!;
-    if (x < minX) minX = x;
-    if (y < minY) minY = y;
-    if (x > maxX) maxX = x;
-    if (y > maxY) maxY = y;
-  }
-  return [minX, minY, maxX, maxY];
-}
-
 function extendGeometryBounds(
   geometry: GeoJSON.Geometry | null,
   bounds: [number, number, number, number],
@@ -93,20 +78,20 @@ function extendGeometryBounds(
   if (!geometry) return bounds;
   switch (geometry.type) {
     case 'Point':
-      return extendCoords([geometry.coordinates], bounds);
+      return extendBoundsTuple([geometry.coordinates], bounds);
     case 'LineString':
     case 'MultiPoint':
-      return extendCoords(geometry.coordinates, bounds);
+      return extendBoundsTuple(geometry.coordinates, bounds);
     case 'Polygon':
     case 'MultiLineString':
       return geometry.coordinates.reduce(
-        (nextBounds, ring) => extendCoords(ring, nextBounds),
+        (nextBounds, ring) => extendBoundsTuple(ring, nextBounds),
         bounds,
       );
     case 'MultiPolygon':
       return geometry.coordinates.reduce(
         (polygonBounds, polygon) =>
-          polygon.reduce((ringBounds, ring) => extendCoords(ring, ringBounds), polygonBounds),
+          polygon.reduce((ringBounds, ring) => extendBoundsTuple(ring, ringBounds), polygonBounds),
         bounds,
       );
     case 'GeometryCollection':

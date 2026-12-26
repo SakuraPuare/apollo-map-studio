@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
 import { FaCode } from 'react-icons/fa6';
 import { useTranslation } from '@/i18n';
+import { useModalDialog } from '@/hooks/useModalDialog';
 import { JsonCodeEditor } from './JsonCodeEditor';
 
 interface ScenarioRawJsonFullscreenProps {
@@ -29,15 +29,7 @@ export function ScenarioRawJsonFullscreen({
   onClose,
 }: ScenarioRawJsonFullscreenProps) {
   const { t } = useTranslation();
-  const dialogRef = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal();
-    return () => {
-      if (dialog?.open) dialog.close();
-    };
-  }, []);
+  const dialogRef = useModalDialog();
 
   return (
     <dialog

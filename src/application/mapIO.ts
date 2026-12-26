@@ -38,6 +38,15 @@ const TASK_IMPORT = 'apollo-import';
 const TASK_EXPORT = 'apollo-export';
 const TASK_MERGE = 'apollo-merge';
 const NEW_MAP_FILENAME = 'apollo-map';
+
+function reportMapIOError(kind: 'import' | 'export', error: unknown): void {
+  const message = error instanceof Error ? error.message : String(error);
+  const key =
+    kind === 'import' ? 'editor.mapIO.error.importFailed' : 'editor.mapIO.error.exportFailed';
+  useApolloMapStore.getState().setError(t(key, { message }));
+  console.error(`[mapIO] ${kind} failed`, error);
+}
+
 const IMPORT_FILE_ACCEPT =
   '.bin,.txt,.pb.txt,.xodr,application/octet-stream,text/plain,application/xml,text/xml';
 const IMPORT_FILE_PATTERN = /\.(?:bin|pb\.txt|txt|xodr)$/i;
@@ -171,9 +180,7 @@ async function importApolloFileWith(
     useOpenDriveStore.getState().clear();
     return info;
   } catch (error) {
-    const msg = error instanceof Error ? error.message : String(error);
-    useApolloMapStore.getState().setError(t('editor.mapIO.error.importFailed', { message: msg }));
-    console.error('[mapIO] import failed', error);
+    reportMapIOError('import', error);
     return null;
   } finally {
     endTask(TASK_IMPORT);
@@ -371,9 +378,7 @@ async function importOpenDriveFile(
     useScenarioStore.getState().setProjString(result.projString);
     return info;
   } catch (error) {
-    const msg = error instanceof Error ? error.message : String(error);
-    useApolloMapStore.getState().setError(t('editor.mapIO.error.importFailed', { message: msg }));
-    console.error('[mapIO] import failed', error);
+    reportMapIOError('import', error);
     return null;
   } finally {
     endTask(TASK_IMPORT);
@@ -527,9 +532,7 @@ async function exportApolloVariantBinWith(
     downloadBlob(blob, filename);
     if (variant === 'base' && ctx.isCreatedMap) rememberCreatedExport(ctx.info);
   } catch (error) {
-    const msg = error instanceof Error ? error.message : String(error);
-    useApolloMapStore.getState().setError(t('editor.mapIO.error.exportFailed', { message: msg }));
-    console.error('[mapIO] export failed', error);
+    reportMapIOError('export', error);
   } finally {
     endTask(TASK_EXPORT);
   }
@@ -565,9 +568,7 @@ async function exportApolloTextWith(
     downloadBlob(blob, isRouting ? 'routing_map.txt' : suggestedFilename(ctx.info.filename, 'txt'));
     if (!isRouting && ctx.isCreatedMap) rememberCreatedExport(ctx.info);
   } catch (error) {
-    const msg = error instanceof Error ? error.message : String(error);
-    useApolloMapStore.getState().setError(t('editor.mapIO.error.exportFailed', { message: msg }));
-    console.error('[mapIO] export failed', error);
+    reportMapIOError('export', error);
   } finally {
     endTask(TASK_EXPORT);
   }

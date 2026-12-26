@@ -1,7 +1,5 @@
 import { useEffect } from 'react';
 import type * as maplibregl from 'maplibre-gl';
-import { makeProjection, type Projection } from '@/io/proto/projection';
-import { lngLatToWorld } from '@/io/scenario/scenarioProjection';
 import {
   draggedEgoPoint,
   egoDragTargetFromFeature,
@@ -19,14 +17,22 @@ import {
 import { useScenarioStore } from '@/store/scenarioStore';
 import { useSceneToolStore } from '@/store/sceneToolStore';
 import { useUIStore } from '@/store/uiStore';
-import { isTaskEditingBlocked } from '@/lib/editable-guard';
 import { setInteractionCursor } from './useCursorManager';
 import { setScenarioHandleDragActive } from './scenarioHandleDragState';
+import {
+  bindScenarioWindowHandlers,
+  canManipulateScenario,
+  CLICK_SUPPRESS_MS,
+  createClickSuppressor,
+  createDragWindowCallbacks,
+  createHoverLeaveHandler,
+  DRAG_CLICK_THRESHOLD_PX,
+  eventWorldFromStore,
+  setSourceData,
+} from './scenarioHandleInteraction';
 import type { WorldPoint } from '@/types/scenario';
 
 const EGO_POINTS_LAYER = SCENARIO_SELECTABLE_LAYERS.egoPoints;
-const DRAG_CLICK_THRESHOLD_PX = 3;
-const CLICK_SUPPRESS_MS = 400;
 
 interface EgoDrag {
   target: EgoDragTarget;
@@ -38,33 +44,6 @@ interface EgoDrag {
   dragPanWasEnabled: boolean;
   /** Local preview position — the store is only written once on mouseup. */
   position: WorldPoint;
-}
-
-function canManipulate(): boolean {
-  if (isTaskEditingBlocked()) return false;
-  if (useUIStore.getState().appMode !== 'scene') return false;
-  if (useSceneToolStore.getState().tool !== 'select') return false;
-  const store = useScenarioStore.getState();
-  return Boolean(store.current && store.projString);
-}
-
-function eventWorld(
-  e: maplibregl.MapMouseEvent,
-): { proj: Projection; x: number; y: number } | null {
-  const projString = useScenarioStore.getState().projString;
-  if (!projString) return null;
-  try {
-    const proj = makeProjection(projString);
-    const { x, y } = lngLatToWorld(proj, e.lngLat.lng, e.lngLat.lat);
-    return { proj, x, y };
-  } catch {
-    return null;
-  }
-}
-
-function setSourceData(map: maplibregl.Map, sourceId: string, data: GeoJSON.FeatureCollection) {
-  const src = map.getSource(sourceId) as maplibregl.GeoJSONSource | undefined;
-  src?.setData(data);
 }
 
 function ensurePreviewLayers(map: maplibregl.Map) {
@@ -84,14 +63,14 @@ function hasTrafficLightHit(map: maplibregl.Map, point: maplibregl.PointLike): b
 }
 
 function startEgoDrag(map: maplibregl.Map, e: maplibregl.MapLayerMouseEvent): EgoDrag | null {
-  if (e.originalEvent.button !== 0 || !canManipulate()) return null;
+  if (e.originalEvent.button !== 0 || !canManipulateScenario(false)) return null;
   if (hasTrafficLightHit(map, e.point)) return null;
   const props = e.features?.[0]?.properties;
   const target = egoDragTargetFromFeature(props?.role, props?.index);
   if (!target) return null;
   const doc = useScenarioStore.getState().current?.doc;
   const original = doc ? egoPointForTarget(doc.ego, target) : null;
-  const pointer = original ? eventWorld(e) : null;
+  const pointer = original ? eventWorldFromStore(e) : null;
   if (!original || !pointer) return null;
   e.preventDefault();
   return {
@@ -114,7 +93,7 @@ function updateEgoDrag(
   drag: EgoDrag,
   e: maplibregl.MapMouseEvent,
 ): 'ok' | 'end' {
-  const pointer = eventWorld(e);
+  const pointer = eventWorldFromStore(e);
   if (!pointer) return 'ok';
   if (Math.hypot(e.point.x - drag.start.x, e.point.y - drag.start.y) > DRAG_CLICK_THRESHOLD_PX) {
     drag.moved = true;
@@ -152,20 +131,9 @@ function commitEgoDrag(drag: EgoDrag): boolean {
 function createHoverHandlers(map: maplibregl.Map, isDragging: () => boolean) {
   return {
     onEnter: () => {
-      if (canManipulate()) setInteractionCursor(map, 'grab');
+      if (canManipulateScenario(false)) setInteractionCursor(map, 'grab');
     },
-    onLeave: () => {
-      if (!isDragging()) setInteractionCursor(map, null);
-    },
-  };
-}
-
-function createClickSuppressor(state: { suppressClickUntil: number }) {
-  return (ev: MouseEvent) => {
-    if (Date.now() > state.suppressClickUntil) return;
-    state.suppressClickUntil = 0;
-    ev.stopPropagation();
-    ev.preventDefault();
+    onLeave: createHoverLeaveHandler(map, isDragging),
   };
 }
 
@@ -198,10 +166,7 @@ function installEgoInteractions(map: maplibregl.Map): () => void {
     if (!drag) return;
     if (updateEgoDrag(map, drag, e) === 'end') finishDrag(false);
   };
-  const onMouseUp = () => finishDrag(true);
-  const onKeyDown = (ev: KeyboardEvent) => {
-    if (ev.key === 'Escape') finishDrag(false);
-  };
+  const { onMouseUp, onKeyDown } = createDragWindowCallbacks(finishDrag);
   const hover = createHoverHandlers(map, () => drag !== null);
   const onClickCapture = createClickSuppressor(clickState);
 
@@ -209,9 +174,7 @@ function installEgoInteractions(map: maplibregl.Map): () => void {
   map.on('mousemove', onMouseMove);
   map.on('mouseenter', EGO_POINTS_LAYER, hover.onEnter);
   map.on('mouseleave', EGO_POINTS_LAYER, hover.onLeave);
-  window.addEventListener('mouseup', onMouseUp);
-  window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('click', onClickCapture, true);
+  const unbindWindow = bindScenarioWindowHandlers({ onMouseUp, onKeyDown, onClickCapture });
 
   return () => {
     finishDrag(false);
@@ -221,9 +184,7 @@ function installEgoInteractions(map: maplibregl.Map): () => void {
     map.off('mousemove', onMouseMove);
     map.off('mouseenter', EGO_POINTS_LAYER, hover.onEnter);
     map.off('mouseleave', EGO_POINTS_LAYER, hover.onLeave);
-    window.removeEventListener('mouseup', onMouseUp);
-    window.removeEventListener('keydown', onKeyDown);
-    window.removeEventListener('click', onClickCapture, true);
+    unbindWindow();
   };
 }
 

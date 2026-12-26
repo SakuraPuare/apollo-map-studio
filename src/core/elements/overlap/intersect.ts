@@ -70,6 +70,18 @@ export function bboxOverlap(a: BBox, b: BBox): boolean {
   return a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY;
 }
 
+/** Reports whether two segments cross within both unit intervals (collinear counts as no hit). */
+function segmentsCrossWithinUnit(
+  a1: GeoPoint,
+  a2: GeoPoint,
+  b1: GeoPoint,
+  b2: GeoPoint,
+  params: SegmentIntersectionParams,
+): boolean {
+  if (!segmentParams(a1, a2, b1, b2, params)) return false;
+  return params.t >= 0 && params.t <= 1 && params.u >= 0 && params.u <= 1;
+}
+
 /** 线段相交（cross product 法），共线视为不相交 */
 export function segmentsIntersect(
   a1: GeoPoint,
@@ -78,8 +90,7 @@ export function segmentsIntersect(
   b2: GeoPoint,
 ): GeoPoint | null {
   const params: SegmentIntersectionParams = { t: 0, u: 0 };
-  if (!segmentParams(a1, a2, b1, b2, params)) return null;
-  if (params.t < 0 || params.t > 1 || params.u < 0 || params.u > 1) return null;
+  if (!segmentsCrossWithinUnit(a1, a2, b1, b2, params)) return null;
   return {
     x: a1.x + params.t * (a2.x - a1.x),
     y: a1.y + params.t * (a2.y - a1.y),
@@ -94,9 +105,7 @@ export function polylinesIntersect(a: readonly GeoPoint[], b: readonly GeoPoint[
     const a1 = a[i]!;
     const a2 = a[i + 1]!;
     for (let j = 0; j < b.length - 1; j++) {
-      if (!segmentParams(a1, a2, b[j]!, b[j + 1]!, params)) continue;
-      if (params.t < 0 || params.t > 1 || params.u < 0 || params.u > 1) continue;
-      return true;
+      if (segmentsCrossWithinUnit(a1, a2, b[j]!, b[j + 1]!, params)) return true;
     }
   }
   return false;
@@ -115,9 +124,7 @@ export function polylineIntersectsPolygon(
     const a1 = line[i]!;
     const a2 = line[i + 1]!;
     for (let j = 0, k = polygon.length - 1; j < polygon.length; k = j++) {
-      if (!segmentParams(a1, a2, polygon[k]!, polygon[j]!, params)) continue;
-      if (params.t < 0 || params.t > 1 || params.u < 0 || params.u > 1) continue;
-      return true;
+      if (segmentsCrossWithinUnit(a1, a2, polygon[k]!, polygon[j]!, params)) return true;
     }
   }
   return false;
@@ -145,9 +152,9 @@ export function polylinePolygonCrossings(
     const a1 = line[i]!;
     const a2 = line[i + 1]!;
     for (let j = 0, k = polygon.length - 1; j < polygon.length; k = j++) {
-      if (!segmentParams(a1, a2, polygon[k]!, polygon[j]!, params)) continue;
-      if (params.t < 0 || params.t > 1 || params.u < 0 || params.u > 1) continue;
-      out.push({ segmentIndex: i, t: params.t });
+      if (segmentsCrossWithinUnit(a1, a2, polygon[k]!, polygon[j]!, params)) {
+        out.push({ segmentIndex: i, t: params.t });
+      }
     }
   }
   out.sort((a, b) =>
@@ -185,9 +192,9 @@ export function polylinePolylineCrossings(
     const a1 = a[i]!;
     const a2 = a[i + 1]!;
     for (let j = 0; j < b.length - 1; j++) {
-      if (!segmentParams(a1, a2, b[j]!, b[j + 1]!, params)) continue;
-      if (params.t < 0 || params.t > 1 || params.u < 0 || params.u > 1) continue;
-      out.push({ segmentIndex: i, t: params.t });
+      if (segmentsCrossWithinUnit(a1, a2, b[j]!, b[j + 1]!, params)) {
+        out.push({ segmentIndex: i, t: params.t });
+      }
     }
   }
   return out;
@@ -231,8 +238,7 @@ export function polylinePolylineCrossingPairs(
       if (aMaxX < bMinX[j]! || aMinX > bMaxX[j]! || aMaxY < bMinY[j]! || aMinY > bMaxY[j]!) {
         continue;
       }
-      if (!segmentParams(a1, a2, b[j]!, b[j + 1]!, params)) continue;
-      if (params.t < 0 || params.t > 1 || params.u < 0 || params.u > 1) continue;
+      if (!segmentsCrossWithinUnit(a1, a2, b[j]!, b[j + 1]!, params)) continue;
       out.push({ a: { segmentIndex: i, t: params.t }, b: { segmentIndex: j, t: params.u } });
     }
   }

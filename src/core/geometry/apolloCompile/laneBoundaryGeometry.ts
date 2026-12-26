@@ -1,22 +1,13 @@
 import type { LaneEntity } from '@/types/apollo';
 import type { GeoPoint } from '@/types/entities';
 import { curvePoints } from '../primitives';
+import { samePoints2D } from '@/core/geometry/pointEquality';
 
 export { curvePoints };
 
 export interface LaneBoundaryEdges {
   left: GeoPoint[];
   right: GeoPoint[];
-}
-
-function samePolyline(a: GeoPoint[], b: GeoPoint[]): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) {
-    const left = a[i]!;
-    const right = b[i]!;
-    if (left.x !== right.x || left.y !== right.y) return false;
-  }
-  return true;
 }
 
 function distanceSqDeg(a: GeoPoint, b: GeoPoint): number {
@@ -63,7 +54,7 @@ export function explicitLaneBoundaryEdges(
   const left = curvePoints(lane.leftBoundary.curve);
   const right = curvePoints(lane.rightBoundary.curve);
   if (left.length < 2 || right.length < 2) return null;
-  if (samePolyline(left, right)) return null;
+  if (samePoints2D(left, right)) return null;
 
   const orientedLeft = orientToCenterline(left, centerline);
   const orientedRight = orientToCenterline(right, centerline);

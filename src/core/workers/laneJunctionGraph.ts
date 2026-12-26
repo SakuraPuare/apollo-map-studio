@@ -18,15 +18,12 @@
 
 import type { GeoPoint } from '@/types/entities';
 import type { LaneEntity } from '@/types/apollo';
+import { samePoint2D } from '@/core/geometry/pointEquality';
 
 export type EndpointKey = string;
 
 export function endpointKeyOf(pt: GeoPoint): EndpointKey {
   return `${pt.x.toFixed(6)},${pt.y.toFixed(6)}`;
-}
-
-function samePoint(a: GeoPoint, b: GeoPoint): boolean {
-  return a.x === b.x && a.y === b.y;
 }
 
 /** Extract a lane's [startKey, endKey] tuple, or null if the centerline is degenerate. */
@@ -42,7 +39,7 @@ export function laneEndpointKeys(lane: LaneEntity): [EndpointKey, EndpointKey] |
         pointCount = 1;
         continue;
       }
-      if (end && samePoint(end, point)) continue;
+      if (end && samePoint2D(end, point)) continue;
       end = point;
       pointCount++;
     }

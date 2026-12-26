@@ -13,24 +13,12 @@ import {
   PEDESTRIAN_CATEGORY_VALUES,
 } from '@/io/scenario/schema/oscEntities';
 import { makeProjection } from '@/io/proto/projection';
+import { sameRoutePoint } from '@/core/geometry/scenarioRoutePoints';
 import { reprojectScenarioDoc } from '@/io/scenario/reprojectScenario';
 import type { ScenarioActions, ScenarioStore } from './scenarioStoreTypes';
 import { mutateScenarioDoc, mutateScenarioRaw, replaceScenarioRaw } from './scenarioDraftSync';
 
 type SetFn = (recipe: (state: ScenarioStore) => void) => void;
-
-const POINT_EPS = 1e-3;
-
-/** Apollo routingRequest waypoints are route nodes; start/end are their first/last. */
-function samePoint2D(a: WorldPoint, b: WorldPoint): boolean {
-  return (
-    Number.isFinite(a.x) &&
-    Number.isFinite(a.y) &&
-    Number.isFinite(b.x) &&
-    Number.isFinite(b.y) &&
-    Math.hypot(a.x - b.x, a.y - b.y) <= POINT_EPS
-  );
-}
 
 /** Keep routingRequest waypoint endpoints in sync when start/end moves. */
 function syncWaypointCoords(
@@ -40,7 +28,7 @@ function syncWaypointCoords(
 ): void {
   if (!from) return;
   for (const wp of waypoints) {
-    if (!samePoint2D(wp, from)) continue;
+    if (!sameRoutePoint(wp, from)) continue;
     wp.x = to.x;
     wp.y = to.y;
   }
@@ -317,7 +305,7 @@ export function createEditActions(set: SetFn): Pick<ScenarioActions, EditActionK
           const wps = doc.ego.waypoints;
           const last = wps[wps.length - 1];
           // Route node list keeps end last: insert new via points before it.
-          if (last && doc.ego.end && samePoint2D(last, doc.ego.end)) {
+          if (last && doc.ego.end && sameRoutePoint(last, doc.ego.end)) {
             wps.splice(wps.length - 1, 0, p);
           } else wps.push(p);
           return true;
@@ -329,8 +317,8 @@ export function createEditActions(set: SetFn): Pick<ScenarioActions, EditActionK
         editDoc(s, (doc) => {
           if (index < 0 || index >= doc.ego.waypoints.length) return false;
           const old = doc.ego.waypoints[index]!;
-          const matchesStart = doc.ego.start !== undefined && samePoint2D(old, doc.ego.start);
-          const matchesEnd = doc.ego.end !== undefined && samePoint2D(old, doc.ego.end);
+          const matchesStart = doc.ego.start !== undefined && sameRoutePoint(old, doc.ego.start);
+          const matchesEnd = doc.ego.end !== undefined && sameRoutePoint(old, doc.ego.end);
           doc.ego.waypoints[index] = p;
           // Editing the route's first/last node moves the ego start/end too.
           if (matchesStart && doc.ego.start) {
@@ -360,8 +348,8 @@ export function createEditActions(set: SetFn): Pick<ScenarioActions, EditActionK
           const target = doc.ego.waypoints[index]!;
           // start/end are required route endpoints; via points are removable.
           if (
-            (doc.ego.start !== undefined && samePoint2D(target, doc.ego.start)) ||
-            (doc.ego.end !== undefined && samePoint2D(target, doc.ego.end))
+            (doc.ego.start !== undefined && sameRoutePoint(target, doc.ego.start)) ||
+            (doc.ego.end !== undefined && sameRoutePoint(target, doc.ego.end))
           ) {
             return false;
           }

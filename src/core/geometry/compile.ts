@@ -17,6 +17,7 @@ import {
   isApolloAreaEntity,
 } from './apolloCompile';
 import { DEFAULT_COLD_FEATURE_STYLE, type ColdFeatureStyle } from './apolloCompile/featureStyle';
+import { featureId } from './apolloCompile/featureGeometry';
 
 export type { ColdFeatureStyle };
 
@@ -45,16 +46,6 @@ function polygonFeature(coords: LngLat[], props: Record<string, unknown> = {}): 
     properties: { ...props },
     geometry: polygonGeometry(coords),
   };
-}
-
-function featureId(props: Record<string, unknown>): string | undefined {
-  const id = props.id;
-  if (typeof id !== 'string') return undefined;
-  const role = typeof props.role === 'string' ? props.role : 'shape';
-  const noStroke = props.noStroke === true ? ':noStroke' : '';
-  const side = typeof props.boundarySide === 'string' ? `:${props.boundarySide}` : '';
-  const direction = typeof props.laneDirection === 'string' ? `:${props.laneDirection}` : '';
-  return `${id}:${role}${noStroke}${side}${direction}`;
 }
 
 /** 判断 entityType 是否为基础绘制图形 */

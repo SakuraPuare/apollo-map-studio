@@ -564,13 +564,12 @@ function mergeLaneNestedRawFields(
   };
 }
 
-function mergeLaneBoundaryRaw(previous: unknown, next: unknown): unknown {
-  const merged = mergeObjectPreservingUnknown(previous, next, [
-    'curve',
-    'length',
-    'virtual',
-    'boundary_type',
-  ]);
+function mergeCurvePreservingUnknown(
+  previous: unknown,
+  next: unknown,
+  modeledFields: readonly string[],
+): unknown {
+  const merged = mergeObjectPreservingUnknown(previous, next, modeledFields);
   const mergedRecord = asMergeRecord(merged);
   const previousRecord = asMergeRecord(previous);
   if (!mergedRecord || !previousRecord) return merged;
@@ -578,6 +577,15 @@ function mergeLaneBoundaryRaw(previous: unknown, next: unknown): unknown {
     ...mergedRecord,
     curve: mergeObjectPreservingUnknown(previousRecord.curve, mergedRecord.curve, ['segment']),
   };
+}
+
+function mergeLaneBoundaryRaw(previous: unknown, next: unknown): unknown {
+  return mergeCurvePreservingUnknown(previous, next, [
+    'curve',
+    'length',
+    'virtual',
+    'boundary_type',
+  ]);
 }
 
 function mergeRoadNestedRawFields(
@@ -640,14 +648,7 @@ function mergeRoadBoundaryPolygonRaw(previous: unknown, next: unknown): unknown 
 }
 
 function mergeRoadBoundaryEdgeRaw(previous: unknown, next: unknown): unknown {
-  const merged = mergeObjectPreservingUnknown(previous, next, ['curve', 'type']);
-  const mergedRecord = asMergeRecord(merged);
-  const previousRecord = asMergeRecord(previous);
-  if (!mergedRecord || !previousRecord) return merged;
-  return {
-    ...mergedRecord,
-    curve: mergeObjectPreservingUnknown(previousRecord.curve, mergedRecord.curve, ['segment']),
-  };
+  return mergeCurvePreservingUnknown(previous, next, ['curve', 'type']);
 }
 
 function mergeIndexedArrayPreservingUnknown(

@@ -1,5 +1,6 @@
 import { isRecord } from '../detect';
 import type { SchemaNode, SchemaPath, SchemaPathSegment, SchemaRegistry } from './types';
+import { resolveSchemaRef } from './resolveRef';
 
 function parsePath(path: SchemaPath): SchemaPathSegment[] {
   if (typeof path !== 'string') return [...path];
@@ -21,20 +22,6 @@ function parsePath(path: SchemaPath): SchemaPathSegment[] {
   return segments;
 }
 
-function resolveRef(
-  node: SchemaNode | undefined,
-  registry: SchemaRegistry,
-): SchemaNode | undefined {
-  let current: SchemaNode | undefined = node;
-  const seen = new Set<string>();
-  while (current?.kind === 'ref') {
-    if (seen.has(current.ref)) return undefined;
-    seen.add(current.ref);
-    current = registry[current.ref];
-  }
-  return current;
-}
-
 /** 按路径查找 schema 节点（穿越 ref/object/oneOf/array；数组用整数下标或 `[]`）。 */
 export function getNodeAtPath(
   root: SchemaNode | string,
@@ -45,7 +32,7 @@ export function getNodeAtPath(
   if (!start) return null;
   let current: SchemaNode | undefined = start;
   for (const segment of parsePath(path)) {
-    const node = resolveRef(current, registry);
+    const node = resolveSchemaRef(current, registry);
     if (!node) return null;
     let next: SchemaNode | undefined;
     if (typeof segment === 'number' || segment === '[]') {
@@ -100,46 +87,39 @@ function setOnContainer(
   return true;
 }
 
-/** 原地写入 `target` 上 `path` 处的值；返回是否成功。 */
-export function setAtPath(target: unknown, path: SchemaPath, value: unknown): boolean {
-  const segments = parsePath(path);
-  if (segments.length === 0) return false;
+function resolveParentAtPath(
+  target: unknown,
+  segments: readonly SchemaPathSegment[],
+): { parent: unknown; last: SchemaPathSegment } | null {
   const last = segments[segments.length - 1];
-  if (last === undefined) return false;
+  if (segments.length === 0 || last === undefined) return null;
   let parent: unknown = target;
   for (let i = 0; i < segments.length - 1; i += 1) {
     const segment = segments[i];
-    if (segment === undefined || segment === '[]') return false;
+    if (segment === undefined || segment === '[]') return null;
     if (typeof segment === 'number') {
-      if (!Array.isArray(parent)) return false;
+      if (!Array.isArray(parent)) return null;
       parent = parent[segment];
     } else {
-      if (!isRecord(parent)) return false;
+      if (!isRecord(parent)) return null;
       parent = parent[segment];
     }
   }
-  if (last === '[]') return false;
-  return setOnContainer(parent, last, value, true);
+  return { parent, last };
+}
+
+/** 原地写入 `target` 上 `path` 处的值；返回是否成功。 */
+export function setAtPath(target: unknown, path: SchemaPath, value: unknown): boolean {
+  const resolved = resolveParentAtPath(target, parsePath(path));
+  if (!resolved || resolved.last === '[]') return false;
+  return setOnContainer(resolved.parent, resolved.last, value, true);
 }
 
 /** 原地删除 `target` 上 `path` 处的键/数组元素；返回是否成功。 */
 export function unsetAtPath(target: unknown, path: SchemaPath): boolean {
-  const segments = parsePath(path);
-  if (segments.length === 0) return false;
-  const last = segments[segments.length - 1];
-  if (last === undefined || last === '[]') return false;
-  let parent: unknown = target;
-  for (let i = 0; i < segments.length - 1; i += 1) {
-    const segment = segments[i];
-    if (segment === undefined || segment === '[]') return false;
-    if (typeof segment === 'number') {
-      if (!Array.isArray(parent)) return false;
-      parent = parent[segment];
-    } else {
-      if (!isRecord(parent)) return false;
-      parent = parent[segment];
-    }
-  }
+  const resolved = resolveParentAtPath(target, parsePath(path));
+  if (!resolved || resolved.last === '[]') return false;
+  const { parent, last } = resolved;
   if (typeof last === 'number') {
     if (!Array.isArray(parent) || last < 0 || last >= parent.length) return false;
     parent.splice(last, 1);

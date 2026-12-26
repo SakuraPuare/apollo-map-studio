@@ -110,7 +110,8 @@ export class ApolloIOBridge {
       defaultProjectionPrompt(suggestion),
   ) {}
 
-  importBin(
+  private importBytes(
+    type: 'IMPORT_BIN' | 'IMPORT_TEXT',
     filename: string,
     bytes: Uint8Array,
     onProgress?: (progress: ApolloIOProgress) => void,
@@ -119,11 +120,19 @@ export class ApolloIOBridge {
     return new Promise((resolve, reject) => {
       this.register(requestId, { kind: 'import', resolve, reject, onProgress, entities: [] });
       try {
-        this.post({ type: 'IMPORT_BIN', requestId, filename, bytes }, [bytes.buffer]);
+        this.post({ type, requestId, filename, bytes }, [bytes.buffer]);
       } catch (error) {
         this.rejectPending(requestId, error);
       }
     });
+  }
+
+  importBin(
+    filename: string,
+    bytes: Uint8Array,
+    onProgress?: (progress: ApolloIOProgress) => void,
+  ): Promise<ApolloImportWorkerResult> {
+    return this.importBytes('IMPORT_BIN', filename, bytes, onProgress);
   }
 
   importText(
@@ -131,15 +140,7 @@ export class ApolloIOBridge {
     bytes: Uint8Array,
     onProgress?: (progress: ApolloIOProgress) => void,
   ): Promise<ApolloImportWorkerResult> {
-    const requestId = this.nextRequestId('import');
-    return new Promise((resolve, reject) => {
-      this.register(requestId, { kind: 'import', resolve, reject, onProgress, entities: [] });
-      try {
-        this.post({ type: 'IMPORT_TEXT', requestId, filename, bytes }, [bytes.buffer]);
-      } catch (error) {
-        this.rejectPending(requestId, error);
-      }
-    });
+    return this.importBytes('IMPORT_TEXT', filename, bytes, onProgress);
   }
 
   exportBin(

@@ -250,24 +250,41 @@ export function openPolygonRing(points: readonly LngLat[]): LngLat[] {
 
 // ─── 可旋转矩形 ────────────────────────────────────────────
 
+interface ProjectedRect {
+  cosLat: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  cx: number;
+  cy: number;
+}
+
+function projectRectCorners(p1: LngLat, p2: LngLat): ProjectedRect {
+  const refLat = (p1[1] + p2[1]) / 2;
+  const cosLat = Math.cos((refLat * Math.PI) / 180);
+  const x1 = p1[0] * cosLat;
+  const y1 = p1[1];
+  const x2 = p2[0] * cosLat;
+  const y2 = p2[1];
+  return {
+    cosLat,
+    x1,
+    y1,
+    x2,
+    y2,
+    cx: (x1 + x2) / 2,
+    cy: (y1 + y2) / 2,
+  };
+}
+
 /**
  * 两对角点 + 旋转角度 → 4 个角点（闭合 5 点）
  * 先算轴对齐矩形的 4 角，再绕中心旋转
  * 使用简易等距投影修正经纬度变形
  */
 export function rectCorners(p1: LngLat, p2: LngLat, rotation: number): LngLat[] {
-  const refLat = (p1[1] + p2[1]) / 2;
-  const cosLat = Math.cos((refLat * Math.PI) / 180);
-
-  // 投影到近似等距空间
-  const x1 = p1[0] * cosLat,
-    y1 = p1[1];
-  const x2 = p2[0] * cosLat,
-    y2 = p2[1];
-
-  // 中心
-  const cx = (x1 + x2) / 2;
-  const cy = (y1 + y2) / 2;
+  const { cosLat, x1, y1, x2, y2, cx, cy } = projectRectCorners(p1, p2);
 
   // 轴对齐的 4 角（投影空间）
   const raw: [number, number][] = [
@@ -361,16 +378,7 @@ export function rotatedRectFromPoints(
  * 矩形旋转手柄位置：中心上方偏移一段距离
  */
 export function rectRotateHandle(p1: LngLat, p2: LngLat, rotation: number): LngLat {
-  const refLat = (p1[1] + p2[1]) / 2;
-  const cosLat = Math.cos((refLat * Math.PI) / 180);
-
-  const x1 = p1[0] * cosLat,
-    y1 = p1[1];
-  const x2 = p2[0] * cosLat,
-    y2 = p2[1];
-
-  const cx = (x1 + x2) / 2;
-  const cy = (y1 + y2) / 2;
+  const { cosLat, x1, y1, x2, y2, cx, cy } = projectRectCorners(p1, p2);
 
   // 手柄在矩形上边中点再往外延伸一段
   const halfH = Math.abs(y2 - y1) / 2;

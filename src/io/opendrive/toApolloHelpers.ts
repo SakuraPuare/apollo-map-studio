@@ -210,6 +210,39 @@ function laneBoundsInSection(
   return null;
 }
 
+function laneSpanInSection(
+  road: OpenDriveRoad,
+  section: LaneSection,
+  s: number,
+  include?: (laneId: number) => boolean,
+): { minT: number; maxT: number } | null {
+  let minT = Infinity;
+  let maxT = -Infinity;
+  for (const lane of sectionLanes(section)) {
+    if (include && !include(lane.id)) continue;
+    const bounds = laneBoundsInSection(road, section, lane.id, s);
+    if (!bounds) continue;
+    minT = Math.min(minT, bounds.innerT, bounds.outerT);
+    maxT = Math.max(maxT, bounds.innerT, bounds.outerT);
+  }
+  return Number.isFinite(minT) && Number.isFinite(maxT) ? { minT, maxT } : null;
+}
+
+function createBreakpointCollector(road: OpenDriveRoad, start: number, end: number) {
+  const breakpoints = new Set<number>([start, end]);
+  const addClamped = (s: number) => {
+    if (Number.isFinite(s) && s > start + EPSILON && s < end - EPSILON) breakpoints.add(s);
+  };
+  for (const geometry of road.planView) {
+    addClamped(geometry.s);
+    addClamped(geometry.s + geometry.length);
+  }
+  return {
+    addClamped,
+    sorted: (): number[] => Array.from(breakpoints).sort((a, b) => a - b),
+  };
+}
+
 function findSectionForS(road: OpenDriveRoad, s: number): LaneSection | null {
   const sections = road.laneSections;
   if (sections.length === 0) return null;
@@ -246,21 +279,14 @@ function collectSectionSampleS(
   start: number,
   end: number,
 ): number[] {
-  const breakpoints = new Set<number>([start, end]);
-  const addClamped = (s: number) => {
-    if (Number.isFinite(s) && s > start + EPSILON && s < end - EPSILON) breakpoints.add(s);
-  };
-  for (const geometry of road.planView) {
-    addClamped(geometry.s);
-    addClamped(geometry.s + geometry.length);
-  }
-  for (const record of lane.width) addClamped(section.s + record.sOffset);
-  for (const record of lane.border) addClamped(section.s + record.sOffset);
-  for (const record of lane.speed) addClamped(section.s + record.sOffset);
-  for (const record of road.laneOffsets) addClamped(record.sOffset);
-  for (const record of road.elevation) addClamped(record.s);
+  const collector = createBreakpointCollector(road, start, end);
+  for (const record of lane.width) collector.addClamped(section.s + record.sOffset);
+  for (const record of lane.border) collector.addClamped(section.s + record.sOffset);
+  for (const record of lane.speed) collector.addClamped(section.s + record.sOffset);
+  for (const record of road.laneOffsets) collector.addClamped(record.sOffset);
+  for (const record of road.elevation) collector.addClamped(record.s);
 
-  const sorted = Array.from(breakpoints).sort((a, b) => a - b);
+  const sorted = collector.sorted();
   const varying =
     hasVariableCubic(lane.width) ||
     hasVariableCubic(lane.border) ||
@@ -301,16 +327,7 @@ function sectionOuterBounds(
   section: LaneSection,
   s: number,
 ): { minT: number; maxT: number } | null {
-  let minT = Infinity;
-  let maxT = -Infinity;
-  for (const candidate of sectionLanes(section)) {
-    const bounds = laneBoundsInSection(road, section, candidate.id, s);
-    if (!bounds) continue;
-    minT = Math.min(minT, bounds.innerT, bounds.outerT);
-    maxT = Math.max(maxT, bounds.innerT, bounds.outerT);
-  }
-  if (!Number.isFinite(minT) || !Number.isFinite(maxT)) return null;
-  return { minT, maxT };
+  return laneSpanInSection(road, section, s);
 }
 
 function withLaneHeight(
@@ -401,15 +418,10 @@ function buildCurve(
       (sample) => sample.s >= segStart - EPSILON && sample.s <= segEnd + EPSILON,
     );
     if (piece.length < 2) continue;
-    const enuPoints = piece.map((sample) => sample[field]);
-    const points = enuPoints.map((point) => projectEnuPoint(ctx, point));
-    let length = 0;
-    for (let i = 1; i < enuPoints.length; i += 1) {
-      length += Math.hypot(
-        enuPoints[i]!.x - enuPoints[i - 1]!.x,
-        enuPoints[i]!.y - enuPoints[i - 1]!.y,
-      );
-    }
+    const { points, length } = projectEnuPolyline(
+      ctx,
+      piece.map((sample) => sample[field]),
+    );
     const first = points[0]!;
     segments.push({
       lineSegment: { points },
@@ -746,12 +758,10 @@ export function projectPolygon(
   return { points: enuPoints.map((point) => projectEnuPoint(ctx, point)) };
 }
 
-function lineCurveFromEnu(
+function projectEnuPolyline(
   ctx: ConversionContext,
   enuPoints: readonly EnuPoint[],
-  heading: number,
-): Curve {
-  if (enuPoints.length < 2) return { segments: [] };
+): { points: GeoPoint[]; length: number } {
   const points = enuPoints.map((point) => projectEnuPoint(ctx, point));
   let length = 0;
   for (let i = 1; i < enuPoints.length; i += 1) {
@@ -760,6 +770,16 @@ function lineCurveFromEnu(
       enuPoints[i]!.y - enuPoints[i - 1]!.y,
     );
   }
+  return { points, length };
+}
+
+function lineCurveFromEnu(
+  ctx: ConversionContext,
+  enuPoints: readonly EnuPoint[],
+  heading: number,
+): Curve {
+  if (enuPoints.length < 2) return { segments: [] };
+  const { points, length } = projectEnuPolyline(ctx, enuPoints);
   const first = points[0]!;
   const segment: CurveSegment = {
     lineSegment: { points },
@@ -785,16 +805,8 @@ function laneRangeBounds(
 ): LaneBounds | null {
   const lo = Math.min(fromLane, toLane);
   const hi = Math.max(fromLane, toLane);
-  let minT = Infinity;
-  let maxT = -Infinity;
-  for (const lane of sectionLanes(section)) {
-    if (lane.id < lo || lane.id > hi) continue;
-    const bounds = laneBoundsInSection(road, section, lane.id, s);
-    if (!bounds) continue;
-    minT = Math.min(minT, bounds.innerT, bounds.outerT);
-    maxT = Math.max(maxT, bounds.innerT, bounds.outerT);
-  }
-  return Number.isFinite(minT) && Number.isFinite(maxT) ? { innerT: minT, outerT: maxT } : null;
+  const span = laneSpanInSection(road, section, s, (id) => id >= lo && id <= hi);
+  return span ? { innerT: span.minT, outerT: span.maxT } : null;
 }
 
 function nearestLaneBounds(
@@ -872,18 +884,11 @@ function collectRangeSamples(
   end: number,
   maxStep: number,
 ): number[] {
-  const breakpoints = new Set<number>([start, end]);
-  const addClamped = (s: number) => {
-    if (Number.isFinite(s) && s > start + EPSILON && s < end - EPSILON) breakpoints.add(s);
-  };
-  for (const geometry of road.planView) {
-    addClamped(geometry.s);
-    addClamped(geometry.s + geometry.length);
-  }
-  for (const section of road.laneSections) addClamped(section.s);
-  for (const record of road.laneOffsets) addClamped(record.sOffset);
-  for (const record of road.elevation) addClamped(record.s);
-  const sorted = Array.from(breakpoints).sort((a, b) => a - b);
+  const collector = createBreakpointCollector(road, start, end);
+  for (const section of road.laneSections) collector.addClamped(section.s);
+  for (const record of road.laneOffsets) collector.addClamped(record.sOffset);
+  for (const record of road.elevation) collector.addClamped(record.s);
+  const sorted = collector.sorted();
   const samples: number[] = [sorted[0]!];
   for (let i = 1; i < sorted.length; i += 1) {
     const a = sorted[i - 1]!;
@@ -913,17 +918,10 @@ export function buildRoadCorridorPolygon(
   for (const s of samples) {
     const section = findSectionForS(road, s);
     if (!section) continue;
-    let minT = Infinity;
-    let maxT = -Infinity;
-    for (const lane of sectionLanes(section)) {
-      const bounds = laneBoundsInSection(road, section, lane.id, s);
-      if (!bounds) continue;
-      minT = Math.min(minT, bounds.innerT, bounds.outerT);
-      maxT = Math.max(maxT, bounds.innerT, bounds.outerT);
-    }
-    if (!Number.isFinite(minT) || !Number.isFinite(maxT)) continue;
-    left.push(poseToEnu(roadPointToWorld(road, s, maxT)));
-    right.push(poseToEnu(roadPointToWorld(road, s, minT)));
+    const span = laneSpanInSection(road, section, s);
+    if (!span) continue;
+    left.push(poseToEnu(roadPointToWorld(road, s, span.maxT)));
+    right.push(poseToEnu(roadPointToWorld(road, s, span.minT)));
   }
   if (left.length < 2) return [];
   right.reverse();

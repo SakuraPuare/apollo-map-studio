@@ -220,29 +220,59 @@ function convertFollowTrajectoryAction(
   return { followTrajectoryAction: result };
 }
 
+type ActionConverter = (
+  node: XmlNode,
+  ctx: PositionContext,
+  params: ParamMap,
+  path: string,
+) => Record<string, unknown> | null;
+
+interface SingleActionOptions {
+  childKey: string;
+  elementName: string;
+  convert: ActionConverter;
+  outputKey: string;
+}
+
+function convertSingleActionChild(
+  node: XmlNode,
+  ctx: PositionContext,
+  params: ParamMap,
+  path: string,
+  options: SingleActionOptions,
+): Record<string, unknown> | null {
+  const { childKey, elementName, convert, outputKey } = options;
+  let result: Record<string, unknown> | null = null;
+  for (const key of elementKeys(node)) {
+    const child = childNode(node, key);
+    if (!child) continue;
+    const childPath = `${path}/${key}`;
+    if (key === childKey) {
+      const converted = convert(child, ctx, params, childPath);
+      if (converted && !result) result = { [outputKey]: converted };
+    } else {
+      ctx.diagnostics.warn(
+        'UNSUPPORTED_ELEMENT',
+        childPath,
+        `Unsupported ${elementName} element <${key}>`,
+      );
+    }
+  }
+  return result;
+}
+
 function convertLongitudinalAction(
   node: XmlNode,
   ctx: PositionContext,
   params: ParamMap,
   path: string,
 ): Record<string, unknown> | null {
-  let result: Record<string, unknown> | null = null;
-  for (const key of elementKeys(node)) {
-    const child = childNode(node, key);
-    if (!child) continue;
-    const childPath = `${path}/${key}`;
-    if (key === 'SpeedAction') {
-      const converted = convertSpeedAction(child, ctx, params, childPath);
-      if (converted && !result) result = { longitudinalAction: converted };
-    } else {
-      ctx.diagnostics.warn(
-        'UNSUPPORTED_ELEMENT',
-        childPath,
-        `Unsupported LongitudinalAction element <${key}>`,
-      );
-    }
-  }
-  return result;
+  return convertSingleActionChild(node, ctx, params, path, {
+    childKey: 'SpeedAction',
+    elementName: 'LongitudinalAction',
+    convert: convertSpeedAction,
+    outputKey: 'longitudinalAction',
+  });
 }
 
 function convertLateralAction(
@@ -251,23 +281,12 @@ function convertLateralAction(
   params: ParamMap,
   path: string,
 ): Record<string, unknown> | null {
-  let result: Record<string, unknown> | null = null;
-  for (const key of elementKeys(node)) {
-    const child = childNode(node, key);
-    if (!child) continue;
-    const childPath = `${path}/${key}`;
-    if (key === 'LaneChangeAction') {
-      const converted = convertLaneChangeAction(child, ctx, params, childPath);
-      if (converted && !result) result = { lateralAction: converted };
-    } else {
-      ctx.diagnostics.warn(
-        'UNSUPPORTED_ELEMENT',
-        childPath,
-        `Unsupported LateralAction element <${key}>`,
-      );
-    }
-  }
-  return result;
+  return convertSingleActionChild(node, ctx, params, path, {
+    childKey: 'LaneChangeAction',
+    elementName: 'LateralAction',
+    convert: convertLaneChangeAction,
+    outputKey: 'lateralAction',
+  });
 }
 
 function convertRoutingAction(
@@ -276,23 +295,12 @@ function convertRoutingAction(
   params: ParamMap,
   path: string,
 ): Record<string, unknown> | null {
-  let result: Record<string, unknown> | null = null;
-  for (const key of elementKeys(node)) {
-    const child = childNode(node, key);
-    if (!child) continue;
-    const childPath = `${path}/${key}`;
-    if (key === 'FollowTrajectoryAction') {
-      const converted = convertFollowTrajectoryAction(child, ctx, params, childPath);
-      if (converted && !result) result = { routingAction: converted };
-    } else {
-      ctx.diagnostics.warn(
-        'UNSUPPORTED_ELEMENT',
-        childPath,
-        `Unsupported RoutingAction element <${key}>`,
-      );
-    }
-  }
-  return result;
+  return convertSingleActionChild(node, ctx, params, path, {
+    childKey: 'FollowTrajectoryAction',
+    elementName: 'RoutingAction',
+    convert: convertFollowTrajectoryAction,
+    outputKey: 'routingAction',
+  });
 }
 
 function convertTeleportAction(

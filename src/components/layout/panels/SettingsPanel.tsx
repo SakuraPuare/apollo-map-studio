@@ -1,7 +1,8 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useState } from 'react';
 import { FaXmark } from 'react-icons/fa6';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useTranslation } from '@/i18n';
+import { useModalDialog } from '@/hooks/useModalDialog';
 import { getEnumLabel } from '@/lib/enumLabels';
 import { cn } from '@/lib/utils';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -374,17 +375,9 @@ function SettingsPanelBody({ onClose }: { onClose: () => void }) {
   const [drafts, setDrafts] = useState<Record<string, string>>(() =>
     buildInitialDrafts(tabs, settings),
   );
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialogRef = useModalDialog();
 
   const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? tabs[0];
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal();
-    return () => {
-      if (dialog?.open) dialog.close();
-    };
-  }, []);
 
   if (!activeTab) return null;
 

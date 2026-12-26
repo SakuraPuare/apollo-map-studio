@@ -55,21 +55,26 @@ export function boundsOfPoints(points: readonly GeoPoint[]): Bounds | null {
   return accumulator.result();
 }
 
-/** Tuple form used by hit-testing (`Infinity` sentinels when empty). */
-export function boundsTupleOfCoords(coords: readonly LngLat[]): [number, number, number, number] {
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
+/** Extend an existing `[minX, minY, maxX, maxY]` tuple with a coordinate list. */
+export function extendBoundsTuple(
+  coords: readonly (readonly number[])[],
+  bounds: [number, number, number, number],
+): [number, number, number, number] {
+  let [minX, minY, maxX, maxY] = bounds;
   for (const coord of coords) {
-    const x = coord[0];
-    const y = coord[1];
+    const x = coord[0]!;
+    const y = coord[1]!;
     if (x < minX) minX = x;
     if (y < minY) minY = y;
     if (x > maxX) maxX = x;
     if (y > maxY) maxY = y;
   }
   return [minX, minY, maxX, maxY];
+}
+
+/** Tuple form used by hit-testing (`Infinity` sentinels when empty). */
+export function boundsTupleOfCoords(coords: readonly LngLat[]): [number, number, number, number] {
+  return extendBoundsTuple(coords, [Infinity, Infinity, -Infinity, -Infinity]);
 }
 
 export function boundsOverlap(a: Bounds, b: Bounds): boolean {

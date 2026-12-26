@@ -48,23 +48,39 @@ type ReparentHandler = (
   allEntities: ReadonlyMap<string, MapEntity>,
 ) => ReparentResult;
 
+function resolveJunctionTarget(
+  target: ParentTarget,
+  allEntities: ReadonlyMap<string, MapEntity>,
+): string | ReparentResult {
+  const t = target as Extract<ParentTarget, { kind: 'junction' }>;
+  const j = allEntities.get(t.id);
+  if (j?.entityType !== 'junction') return rejected('target is not a junction');
+  return t.id;
+}
+
+function laneRelocationChanges(
+  lane: LaneEntity,
+  nextJunctionId: string | null,
+  allEntities: ReadonlyMap<string, MapEntity>,
+): Map<string, MapEntity> {
+  const changes = new Map<string, MapEntity>();
+  if (lane.junctionId !== nextJunctionId && (nextJunctionId !== null || lane.junctionId)) {
+    changes.set(lane.id, { ...lane, junctionId: nextJunctionId });
+  }
+  for (const [id, road] of stripLaneFromAllSections(lane.id, allEntities)) {
+    changes.set(id, road);
+  }
+  return changes;
+}
+
 function handleLaneToJunction(
   child: MapEntity,
   target: ParentTarget,
   allEntities: ReadonlyMap<string, MapEntity>,
 ): ReparentResult {
-  const t = target as Extract<ParentTarget, { kind: 'junction' }>;
-  const j = allEntities.get(t.id);
-  if (j?.entityType !== 'junction') return rejected('target is not a junction');
-  const lane = child as LaneEntity;
-  const changes = new Map<string, MapEntity>();
-  if (lane.junctionId !== t.id) {
-    changes.set(lane.id, { ...lane, junctionId: t.id });
-  }
-  for (const [id, road] of stripLaneFromAllSections(lane.id, allEntities)) {
-    changes.set(id, road);
-  }
-  return { changes };
+  const junctionId = resolveJunctionTarget(target, allEntities);
+  if (typeof junctionId !== 'string') return junctionId;
+  return { changes: laneRelocationChanges(child as LaneEntity, junctionId, allEntities) };
 }
 
 function handleLaneToRoad(
@@ -138,51 +154,25 @@ function handleLaneToNone(
   _target: ParentTarget,
   allEntities: ReadonlyMap<string, MapEntity>,
 ): ReparentResult {
-  const lane = child as LaneEntity;
-  const changes = new Map<string, MapEntity>();
-  if (lane.junctionId) changes.set(lane.id, { ...lane, junctionId: null });
-  for (const [id, road] of stripLaneFromAllSections(lane.id, allEntities)) {
-    changes.set(id, road);
-  }
-  return { changes };
+  return { changes: laneRelocationChanges(child as LaneEntity, null, allEntities) };
 }
 
-function handleRoadToJunction(
+function handleEntityToJunction(
   child: MapEntity,
   target: ParentTarget,
   allEntities: ReadonlyMap<string, MapEntity>,
 ): ReparentResult {
-  const t = target as Extract<ParentTarget, { kind: 'junction' }>;
-  const j = allEntities.get(t.id);
-  if (j?.entityType !== 'junction') return rejected('target is not a junction');
-  const road = child as RoadEntity;
-  if (road.junctionId === t.id) return EMPTY;
-  return { changes: new Map([[road.id, { ...road, junctionId: t.id }]]) };
+  const junctionId = resolveJunctionTarget(target, allEntities);
+  if (typeof junctionId !== 'string') return junctionId;
+  const entity = child as RoadEntity | RSUEntity;
+  if (entity.junctionId === junctionId) return EMPTY;
+  return { changes: new Map([[entity.id, { ...entity, junctionId }]]) };
 }
 
-function handleRoadToNone(child: MapEntity): ReparentResult {
-  const road = child as RoadEntity;
-  if (!road.junctionId) return EMPTY;
-  return { changes: new Map([[road.id, { ...road, junctionId: null }]]) };
-}
-
-function handleRsuToJunction(
-  child: MapEntity,
-  target: ParentTarget,
-  allEntities: ReadonlyMap<string, MapEntity>,
-): ReparentResult {
-  const t = target as Extract<ParentTarget, { kind: 'junction' }>;
-  const j = allEntities.get(t.id);
-  if (j?.entityType !== 'junction') return rejected('target is not a junction');
-  const rsu = child as RSUEntity;
-  if (rsu.junctionId === t.id) return EMPTY;
-  return { changes: new Map([[rsu.id, { ...rsu, junctionId: t.id }]]) };
-}
-
-function handleRsuToNone(child: MapEntity): ReparentResult {
-  const rsu = child as RSUEntity;
-  if (!rsu.junctionId) return EMPTY;
-  return { changes: new Map([[rsu.id, { ...rsu, junctionId: null }]]) };
+function handleEntityToNone(child: MapEntity): ReparentResult {
+  const entity = child as RoadEntity | RSUEntity;
+  if (!entity.junctionId) return EMPTY;
+  return { changes: new Map([[entity.id, { ...entity, junctionId: null }]]) };
 }
 
 const HANDLERS: Record<string, ReparentHandler> = {
@@ -190,10 +180,10 @@ const HANDLERS: Record<string, ReparentHandler> = {
   'lane:road': handleLaneToRoad,
   'lane:roadSection': handleLaneToRoadSection,
   'lane:none': handleLaneToNone,
-  'road:junction': handleRoadToJunction,
-  'road:none': handleRoadToNone,
-  'rsu:junction': handleRsuToJunction,
-  'rsu:none': handleRsuToNone,
+  'road:junction': handleEntityToJunction,
+  'road:none': handleEntityToNone,
+  'rsu:junction': handleEntityToJunction,
+  'rsu:none': handleEntityToNone,
 };
 
 export function reparent(

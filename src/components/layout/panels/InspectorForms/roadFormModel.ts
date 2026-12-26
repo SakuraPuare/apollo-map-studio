@@ -3,6 +3,7 @@ import type { BoundaryEdge, RoadBoundary, RoadEntity, RoadSection } from '@/type
 import type { GeoPoint } from '@/types/entities';
 import { nextSubId, SUB_PREFIX } from '@/lib/idGenerator';
 import { curvePoints } from '@/core/geometry/primitives';
+import { samePoints2D } from '@/core/geometry/pointEquality';
 import { pointsToCurve } from '@/core/geometry/apolloCompile/conversions';
 import { shouldSkipOptionalEnumWrite } from './formSync';
 
@@ -27,14 +28,6 @@ export function applyRoadFormValuesToEntity(
 ): RoadEntity | null {
   if (shouldSkipOptionalEnumWrite(value.type, entity.type, ROAD_TYPE_FALLBACK)) return null;
   return { ...entity, type: value.type };
-}
-
-function samePoints(a: readonly GeoPoint[], b: readonly GeoPoint[]): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) {
-    if (a[i]!.x !== b[i]!.x || a[i]!.y !== b[i]!.y) return false;
-  }
-  return true;
 }
 
 function defaultEdge(): BoundaryEdge {
@@ -76,7 +69,7 @@ function mapBoundary(
 }
 
 function updateEdgePoints(edge: BoundaryEdge, points: readonly GeoPoint[]): BoundaryEdge {
-  if (samePoints(curvePoints(edge.curve), points)) return edge;
+  if (samePoints2D(curvePoints(edge.curve), points)) return edge;
   return { ...edge, curve: pointsToCurve([...points]) };
 }
 

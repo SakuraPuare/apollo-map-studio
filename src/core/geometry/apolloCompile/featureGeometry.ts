@@ -46,7 +46,7 @@ export function lineMid(coords: LngLat[]): LngLat {
   return coords[Math.floor(coords.length / 2)]!;
 }
 
-function featureId(props: Record<string, unknown>): string | undefined {
+export function featureId(props: Record<string, unknown>): string | undefined {
   const id = props.id;
   if (typeof id !== 'string') return undefined;
   const role = typeof props.role === 'string' ? props.role : 'shape';
