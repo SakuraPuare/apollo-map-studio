@@ -13,11 +13,7 @@ import type {
   ScenarioStore,
 } from './scenarioStoreTypes';
 
-export type {
-  ScenarioActions,
-  ScenarioSession,
-  ScenarioStore,
-} from './scenarioStoreTypes';
+export type { ScenarioActions, ScenarioSession, ScenarioStore } from './scenarioStoreTypes';
 
 enableMapSet();
 

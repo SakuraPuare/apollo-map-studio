@@ -169,7 +169,7 @@ export function roadPoseToWorld(pose: RoadPose): WorldPose {
   return world;
 }
 
-export function getReferencePose(
+function getReferencePose(
   entityRef: string | undefined,
   ctx: PositionContext,
   path: string,
