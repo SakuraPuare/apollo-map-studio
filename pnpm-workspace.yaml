@@ -42,5 +42,5 @@ overrides:
   tar: '>=8.1.12'
   undici: '>=6.29.2'
   vite: '>=8.4.5'
-  vitepress>vite: ^6.4.6
+  vitepress>vite: ^8.0.0
   esbuild: '>=0.25.0'
