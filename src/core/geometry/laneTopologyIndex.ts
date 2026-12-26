@@ -11,30 +11,12 @@ import {
   type LaneGeometry,
   type LocalFrame,
 } from './laneTopologyGeometry';
+import type { JunctionPolygon, TopologyIndices } from './laneTopologyTypes';
 
 export { NEIGHBOR_QUERY_PADDING_M, endpointKey, paddedLaneBBoxFromBBox };
 export type { Endpoint, LaneGeometry, LocalFrame };
+export type { JunctionPolygon, TopologyIndices } from './laneTopologyTypes';
 export { syncTopologyIndicesIncremental } from './laneTopologyCache';
-
-export interface JunctionPolygon {
-  id: string;
-  polygon: [number, number][];
-  order: number;
-}
-
-export interface TopologyIndices {
-  lanes: LaneEntity[];
-  laneGeometry: Map<string, LaneGeometry>;
-  frames: Map<string, LocalFrame>;
-  startsByKey: Map<string, Endpoint[]>;
-  endsByKey: Map<string, Endpoint[]>;
-  junctionPolygons: JunctionPolygon[];
-  junctionById: Map<string, JunctionPolygon>;
-  junctionIndex: BBoxIndex<BoundsNode>;
-  junctionsById: Map<string, JunctionEntity>;
-  lanesById: Map<string, LaneEntity>;
-  laneIndex: BBoxIndex<BoundsNode>;
-}
 
 function pushEndpoint(map: Map<string, Endpoint[]>, ep: Endpoint): void {
   const key = endpointKey(ep.x, ep.y);

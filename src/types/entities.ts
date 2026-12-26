@@ -1,16 +1,6 @@
-/** 经纬度点 (WGS84) */
-export interface GeoPoint {
-  x: number; // longitude
-  y: number; // latitude
-  z?: number;
-}
+import type { BezierAnchorData, GeoPoint } from './geometry';
 
-/** 贝塞尔锚点（存储用） */
-export interface BezierAnchorData {
-  point: GeoPoint;
-  handleIn: GeoPoint | null;
-  handleOut: GeoPoint | null;
-}
+export type { BezierAnchorData, GeoPoint } from './geometry';
 
 /** 多段线实体 */
 export interface PolylineEntity {

@@ -9,9 +9,11 @@ import {
   type SchemaObjectNode,
 } from '@/io/scenario/schema';
 import { ScenarioFieldList } from './ScenarioFieldList';
+import { ScenarioNodeEditor } from './ScenarioNodeEditor';
 import { SCENARIO_BLOCK_DEPTH, ScenarioBlockSection } from './ScenarioBlockSection';
 import { GRADING_QUICK_DESELECT_METRIC, defaultGradingConfigInfo } from './extensionDefaults';
 import { formatPath, INPUT_CLASS, SELECT_CLASS } from './model';
+import { ScenarioNodeRendererContext } from './nodeEditorContext';
 import { useStableArrayKeys } from './useStableArrayKeys';
 import type { ScenarioEditorHandlers, ScenarioPath } from './types';
 
@@ -44,33 +46,35 @@ export function ScenarioGradingSection({
     [handlers],
   );
   return (
-    <ScenarioBlockSection
-      blockKey="gradingConfigInfo"
-      path={GRADING_PATH}
-      node={scenarioNode.fields.gradingConfigInfo}
-      value={scenario.gradingConfigInfo}
-      handlers={handlers}
-      initialValue={defaultGradingConfigInfo}
-    >
-      {({ resolved, record, showAll }) => (
-        <div className="space-y-1">
-          <GradingBaseConfigInput value={record.baseGradeConfigFile} handlers={handlers} />
-          <GradingMetricList
-            value={record.deselectDefaultMetric}
-            baseConfigPath={record.baseGradeConfigFile}
-            handlers={handlers}
-          />
-          <ScenarioFieldList
-            fields={resolved?.fields ?? {}}
-            value={record}
-            path={GRADING_PATH}
-            depth={SCENARIO_BLOCK_DEPTH}
-            handlers={sectionHandlers}
-            showAll={showAll}
-          />
-        </div>
-      )}
-    </ScenarioBlockSection>
+    <ScenarioNodeRendererContext.Provider value={ScenarioNodeEditor}>
+      <ScenarioBlockSection
+        blockKey="gradingConfigInfo"
+        path={GRADING_PATH}
+        node={scenarioNode.fields.gradingConfigInfo}
+        value={scenario.gradingConfigInfo}
+        handlers={handlers}
+        initialValue={defaultGradingConfigInfo}
+      >
+        {({ resolved, record, showAll }) => (
+          <div className="space-y-1">
+            <GradingBaseConfigInput value={record.baseGradeConfigFile} handlers={handlers} />
+            <GradingMetricList
+              value={record.deselectDefaultMetric}
+              baseConfigPath={record.baseGradeConfigFile}
+              handlers={handlers}
+            />
+            <ScenarioFieldList
+              fields={resolved?.fields ?? {}}
+              value={record}
+              path={GRADING_PATH}
+              depth={SCENARIO_BLOCK_DEPTH}
+              handlers={sectionHandlers}
+              showAll={showAll}
+            />
+          </div>
+        )}
+      </ScenarioBlockSection>
+    </ScenarioNodeRendererContext.Provider>
   );
 }
 

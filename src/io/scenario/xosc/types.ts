@@ -1,5 +1,7 @@
 import type { RoadNetworkResolver } from '@/io/opendrive/resolver';
 
+export type ParamMap = ReadonlyMap<string, string>;
+
 export interface ScenarioDiagnostic {
   severity: 'error' | 'warning' | 'info';
   code: string;

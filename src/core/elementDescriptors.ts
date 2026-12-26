@@ -22,27 +22,14 @@ import {
 } from 'react-icons/bs';
 import { BiShapePolygon } from 'react-icons/bi';
 import { PiWarningDiamondFill } from 'react-icons/pi';
-import type { DrawTool } from '@/core/fsm/editorMachine';
+import type { DrawTool, MapElementType } from '@/types/editor';
 import type { MapEntity } from '@/types/entities';
 import type { TranslationKey } from '@/i18n';
 import { elementColor } from './elementColors';
 
-type EntityType = MapEntity['entityType'];
+export type { MapElementType } from '@/types/editor';
 
-/** 可绘制地图元素类型的 entityType 判别器 */
-export type MapElementType =
-  | 'lane'
-  | 'junction'
-  | 'pncJunction'
-  | 'parkingSpace'
-  | 'crosswalk'
-  | 'signal'
-  | 'stopSign'
-  | 'speedBump'
-  | 'yieldSign'
-  | 'clearArea'
-  | 'barrierGate'
-  | 'area';
+type EntityType = MapEntity['entityType'];
 
 interface ElementDescriptorBase {
   type: EntityType;

@@ -2,8 +2,8 @@ import { useTranslation } from '@/i18n';
 import { isRecord } from '@/io/scenario/detect';
 import type { SchemaOneOfNode } from '@/io/scenario/schema';
 import { ScenarioFieldList } from './ScenarioFieldList';
-import { ScenarioNodeEditor } from './ScenarioNodeEditor';
 import { findVariantKey, formatPath, oneOfValueForVariant, SELECT_CLASS } from './model';
+import { useScenarioNodeRenderer } from './nodeEditorContext';
 import type { ScenarioContainerNodeProps } from './types';
 
 export function ScenarioOneOfEditor({
@@ -15,6 +15,7 @@ export function ScenarioOneOfEditor({
   showAll = false,
 }: ScenarioContainerNodeProps<SchemaOneOfNode>) {
   const { t } = useTranslation();
+  const ScenarioNodeEditor = useScenarioNodeRenderer();
   const pathKey = formatPath(path);
   const record = isRecord(value) ? value : {};
   const variantKey = findVariantKey(node, record);

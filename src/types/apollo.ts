@@ -8,7 +8,7 @@
  * Proto source files are copied to: src/proto/
  */
 
-import type { GeoPoint, BezierAnchorData } from './entities';
+import type { GeoPoint, BezierAnchorData } from './geometry';
 
 // ─── Apollo map import/export wire types ─────────────────────────────
 //

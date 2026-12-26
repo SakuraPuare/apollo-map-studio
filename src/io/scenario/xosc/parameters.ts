@@ -1,8 +1,9 @@
 import type { DiagnosticCollector, XmlNode } from './diagnostics';
 import { attrRaw, childNodeList, toBool, toNumber } from './diagnostics';
 import { evaluateParameterExpression } from './expressions';
+import type { ParamMap } from './types';
 
-export type ParamMap = ReadonlyMap<string, string>;
+export type { ParamMap } from './types';
 
 export interface ParameterScopeResult {
   declarations: Record<string, unknown>[];

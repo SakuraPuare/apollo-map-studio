@@ -1,4 +1,4 @@
-import type { ParamMap } from './parameters';
+import type { ParamMap } from './types';
 
 export type ExpressionEvaluation =
   | { ok: true; value: string }

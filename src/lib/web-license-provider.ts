@@ -1,5 +1,5 @@
 import { t } from '@/i18n';
-import type { ActivationResult, LicenseState } from './license-bridge';
+import type { ActivationResult, LicenseState } from './license-types';
 
 const WEB_LICENSE_KEY = 'ams.webLicense.v1';
 const WEB_TRIAL_DAYS = Number(import.meta.env.VITE_AMS_WEB_TRIAL_DAYS ?? 7);

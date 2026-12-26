@@ -3,7 +3,6 @@ import { isRecord } from '@/io/scenario/detect';
 import type { SchemaNode } from '@/io/scenario/schema';
 import { ScenarioAnyEditor } from './ScenarioAnyEditor';
 import { ScenarioFieldRow } from './ScenarioFieldRow';
-import { ScenarioNodeEditor } from './ScenarioNodeEditor';
 import { ScenarioUnknownFieldForm } from './ScenarioUnknownFieldForm';
 import {
   ANY_SCHEMA,
@@ -18,6 +17,7 @@ import {
   subtreeContainsQuery,
   unknownKeysFor,
 } from './model';
+import { useScenarioNodeRenderer } from './nodeEditorContext';
 import type { ScenarioEditorHandlers, ScenarioPath } from './types';
 
 interface ScenarioFieldListProps {
@@ -47,6 +47,7 @@ export function ScenarioFieldList({
   showAll = false,
 }: ScenarioFieldListProps) {
   const { t } = useTranslation();
+  const ScenarioNodeEditor = useScenarioNodeRenderer();
   const record = isRecord(value) ? value : {};
   const pathKey = formatPath(path);
   const query = handlers.searchQuery.trim().toLowerCase();

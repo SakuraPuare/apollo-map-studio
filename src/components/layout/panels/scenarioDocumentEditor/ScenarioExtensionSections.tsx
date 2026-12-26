@@ -4,6 +4,7 @@ import { useTranslation } from '@/i18n';
 import { isRecord } from '@/io/scenario/detect';
 import type { SchemaObjectNode } from '@/io/scenario/schema';
 import { ScenarioFieldList } from './ScenarioFieldList';
+import { ScenarioNodeEditor } from './ScenarioNodeEditor';
 import { SCENARIO_BLOCK_DEPTH, ScenarioBlockSection } from './ScenarioBlockSection';
 import {
   defaultDynamicTrafficFlowConfig,
@@ -12,6 +13,7 @@ import {
   defaultSpawnPoint,
 } from './extensionDefaults';
 import { formatPath, resolveObjectNode } from './model';
+import { ScenarioNodeRendererContext } from './nodeEditorContext';
 import { useStableArrayKeys } from './useStableArrayKeys';
 import type { ScenarioEditorHandlers, ScenarioPath } from './types';
 
@@ -38,49 +40,51 @@ export function ScenarioExtensionSections({
 }: ScenarioExtensionSectionsProps) {
   const scenario = scenarioRecord(raw);
   return (
-    <>
-      <ScenarioBlockSection
-        blockKey="intelligentObstacleConfig"
-        path={INTELLIGENT_PATH}
-        node={scenarioNode.fields.intelligentObstacleConfig}
-        value={scenario.intelligentObstacleConfig}
-        handlers={handlers}
-        initialValue={defaultIntelligentObstacleConfig}
-      >
-        {({ resolved, record, showAll }) => (
-          <ScenarioFieldList
-            fields={resolved?.fields ?? {}}
-            value={record}
-            path={INTELLIGENT_PATH}
-            depth={SCENARIO_BLOCK_DEPTH}
-            handlers={handlers}
-            showAll={showAll}
-          />
-        )}
-      </ScenarioBlockSection>
+    <ScenarioNodeRendererContext.Provider value={ScenarioNodeEditor}>
+      <>
+        <ScenarioBlockSection
+          blockKey="intelligentObstacleConfig"
+          path={INTELLIGENT_PATH}
+          node={scenarioNode.fields.intelligentObstacleConfig}
+          value={scenario.intelligentObstacleConfig}
+          handlers={handlers}
+          initialValue={defaultIntelligentObstacleConfig}
+        >
+          {({ resolved, record, showAll }) => (
+            <ScenarioFieldList
+              fields={resolved?.fields ?? {}}
+              value={record}
+              path={INTELLIGENT_PATH}
+              depth={SCENARIO_BLOCK_DEPTH}
+              handlers={handlers}
+              showAll={showAll}
+            />
+          )}
+        </ScenarioBlockSection>
 
-      <ScenarioBlockSection
-        blockKey="realisticPerceptionConfig"
-        path={PERCEPTION_PATH}
-        node={scenarioNode.fields.realisticPerceptionConfig}
-        value={scenario.realisticPerceptionConfig}
-        handlers={handlers}
-        initialValue={defaultRealisticPerceptionConfig}
-      >
-        {({ resolved, record, showAll }) => (
-          <ScenarioFieldList
-            fields={resolved?.fields ?? {}}
-            value={record}
-            path={PERCEPTION_PATH}
-            depth={SCENARIO_BLOCK_DEPTH}
-            handlers={handlers}
-            showAll={showAll}
-          />
-        )}
-      </ScenarioBlockSection>
+        <ScenarioBlockSection
+          blockKey="realisticPerceptionConfig"
+          path={PERCEPTION_PATH}
+          node={scenarioNode.fields.realisticPerceptionConfig}
+          value={scenario.realisticPerceptionConfig}
+          handlers={handlers}
+          initialValue={defaultRealisticPerceptionConfig}
+        >
+          {({ resolved, record, showAll }) => (
+            <ScenarioFieldList
+              fields={resolved?.fields ?? {}}
+              value={record}
+              path={PERCEPTION_PATH}
+              depth={SCENARIO_BLOCK_DEPTH}
+              handlers={handlers}
+              showAll={showAll}
+            />
+          )}
+        </ScenarioBlockSection>
 
-      <ScenarioTrafficFlowSection handlers={handlers} raw={raw} scenarioNode={scenarioNode} />
-    </>
+        <ScenarioTrafficFlowSection handlers={handlers} raw={raw} scenarioNode={scenarioNode} />
+      </>
+    </ScenarioNodeRendererContext.Provider>
   );
 }
 

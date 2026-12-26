@@ -3,13 +3,9 @@ import type { BezierAnchor, LngLat } from '@/core/geometry/interpolate';
 import { mirrorPoint } from '@/core/geometry/interpolate';
 import { appendDistinctPolylineDrawPoint } from '@/core/geometry/drawPoints';
 import { wouldSelfIntersect, polygonSelfIntersects } from '@/core/geometry/validation';
-import type { DragPointType } from '@/types/editor';
-import type { MapElementType } from '@/core/elements';
+import type { DragPointType, DrawTool, MapElementType } from '@/types/editor';
 
-export type { DragPointType } from '@/types/editor';
-
-export type DrawTool =
-  'drawPolyline' | 'drawCatmullRom' | 'drawBezier' | 'drawArc' | 'drawRotatedRect' | 'drawPolygon';
+export type { DragPointType, DrawTool } from '@/types/editor';
 
 const DRAW_STATES: readonly DrawTool[] = [
   'drawPolyline',

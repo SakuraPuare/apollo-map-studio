@@ -104,8 +104,3 @@ export type SchemaRegistry = Readonly<Record<string, SchemaNode>>;
 
 export type SchemaPathSegment = string | number;
 export type SchemaPath = string | readonly SchemaPathSegment[];
-
-export { resolveSchemaNode, validateSchema } from './validation';
-export { defaultValueFor } from './defaults';
-export { getNodeAtPath, getValueAtPath, setAtPath, unsetAtPath } from './valuePaths';
-export { createDefaultDocument } from './apolloScenario';

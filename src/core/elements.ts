@@ -3,15 +3,11 @@
  * 每个元素映射到一个或多个基础绘制工具
  */
 import type { IconType } from 'react-icons';
-import type { DrawTool } from '@/core/fsm/editorMachine';
+import type { DrawTool, MapElementType } from '@/types/editor';
 import type { TranslationKey } from '@/i18n';
-import {
-  DRAWABLE_ELEMENT_DESCRIPTORS,
-  type DrawableElementDescriptor,
-  type MapElementType,
-} from './elementDescriptors';
+import { DRAWABLE_ELEMENT_DESCRIPTORS, type DrawableElementDescriptor } from './elementDescriptors';
 
-export type { MapElementType } from './elementDescriptors';
+export type { MapElementType } from '@/types/editor';
 
 export interface MapElementDef {
   type: MapElementType;

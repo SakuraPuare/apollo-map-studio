@@ -9,9 +9,10 @@ import { ScenarioObjectEditor } from './ScenarioObjectEditor';
 import { ScenarioOneOfEditor } from './ScenarioOneOfEditor';
 import { ScenarioStringEditor } from './ScenarioStringEditor';
 import { formatPath } from './model';
+import { ScenarioNodeRendererContext } from './nodeEditorContext';
 import type { ScenarioNodeEditorProps } from './types';
 
-export function ScenarioNodeEditor({
+function ScenarioNodeEditorInner({
   node,
   value,
   path,
@@ -82,4 +83,12 @@ export function ScenarioNodeEditor({
     case 'ref':
       return null;
   }
+}
+
+export function ScenarioNodeEditor(props: ScenarioNodeEditorProps) {
+  return (
+    <ScenarioNodeRendererContext.Provider value={ScenarioNodeEditor}>
+      <ScenarioNodeEditorInner {...props} />
+    </ScenarioNodeRendererContext.Provider>
+  );
 }

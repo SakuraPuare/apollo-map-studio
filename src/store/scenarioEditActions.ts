@@ -14,7 +14,7 @@ import {
 } from '@/io/scenario/schema/oscEntities';
 import { makeProjection } from '@/io/proto/projection';
 import { reprojectScenarioDoc } from '@/io/scenario/reprojectScenario';
-import type { ScenarioActions, ScenarioStore } from './scenarioStore';
+import type { ScenarioActions, ScenarioStore } from './scenarioStoreTypes';
 import { mutateScenarioDoc, mutateScenarioRaw, replaceScenarioRaw } from './scenarioDraftSync';
 
 type SetFn = (recipe: (state: ScenarioStore) => void) => void;

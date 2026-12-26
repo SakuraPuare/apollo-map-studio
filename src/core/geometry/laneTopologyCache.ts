@@ -7,7 +7,7 @@ import {
   geometryForLane,
   type Endpoint,
 } from './laneTopologyGeometry';
-import type { JunctionPolygon, TopologyIndices } from './laneTopologyIndex';
+import type { JunctionPolygon, TopologyIndices } from './laneTopologyTypes';
 
 interface PatchContext {
   touchedStarts: Set<string>;

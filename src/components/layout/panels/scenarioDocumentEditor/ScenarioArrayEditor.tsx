@@ -1,8 +1,8 @@
 import { FaPlus, FaTrash } from 'react-icons/fa6';
 import { useTranslation } from '@/i18n';
 import type { SchemaArrayNode } from '@/io/scenario/schema';
-import { ScenarioNodeEditor } from './ScenarioNodeEditor';
 import { formatPath, initialValueFor } from './model';
+import { useScenarioNodeRenderer } from './nodeEditorContext';
 import { useStableArrayKeys } from './useStableArrayKeys';
 import type { ScenarioContainerNodeProps } from './types';
 
@@ -15,6 +15,7 @@ export function ScenarioArrayEditor({
   showAll = false,
 }: ScenarioContainerNodeProps<SchemaArrayNode>) {
   const { t } = useTranslation();
+  const ScenarioNodeEditor = useScenarioNodeRenderer();
   const items = Array.isArray(value) ? value : [];
   const pathKey = formatPath(path);
   const keys = useStableArrayKeys(pathKey, items);
