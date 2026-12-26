@@ -1,0 +1,29 @@
+{
+  "name": "@apollo-map-studio/core",
+  "version": "0.1.0",
+  "description": "Apollo map/scene/route domain types and read-only geometry helpers for Apollo Map Studio.",
+  "license": "CC-BY-NC-4.0",
+  "author": "Apollo Map Studio",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "vitest": "^5.1.2"
+  }
+}
