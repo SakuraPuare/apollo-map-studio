@@ -1,0 +1,200 @@
+import { useEffect } from 'react';
+import type { ComponentType } from 'react';
+import {
+  FaArrowPointer,
+  FaBicycle,
+  FaCar,
+  FaCube,
+  FaFlag,
+  FaFlagCheckered,
+  FaLocationDot,
+  FaPersonWalking,
+  FaRoute,
+  FaTrafficLight,
+} from 'react-icons/fa6';
+import { clsx } from 'clsx';
+import { commitTrajectory } from '@/hooks/scenarioAuthoring/toolActions';
+import { useScenarioStore } from '@/store/scenarioStore';
+import { useSceneToolStore, type SceneTool } from '@/store/sceneToolStore';
+import type { EditorStrings } from '../strings';
+
+interface ToolDef {
+  tool: SceneTool;
+  icon: ComponentType<{ className?: string }>;
+  label: (strings: EditorStrings) => string;
+  shortcut: string;
+  testId: string;
+}
+
+const TOOL_GROUPS: ToolDef[][] = [
+  [
+    {
+      tool: 'select',
+      icon: FaArrowPointer,
+      label: (s) => s.toolSelect,
+      shortcut: 'V',
+      testId: 'scene-tool-select',
+    },
+  ],
+  [
+    {
+      tool: 'placeVehicle',
+      icon: FaCar,
+      label: (s) => s.toolPlaceVehicle,
+      shortcut: '1',
+      testId: 'scene-tool-placeVehicle',
+    },
+    {
+      tool: 'placePedestrian',
+      icon: FaPersonWalking,
+      label: (s) => s.toolPlacePedestrian,
+      shortcut: '2',
+      testId: 'scene-tool-placePedestrian',
+    },
+    {
+      tool: 'placeBicycle',
+      icon: FaBicycle,
+      label: (s) => s.toolPlaceBicycle,
+      shortcut: '3',
+      testId: 'scene-tool-placeBicycle',
+    },
+    {
+      tool: 'placeStatic',
+      icon: FaCube,
+      label: (s) => s.toolPlaceStatic,
+      shortcut: '4',
+      testId: 'scene-tool-placeStatic',
+    },
+    {
+      tool: 'placeTrafficLight',
+      icon: FaTrafficLight,
+      label: (s) => s.toolPlaceTrafficLight,
+      shortcut: '5',
+      testId: 'scene-tool-placeTrafficLight',
+    },
+  ],
+  [
+    {
+      tool: 'drawTrajectory',
+      icon: FaRoute,
+      label: (s) => s.toolDrawTrajectory,
+      shortcut: 'T',
+      testId: 'scene-tool-drawTrajectory',
+    },
+  ],
+  [
+    {
+      tool: 'setEgoStart',
+      icon: FaFlag,
+      label: (s) => s.toolSetEgoStart,
+      shortcut: 'S',
+      testId: 'scene-tool-setEgoStart',
+    },
+    {
+      tool: 'setEgoEnd',
+      icon: FaFlagCheckered,
+      label: (s) => s.toolSetEgoEnd,
+      shortcut: 'E',
+      testId: 'scene-tool-setEgoEnd',
+    },
+    {
+      tool: 'addWaypoint',
+      icon: FaLocationDot,
+      label: (s) => s.toolAddWaypoint,
+      shortcut: 'W',
+      testId: 'scene-tool-addWaypoint',
+    },
+  ],
+];
+
+const TOOL_BUTTON_CLASS =
+  'inline-flex h-7 min-w-7 items-center justify-center gap-1 rounded px-1.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400/60';
+const ACTIVE_TOOL_CLASS = 'bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-400/40';
+const IDLE_TOOL_CLASS = 'text-zinc-400 hover:bg-white/10 hover:text-zinc-100';
+const SMALL_BUTTON_CLASS =
+  'rounded border border-white/10 px-2 py-0.5 text-[10px] text-zinc-200 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40';
+
+export function SceneToolbar({ strings, readOnly }: { strings: EditorStrings; readOnly: boolean }) {
+  const tool = useSceneToolStore((s) => s.tool);
+  const draftCount = useSceneToolStore((s) => s.draftVertices.length);
+  const hasDocument = useScenarioStore((s) => s.current !== null);
+
+  // Read-only mode / closing the scenario must drop any armed authoring tool.
+  /* eslint-disable react-you-might-not-need-an-effect/no-event-handler -- force tool back to select when authoring is disabled */
+  useEffect(() => {
+    if ((readOnly || !hasDocument) && useSceneToolStore.getState().tool !== 'select') {
+      useSceneToolStore.getState().setTool('select');
+    }
+  }, [readOnly, hasDocument]);
+  /* eslint-enable react-you-might-not-need-an-effect/no-event-handler */
+
+  const disabled = readOnly || !hasDocument;
+
+  return (
+    <div
+      className="flex min-w-0 flex-wrap items-center gap-1 border-b border-white/10 bg-zinc-900/80 px-2 py-1.5"
+      role="toolbar"
+      aria-label={strings.title}
+      data-testid="apollo-scenario-toolbar"
+    >
+      {TOOL_GROUPS.map((group, groupIndex) => (
+        <div key={group[0]!.tool} className="flex items-center gap-0.5">
+          {groupIndex > 0 && <span aria-hidden className="mx-1 h-4 w-px bg-white/10" />}
+          {group.map((def) => {
+            const Icon = def.icon;
+            const label = def.label(strings);
+            const active = tool === def.tool;
+            return (
+              <button
+                key={def.tool}
+                type="button"
+                disabled={disabled}
+                aria-pressed={active}
+                aria-label={label}
+                title={`${label} (${def.shortcut})`}
+                data-testid={def.testId}
+                onClick={() => useSceneToolStore.getState().setTool(def.tool)}
+                className={clsx(
+                  TOOL_BUTTON_CLASS,
+                  active ? ACTIVE_TOOL_CLASS : IDLE_TOOL_CLASS,
+                  disabled && 'cursor-not-allowed opacity-40',
+                )}
+              >
+                <Icon className="size-3.5 shrink-0" />
+              </button>
+            );
+          })}
+        </div>
+      ))}
+
+      <div className="ml-auto flex min-w-0 items-center gap-1">
+        {tool === 'drawTrajectory' && !readOnly && (
+          <>
+            <span className="shrink-0 text-[10px] text-amber-300">
+              {draftCount} pts · {strings.drawTrajectoryHint}
+            </span>
+            <button
+              type="button"
+              data-testid="apollo-scenario-finish-trajectory"
+              className={SMALL_BUTTON_CLASS}
+              onClick={() => commitTrajectory()}
+            >
+              {strings.finishTrajectory}
+            </button>
+            <button
+              type="button"
+              data-testid="apollo-scenario-cancel-trajectory"
+              className={SMALL_BUTTON_CLASS}
+              onClick={() => {
+                useSceneToolStore.getState().clearDraft();
+                useSceneToolStore.getState().setTool('select');
+              }}
+            >
+              {strings.cancelTrajectory}
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

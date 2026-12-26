@@ -24,6 +24,12 @@
         "config": ["playwright.config.ts", "playwright.electron.config.ts"]
       },
       "ignoreBinaries": ["ioreg"]
+    },
+    "packages/scenario-editor": {
+      "entry": [
+        "src/vendor/useSyncExternalStoreShim.ts",
+        "src/vendor/useSyncExternalStoreWithSelector.ts"
+      ]
     }
   }
 }

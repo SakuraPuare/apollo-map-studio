@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Pack @apollo-map-studio/core and @apollo-map-studio/viewer into publishable
- * tarballs for GitHub Release assets.
+ * Pack @apollo-map-studio/core, @apollo-map-studio/viewer and
+ * @apollo-map-studio/scenario-editor into publishable tarballs for GitHub
+ * Release assets.
  *
  * Usage: node scripts/pack-map-packages.mjs [--no-build] [--tag <release-tag>]
  */
@@ -26,7 +27,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
 
-const DEFAULT_TAG = 'packages-v0.1.2';
+const DEFAULT_TAG = 'packages-v0.2.0';
 const DEFAULT_REPO = 'SakuraPuare/apollo-map-studio';
 const CORE_NAME = '@apollo-map-studio/core';
 
@@ -40,6 +41,11 @@ const PACKAGES = [
     dir: 'viewer',
     name: '@apollo-map-studio/viewer',
     requiredFiles: ['dist/index.js', 'dist/index.d.ts'],
+  },
+  {
+    dir: 'scenario-editor',
+    name: '@apollo-map-studio/scenario-editor',
+    requiredFiles: ['dist/index.js', 'dist/index.d.ts', 'dist/style.css'],
   },
 ];
 
@@ -66,7 +72,7 @@ function usage() {
   return [
     'Usage: node scripts/pack-map-packages.mjs [options]',
     '',
-    'Builds packages/core and packages/viewer, stages only their publishable files,',
+    'Builds packages/core, packages/viewer and packages/scenario-editor, stages only their publishable files,',
     'rewrites package.json for standalone consumption, and writes tarballs to dist-packages/.',
     '',
     'Options:',
@@ -212,7 +218,12 @@ function stripWorkspaceReferences(manifest, pkgName) {
   }
 }
 
-function prepareStagedManifest(manifest, pkg, options, coreVersion) {
+function releaseTarballUrl(options, pkgName, version) {
+  const unscopedName = pkgName.startsWith('@') ? pkgName.split('/')[1] : pkgName;
+  return `https://github.com/${options.repo}/releases/download/${options.tag}/apollo-map-studio-${unscopedName}-${version}.tgz`;
+}
+
+function prepareStagedManifest(manifest, pkg, options, packageVersions) {
   const staged = structuredClone(manifest);
 
   // Publication manifest: drop dev-only and workspace-dependent fields.
@@ -247,8 +258,21 @@ function prepareStagedManifest(manifest, pkg, options, coreVersion) {
   }
   staged.files = cleanedFiles;
 
+  const dependencies = staged.dependencies;
+  if (dependencies && typeof dependencies === 'object') {
+    for (const [dependency, spec] of Object.entries(dependencies)) {
+      if (typeof spec !== 'string' || !spec.startsWith('workspace:')) continue;
+      const version = packageVersions.get(dependency);
+      if (!version) {
+        fail(
+          `${pkg.name} depends on workspace package "${dependency}" which is not packed by this script`,
+        );
+      }
+      dependencies[dependency] = releaseTarballUrl(options, dependency, version);
+    }
+  }
+
   if (pkg.dir === 'viewer') {
-    const dependencies = staged.dependencies;
     if (
       !dependencies ||
       typeof dependencies !== 'object' ||
@@ -259,8 +283,9 @@ function prepareStagedManifest(manifest, pkg, options, coreVersion) {
           'to replace it with the release tarball URL',
       );
     }
-    dependencies[CORE_NAME] =
-      `https://github.com/${options.repo}/releases/download/${options.tag}/apollo-map-studio-core-${coreVersion}.tgz`;
+    if (!packageVersions.get(CORE_NAME)) {
+      fail('Cannot rewrite viewer core dependency: core package version is unknown');
+    }
   }
 
   stripWorkspaceReferences(staged, pkg.name);
@@ -297,7 +322,7 @@ function validateExportTargets(stagedManifest, stageDir, pkgName) {
   }
 }
 
-function stagePackage(pkg, sourceDir, manifest, stageRoot, options, coreVersion) {
+function stagePackage(pkg, sourceDir, manifest, stageRoot, options, packageVersions) {
   const stageDir = path.join(stageRoot, pkg.dir);
   mkdirSync(stageDir, { recursive: true });
 
@@ -322,7 +347,7 @@ function stagePackage(pkg, sourceDir, manifest, stageRoot, options, coreVersion)
     }
   }
 
-  const stagedManifest = prepareStagedManifest(manifest, pkg, options, coreVersion);
+  const stagedManifest = prepareStagedManifest(manifest, pkg, options, packageVersions);
   validateExportTargets(stagedManifest, stageDir, pkg.name);
   writeFileSync(
     path.join(stageDir, 'package.json'),
@@ -388,7 +413,7 @@ function readTarballManifest(tarballPath) {
   }
 }
 
-function validateTarball(entry, options, coreVersion) {
+function validateTarball(entry, options, packageVersions) {
   const { pkg, fileName, filePath } = entry;
   const entries = listTarball(filePath);
 
@@ -424,10 +449,30 @@ function validateTarball(entry, options, coreVersion) {
   if (JSON.stringify(packagedManifest).includes('workspace:')) {
     fail(`Tarball ${fileName} still contains a workspace: reference`);
   }
+  for (const pkgPath of pkg.requiredPrefixes ?? []) {
+    const expectedPrefix = `package/${pkgPath.replace(/^\.\//, '')}`;
+    if (!entries.some((item) => item.startsWith(expectedPrefix))) {
+      fail(`Tarball ${fileName} is missing required entry prefix ${expectedPrefix}`);
+    }
+  }
+
+  const sourceDependencies = entry.manifest.dependencies ?? {};
+  for (const [dependency, spec] of Object.entries(sourceDependencies)) {
+    if (typeof spec !== 'string' || !spec.startsWith('workspace:')) continue;
+    const version = packageVersions.get(dependency);
+    const expectedUrl = version ? releaseTarballUrl(options, dependency, version) : null;
+    const actual = packagedManifest.dependencies?.[dependency];
+    if (!expectedUrl || actual !== expectedUrl) {
+      fail(
+        `Tarball ${fileName} dependency "${dependency}" is "${actual}", expected "${expectedUrl}"`,
+      );
+    }
+  }
   if (pkg.dir === 'viewer') {
-    const expectedUrl = `https://github.com/${options.repo}/releases/download/${options.tag}/apollo-map-studio-core-${coreVersion}.tgz`;
+    const coreVersion = packageVersions.get(CORE_NAME);
+    const expectedUrl = coreVersion ? releaseTarballUrl(options, CORE_NAME, coreVersion) : null;
     const actual = packagedManifest.dependencies?.[CORE_NAME];
-    if (actual !== expectedUrl) {
+    if (!expectedUrl || actual !== expectedUrl) {
       fail(
         `Tarball ${fileName} dependency "${CORE_NAME}" is "${actual}", expected "${expectedUrl}"`,
       );
@@ -466,13 +511,18 @@ function main() {
     return { pkg, ...state };
   });
 
-  const coreVersion = packageStates.find((state) => state.pkg.dir === 'core').manifest.version;
-  const viewerVersion = packageStates.find((state) => state.pkg.dir === 'viewer').manifest.version;
-  if (coreVersion !== viewerVersion) {
-    console.warn(
-      `\nWARNING: ${CORE_NAME} is ${coreVersion} but @apollo-map-studio/viewer is ${viewerVersion}. ` +
-        `The viewer dependency URL will fetch core ${coreVersion}; bump package versions together.`,
-    );
+  const packageVersions = new Map(
+    packageStates.map((state) => [state.pkg.name, state.manifest.version]),
+  );
+  const coreVersion = packageVersions.get(CORE_NAME);
+  for (const state of packageStates) {
+    const version = state.manifest.version;
+    if (version !== coreVersion) {
+      console.warn(
+        `\nWARNING: ${CORE_NAME} is ${coreVersion} but ${state.pkg.name} is ${version}. ` +
+          'Release dependency URLs fetch the core version; bump package versions together.',
+      );
+    }
   }
 
   const outDir = path.join(repoRoot, 'dist-packages');
@@ -488,10 +538,10 @@ function main() {
         state.manifest,
         stageRoot,
         options,
-        coreVersion,
+        packageVersions,
       );
       const packed = packPackage(staged, outDir);
-      validateTarball(packed, options, coreVersion);
+      validateTarball(packed, options, packageVersions);
       packedEntries.push({ ...packed, sha256: sha256File(packed.filePath) });
     }
 
