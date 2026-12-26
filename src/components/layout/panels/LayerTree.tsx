@@ -1,4 +1,12 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import {
+  memo,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from 'react';
 import { Tree, type NodeApi, type TreeApi } from 'react-arborist';
 import { FaPlus } from 'react-icons/fa6';
 import { clsx } from 'clsx';
@@ -242,19 +250,24 @@ const LayerTreeView = memo(function LayerTreeView({
 });
 
 function useElementHeight(ref: RefObject<HTMLElement | null>) {
-  const [height, setHeight] = useState(0);
-
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-
-    const updateHeight = () => setHeight(element.clientHeight);
-    updateHeight();
-
-    const observer = new ResizeObserver(updateHeight);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [ref]);
-
-  return height;
+  const heightRef = useRef(0);
+  const getSnapshot = useCallback(() => heightRef.current, []);
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => {
+      const element = ref.current;
+      if (!element) return () => undefined;
+      const update = () => {
+        const next = element.clientHeight;
+        if (next === heightRef.current) return;
+        heightRef.current = next;
+        onStoreChange();
+      };
+      update();
+      const observer = new ResizeObserver(update);
+      observer.observe(element);
+      return () => observer.disconnect();
+    },
+    [ref],
+  );
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }

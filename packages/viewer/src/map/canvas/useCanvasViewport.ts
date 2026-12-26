@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import type { PointerEvent as ReactPointerEvent, RefObject } from 'react';
 import { getDocumentBounds } from '@apollo-map-studio/core';
 import type { ApolloMapDocument, ApolloSelection } from '@apollo-map-studio/core';
 import { clamp, fitBounds, screenToWorld } from './view';
@@ -19,12 +19,39 @@ export interface CanvasViewportInput {
   onSelect: (selection: ApolloSelection | null) => void;
 }
 
+/** Track the container's layout box as an external ResizeObserver store. */
+function useElementSize(ref: RefObject<HTMLDivElement | null>) {
+  const sizeRef = useRef({ width: 0, height: 0 });
+  const getSnapshot = useCallback(() => sizeRef.current, []);
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => {
+      const element = ref.current;
+      if (!element) return () => undefined;
+      const update = () => {
+        const rect = element.getBoundingClientRect();
+        const width = Math.max(rect.width, 1);
+        const height = Math.max(rect.height, 1);
+        const previous = sizeRef.current;
+        if (previous.width === width && previous.height === height) return;
+        sizeRef.current = { width, height };
+        onStoreChange();
+      };
+      update();
+      const observer = new ResizeObserver(update);
+      observer.observe(element);
+      return () => observer.disconnect();
+    },
+    [ref],
+  );
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
+
 export function useCanvasViewport({ documentKey, mapDocument, onSelect }: CanvasViewportInput) {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const panRef = useRef<PanState | null>(null);
-  const fittedKeyRef = useRef<string>('');
-  const [size, setSize] = useState({ width: 0, height: 0 });
+  const size = useElementSize(containerRef);
+  const [fittedKey, setFittedKey] = useState<string | null>(null);
   const [view, setView] = useState<ViewState>({ scale: 1, offsetX: 0, offsetY: 0 });
   const [panning, setPanning] = useState(false);
   const viewRef = useRef(view);
@@ -35,30 +62,18 @@ export function useCanvasViewport({ documentKey, mapDocument, onSelect }: Canvas
 
   const bounds = useMemo(() => getDocumentBounds(mapDocument), [mapDocument]);
 
-  useEffect(() => {
-    const element = containerRef.current;
-    if (!element) return;
-    const update = () => {
-      const rect = element.getBoundingClientRect();
-      setSize({ width: Math.max(rect.width, 1), height: Math.max(rect.height, 1) });
-    };
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
   const fit = useCallback(() => {
     if (!size.width || !size.height) return;
     setView(fitBounds(bounds, size.width, size.height));
   }, [bounds, size.height, size.width]);
 
-  useEffect(() => {
-    if (!mapDocument || !size.width || !size.height) return;
-    if (fittedKeyRef.current === documentKey) return;
-    fittedKeyRef.current = documentKey;
+  // A new document resets the camera to fit its bounds. Adjust state during
+  // render (React's "adjusting state when props change" pattern) instead of
+  // mirroring derived boundary state through an effect.
+  if (mapDocument && size.width > 0 && size.height > 0 && fittedKey !== documentKey) {
+    setFittedKey(documentKey);
     setView(fitBounds(bounds, size.width, size.height));
-  }, [bounds, documentKey, mapDocument, size.height, size.width]);
+  }
 
   const zoomAt = useCallback((factor: number, screenX: number, screenY: number) => {
     setView((current) => {

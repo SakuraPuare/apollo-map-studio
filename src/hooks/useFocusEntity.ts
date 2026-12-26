@@ -52,6 +52,9 @@ export function useFocusEntity(
   const clearFitMapContentRequest = useUIStore((s) => s.clearFitMapContentRequest);
   const entities = useMapStore((s) => s.entities);
 
+  // One-shot focus requests drive the imperative MapLibre camera; this effect
+  // synchronizes with the map handle, it does not mirror props into state.
+  /* eslint-disable react-you-might-not-need-an-effect/no-event-handler -- imperative MapLibre camera command */
   useEffect(() => {
     if (!request) return;
     const map = mapRef.current;
@@ -89,7 +92,9 @@ export function useFocusEntity(
 
     clearFocusEntityRequest(request.requestId);
   }, [clearFocusEntityRequest, entities, mapLoadedRef, mapRef, request]);
+  /* eslint-enable react-you-might-not-need-an-effect/no-event-handler */
 
+  /* eslint-disable react-you-might-not-need-an-effect/no-event-handler -- imperative MapLibre fitBounds command */
   useEffect(() => {
     if (!fitRequest) return;
     const map = mapRef.current;
@@ -114,4 +119,5 @@ export function useFocusEntity(
 
     clearFitMapContentRequest(fitRequest.requestId);
   }, [clearFitMapContentRequest, entities, fitRequest, mapLoadedRef, mapRef]);
+  /* eslint-enable react-you-might-not-need-an-effect/no-event-handler */
 }

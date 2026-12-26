@@ -64,12 +64,16 @@ function usePromptRegistration(
   setOpen: (open: boolean) => void,
   setError: (error: string | null) => void,
 ) {
+  // The license store exposes an imperative prompt hook; registering the
+  // dialog opener there is external-store wiring, not derived parent data.
+  /* eslint-disable react-you-might-not-need-an-effect/no-pass-data-to-parent -- imperative license-store prompt registration */
   useEffect(() => {
     registerPromptActivation(() => {
       setOpen(true);
       setError(null);
     });
   }, [registerPromptActivation, setError, setOpen]);
+  /* eslint-enable react-you-might-not-need-an-effect/no-pass-data-to-parent */
 }
 
 function useTextareaFocus(open: boolean, textareaRef: RefObject<HTMLTextAreaElement | null>) {

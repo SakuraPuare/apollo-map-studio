@@ -261,10 +261,14 @@ export function AboutDialog({ open, onClose }: AboutDialogProps) {
   const [info, setInfo] = useState<AppRuntimeInfo | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
 
+  // Fetching runtime info over the desktop IPC bridge is external I/O; the
+  // dialog's `open` prop is the lifecycle trigger, not an event being handled.
+  /* eslint-disable react-you-might-not-need-an-effect/no-event-handler -- async app runtime-info fetch on dialog open */
   useEffect(() => {
     if (!open) return;
     void appBridge.getAppInfo().then(setInfo);
   }, [open]);
+  /* eslint-enable react-you-might-not-need-an-effect/no-event-handler */
 
   useEffect(() => {
     if (!open) return undefined;

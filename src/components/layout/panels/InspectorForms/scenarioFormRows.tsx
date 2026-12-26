@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { parseNumberInput } from '../scenarioDocumentEditor/model';
 
@@ -77,6 +77,7 @@ function useDraftNumber({
 }: UseDraftNumberOptions) {
   const external = formatNumberValue(value);
   const [draft, setDraftState] = useState(external);
+  const [prevExternal, setPrevExternal] = useState(external);
   const draftRef = useRef(external);
   const externalRef = useRef(external);
   const valueRef = useRef(value);
@@ -87,10 +88,13 @@ function useDraftNumber({
   valueRef.current = value;
   onCommitRef.current = onCommit;
 
-  useEffect(() => {
+  // The store value is authoritative: when it changes externally, re-seed the
+  // draft during render (prev-prop pattern) rather than through a sync effect.
+  if (prevExternal !== external) {
+    setPrevExternal(external);
     draftRef.current = external;
     setDraftState(external);
-  }, [external]);
+  }
 
   const setDraft = (text: string) => {
     draftRef.current = text;

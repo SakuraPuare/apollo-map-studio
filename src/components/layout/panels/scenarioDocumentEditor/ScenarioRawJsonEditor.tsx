@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { FaExpand } from 'react-icons/fa6';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import type { ScenarioFormat } from '@/types/scenario';
@@ -22,10 +22,14 @@ export function ScenarioRawJsonEditor({ raw, onApply }: ScenarioRawJsonEditorPro
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const [prevExternal, setPrevExternal] = useState(externalText);
 
-  useEffect(() => {
+  // Unedited drafts follow the incoming document; adjust during render so an
+  // external document change does not go through a state-sync effect.
+  if (prevExternal !== externalText) {
+    setPrevExternal(externalText);
     if (!dirty) setDraft(externalText);
-  }, [externalText, dirty]);
+  }
 
   const applyParsed = (parsed: RawScenarioDraftResult): boolean => {
     if (!parsed.ok) {

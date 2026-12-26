@@ -4,24 +4,25 @@ import {
   getResponsiveLayoutClass,
   RESPONSIVE_BREAKPOINTS,
   useResponsiveLayout,
-  type ResponsiveLayoutState,
 } from '../useResponsiveLayout';
 
 const reactMocks = vi.hoisted(() => {
   const cleanups: unknown[] = [];
-  const stateSetters: Array<ReturnType<typeof vi.fn>> = [];
+  let subscribeEnabled = true;
   return {
     cleanups,
-    stateSetters,
-    useEffect: vi.fn((effect: () => unknown) => {
-      cleanups.push(effect());
-    }),
-    useState: vi.fn(<T>(initial: T | (() => T)) => {
-      const value = typeof initial === 'function' ? (initial as () => T)() : initial;
-      const setState = vi.fn();
-      stateSetters.push(setState);
-      return [value, setState] as const;
-    }),
+    setSubscribeEnabled(value: boolean) {
+      subscribeEnabled = value;
+    },
+    useSyncExternalStore: vi.fn(
+      (subscribe: (onStoreChange: () => void) => () => void, getSnapshot: () => unknown) => {
+        if (subscribeEnabled) {
+          cleanups.push(subscribe(() => undefined));
+        }
+        return getSnapshot();
+      },
+    ),
+    useMemo: vi.fn(<T>(factory: () => T) => factory()),
   };
 });
 
@@ -29,24 +30,15 @@ vi.mock('react', async (importActual) => {
   const actual = await importActual<typeof ReactModule>();
   return {
     ...actual,
-    useEffect: reactMocks.useEffect,
-    useState: reactMocks.useState,
+    useSyncExternalStore: reactMocks.useSyncExternalStore,
+    useMemo: reactMocks.useMemo,
   };
 });
-
-function applyLastStateUpdate(previous: ResponsiveLayoutState): ResponsiveLayoutState {
-  const setter = reactMocks.stateSetters[0];
-  const lastCall = setter?.mock.calls.at(-1);
-  if (!lastCall) throw new Error('No state update was recorded');
-  const update = lastCall[0] as
-    ResponsiveLayoutState | ((prev: ResponsiveLayoutState) => ResponsiveLayoutState);
-  return typeof update === 'function' ? update(previous) : update;
-}
 
 beforeEach(() => {
   vi.clearAllMocks();
   reactMocks.cleanups.length = 0;
-  reactMocks.stateSetters.length = 0;
+  reactMocks.setSubscribeEnabled(true);
 });
 
 afterEach(() => {
@@ -79,7 +71,8 @@ describe('useResponsiveLayout', () => {
       isWide: true,
       isBelowSm: false,
     });
-    expect(reactMocks.cleanups).toEqual([undefined]);
+    expect(reactMocks.cleanups).toHaveLength(1);
+    expect(typeof reactMocks.cleanups[0]).toBe('function');
   });
 
   it('derives compact state from the viewport and reacts to matchMedia and resize with cleanup', () => {
@@ -127,9 +120,11 @@ describe('useResponsiveLayout', () => {
     const mediaListener = [...mediaListeners][0]!;
     const resizeListener = [...resizeListeners][0]!;
 
+    // React re-reads the snapshot and re-renders when a subscribed listener fires.
+    reactMocks.setSubscribeEnabled(false);
     fakeWindow.innerWidth = 800;
     mediaListener();
-    expect(applyLastStateUpdate(initial)).toEqual({
+    expect(useResponsiveLayout()).toEqual({
       width: 800,
       layoutClass: 'regular',
       isCompact: false,
@@ -140,7 +135,7 @@ describe('useResponsiveLayout', () => {
 
     fakeWindow.innerWidth = 1280;
     resizeListener();
-    expect(applyLastStateUpdate(initial)).toEqual({
+    expect(useResponsiveLayout()).toEqual({
       width: 1280,
       layoutClass: 'regular',
       isCompact: false,

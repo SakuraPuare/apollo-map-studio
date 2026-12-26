@@ -71,6 +71,7 @@ function useEntityFormSync<TEntity extends MapEntity, TFormValues extends FieldV
 ) {
   const entityRef = useLatestEntity(entity);
 
+  /* eslint-disable react-you-might-not-need-an-effect/no-pass-data-to-parent -- react-hook-form reset() re-seeds its external form store, not a parent callback */
   useEffect(() => {
     // react-hook-form imperative reset — re-seeds local form state, not a
     // parent callback. The rule's heuristic misreads RHF mutations.
@@ -79,7 +80,9 @@ function useEntityFormSync<TEntity extends MapEntity, TFormValues extends FieldV
     // Reset is intentionally keyed only by identity swaps. Same-id store drift
     // is merged field-by-field below so a canvas update does not clobber focus.
   }, [entity.id, entityRef, methods, valuesFromEntity]);
+  /* eslint-enable react-you-might-not-need-an-effect/no-pass-data-to-parent */
 
+  /* eslint-disable react-you-might-not-need-an-effect/no-event-handler, react-you-might-not-need-an-effect/no-pass-data-to-parent -- store-to-RHF drift sync is an external form-store subscription */
   useEffect(() => {
     // Store → form drift sync is intentionally entity-driven; the rule's
     // event-handler heuristic misreads this external subscription.
@@ -92,6 +95,7 @@ function useEntityFormSync<TEntity extends MapEntity, TFormValues extends FieldV
     // The current entity object is the drift signal; methods and mappers are
     // stable for each mounted form instance.
   }, [diffValuesFromEntity, entity, methods, valuesFromEntity]);
+  /* eslint-enable react-you-might-not-need-an-effect/no-event-handler, react-you-might-not-need-an-effect/no-pass-data-to-parent */
 
   return entityRef;
 }

@@ -50,12 +50,14 @@ export function useScenarioLayer(
 
   // Scene mode uses arrows/Home/End for timeline scrubbing; stop MapLibre's
   // keyboard pan handler from consuming the same keys.
+  /* eslint-disable react-you-might-not-need-an-effect/no-event-handler -- imperative MapLibre keyboard toggle */
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     if (appMode === 'scene') map.keyboard.disable();
     else map.keyboard.enable();
   }, [mapRef, appMode]);
+  /* eslint-enable react-you-might-not-need-an-effect/no-event-handler */
 
   const proj = useMemo(() => {
     if (!projString) return null;
@@ -242,6 +244,7 @@ function useScenarioFitBounds(
   projString: string | null,
 ) {
   const fittedKeyRef = useRef<string | null>(null);
+  /* eslint-disable react-you-might-not-need-an-effect/no-event-handler -- imperative MapLibre fitBounds sync for active scenarios */
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapLoadedRef.current || !doc || !projString) return;
@@ -259,6 +262,7 @@ function useScenarioFitBounds(
       /* projection failure — skip fit */
     }
   }, [scenarioKey, doc, projString, mapRef, mapLoadedRef]);
+  /* eslint-enable react-you-might-not-need-an-effect/no-event-handler */
 }
 
 // Highlight the selected obstacle via MapLibre feature-state — no reprojection

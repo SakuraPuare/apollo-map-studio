@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 
 export const RESPONSIVE_BREAKPOINTS = {
   sm: 640,
@@ -43,63 +43,41 @@ function getViewportWidth(): number {
   return typeof window.innerWidth === 'number' ? window.innerWidth : SSR_DEFAULT_STATE.width;
 }
 
-/**
- * Viewport-driven layout classification shared by the workspace shell.
- * SSR-safe: renders the wide/regular default until the client effect runs.
- */
-export function useResponsiveLayout(): ResponsiveLayoutState {
-  const [state, setState] = useState<ResponsiveLayoutState>(() =>
-    computeResponsiveLayoutState(getViewportWidth()),
-  );
+function subscribeViewport(onStoreChange: () => void): () => void {
+  if (typeof window === 'undefined') return () => undefined;
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
+  const mediaQuery =
+    typeof window.matchMedia === 'function'
+      ? window.matchMedia(`(max-width: ${RESPONSIVE_BREAKPOINTS.md - 1}px)`)
+      : null;
+  const legacyListener = () => onStoreChange();
 
-    const update = () => {
-      const next = computeResponsiveLayoutState(getViewportWidth());
-      setState((previous) => {
-        if (
-          previous.width === next.width &&
-          previous.layoutClass === next.layoutClass &&
-          previous.isCompact === next.isCompact &&
-          previous.isMedium === next.isMedium &&
-          previous.isWide === next.isWide &&
-          previous.isBelowSm === next.isBelowSm
-        ) {
-          return previous;
-        }
-        return next;
-      });
-    };
+  if (mediaQuery) {
+    if (typeof mediaQuery.addEventListener === 'function') {
+      mediaQuery.addEventListener('change', onStoreChange);
+    } else if (typeof mediaQuery.addListener === 'function') {
+      mediaQuery.addListener(legacyListener);
+    }
+  }
+  window.addEventListener('resize', onStoreChange);
 
-    update();
-
-    const mediaQuery =
-      typeof window.matchMedia === 'function'
-        ? window.matchMedia(`(max-width: ${RESPONSIVE_BREAKPOINTS.md - 1}px)`)
-        : null;
-    const legacyListener = () => update();
-
+  return () => {
     if (mediaQuery) {
-      if (typeof mediaQuery.addEventListener === 'function') {
-        mediaQuery.addEventListener('change', update);
-      } else if (typeof mediaQuery.addListener === 'function') {
-        mediaQuery.addListener(legacyListener);
+      if (typeof mediaQuery.removeEventListener === 'function') {
+        mediaQuery.removeEventListener('change', onStoreChange);
+      } else if (typeof mediaQuery.removeListener === 'function') {
+        mediaQuery.removeListener(legacyListener);
       }
     }
-    window.addEventListener('resize', update);
+    window.removeEventListener('resize', onStoreChange);
+  };
+}
 
-    return () => {
-      if (mediaQuery) {
-        if (typeof mediaQuery.removeEventListener === 'function') {
-          mediaQuery.removeEventListener('change', update);
-        } else if (typeof mediaQuery.removeListener === 'function') {
-          mediaQuery.removeListener(legacyListener);
-        }
-      }
-      window.removeEventListener('resize', update);
-    };
-  }, []);
-
-  return state;
+/**
+ * Viewport-driven layout classification shared by the workspace shell.
+ * SSR-safe: renders the wide/regular default until the client subscribes.
+ */
+export function useResponsiveLayout(): ResponsiveLayoutState {
+  const width = useSyncExternalStore(subscribeViewport, getViewportWidth, getViewportWidth);
+  return useMemo(() => computeResponsiveLayoutState(width), [width]);
 }

@@ -8,6 +8,7 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
+import reactYouMightNotNeedAnEffect from 'eslint-plugin-react-you-might-not-need-an-effect';
 import prettierConfig from 'eslint-config-prettier';
 import globals from 'globals';
 
@@ -57,12 +58,18 @@ export default tseslint.config(
     plugins: {
       'react-hooks': reactHooks,
       'react-refresh': reactRefresh,
+      'react-you-might-not-need-an-effect': reactYouMightNotNeedAnEffect,
     },
     rules: {
       // React 19 — no need to import React. Hooks are the one thing we
       // want locked down.
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'warn',
+
+      // React docs: "You Might Not Need an Effect". Every rule is an error so
+      // unnecessary derived state / event-as-effect / store subscriptions are a
+      // regression gate instead of advisory noise.
+      ...reactYouMightNotNeedAnEffect.configs.strict.rules,
 
       // Fast refresh: only named-export components from files that
       // Dockview discovers.

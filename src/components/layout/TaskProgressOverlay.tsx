@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { estimateEtaSeconds, useTaskProgressStore } from '@/store/taskProgressStore';
 import { useProjDialogStore } from '@/store/projDialogStore';
 import { formatNumber, useTranslation, type TranslationKey } from '@/i18n';
@@ -22,6 +22,33 @@ const UNIT_KEYS: Record<ProgressUnit, TranslationKey> = {
 };
 
 /**
+ * Wall clock ticking every 100 ms while a task is active. Modeled as an
+ * external store keyed only on the task boundary (`startedAt`): progress ticks
+ * replace `activeTask` identity, and resubscribing on each of those would pile
+ * up passive updates into React's nested-update limit (#185).
+ */
+function useTaskClock(startedAt: number | null): number {
+  const nowRef = useRef(Date.now());
+  const getSnapshot = useCallback(() => nowRef.current, []);
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => {
+      if (startedAt === null) return () => undefined;
+      const tick = () => {
+        const next = Date.now();
+        if (next === nowRef.current) return;
+        nowRef.current = next;
+        onStoreChange();
+      };
+      tick();
+      const timer = window.setInterval(tick, 100);
+      return () => window.clearInterval(timer);
+    },
+    [startedAt],
+  );
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
+
+/**
  * Floating, pointer-transparent progress card. It deliberately has no
  * backdrop and no pointer-events so the map stays pannable/zoomable while a
  * load or render task runs; edit blocking is enforced separately.
@@ -30,19 +57,8 @@ export function TaskProgressOverlay() {
   const activeTask = useTaskProgressStore((s) => s.activeTask);
   const projectionDialogPending = useProjDialogStore((s) => s.pending);
   const { t } = useTranslation();
-  const [now, setNow] = useState(() => Date.now());
-  // Progress ticks replace `activeTask` on every worker update; restarting the
-  // clock effect on each identity change turns each tick into a passive
-  // update, which piles up into React's nested-update limit (#185). Only the
-  // task boundary (`startedAt`) should reset the timer.
   const taskStartedAt = activeTask?.startedAt ?? null;
-
-  useEffect(() => {
-    if (taskStartedAt === null) return;
-    setNow(Date.now());
-    const timer = window.setInterval(() => setNow(Date.now()), 100);
-    return () => window.clearInterval(timer);
-  }, [taskStartedAt]);
+  const now = useTaskClock(taskStartedAt);
 
   if (!activeTask || projectionDialogPending) return null;
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { SchemaNumberNode } from '@/io/scenario/schema';
 import { formatPath, INPUT_CLASS, parseNumberInput } from './model';
 import type { ScenarioTypedNodeProps } from './types';
@@ -16,10 +16,15 @@ export function ScenarioNumberEditor({
   const pathKey = formatPath(path);
   const external = typeof value === 'number' && Number.isFinite(value) ? String(value) : '';
   const [draft, setDraft] = useState(external);
+  const [prevExternal, setPrevExternal] = useState(external);
 
-  useEffect(() => {
+  // Follow external value changes during render (prev-prop pattern) instead of
+  // mirroring them through a state-sync effect, which also keeps the caret in
+  // place unless the value actually changed underneath the user.
+  if (prevExternal !== external) {
+    setPrevExternal(external);
     setDraft(external);
-  }, [external]);
+  }
 
   const handleBlur = (text: string) => {
     const parsed = parseNumberInput(text, node.integer === true);

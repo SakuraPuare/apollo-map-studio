@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from '@/i18n';
 import type { SchemaAnyNode } from '@/io/scenario/schema';
 import { formatPath, INPUT_CLASS, parseJsonInput, stringifyJsonValue } from './model';
@@ -13,17 +13,12 @@ export function ScenarioAnyEditor({
   const { t } = useTranslation();
   const pathKey = formatPath(path);
   const externalText = stringifyJsonValue(value);
-  const [draft, setDraft] = useState(externalText);
+  const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const editedRef = useRef(false);
-
-  useEffect(() => {
-    if (!editedRef.current) setDraft(externalText);
-  }, [externalText]);
+  const text = draft ?? externalText;
 
   const handleChange = (next: string) => {
     setDraft(next);
-    editedRef.current = true;
     const parsed = parseJsonInput(next);
     if (parsed.ok) {
       setError(null);
@@ -34,12 +29,11 @@ export function ScenarioAnyEditor({
   };
 
   const handleBlur = () => {
-    if (!editedRef.current) return;
+    if (draft === null) return;
     const parsed = parseJsonInput(draft);
     if (!parsed.ok) return; // 保留草稿与错误，允许继续修正
-    editedRef.current = false;
     setError(null);
-    setDraft(stringifyJsonValue(parsed.value));
+    setDraft(null);
     if (JSON.stringify(parsed.value) !== JSON.stringify(value)) {
       handlers.onSetValue(path, parsed.value);
     }
@@ -52,7 +46,7 @@ export function ScenarioAnyEditor({
         aria-label={pathKey}
         aria-invalid={error !== null}
         title={node.description}
-        value={draft}
+        value={text}
         rows={4}
         spellCheck={false}
         onChange={(event) => handleChange(event.target.value)}

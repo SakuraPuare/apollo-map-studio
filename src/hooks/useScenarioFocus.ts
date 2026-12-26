@@ -55,6 +55,9 @@ export function useScenarioFocus(
   const request = useUIStore((s) => s.focusScenarioRequest);
   const clearFocusScenarioRequest = useUIStore((s) => s.clearFocusScenarioRequest);
 
+  // One-shot scenario focus requests drive the imperative MapLibre camera; the
+  // refs are map handles, not parent-owned state to mirror.
+  /* eslint-disable react-you-might-not-need-an-effect/no-event-handler -- imperative MapLibre camera command */
   useEffect(() => {
     if (!request) return;
     const map = mapRef.current;
@@ -89,4 +92,5 @@ export function useScenarioFocus(
     }
     clearFocusScenarioRequest(request.requestId);
   }, [request, doc, proj, simContext, mapRef, mapLoadedRef, clearFocusScenarioRequest]);
+  /* eslint-enable react-you-might-not-need-an-effect/no-event-handler */
 }

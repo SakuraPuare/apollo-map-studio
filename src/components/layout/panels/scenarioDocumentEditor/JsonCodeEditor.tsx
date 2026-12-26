@@ -175,6 +175,9 @@ export function JsonCodeEditor({
     };
   }, [ariaLabel, autoFocus]);
 
+  // CodeMirror owns an imperative EditorView document; pushing the controlled
+  // `value` prop into that external instance is an effect, not an event handler.
+  /* eslint-disable react-you-might-not-need-an-effect/no-event-handler -- CodeMirror EditorView controlled-value sync */
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
@@ -182,6 +185,7 @@ export function JsonCodeEditor({
     if (current === value) return;
     view.dispatch({ changes: { from: 0, to: current.length, insert: value } });
   }, [value]);
+  /* eslint-enable react-you-might-not-need-an-effect/no-event-handler */
 
   return (
     <div
