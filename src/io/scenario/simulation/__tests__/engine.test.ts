@@ -464,7 +464,7 @@ describe('engine: laneChange preview', () => {
   });
 });
 
-describe('engine: ego IDM lane following', () => {
+describe('engine: ego lane-route pacing', () => {
   const lane = lanePath(
     'lane-0',
     [
@@ -474,7 +474,7 @@ describe('engine: ego IDM lane following', () => {
     { speedLimit: 12 },
   );
 
-  it('accelerates toward the lane speed limit and stops at the route end', () => {
+  it('traverses the lane route evenly over the scenario duration and stops at the route end', () => {
     const lanes = laneNetwork(lane);
     const doc = baseDoc({
       meta: { id: 'ego-idm', tags: [], simulatorTime: 30 },
@@ -483,9 +483,9 @@ describe('engine: ego IDM lane following', () => {
 
     const at1 = sampleScenarioAt(doc, 1, { lanes }).ego!.position.x;
     const at2 = sampleScenarioAt(doc, 2, { lanes }).ego!.position.x;
-    expect(at1).toBeGreaterThan(0.5);
-    expect(at1).toBeLessThan(4);
-    expect(at2).toBeGreaterThan(at1);
+    expect(at1).toBeCloseTo(200 / 30, 2);
+    expect(at2).toBeCloseTo(400 / 30, 2);
+    expect(sampleScenarioAt(doc, 15, { lanes }).ego!.position.x).toBeCloseTo(100, 1);
     expect(sampleScenarioAt(doc, 30, { lanes }).ego!.position.x).toBeCloseTo(200, 1);
   });
 
@@ -516,36 +516,20 @@ describe('engine: ego IDM lane following', () => {
     });
 
     const early = sampleScenarioAt(doc, 2, { lanes }).ego!.position;
-    expect(early.x).toBeGreaterThan(5);
+    expect(early.x).toBeCloseTo(12.5, 1);
     expect(early.y).toBeCloseTo(0, 2);
 
-    const later = sampleScenarioAt(doc, 10, { lanes }).ego!.position;
-    expect(later.x).toBeCloseTo(50, 1);
-    expect(later.y).toBeGreaterThan(10);
+    const mid = sampleScenarioAt(doc, 10, { lanes }).ego!.position;
+    expect(mid.x).toBeCloseTo(42.5, 1);
+    expect(mid.y).toBeCloseTo(0, 2);
+
+    const turn = sampleScenarioAt(doc, 15, { lanes }).ego!.position;
+    expect(turn.x).toBeCloseTo(50, 1);
+    expect(turn.y).toBeCloseTo(11.25, 1);
     expect(sampleScenarioAt(doc, 20, { lanes }).ego!.position.y).toBeCloseTo(30, 1);
   });
 
-  it('slows behind a stopped leader in the same lane corridor', () => {
-    const lanes = laneNetwork(lane);
-    const leader = obstacle({
-      uid: 'leader',
-      moving: false,
-      trajectory: [],
-      initialSpeed: 0,
-      position: { x: 30, y: 0, h: 0 },
-    });
-    const doc = baseDoc({
-      meta: { id: 'ego-leader', tags: [], simulatorTime: 30 },
-      ego: { start: { x: 0, y: 0 }, end: { x: 200, y: 0 }, waypoints: [] },
-      obstacles: [leader],
-    });
-
-    const x = sampleScenarioAt(doc, 30, { lanes }).ego!.position.x;
-    expect(x).toBeGreaterThan(20);
-    expect(x).toBeLessThan(26);
-  });
-
-  it('honors startVelocity and startAcceleration on the first step', () => {
+  it('keeps duration-uniform pacing even when startVelocity/startAcceleration are set', () => {
     const lanes = laneNetwork(lane);
     const doc = baseDoc({
       meta: { id: 'ego-start', tags: [], simulatorTime: 10 },
@@ -558,12 +542,11 @@ describe('engine: ego IDM lane following', () => {
       },
     });
 
-    const x = sampleScenarioAt(doc, 1, { lanes }).ego!.position.x;
-    expect(x).toBeGreaterThan(5.5);
-    expect(x).toBeLessThan(10);
+    expect(sampleScenarioAt(doc, 1, { lanes }).ego!.position.x).toBeCloseTo(20, 1);
+    expect(sampleScenarioAt(doc, 5, { lanes }).ego!.position.x).toBeCloseTo(100, 1);
   });
 
-  it('defaults the desired speed to 10 m/s when the lane has no speedLimit', () => {
+  it('covers the whole lane route evenly across duration regardless of speedLimit', () => {
     const longLane = lanePath('long', [
       { x: 0, y: 0 },
       { x: 400, y: 0 },
@@ -574,9 +557,8 @@ describe('engine: ego IDM lane following', () => {
       ego: { start: { x: 0, y: 0 }, end: { x: 400, y: 0 }, waypoints: [] },
     });
 
-    const x = sampleScenarioAt(doc, 40, { lanes }).ego!.position.x;
-    expect(x).toBeGreaterThan(340);
-    expect(x).toBeLessThan(395);
+    expect(sampleScenarioAt(doc, 20, { lanes }).ego!.position.x).toBeCloseTo(200, 1);
+    expect(sampleScenarioAt(doc, 40, { lanes }).ego!.position.x).toBeCloseTo(400, 1);
   });
 
   it('falls back to uniform ego motion when no lane context is supplied', () => {

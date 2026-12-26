@@ -364,33 +364,37 @@ function createEgoState(
       // plan a lane-change detour when one exists, otherwise keep the base route.
       const route =
         planObstacleAvoidanceRoute(lanes, baseRoute, staticLaneObstacles(doc)) ?? baseRoute;
-      const startVelocity = Math.max(finiteNumber(doc.ego.startVelocity) ?? 0, 0);
-      const limit = finiteNumber(route.speedLimit);
-      const desiredSpeed = limit !== undefined && limit > 0 ? limit : 10;
-      const startAccelRaw = finiteNumber(doc.ego.startAcceleration);
-      const startAccelPending =
-        startAccelRaw === undefined
-          ? null
-          : clamp(startAccelRaw, -DEFAULT_EGO_IDM.maxDecel, DEFAULT_EGO_IDM.maxAccel);
-      const ego: EgoState = {
-        mode: 'idm',
-        path: null,
+      // Preview pacing contract: ego traverses the planned route evenly over
+      // the scenario duration (0 → duration maps linearly onto route arc
+      // length), even when the route follows map lanes instead of a straight
+      // fallback. Keep the authored start heading for the first 10 m via
+      // sampleUniformEgo's blendInitialHeading.
+      const startHeading = finiteNumber(startPoint.h);
+      const points = route.points.map((point, index) =>
+        index === 0 && startHeading !== undefined ? { ...point, h: startHeading } : point,
+      );
+      const path = {
+        points,
+        cumDist: route.cumDist,
+        length: route.length,
+        singlePose: null,
+      };
+      const pose = sampleUniformEgo(path, duration, 0);
+      return {
+        mode: 'uniform',
+        path,
         route,
         duration,
         s: 0,
         sComp: 0,
-        v: startVelocity,
-        desiredSpeed,
-        idmCfg: DEFAULT_EGO_IDM,
-        startAccelPending,
-        pose: null,
-        heading: 0,
-        traveled: 0,
+        v: 0,
+        desiredSpeed: 0,
+        idmCfg: null,
+        startAccelPending: null,
+        pose,
+        heading: finiteNumber(pose?.h) ?? 0,
+        traveled: egoUniformDistance(path, duration, 0),
       };
-      const sample = sampleLaneRoute(route, 0);
-      ego.pose = sample ? sample.position : { x: startPoint.x, y: startPoint.y };
-      ego.heading = finiteNumber(ego.pose.h) ?? 0;
-      return ego;
     }
   }
   const path = buildEgoPath(doc);

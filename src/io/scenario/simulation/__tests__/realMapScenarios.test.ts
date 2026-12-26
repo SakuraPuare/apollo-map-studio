@@ -5,7 +5,11 @@ import { decodeMapBin } from '@/io/proto/binCodec';
 import { apolloMapToEntities } from '@/io/proto/entityBridge';
 import { hasMapBin, resolveMapBin } from '@/io/proto/__tests__/mapDataPaths';
 import { parseScenario } from '@/io/scenario/parse';
-import { getScenarioEventTriggerTimes, sampleScenarioAt } from '@/io/scenario/scenarioSampler';
+import {
+  getScenarioEventTriggerTimes,
+  sampleScenarioAt,
+  scenarioDuration,
+} from '@/io/scenario/scenarioSampler';
 import { buildLaneNetwork, planEgoLaneRoute } from '../laneNetwork';
 import { planObstacleAvoidanceRoute } from '../laneAvoidance';
 import type { LaneNetwork, LaneObstacle } from '../types';
@@ -75,7 +79,7 @@ describe('real-map scenario simulation regressions', () => {
 
       const start = sampleScenarioAt(doc, 0, { lanes }).ego!.position;
       expect(headingDelta(start.h, doc.ego.start!.h)).toBeLessThan(0.05);
-      const end = sampleScenarioAt(doc, 30, { lanes }).ego!.position;
+      const end = sampleScenarioAt(doc, scenarioDuration(doc), { lanes }).ego!.position;
       expect(Math.hypot(end.x - doc.ego.end!.x, end.y - doc.ego.end!.y)).toBeLessThan(1);
     },
   );
@@ -91,7 +95,7 @@ describe('real-map scenario simulation regressions', () => {
 
       const start = sampleScenarioAt(doc, 0, { lanes }).ego!.position;
       expect(headingDelta(start.h, doc.ego.start!.h)).toBeLessThan(0.05);
-      const end = sampleScenarioAt(doc, 100, { lanes }).ego!.position;
+      const end = sampleScenarioAt(doc, scenarioDuration(doc), { lanes }).ego!.position;
       expect(Math.hypot(end.x - doc.ego.end!.x, end.y - doc.ego.end!.y)).toBeLessThan(2);
 
       const triggers = getScenarioEventTriggerTimes(doc, { lanes });
@@ -125,7 +129,7 @@ describe('real-map scenario simulation regressions', () => {
         const avoidance = planObstacleAvoidanceRoute(lanes, base!, staticObstacles(doc));
         expect(avoidance).not.toBeNull();
 
-        const end = sampleScenarioAt(doc, 30, { lanes }).ego!.position;
+        const end = sampleScenarioAt(doc, scenarioDuration(doc), { lanes }).ego!.position;
         expect(Math.hypot(end.x - doc.ego.end!.x, end.y - doc.ego.end!.y)).toBeLessThan(2);
 
         // Barrier vehicles (1-vertex stationary vehicles) must not snap to lane centers.
@@ -153,7 +157,7 @@ describe('real-map scenario simulation regressions', () => {
 
       const start = sampleScenarioAt(doc, 0, { lanes }).ego!.position;
       expect(headingDelta(start.h, doc.ego.start!.h)).toBeLessThan(0.05);
-      const moved = sampleScenarioAt(doc, 5, { lanes }).ego!.position;
+      const moved = sampleScenarioAt(doc, scenarioDuration(doc) / 2, { lanes }).ego!.position;
       expect(moved.y).toBeLessThan(doc.ego.start!.y - 20);
     },
   );
