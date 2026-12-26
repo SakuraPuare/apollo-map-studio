@@ -21,6 +21,7 @@ export function finiteNumber(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
 
+/** @public */
 export function normalizeAngle(angle: number): number {
   const twoPi = Math.PI * 2;
   let wrapped = angle % twoPi;
@@ -33,13 +34,13 @@ export function lerpAngle(a: number, b: number, frac: number): number {
   return normalizeAngle(a + normalizeAngle(b - a) * frac);
 }
 
-export function poseFromPoint(point: WorldPoint): SimPose {
+function poseFromPoint(point: WorldPoint): SimPose {
   const h = finiteNumber(point.h);
   return h === undefined ? { x: point.x, y: point.y } : { x: point.x, y: point.y, h };
 }
 
 /** classic 段速度：两端 speed 均值（都缺则 null）。 */
-export function segmentClassicSpeed(a: TrajectoryVertex, b: TrajectoryVertex): number | null {
+function segmentClassicSpeed(a: TrajectoryVertex, b: TrajectoryVertex): number | null {
   const sa = finiteNumber(a.speed);
   const sb = finiteNumber(b.speed);
   if (sa !== undefined && sb !== undefined) return Math.max((sa + sb) / 2, 0.1);
@@ -118,7 +119,7 @@ export function buildTrajectoryPath(ob: ScenarioObstacle): TrajectoryPathData | 
 }
 
 /** Build a deduplicated polyline from arbitrary world points. */
-export function makePath(rawPoints: readonly WorldPoint[]): PathData | null {
+function makePath(rawPoints: readonly WorldPoint[]): PathData | null {
   const points: WorldPoint[] = [];
   for (const point of rawPoints) {
     if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) continue;
@@ -487,7 +488,7 @@ function computeIntelligentLanePath(ob: ScenarioObstacle, lanes: LaneNetwork): P
 }
 
 /** FNV-1a 32-bit deterministic unit value in [0, 1). */
-export function hashUnitString(input: string): number {
+function hashUnitString(input: string): number {
   let hash = 0x811c9dc5;
   for (let i = 0; i < input.length; i += 1) {
     hash ^= input.charCodeAt(i);

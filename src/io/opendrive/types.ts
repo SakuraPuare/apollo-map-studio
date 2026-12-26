@@ -1,6 +1,6 @@
 /** OpenDRIVE 1.x document model. Pure types — no store/UI dependencies. */
 
-export interface OpenDriveOffset {
+interface OpenDriveOffset {
   x: number;
   y: number;
   z: number;
@@ -18,8 +18,8 @@ export interface OpenDriveHeader {
   offset: OpenDriveOffset;
 }
 
-export type GeometryKind = 'line' | 'arc' | 'spiral' | 'poly3' | 'paramPoly3';
-export type ParamPolyRange = 'normalized' | 'arcLength';
+type GeometryKind = 'line' | 'arc' | 'spiral' | 'poly3' | 'paramPoly3';
+type ParamPolyRange = 'normalized' | 'arcLength';
 
 export interface PlanViewGeometry {
   s: number;

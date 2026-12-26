@@ -31,18 +31,18 @@ export const BASEMAP_OPTIONS = [
 ] as const;
 export type BasemapId = (typeof BASEMAP_OPTIONS)[number];
 export const DEFAULT_BASEMAP: BasemapId = 'blank';
-export const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-export const OSM_ATTRIBUTION = '© OpenStreetMap contributors';
+const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const OSM_ATTRIBUTION = '© OpenStreetMap contributors';
 
-export type BasemapDatum = 'none' | 'wgs84' | 'gcj02';
+type BasemapDatum = 'none' | 'wgs84' | 'gcj02';
 
-export interface BasemapRasterPaint {
+interface BasemapRasterPaint {
   'raster-brightness-max'?: number;
   'raster-saturation'?: number;
   'raster-contrast'?: number;
 }
 
-export interface BasemapOverlayConfig {
+interface BasemapOverlayConfig {
   tiles: string;
   maxzoom?: number;
   scheme?: 'xyz' | 'tms';

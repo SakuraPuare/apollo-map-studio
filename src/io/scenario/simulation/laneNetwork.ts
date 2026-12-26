@@ -591,10 +591,6 @@ export function walkNeighborLanes(
   return current;
 }
 
-export function lanePointAt(lane: LanePath, s: number): WorldPoint | null {
-  return pointAt(lane.points, lane.cumDist, s);
-}
-
 export function laneHeadingAt(lane: LanePath, s: number): number | undefined {
   return headingAt(lane.points, lane.cumDist, s);
 }

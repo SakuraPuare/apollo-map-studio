@@ -110,15 +110,6 @@ export function readParameterDeclarations(
   return { declarations, params: current };
 }
 
-export function collectParams(
-  owner: XmlNode,
-  parent: ParamMap,
-  path: string,
-  diagnostics: DiagnosticCollector,
-): ParamMap {
-  return readParameterDeclarations(owner, parent, path, diagnostics).params;
-}
-
 export function paramAttr(
   node: XmlNode,
   name: string,

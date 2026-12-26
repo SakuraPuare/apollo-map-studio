@@ -26,7 +26,7 @@ export interface ScenarioReadOptions {
   projString?: string;
 }
 
-export interface ScenarioFileLoadSuccess {
+interface ScenarioFileLoadSuccess {
   doc: ScenarioDoc;
   diagnostics: ScenarioDiagnostic[];
   sourceKind: 'json' | 'xosc';

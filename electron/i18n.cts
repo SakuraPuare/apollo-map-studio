@@ -99,7 +99,7 @@ export function isElectronLocale(value: unknown): value is ElectronLocale {
   return value === 'en' || value === 'zh-CN';
 }
 
-export function resolveElectronLocale(systemLocale: string | null | undefined): ElectronLocale {
+function resolveElectronLocale(systemLocale: string | null | undefined): ElectronLocale {
   return typeof systemLocale === 'string' && systemLocale.trim().toLowerCase().startsWith('zh')
     ? 'zh-CN'
     : 'en';
@@ -113,7 +113,7 @@ function resolveSystemLocale(): ElectronLocale {
   }
 }
 
-export function getElectronLocale(): ElectronLocale {
+function getElectronLocale(): ElectronLocale {
   activeLocale ??= resolveSystemLocale();
   return activeLocale;
 }
@@ -122,10 +122,7 @@ export function setElectronLocale(locale: ElectronLocale): void {
   activeLocale = locale;
 }
 
-export function interpolateElectronMessage(
-  template: string,
-  params?: ElectronMessageParams,
-): string {
+function interpolateElectronMessage(template: string, params?: ElectronMessageParams): string {
   if (!params) return template;
   return template.replace(/\{(\w+)\}/g, (match, name: string) => {
     const value = params[name];

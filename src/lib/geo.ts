@@ -31,6 +31,7 @@ export function haversineMeters(a: GeoPoint, b: GeoPoint): number {
 /**
  * 折线总长度（米）。少于 2 个点时返回 0。
  * 用于 LaneEntity.length 的计算。
+ * @public
  */
 export function polylineLengthMeters(points: readonly GeoPoint[]): number {
   if (points.length < 2) return 0;

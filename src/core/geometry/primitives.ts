@@ -91,7 +91,7 @@ export function samePoint(a: LngLat, b: LngLat): boolean {
 }
 
 /** 2D cross product (b - a) × (c - a). */
-export function cross(a: LngLat, b: LngLat, c: LngLat): number {
+function cross(a: LngLat, b: LngLat, c: LngLat): number {
   return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
 }
 
@@ -214,7 +214,7 @@ export function segmentsCross(a1: LngLat, a2: LngLat, b1: LngLat, b2: LngLat): b
 }
 
 /** 线段相交或接触（epsilon 容差 + 共线端点判定），用于多边形归一化。 */
-export function segmentsTouchOrCross(a1: LngLat, a2: LngLat, b1: LngLat, b2: LngLat): boolean {
+function segmentsTouchOrCross(a1: LngLat, a2: LngLat, b1: LngLat, b2: LngLat): boolean {
   const d1 = cross(a1, a2, b1);
   const d2 = cross(a1, a2, b2);
   const d3 = cross(b1, b2, a1);

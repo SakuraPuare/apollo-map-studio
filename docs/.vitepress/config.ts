@@ -1,5 +1,4 @@
-import { defineConfig } from 'vitepress';
-import type MarkdownIt from 'markdown-it';
+import { defineConfig, type MarkdownRenderer } from 'vitepress';
 import type { Plugin } from 'vite';
 import { version } from '../../package.json';
 import abbr from 'markdown-it-abbr';
@@ -81,7 +80,7 @@ const emitVitePressLeanChunksForRolldown = (): Plugin => ({
   },
 });
 
-const configureMarkdownPlugins = (md: MarkdownIt) => {
+const configureMarkdownPlugins = (md: MarkdownRenderer) => {
   const defaultFence = md.renderer.rules.fence?.bind(md.renderer.rules);
 
   md.renderer.rules.fence = (tokens, idx, options, env, self) => {

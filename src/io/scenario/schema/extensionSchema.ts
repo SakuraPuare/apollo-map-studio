@@ -32,7 +32,7 @@ const DynamicTrafficFlowConfig = obj({
 });
 
 /** scenario.intelligentObstacleConfig（23 个语料文件出现）。 */
-export const INTELLIGENT_OBSTACLE_CONFIG = obj({
+const INTELLIGENT_OBSTACLE_CONFIG = obj({
   cruiseSpeedMin: num(),
   cruiseSpeedMax: num(),
   maxDeceleration: num(),
@@ -47,7 +47,7 @@ export const INTELLIGENT_OBSTACLE_CONFIG = obj({
 });
 
 /** scenario.realisticPerceptionConfig（21 个语料文件出现）。 */
-export const REALISTIC_PERCEPTION_CONFIG = obj({
+const REALISTIC_PERCEPTION_CONFIG = obj({
   enabled: bool(),
   missDetection: obj({
     enabled: bool(),
@@ -70,7 +70,7 @@ export const REALISTIC_PERCEPTION_CONFIG = obj({
 });
 
 /** scenario.dynamicTrafficFlowConfig（5 个语料文件出现）。 */
-export const DYNAMIC_TRAFFIC_FLOW_CONFIG = DynamicTrafficFlowConfig;
+const DYNAMIC_TRAFFIC_FLOW_CONFIG = DynamicTrafficFlowConfig;
 
 /** scenario 扩展字段（camelCase 原生 key，无 protoName）。 */
 export const EXTENSION_SCENARIO_FIELDS: Readonly<Record<string, SchemaNode>> = {

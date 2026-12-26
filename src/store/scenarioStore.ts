@@ -17,7 +17,6 @@ export type {
   ScenarioActions,
   ScenarioSession,
   ScenarioStore,
-  SelectedKind,
 } from './scenarioStoreTypes';
 
 enableMapSet();

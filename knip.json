@@ -1,0 +1,29 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreIssues": {
+    "packages/viewer/src/ApolloMapViewer.tsx": ["duplicates"]
+  },
+  "workspaces": {
+    ".": {
+      "entry": [
+        "electron/main.cts",
+        "electron/preload.cts",
+        "tests/e2e/helpers/__tests__/vitest.config.ts",
+        "scripts/build-scenario-recipes.mjs",
+        "scripts/draw-recipes/cli.ts",
+        "scripts/draw-recipes/extract-scenarios.ts",
+        "scripts/error-frequency-report.mjs",
+        "scripts/exact/cli.ts",
+        "scripts/exact-map-cli.mjs",
+        "scripts/pack-map-packages.mjs",
+        "scripts/prepare-sunnyvale-shards.mjs",
+        "scripts/record-exact-videos.mjs",
+        "scripts/validate.ts"
+      ],
+      "playwright": {
+        "config": ["playwright.config.ts", "playwright.electron.config.ts"]
+      },
+      "ignoreBinaries": ["ioreg"]
+    }
+  }
+}

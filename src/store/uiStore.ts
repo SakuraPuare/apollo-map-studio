@@ -67,9 +67,9 @@ export function isEntityTypeInteractive(layerStates: LayerStates, type: string):
 
 export type AppMode = 'drawing' | 'scene';
 
-export type StatusNoticeTone = 'info' | 'warn';
+type StatusNoticeTone = 'info' | 'warn';
 
-export interface StatusNotice {
+interface StatusNotice {
   id: number;
   message: string;
   tone: StatusNoticeTone;

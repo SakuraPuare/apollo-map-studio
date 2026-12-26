@@ -57,6 +57,7 @@ export interface SelectSettingEntryDef {
   hint?: (settings: SettingsStoreSnapshot) => string | null;
 }
 
+/** @public */
 export interface SelectOptionDef {
   value: string;
   label?: string;

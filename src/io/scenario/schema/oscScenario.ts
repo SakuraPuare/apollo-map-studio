@@ -3,9 +3,9 @@ import { PAD_DRIVING_ACTIONS } from './importedSchema';
 import { validateMetricSelectionExclusion } from './rules';
 import type { SchemaNode, SchemaRegistry } from './types';
 
-export const TRAFFIC_LIGHT_COLORS = ['UNKNOWN', 'RED', 'YELLOW', 'GREEN', 'BLACK'] as const;
+const TRAFFIC_LIGHT_COLORS = ['UNKNOWN', 'RED', 'YELLOW', 'GREEN', 'BLACK'] as const;
 
-export const SCENARIO_MODE_VALUES = [
+const SCENARIO_MODE_VALUES = [
   'WORLDSIM',
   'LOGSIM',
   'LOGSIM_CONTROL',

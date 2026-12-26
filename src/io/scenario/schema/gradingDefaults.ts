@@ -8,11 +8,7 @@
 import type { GradingConfigCatalogEntry, GradingMetricPreset } from './gradingCatalogTypes';
 import { CONTEST_CONFIGS } from './gradingContestCatalog';
 
-export type {
-  GradingConfigCatalogEntry,
-  GradingConfigMetricOverride,
-  GradingMetricPreset,
-} from './gradingCatalogTypes';
+export type { GradingConfigCatalogEntry, GradingMetricPreset } from './gradingCatalogTypes';
 
 export const DEFAULT_GRADE_CONFIG_PATH = 'grading_system/conf/grading_metrics_default.conf';
 

@@ -149,6 +149,7 @@ export function updateRoadJunctionId(road: RoadEntity, raw: string): RoadEntity 
   return { ...road, junctionId: next };
 }
 
+/** @public */
 export function ensureRoadSectionBoundary(road: RoadEntity, sectionIndex: number): RoadEntity {
   return mapSection(road, sectionIndex, (section) =>
     section.boundary

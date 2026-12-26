@@ -8,7 +8,7 @@ interface MapLibreCanvasOptions {
   requireWebGl?: boolean;
 }
 
-export function mapCanvas(page: Page): Locator {
+function mapCanvas(page: Page): Locator {
   return page.locator(selectors.map.canvas).first();
 }
 

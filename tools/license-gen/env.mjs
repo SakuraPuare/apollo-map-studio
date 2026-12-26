@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-export const REPO_ROOT = path.resolve(__dirname, '..', '..');
+const REPO_ROOT = path.resolve(__dirname, '..', '..');
 export const ROOT_ENV_PATH = path.join(REPO_ROOT, '.env');
 export const KEYS_DIR = path.join(__dirname, 'keys');
 export const LEGACY_PRIVATE_KEY_PATH = path.join(KEYS_DIR, 'private.pem');
@@ -18,8 +18,8 @@ export const EMBEDDED_PUBLIC_KEY_PATH = path.join(
 );
 
 export const PRIVATE_KEY_BASE64_ENV = 'APMS_LICENSE_PRIVATE_KEY_BASE64';
-export const PRIVATE_KEY_PEM_ENV = 'APMS_LICENSE_PRIVATE_KEY_PEM';
-export const PRIVATE_KEY_PATH_ENV = 'APMS_LICENSE_PRIVATE_KEY_PATH';
+const PRIVATE_KEY_PEM_ENV = 'APMS_LICENSE_PRIVATE_KEY_PEM';
+const PRIVATE_KEY_PATH_ENV = 'APMS_LICENSE_PRIVATE_KEY_PATH';
 
 const PRIVATE_KEY_BASE64_ALIASES = [PRIVATE_KEY_BASE64_ENV, 'LICENSE_PRIVATE_KEY_BASE64'];
 const PRIVATE_KEY_PEM_ALIASES = [
@@ -57,7 +57,7 @@ export function parseDotenv(source) {
   return out;
 }
 
-export function loadLocalEnv(envPath = ROOT_ENV_PATH) {
+function loadLocalEnv(envPath = ROOT_ENV_PATH) {
   if (!envPath) return {};
   if (!existsSync(envPath)) return {};
   return parseDotenv(readFileSync(envPath, 'utf8'));

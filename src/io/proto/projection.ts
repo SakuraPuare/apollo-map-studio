@@ -332,7 +332,7 @@ export function isLocalProjection(projString: string): boolean {
  * Coordinates whose |x| and |y| are both below this are treated as local
  * metric ENU rather than a global projected CRS (UTM eastings are ≥ 100 km).
  */
-export const LOCAL_COORDINATE_LIMIT_M = 10_000;
+const LOCAL_COORDINATE_LIMIT_M = 10_000;
 
 /** True when every sample looks like local metric ENU (not UTM-scale). */
 export function isLocalCoordinateSet(points: readonly PointXY[]): boolean {
@@ -345,7 +345,7 @@ export function isLocalCoordinateSet(points: readonly PointXY[]): boolean {
   return true;
 }
 
-export type HeaderlessProjectionReason = 'local-coordinates' | 'utm-default';
+type HeaderlessProjectionReason = 'local-coordinates' | 'utm-default';
 
 export interface HeaderlessProjectionSuggestion {
   projString: string;

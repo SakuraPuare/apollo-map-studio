@@ -15,7 +15,7 @@ import type { ScenarioEditorHandlers, ScenarioPath } from './types';
 /** 场景主体对象在通用 schema 树中的深度（file=0 → scenario=1 → block=2）。 */
 export const SCENARIO_BLOCK_DEPTH = 2;
 
-export interface ScenarioBlockRenderContext {
+interface ScenarioBlockRenderContext {
   resolved: SchemaObjectNode | null;
   record: Record<string, unknown>;
   showAll: boolean;

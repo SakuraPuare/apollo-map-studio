@@ -7,7 +7,7 @@ import {
 } from '@/core/workspaceViews';
 import { useUIStore, type AppMode } from '@/store/uiStore';
 
-export const SIDEBAR_TAB_STORAGE_KEY = 'apollo-map-studio:sidebar:view';
+const SIDEBAR_TAB_STORAGE_KEY = 'apollo-map-studio:sidebar:view';
 
 function readInitialSidebarTab(mode: AppMode): SidebarViewId {
   try {

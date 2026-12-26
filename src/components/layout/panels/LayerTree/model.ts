@@ -85,7 +85,7 @@ export function layerTreeDisableDrag(node: TreeNode, layerStates: LayerStates): 
   return node.kind !== 'entity' || isEntityTypeLocked(layerStates, node.entityType ?? '');
 }
 
-export interface LayerTreeMoveFailure {
+interface LayerTreeMoveFailure {
   id: string;
   reason: string;
 }
@@ -166,7 +166,7 @@ export function moveLayerTreeEntity(
   return result;
 }
 
-export function formatLayerTreeMoveNotice(result: LayerTreeMoveResult): string | null {
+function formatLayerTreeMoveNotice(result: LayerTreeMoveResult): string | null {
   const failures = [...result.skipped, ...result.rejected];
   if (failures.length === 0) return null;
   const reasons = [...new Set(failures.map((failure) => failure.reason))].join('; ');

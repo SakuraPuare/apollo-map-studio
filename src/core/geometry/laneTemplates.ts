@@ -13,8 +13,8 @@ export interface LaneTemplateSlot {
 
 export const DEFAULT_LANE_DIRECTION: LaneDirectionMode = 'oneWay';
 export const DEFAULT_LANE_COUNT = 1;
-export const MIN_LANE_COUNT = 1;
-export const MAX_LANE_COUNT = 6;
+const MIN_LANE_COUNT = 1;
+const MAX_LANE_COUNT = 6;
 export const LANE_COUNT_OPTIONS = [1, 2, 3, 4, 5, 6] as const;
 
 function oneWaySlots(count: number): LaneTemplateSlot[] {

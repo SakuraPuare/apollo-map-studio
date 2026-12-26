@@ -10,6 +10,8 @@
  *   APMS1.<base64url(payload)>.<base64url(ed25519-signature)>
  *
  * Renderer never sees private state — only the resolved {status,...}.
+ *
+ * @public
  */
 
 export type LicenseStatus =

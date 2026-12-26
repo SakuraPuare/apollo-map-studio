@@ -249,7 +249,7 @@ function reconcileRoadBoundaryForRoad(
   return changed ? { ...road, sections } : road;
 }
 
-export function findRoadIdsContainingLane(
+function findRoadIdsContainingLane(
   entities: ReadonlyMap<string, MapEntity>,
   laneId: string,
 ): string[] {

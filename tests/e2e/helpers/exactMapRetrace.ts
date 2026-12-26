@@ -58,9 +58,9 @@ export const EXACT_MAP_NAMES = [
   'sunnyvale',
 ] as const;
 
-export const TARGET_ROOT = path.resolve(process.cwd(), '.tmp/retrace-targets');
-export const EXACT_EXPORT_MAP_DIR = path.resolve(process.cwd(), '.tmp/retrace-exports/maps');
-export const EXACT_SCREENSHOT_DIR = path.resolve(process.cwd(), '.tmp/retrace-exports/screenshots');
+const TARGET_ROOT = path.resolve(process.cwd(), '.tmp/retrace-targets');
+const EXACT_EXPORT_MAP_DIR = path.resolve(process.cwd(), '.tmp/retrace-exports/maps');
+const EXACT_SCREENSHOT_DIR = path.resolve(process.cwd(), '.tmp/retrace-exports/screenshots');
 export const EXACT_REPORT_DIR = path.resolve(process.cwd(), '.tmp/retrace-reports/exact-maps');
 
 export interface ExactTargetPaths {
@@ -188,7 +188,7 @@ export interface ExactTargetAttributesHeader {
   bottom?: number;
 }
 
-export interface ExactTargetBoundaryTypeEntry {
+interface ExactTargetBoundaryTypeEntry {
   s?: number;
   types: string[];
 }
@@ -214,7 +214,7 @@ export interface ExactTargetAttributesLane {
   rightVirtual?: boolean;
 }
 
-export interface ExactTargetAttributesRoadBoundaryEdgeTypes {
+interface ExactTargetAttributesRoadBoundaryEdgeTypes {
   outer: string[];
   holes: string[][];
 }
@@ -230,7 +230,7 @@ export interface ExactTargetAttributesRoad {
   }>;
 }
 
-export interface ExactTargetAttributesOverlapObject {
+interface ExactTargetAttributesOverlapObject {
   objectType: string;
   objectId: string;
   laneOverlapInfo?: {
@@ -242,13 +242,13 @@ export interface ExactTargetAttributesOverlapObject {
   regionOverlapId?: string;
 }
 
-export interface ExactTargetAttributesPoint {
+interface ExactTargetAttributesPoint {
   x: number;
   y: number;
   z?: number;
 }
 
-export interface ExactTargetAttributesRegionOverlap {
+interface ExactTargetAttributesRegionOverlap {
   id: string;
   polygons: Array<{ points: ExactTargetAttributesPoint[] }>;
 }
@@ -260,13 +260,13 @@ export interface ExactTargetAttributesOverlap {
   regionOverlaps?: ExactTargetAttributesRegionOverlap[];
 }
 
-export interface ExactTargetAttributesSignalSubsignal {
+interface ExactTargetAttributesSignalSubsignal {
   id: string;
   type: string;
   location?: { x: number; y: number; z?: number };
 }
 
-export interface ExactTargetAttributesSignalStopLine {
+interface ExactTargetAttributesSignalStopLine {
   points: ExactTargetAttributesPoint[];
 }
 
@@ -289,7 +289,7 @@ export interface ExactTargetAttributesOther {
   overlapIds: string[];
 }
 
-export interface ExactTargetAttributes {
+interface ExactTargetAttributes {
   header: ExactTargetAttributesHeader;
   lanes: ExactTargetAttributesLane[];
   roads: ExactTargetAttributesRoad[];
@@ -931,10 +931,7 @@ export interface AttributesBatchResult {
   status: string;
 }
 
-export async function waitForEditingUnlocked(
-  page: Page,
-  timeoutMs = 20 * 60 * 1000,
-): Promise<void> {
+async function waitForEditingUnlocked(page: Page, timeoutMs = 20 * 60 * 1000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const blocked = await page.evaluate(() => {

@@ -6,7 +6,7 @@ export interface StableRow<T extends object> {
   index: number;
 }
 
-export interface PreviousRow<T extends object> {
+interface PreviousRow<T extends object> {
   item: T;
   rowKey: string;
   signature: string;

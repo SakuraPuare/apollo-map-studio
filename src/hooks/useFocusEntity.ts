@@ -14,7 +14,7 @@ import { t } from '@/i18n';
 const FOCUS_PADDING = 120;
 const FOCUS_DURATION_MS = 550;
 export const FOCUS_MAX_ZOOM = 22;
-export const TINY_FOCUS_ZOOM = 22;
+const TINY_FOCUS_ZOOM = 22;
 
 /** Cap zoom-in at 22 (MapLibre default max) or the map's own lower max. */
 export function focusMaxZoomForMap(map: maplibregl.Map): number {
@@ -22,7 +22,7 @@ export function focusMaxZoomForMap(map: maplibregl.Map): number {
   return Number.isFinite(mapMax) ? Math.min(FOCUS_MAX_ZOOM, mapMax) : FOCUS_MAX_ZOOM;
 }
 
-export function boundsForEntities(entities: Iterable<MapEntity>): EntityBounds | null {
+function boundsForEntities(entities: Iterable<MapEntity>): EntityBounds | null {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;

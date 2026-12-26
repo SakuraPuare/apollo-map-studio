@@ -23,4 +23,3 @@ export {
 } from './apolloCompile/factory';
 export { inferLaneTurn } from './apolloCompile/laneTurn';
 export { compileApolloFeatures, hasApolloFeatureRenderer } from './apolloCompile/features';
-export { DEFAULT_COLD_FEATURE_STYLE, type ColdFeatureStyle } from './apolloCompile/featureStyle';

@@ -4,15 +4,18 @@ import { polylineLengthMeters } from '@/lib/geo';
 import type { BoundaryPolygon, Curve, CurveSegment, LaneEntity, RoadEntity } from '@/types/apollo';
 import type { GeoPoint, MapEntity } from '@/types/entities';
 
+/** @public */
 export interface SimplifyGeometryOptions {
   toleranceMeters: number;
 }
 
+/** @public */
 export interface GeometryToolProgress {
   processed: number;
   total: number;
 }
 
+/** @public */
 export interface CooperativeGeometryOptions {
   onProgress?: (progress: GeometryToolProgress) => void;
 }

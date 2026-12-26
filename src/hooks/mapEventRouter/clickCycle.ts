@@ -11,7 +11,7 @@ export interface ClickCycleInput {
   selectedId: string | null | undefined;
 }
 
-export const CLICK_CYCLE_TOLERANCE_PX = 6;
+const CLICK_CYCLE_TOLERANCE_PX = 6;
 
 function sameCandidates(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((id, index) => id === b[index]);

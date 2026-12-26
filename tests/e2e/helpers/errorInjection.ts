@@ -33,9 +33,9 @@ import {
 
 // ─── error catalog & recorder ─────────────────────────────────────────────
 
-export type ErrorDomain = 'map' | 'scenario';
+type ErrorDomain = 'map' | 'scenario';
 
-export type ErrorCategory =
+type ErrorCategory =
   | 'wrong-tool'
   | 'wrong-kind'
   | 'misclick-offset'
@@ -49,10 +49,10 @@ export type ErrorCategory =
   | 'cancel-dialog'
   | 'wrong-event';
 
-export type RecoveryMethod =
+type RecoveryMethod =
   'undo' | 'escape' | 'delete-redraw' | 'inspector-fix' | 'rerun-tool' | 'delete' | 'none';
 
-export type DetectionChannel = 'visual' | 'status' | 'inspector' | 'export';
+type DetectionChannel = 'visual' | 'status' | 'inspector' | 'export';
 
 export interface InjectedErrorRecord {
   id: string;
@@ -113,7 +113,7 @@ export interface ErrorSuiteResult {
   durationMs: number;
 }
 
-export interface SuiteSummary {
+interface SuiteSummary {
   suite: string;
   domain: ErrorDomain;
   target: string;
@@ -150,8 +150,8 @@ export interface ErrorFrequencySummary {
   allFinalVerificationsOk: boolean;
 }
 
-export const ERROR_REPORT_DIR = path.resolve(process.cwd(), '.tmp/error-frequency');
-export const ERROR_REPORT_JSON = path.join(ERROR_REPORT_DIR, 'results.json');
+const ERROR_REPORT_DIR = path.resolve(process.cwd(), '.tmp/error-frequency');
+const ERROR_REPORT_JSON = path.join(ERROR_REPORT_DIR, 'results.json');
 
 function round(value: number, digits = 4): number {
   return Number(value.toFixed(digits));
@@ -165,7 +165,7 @@ function median(values: number[]): number {
 }
 
 /** Read error/notice pills currently shown in the status bar (base build has none). */
-export async function readUiNotices(page: Page): Promise<string> {
+async function readUiNotices(page: Page): Promise<string> {
   const notices: string[] = [];
   for (const testId of ['status-notice', 'status-last-error']) {
     const locator = page.getByTestId(testId);
@@ -186,13 +186,6 @@ export async function readUiNotices(page: Page): Promise<string> {
 export async function pressUndo(page: Page, times = 1): Promise<void> {
   for (let index = 0; index < times; index += 1) {
     await page.keyboard.press('Control+Z');
-    await page.waitForTimeout(70);
-  }
-}
-
-export async function pressRedo(page: Page, times = 1): Promise<void> {
-  for (let index = 0; index < times; index += 1) {
-    await page.keyboard.press('Control+Shift+Z');
     await page.waitForTimeout(70);
   }
 }
@@ -258,7 +251,7 @@ export class ErrorInjectionRecorder {
   }
 }
 
-export function summarizeErrorSuites(suites: ErrorSuiteResult[]): ErrorFrequencySummary {
+function summarizeErrorSuites(suites: ErrorSuiteResult[]): ErrorFrequencySummary {
   const errors = suites.flatMap((suite) => suite.errors);
   const recovered = errors.filter((entry) => entry.recovered).length;
   const recoveryDurations = errors.map((entry) => entry.recoveryMs);
@@ -375,7 +368,7 @@ export function mapInspector(page: Page): Locator {
   return page.getByTestId('inspector-panel');
 }
 
-export function mapWorkspaceInspector(page: Page): Locator {
+function mapWorkspaceInspector(page: Page): Locator {
   return page.getByTestId('workspace-panel-inspector');
 }
 
@@ -400,10 +393,6 @@ export async function waitForEntityCount(
     .toBe(true);
 }
 
-export async function waitForEditorMode(page: Page, mode: string): Promise<void> {
-  await expect(page.getByTestId('status-editor-mode')).toHaveText(mode);
-}
-
 export async function clearMapSelection(page: Page): Promise<void> {
   if ((await page.getByTestId('inspector-entity-id').count()) > 0) {
     await page.keyboard.press('Escape');
@@ -424,14 +413,14 @@ export async function startElementTool(
   await expect(page.getByTestId('status-editor-mode')).toHaveText(expectedMode);
 }
 
-export async function setLaneWidthOption(page: Page, meters: number): Promise<void> {
+async function setLaneWidthOption(page: Page, meters: number): Promise<void> {
   const select = page.getByTestId('lane-width-select');
   await expect(select).toBeVisible();
   await select.selectOption(meters.toFixed(2));
   await expect(select).toHaveValue(meters.toFixed(2));
 }
 
-export async function startLaneDraw(page: Page, widthMeters?: number): Promise<void> {
+async function startLaneDraw(page: Page, widthMeters?: number): Promise<void> {
   await page.getByTestId('element-lane').click();
   await page.getByTestId('lane-option-controls').waitFor({ state: 'visible' });
   if (widthMeters !== undefined) await setLaneWidthOption(page, widthMeters);
@@ -439,7 +428,7 @@ export async function startLaneDraw(page: Page, widthMeters?: number): Promise<v
   await expect(page.getByTestId('status-editor-mode')).toHaveText('Draw: Bezier');
 }
 
-export async function clickMapPoints(page: Page, points: readonly ScreenPoint[]): Promise<void> {
+async function clickMapPoints(page: Page, points: readonly ScreenPoint[]): Promise<void> {
   let previous: ScreenPoint | null = null;
   for (const point of points) {
     if (previous && Math.hypot(point.x - previous.x, point.y - previous.y) < 5) {
@@ -595,25 +584,6 @@ export async function selectFirstMapEntityOfType(page: Page, entityType: string)
   const id = await page.getByTestId('inspector-entity-id').getAttribute('title');
   if (!id) throw new Error(`selected ${entityType} has no inspector entity id`);
   return id;
-}
-
-export async function readSelectedMapEntityId(page: Page): Promise<string | null> {
-  const title = page.getByTestId('inspector-entity-id');
-  if ((await title.count()) === 0) return null;
-  return title.getAttribute('title');
-}
-
-export async function deleteMapEntityInTree(
-  page: Page,
-  entityType: string,
-  entityId: string,
-): Promise<void> {
-  await selectMapEntityInTree(page, entityType, entityId);
-  const tree = await openLayersPanel(page);
-  const node = tree.locator(`[data-entity-id="${entityId}"]`);
-  await node.hover();
-  await node.getByRole('button', { name: 'Delete entity' }).click();
-  await expect(tree.locator(`[data-entity-id="${entityId}"]`)).toHaveCount(0);
 }
 
 export interface InspectorGeometrySummary {
@@ -877,7 +847,7 @@ function parseWidths(blockBody: string, field: 'left_sample' | 'right_sample'): 
   return Array.from(blockBody.matchAll(pattern), (match) => Number(match[1]));
 }
 
-export interface ParsedLaneExport {
+interface ParsedLaneExport {
   id: string;
   centralPoints: Array<[number, number]>;
   leftWidths: number[];
@@ -889,22 +859,22 @@ export interface ParsedLaneExport {
   speedLimit?: number;
 }
 
-export interface ParsedPolygonExport {
+interface ParsedPolygonExport {
   id: string;
   points: Array<[number, number]>;
 }
 
-export interface ParsedStopSignExport {
+interface ParsedStopSignExport {
   id: string;
   points: Array<[number, number]>;
 }
 
-export interface ParsedRoadExport {
+interface ParsedRoadExport {
   id: string;
   sections: Array<{ id: string | null; laneIds: string[] }>;
 }
 
-export interface ParsedMapExport {
+interface ParsedMapExport {
   proj: string | null;
   lanes: ParsedLaneExport[];
   parkingSpaces: ParsedPolygonExport[];
@@ -920,7 +890,7 @@ export interface ParsedMapExport {
   };
 }
 
-export function parseMapTextExport(text: string): ParsedMapExport {
+function parseMapTextExport(text: string): ParsedMapExport {
   const projMatch = /projection\s*\{[^}]*?proj:\s*"([^"]+)"/.exec(text);
   const lanes: ParsedLaneExport[] = findAllLineStartBlocks(text, 'lane').map((block) => {
     const central = findIndentedBlock(block.body, 'central_curve');
@@ -995,7 +965,7 @@ export function parseMapTextExport(text: string): ParsedMapExport {
   };
 }
 
-export function projectLngLatToWorld(
+function projectLngLatToWorld(
   projString: string,
   points: readonly LngLatTuple[],
 ): Array<[number, number]> {
@@ -1006,11 +976,7 @@ export function projectLngLatToWorld(
   });
 }
 
-export function distanceMetersBetweenLngLat(
-  projString: string,
-  a: LngLatTuple,
-  b: LngLatTuple,
-): number {
+function distanceMetersBetweenLngLat(projString: string, a: LngLatTuple, b: LngLatTuple): number {
   const [pa, pb] = projectLngLatToWorld(projString, [a, b]);
   return Math.hypot(pa![0] - pb![0], pa![1] - pb![1]);
 }
@@ -1346,7 +1312,7 @@ export async function verifyMapExportAgainstRecipe(
 
 // ─── scenario UI helpers ──────────────────────────────────────────────────
 
-export async function ensureScenariosPanel(page: Page): Promise<Locator> {
+async function ensureScenariosPanel(page: Page): Promise<Locator> {
   const summary = page.getByTestId('scenario-summary');
   if (!(await summary.isVisible().catch(() => false))) {
     await page.getByTestId('activity-scenarios').click();
@@ -1404,7 +1370,7 @@ export async function readScenarioNumber(root: Locator, label: string): Promise<
   return Number(await input.inputValue());
 }
 
-export async function fillScenarioText(root: Locator, label: string, value: string): Promise<void> {
+async function fillScenarioText(root: Locator, label: string, value: string): Promise<void> {
   const input = root.getByLabel(label, { exact: true });
   await expect(input, `${label} input`).toBeVisible();
   await input.fill(value);
@@ -1695,13 +1661,13 @@ export async function fillObstacleCommonFields(
   }
 }
 
-export async function addTrajectoryVertex(page: Page): Promise<void> {
+async function addTrajectoryVertex(page: Page): Promise<void> {
   const panel = mapWorkspaceInspector(page);
   const section = await scenarioSection(panel, 'Trajectory vertices (world meters)');
   await section.getByRole('button', { name: 'Add vertex', exact: true }).click();
 }
 
-export async function fillTrajectoryVertex(
+async function fillTrajectoryVertex(
   page: Page,
   recipe: ScenarioDrawRecipe,
   obstacle: ScenarioRecipeObstacle,

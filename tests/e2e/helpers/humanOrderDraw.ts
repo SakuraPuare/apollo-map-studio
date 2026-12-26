@@ -47,7 +47,7 @@ import {
 
 // ─── map planning ─────────────────────────────────────────────────────────
 
-export interface HumanLaneEntry {
+interface HumanLaneEntry {
   /** Index in the original recipe (0-based). */
   originalIndex: number;
   lane: RecipeLane;
@@ -80,7 +80,7 @@ export interface HumanMapPlan {
   totalLengthMeters: number;
 }
 
-export interface BoundaryBrushCandidate {
+interface BoundaryBrushCandidate {
   /** Drawn lane number (1-based), i.e. lane_N. */
   drawLaneNumber: number;
   side: 'left' | 'right';
@@ -133,7 +133,7 @@ function distanceMeters(a: LngLatTuple, b: LngLatTuple): number {
   return Math.hypot(ax - bx, ay - by);
 }
 
-export function polylineLengthMeters(points: readonly LngLatTuple[]): number {
+function polylineLengthMeters(points: readonly LngLatTuple[]): number {
   let total = 0;
   for (let index = 1; index < points.length; index += 1) {
     total += distanceMeters(points[index - 1]!, points[index]!);
@@ -790,7 +790,7 @@ const LINE_BLOCK_NAMES: Record<LineElement, string> = {
 };
 
 /** Count top-level protobuf blocks (`name {` at column 0) in exported Apollo text. */
-export function countTopLevelBlocks(text: string, blockName: string): number {
+function countTopLevelBlocks(text: string, blockName: string): number {
   const pattern = new RegExp(`^${blockName} \\{`, 'gm');
   return (text.match(pattern) ?? []).length;
 }

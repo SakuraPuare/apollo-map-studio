@@ -1,7 +1,7 @@
 import { arr, bool, enumOf, int, num, obj, protoObject, refNode, str } from './builders';
 import type { SchemaNode, SchemaRegistry } from './types';
 
-export const AGENT_TYPE_VALUES = [
+const AGENT_TYPE_VALUES = [
   'VEHICLE',
   'BICYCLE',
   'PEDESTRIAN',
@@ -10,8 +10,8 @@ export const AGENT_TYPE_VALUES = [
   'BIG_TRUCK',
 ] as const;
 
-export const AGENT_MOTION_TYPE_VALUES = ['STATIC', 'LANE_FOLLOW', 'TRACKED'] as const;
-export const AGENT_TRIGGER_TYPE_VALUES = ['DISTANCE', 'TIME'] as const;
+const AGENT_MOTION_TYPE_VALUES = ['STATIC', 'LANE_FOLLOW', 'TRACKED'] as const;
+const AGENT_TRIGGER_TYPE_VALUES = ['DISTANCE', 'TIME'] as const;
 
 /** 旧版 classic 场景的 start/end 坐标（x/y 必有，heading 可选）。 */
 const LegacyPoint = obj({

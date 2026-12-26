@@ -17,9 +17,9 @@ import type {
 } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
 
-export type LngLatTuple = [number, number];
+type LngLatTuple = [number, number];
 
-export interface TargetRecipeLane {
+interface TargetRecipeLane {
   points: LngLatTuple[];
   widthMeters: number;
   sourceWidthMeters: number;
@@ -32,27 +32,27 @@ export interface TargetRecipeLane {
   degenerate?: boolean;
 }
 
-export interface TargetRecipeRoad {
+interface TargetRecipeRoad {
   sections: number[][];
   junctionId?: string;
 }
 
-export type TargetPolygonElement =
+type TargetPolygonElement =
   'junction' | 'pncJunction' | 'parkingSpace' | 'crosswalk' | 'clearArea' | 'area';
 
-export type TargetLineElement = 'signal' | 'stopSign' | 'yieldSign' | 'speedBump' | 'barrierGate';
+type TargetLineElement = 'signal' | 'stopSign' | 'yieldSign' | 'speedBump' | 'barrierGate';
 
-export interface TargetRecipePolygon {
+interface TargetRecipePolygon {
   element: TargetPolygonElement;
   points: LngLatTuple[];
 }
 
-export interface TargetRecipeLine {
+interface TargetRecipeLine {
   element: TargetLineElement;
   points: LngLatTuple[];
 }
 
-export interface TargetRecipeStats {
+interface TargetRecipeStats {
   sourceLanePoints: number;
   recipeLanePoints: number;
   sourcePolygonPoints: number;
@@ -113,7 +113,7 @@ export interface TargetMeta {
  * field that is present on the target map; bytes fields are decoded as latin1
  * strings (matching Apollo text-proto source spelling).
  */
-export interface TargetAttributesHeader {
+interface TargetAttributesHeader {
   version?: string;
   date?: string;
   district?: string;
@@ -128,13 +128,13 @@ export interface TargetAttributesHeader {
   bottom?: number;
 }
 
-export interface TargetAttributesLaneBoundaryType {
+interface TargetAttributesLaneBoundaryType {
   /** Proto `boundary_type.s` — omitted when the source omitted it. */
   s?: number;
   types: string[];
 }
 
-export interface TargetAttributesLane {
+interface TargetAttributesLane {
   id: string;
   type: string;
   turn: string;
@@ -159,28 +159,28 @@ export interface TargetAttributesLane {
   rightVirtual?: boolean;
 }
 
-export interface TargetAttributesRoadBoundaryEdgeTypes {
+interface TargetAttributesRoadBoundaryEdgeTypes {
   /** Edge `type` enum names of `outer_polygon.edge` in order. */
   outer: string[];
   /** Edge `type` enum names per `hole` polygon, in order. */
   holes: string[][];
 }
 
-export interface TargetAttributesRoadSection {
+interface TargetAttributesRoadSection {
   id: string;
   laneIds: string[];
   /** Present only when the section has a `boundary`; omit when absent. */
   boundaryEdgeTypes?: TargetAttributesRoadBoundaryEdgeTypes;
 }
 
-export interface TargetAttributesRoad {
+interface TargetAttributesRoad {
   id: string;
   type?: string;
   junctionId: string | null;
   sections: TargetAttributesRoadSection[];
 }
 
-export interface TargetAttributesOverlapObject {
+interface TargetAttributesOverlapObject {
   objectType: string;
   objectId: string;
   laneOverlapInfo?: {
@@ -192,22 +192,22 @@ export interface TargetAttributesOverlapObject {
   regionOverlapId?: string;
 }
 
-export interface TargetAttributesPoint {
+interface TargetAttributesPoint {
   x: number;
   y: number;
   z?: number;
 }
 
-export interface TargetAttributesPolygon {
+interface TargetAttributesPolygon {
   points: TargetAttributesPoint[];
 }
 
-export interface TargetAttributesRegionOverlap {
+interface TargetAttributesRegionOverlap {
   id: string;
   polygons: TargetAttributesPolygon[];
 }
 
-export interface TargetAttributesOverlap {
+interface TargetAttributesOverlap {
   id: string;
   objects: TargetAttributesOverlapObject[];
   regionOverlapIds: string[];
@@ -218,11 +218,11 @@ export interface TargetAttributesOverlap {
   regionOverlaps?: TargetAttributesRegionOverlap[];
 }
 
-export interface TargetAttributesSignalStopLine {
+interface TargetAttributesSignalStopLine {
   points: TargetAttributesPoint[];
 }
 
-export interface TargetAttributesSignal {
+interface TargetAttributesSignal {
   id: string;
   type: string;
   signInfo: Array<{ type: string }>;
@@ -232,7 +232,7 @@ export interface TargetAttributesSignal {
   overlapIds: string[];
 }
 
-export interface TargetAttributesOther {
+interface TargetAttributesOther {
   entityType: string;
   id: string;
   type?: string;
@@ -547,7 +547,7 @@ export function buildTargetAttributes(
  * Consumes `decoded`: it is mutated in place from ENU to WGS84 lon/lat
  * coordinates (the same map is then passed to `buildTargetAttributes`).
  */
-export async function buildTargetRecipeFromDecoded(
+async function buildTargetRecipeFromDecoded(
   name: string,
   decoded: Record<string, unknown>,
   options: { targetFileAbs: string; bytes: number; cwd?: string },

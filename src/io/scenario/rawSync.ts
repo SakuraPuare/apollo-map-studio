@@ -10,13 +10,13 @@ import type {
 import { deriveScenarioFields } from './parse';
 import { serializeScenario } from './serialize';
 
-export interface EventIdentity {
+interface EventIdentity {
   uid: string;
   ref: EventRef | null;
   name: string;
 }
 
-export interface ObstacleIdentity {
+interface ObstacleIdentity {
   uid: string;
   ref: ObstacleRef | null;
   name: string;
@@ -24,7 +24,7 @@ export interface ObstacleIdentity {
   events: EventIdentity[];
 }
 
-export interface TrafficLightIdentity {
+interface TrafficLightIdentity {
   uid: string;
   ref: TrafficLightRef | null;
   signalId: string;

@@ -13,15 +13,15 @@ import { apolloMapToEntities } from '@/io/proto/entityBridge';
 import type { Curve, LaneEntity, RoadEntity } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
 
-export const DEFAULT_TOLERANCE_METERS = 0.25;
+const DEFAULT_TOLERANCE_METERS = 0.25;
 const MAP_DATA_ROOT = path.resolve(process.cwd(), 'assets/map_data');
 const DEFAULT_OUT = path.resolve(process.cwd(), '.tmp/draw-recipes/maps');
 const DEG_TO_M = 111_319.490_793_273_57;
 const LANE_WIDTH_PRESETS = [2.5, 2.75, 3.0, 3.25, 3.5, 3.75] as const;
 
-export type LngLatTuple = [number, number];
+type LngLatTuple = [number, number];
 
-export interface RecipeLane {
+interface RecipeLane {
   /** Central-curve anchors in WGS84 lon/lat, RDP-simplified at toleranceMeters. */
   points: LngLatTuple[];
   /** Full lane width in metres (snapped to a ToolStrip preset). */
@@ -38,18 +38,18 @@ export interface RecipeLane {
   degenerate?: boolean;
 }
 
-export interface RecipeRoad {
+interface RecipeRoad {
   /** Lane indices per source road section. */
   sections: number[][];
   junctionId?: string;
 }
 
-export interface RecipePolygon {
+interface RecipePolygon {
   element: 'junction' | 'pncJunction' | 'parkingSpace' | 'crosswalk' | 'clearArea' | 'area';
   points: LngLatTuple[];
 }
 
-export interface RecipeLine {
+interface RecipeLine {
   element: 'signal' | 'stopSign' | 'yieldSign' | 'speedBump' | 'barrierGate';
   points: LngLatTuple[];
 }
@@ -106,10 +106,7 @@ function dropConsecutiveDuplicates(points: readonly LngLatTuple[]): LngLatTuple[
  * (src/core/toolbox/geometryTools.ts). Keeps endpoints; drops points within
  * toleranceMeters of the retained chord.
  */
-export function simplifyPoints(
-  points: readonly LngLatTuple[],
-  toleranceMeters: number,
-): LngLatTuple[] {
+function simplifyPoints(points: readonly LngLatTuple[], toleranceMeters: number): LngLatTuple[] {
   if (points.length <= 2 || toleranceMeters <= 0) return points.map((p) => [p[0], p[1]]);
   let latSum = 0;
   for (const p of points) latSum += p[1];
@@ -259,7 +256,7 @@ async function decodeMapFile(
   };
 }
 
-export async function extractMapRecipe(
+async function extractMapRecipe(
   name: string,
   mapDir: string,
   toleranceMeters = DEFAULT_TOLERANCE_METERS,

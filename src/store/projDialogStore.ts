@@ -12,12 +12,12 @@ import { create } from 'zustand';
  *      calls `resolve(projString)`. Cancel → `resolve(null)`.
  *   4. The Promise from step 1 settles, mapIO continues with the chosen string.
  */
-export type ProjDialogPurpose = 'import' | 'switch';
+type ProjDialogPurpose = 'import' | 'switch';
 
 /** Why the picker was opened with a preselected default (worker/export heuristic). */
 export type ProjDialogSuggestionReason = 'local-coordinates' | 'utm-default' | 'utm-zone';
 
-export interface ProjDialogRequestOptions {
+interface ProjDialogRequestOptions {
   purpose?: ProjDialogPurpose;
   /** Projection to pre-select (current CRS on switch, heuristic default on import). */
   initialValue?: string | null;

@@ -32,6 +32,7 @@ export function b64url(buf: Buffer): string {
   return buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+/** @public */
 export function fromB64url(str: string): Buffer {
   if (!/^[A-Za-z0-9_-]*$/.test(str)) {
     throw new Error('invalid base64url');

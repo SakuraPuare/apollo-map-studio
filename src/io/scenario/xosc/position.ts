@@ -12,14 +12,7 @@ import {
 } from './positionCore';
 import { resolveSimplePosition } from './positionRoad';
 
-export type {
-  EntityPose,
-  LaneAnchor,
-  PositionContext,
-  ResolvedPosition,
-  RoadAnchor,
-  WorldPose,
-} from './positionCore';
+export type { EntityPose, PositionContext, ResolvedPosition, WorldPose } from './positionCore';
 export { mapEntityRefName } from './positionCore';
 export { unresolvedPlaceholder };
 
@@ -890,7 +883,7 @@ function resolveRoutePosition(
   return { world: { x: evaluated.x, y: evaluated.y, h: evaluated.h }, kind: 'RoutePosition' };
 }
 
-export function resolvePositionElement(
+function resolvePositionElement(
   element: PositionElement,
   ctx: PositionContext,
   params: ParamMap,

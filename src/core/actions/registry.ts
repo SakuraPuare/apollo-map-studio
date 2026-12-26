@@ -17,11 +17,5 @@ export {
   matchesKeybinding,
 } from './registry/helpers';
 export type { KeyBindingEvent } from './registry/helpers';
-export type {
-  ActionCategory,
-  ActionDef,
-  ActionId,
-  ActionMenuId,
-  KeyBinding,
-} from './registry/types';
+export type { ActionCategory, ActionDef, ActionId, KeyBinding } from './registry/types';
 export type { WorkspaceViewActionId } from '@/core/workspaceViews';

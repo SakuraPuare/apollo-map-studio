@@ -7,7 +7,7 @@ export function isXmlNode(value: unknown): value is XmlNode {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export function asNode(value: unknown): XmlNode | undefined {
+function asNode(value: unknown): XmlNode | undefined {
   return isXmlNode(value) ? value : undefined;
 }
 
@@ -20,7 +20,7 @@ export function childNode(node: XmlNode, name: string): XmlNode | undefined {
   return asNode(node[name]);
 }
 
-export function childNodes(node: XmlNode, name: string): unknown[] {
+function childNodes(node: XmlNode, name: string): unknown[] {
   return toArray(node[name]);
 }
 

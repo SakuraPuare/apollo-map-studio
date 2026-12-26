@@ -50,6 +50,7 @@ export interface PolygonEntity {
 
 import type { ApolloEntity, CrosswalkEntity, JunctionEntity } from './apollo';
 
+/** @public */
 export type { CrosswalkEntity, JunctionEntity };
 
 /** Drawing primitive entity types (geometry tools) */

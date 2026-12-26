@@ -5,7 +5,7 @@ import { childNode, childNodeList, warnUnknownChildren } from './diagnostics';
 import type { ParamMap } from './parameters';
 import { paramAttr, paramAttrNumber, readParameterDeclarations } from './parameters';
 
-export type EntityKind = 'vehicle' | 'pedestrian' | 'miscObject' | 'unknownUnmovableObject';
+type EntityKind = 'vehicle' | 'pedestrian' | 'miscObject' | 'unknownUnmovableObject';
 
 export interface EntityDecl {
   name: string;

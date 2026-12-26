@@ -131,11 +131,13 @@ export type AttributeRow =
   | SignalAttributeRow
   | OtherAttributeRow;
 
+/** @public */
 export interface ParsedAttributes {
   ok: true;
   rows: AttributeRow[];
 }
 
+/** @public */
 export interface AttributesParseError {
   ok: false;
   error: string;

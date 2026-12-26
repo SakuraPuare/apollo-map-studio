@@ -40,7 +40,7 @@ interface ElementDescriptorBase {
   topLevelOrder: number;
 }
 
-export interface NonDrawableElementDescriptor extends ElementDescriptorBase {
+interface NonDrawableElementDescriptor extends ElementDescriptorBase {
   drawable: false;
 }
 

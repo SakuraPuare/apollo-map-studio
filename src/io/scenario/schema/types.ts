@@ -23,12 +23,9 @@ export interface SchemaCustomContext {
   registry: SchemaRegistry;
 }
 
-export type SchemaCustomValidator = (
-  value: unknown,
-  context: SchemaCustomContext,
-) => SchemaDiagnostic[];
+type SchemaCustomValidator = (value: unknown, context: SchemaCustomContext) => SchemaDiagnostic[];
 
-export interface SchemaNodeBase {
+interface SchemaNodeBase {
   required?: boolean;
   default?: unknown;
   description?: string;

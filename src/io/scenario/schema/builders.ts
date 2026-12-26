@@ -56,7 +56,7 @@ export function obj(
 }
 
 /** proto snake_case → JSON lowerCamelCase（protobuf JSON 默认规则）。 */
-export function camelCase(snake: string): string {
+function camelCase(snake: string): string {
   return snake.replace(/_([a-z0-9])/g, (_match, char: string) => char.toUpperCase());
 }
 

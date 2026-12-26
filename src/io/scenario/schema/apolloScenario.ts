@@ -93,10 +93,6 @@ export function validateApolloScenarioFile(value: unknown) {
   return validateSchema(value, APOLLO_SCENARIO_FILE_SCHEMA, APOLLO_SCENARIO_REGISTRY);
 }
 
-export function validateApolloScenarioBody(value: unknown) {
-  return validateSchema(value, 'Scenario', APOLLO_SCENARIO_REGISTRY);
-}
-
 function createDefaultOpenScenario(): Record<string, unknown> {
   return {
     roadNetwork: {

@@ -13,7 +13,7 @@ type ReadEntityRef = (
 ) => string | undefined;
 
 /** Current lane id of an actor; falls back to its resolved Init lane and memoizes the result. */
-export function readActorLane(ctx: PositionContext, entityRef: string | undefined): number | null {
+function readActorLane(ctx: PositionContext, entityRef: string | undefined): number | null {
   if (!entityRef) return null;
   const tracked = ctx.actorLanes.get(entityRef);
   if (tracked !== undefined) return tracked;

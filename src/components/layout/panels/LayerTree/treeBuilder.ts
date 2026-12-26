@@ -60,9 +60,7 @@ function sectionKey(roadId: string, sectionId: string): string {
  * this never allocates TreeNode objects for collapsed children, which keeps
  * large maps (tens of thousands of lanes/overlaps) responsive.
  */
-export function getLayerTreeDataSource(
-  entities: ReadonlyMap<string, MapEntity>,
-): LayerTreeDataSource {
+function getLayerTreeDataSource(entities: ReadonlyMap<string, MapEntity>): LayerTreeDataSource {
   const cached = dataSourceCache.get(entities);
   if (cached) return cached;
 

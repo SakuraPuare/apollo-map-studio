@@ -117,7 +117,7 @@ export const MAX_OPACITY = 1;
 
 export const DEFAULT_DRAW_KEEP_TOOL = false;
 
-export const DEFAULT_BASEMAP_OPACITY = 100;
+const DEFAULT_BASEMAP_OPACITY = 100;
 export const MIN_BASEMAP_OPACITY = 0;
 export const MAX_BASEMAP_OPACITY = 100;
 

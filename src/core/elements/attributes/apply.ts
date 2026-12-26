@@ -43,12 +43,14 @@ import type {
   SignalAttributeRow,
 } from './types';
 
+/** @public */
 export interface AttributeMutationSuccess {
   ok: true;
   applied: number;
   entities: Map<string, MapEntity>;
 }
 
+/** @public */
 export interface AttributeMutationFailure {
   ok: false;
   error: string;

@@ -487,10 +487,4 @@ export function importXosc(xml: string, options: XoscImportOptions = {}): XoscIm
   return { document, diagnostics: items, xoscVersion: header.version };
 }
 
-export type {
-  CatalogLookupRequest,
-  ScenarioDiagnostic,
-  XoscCatalogResolver,
-  XoscImportOptions,
-  XoscImportResult,
-} from './types';
+export type { CatalogLookupRequest, XoscImportOptions, XoscImportResult } from './types';

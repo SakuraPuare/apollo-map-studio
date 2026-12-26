@@ -21,6 +21,7 @@ export type ApolloExportFormat = 'bin' | 'txt';
 export type ApolloExportBaseMapSource = 'cached' | 'blank';
 export type ApolloExportVariant = 'base' | 'sim' | 'routing';
 
+/** @public */
 export type ApolloProjectionSuggestionReason = 'local-coordinates' | 'utm-default';
 
 /**

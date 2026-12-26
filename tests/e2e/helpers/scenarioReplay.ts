@@ -32,16 +32,16 @@ import {
 import { readMockState } from './mocks';
 import { diffScenarioJson } from './scenarioJsonDiff';
 
-export { diffScenarioJson, type ScenarioJsonDiffOptions } from './scenarioJsonDiff';
+export { diffScenarioJson } from './scenarioJsonDiff';
 
 // ─── recipe shape (mirrors scripts/draw-recipes/extract-scenarios.ts) ───────
 
-export interface ScenarioRecipePoint extends WorldPoint {
+interface ScenarioRecipePoint extends WorldPoint {
   speed?: number;
   lonLat: LngLatTuple;
 }
 
-export interface ScenarioRecipeEvent {
+interface ScenarioRecipeEvent {
   name: string;
   trigger: ScenarioTrigger | null;
   action: ScenarioEventAction;
@@ -63,7 +63,7 @@ export interface ScenarioRecipeObstacle {
   events: ScenarioRecipeEvent[];
 }
 
-export interface ScenarioRecipeTrafficLight {
+interface ScenarioRecipeTrafficLight {
   signalId: string;
   location: ScenarioRecipePoint;
   triggerType: TriggerType;
@@ -74,7 +74,7 @@ export interface ScenarioRecipeTrafficLight {
   stateGroup: TrafficLightState[];
 }
 
-export interface ScenarioRecipeEgo {
+interface ScenarioRecipeEgo {
   start?: ScenarioRecipePoint;
   end?: ScenarioRecipePoint;
   waypoints: ScenarioRecipePoint[];
@@ -410,7 +410,7 @@ export async function fitScenarioBounds(
 
 // ─── ego authoring ────────────────────────────────────────────────────────
 
-export interface PlacementErrorRecord {
+interface PlacementErrorRecord {
   label: string;
   errorMeters: number;
   /** True when the exact recipe X/Y was subsequently written through Inspector fields. */
@@ -2042,6 +2042,7 @@ async function applyScenarioFormOp(properties: Locator, op: ScenarioFormOp): Pro
   }
 }
 
+/** @public */
 export interface ScenarioFormReconcileOptions {
   /** Subtree (from the document root) to reconcile; defaults to the whole document. */
   rootPath?: ScenarioPathSegment[];
@@ -2053,6 +2054,7 @@ export interface ScenarioFormReconcileOptions {
  * Author every remaining source field through `ScenarioPropertiesEditor` form controls
  * (plus the dedicated extension/grading sections and per-field JSON editors for schema-external
  * keys) until the live raw document deep-equals `expectedRaw`. Returns the operation count.
+ * @public
  */
 export async function reconcileScenarioViaForm(
   page: Page,

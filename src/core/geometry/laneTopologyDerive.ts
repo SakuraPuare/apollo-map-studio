@@ -28,18 +28,15 @@ const PARALLEL_DOT_THRESHOLD = 0.95;
 export const LANE_TOPOLOGY_OVERRIDE_PATH = 'topology';
 
 /** Per-field override paths understood by topology reconciliation. */
-export const LANE_TOPOLOGY_FIELDS = [
-  'predecessorIds',
-  'successorIds',
-  'leftNeighborForwardIds',
-  'rightNeighborForwardIds',
-  'leftNeighborReverseIds',
-  'rightNeighborReverseIds',
-  'selfReverseLaneIds',
-  'junctionId',
-] as const;
-
-export type LaneTopologyField = (typeof LANE_TOPOLOGY_FIELDS)[number];
+type LaneTopologyField =
+  | 'predecessorIds'
+  | 'successorIds'
+  | 'leftNeighborForwardIds'
+  | 'rightNeighborForwardIds'
+  | 'leftNeighborReverseIds'
+  | 'rightNeighborReverseIds'
+  | 'selfReverseLaneIds'
+  | 'junctionId';
 
 const EMPTY_OVERRIDES: ReadonlySet<string> = new Set();
 

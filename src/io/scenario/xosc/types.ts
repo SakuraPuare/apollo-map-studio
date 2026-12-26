@@ -29,7 +29,7 @@ export interface CatalogLookupRequest {
 }
 
 /** Return catalog XML text for a catalog reference, or undefined when unavailable. */
-export type XoscCatalogResolver = (request: CatalogLookupRequest) => string | undefined;
+type XoscCatalogResolver = (request: CatalogLookupRequest) => string | undefined;
 
 export interface XoscImportOptions {
   resolver?: RoadNetworkResolver;

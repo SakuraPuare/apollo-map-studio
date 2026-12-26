@@ -14,7 +14,7 @@ import {
   roadPointToWorld,
 } from './geometry';
 
-export type { LaneLocation, RoadLocation, RoadPose } from './types';
+export type { RoadPose } from './types';
 
 export interface RoadNetworkResolver {
   hasRoad(roadId: string): boolean;

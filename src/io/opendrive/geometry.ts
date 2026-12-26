@@ -145,7 +145,7 @@ function paramPoly3Local(ds: number, geom: PlanViewGeometry): LocalPoint {
 }
 
 /** Evaluate one planView geometry at ds measured from its start. */
-export function evaluateGeometryLocal(geom: PlanViewGeometry, ds: number): LocalPoint {
+function evaluateGeometryLocal(geom: PlanViewGeometry, ds: number): LocalPoint {
   if (geom.kind === 'line') return { u: ds, v: 0, dh: 0 };
   const clamped = Math.min(Math.max(ds, 0), Math.max(geom.length, 0));
   if (geom.kind === 'arc') {
@@ -242,7 +242,7 @@ export function laneWidthAt(lane: OpenDriveLane, s: number): number {
   return evalCubic(rec, Math.max(localS - rec.sOffset, 0));
 }
 
-export function findLaneSection(road: OpenDriveRoad, s: number): LaneSection | null {
+function findLaneSection(road: OpenDriveRoad, s: number): LaneSection | null {
   const section = pickAtOrBefore(road.laneSections, s, (sec) => sec.s);
   return section;
 }

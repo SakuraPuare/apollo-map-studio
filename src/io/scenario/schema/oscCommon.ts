@@ -12,7 +12,7 @@ export const RULE_VALUES = [
 ] as const;
 
 /** scenario.proto enum ParameterType。 */
-export const PARAMETER_TYPE_VALUES = [
+const PARAMETER_TYPE_VALUES = [
   'int',
   'double',
   'string',

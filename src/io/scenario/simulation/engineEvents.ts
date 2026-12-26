@@ -20,7 +20,7 @@ export interface TriggerEvaluation {
   crossingTime: number | null;
 }
 
-export type RelativeDistanceKind = 'euclid' | 'longitudinal' | 'lateral';
+type RelativeDistanceKind = 'euclid' | 'longitudinal' | 'lateral';
 
 export type ConditionEdge = 'none' | 'rising' | 'falling' | 'risingOrFalling';
 
@@ -47,7 +47,7 @@ export function effectiveTriggeringEntityRefs(
   return actorName ? [actorName] : [];
 }
 
-export interface TauInterval {
+interface TauInterval {
   start: number;
   end: number;
 }
@@ -65,7 +65,7 @@ export interface TriggerLevelEvaluation {
   intervals: TauInterval[];
 }
 
-export function relativeDistanceKind(type: string | undefined): RelativeDistanceKind {
+function relativeDistanceKind(type: string | undefined): RelativeDistanceKind {
   const lower = (type ?? '').toLowerCase();
   if (lower.includes('longitudinal')) return 'longitudinal';
   if (lower.includes('lateral')) return 'lateral';
@@ -286,7 +286,7 @@ export function evaluateTriggerLevel(
 }
 
 /** Current scalar value of the trigger condition (distance or time), or null when unevaluable. */
-export function triggerValueNow(
+function triggerValueNow(
   trigger: ScenarioTrigger,
   kin: TriggerKinematics,
   time: number,
@@ -307,7 +307,7 @@ export function triggerValueNow(
   return Math.abs(relX * axis.x + relY * axis.y);
 }
 
-export function conditionHolds(value: number, trigger: ScenarioTrigger): boolean {
+function conditionHolds(value: number, trigger: ScenarioTrigger): boolean {
   if (!Number.isFinite(value) || !Number.isFinite(trigger.value)) return false;
   return trigger.rule === 'lessOrEqual'
     ? value <= trigger.value + SIM_EPS

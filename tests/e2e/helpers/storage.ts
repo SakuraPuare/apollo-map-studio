@@ -9,40 +9,7 @@ type StorageResetWindow = Window & {
   __amsStorageResetInstalled?: boolean;
 };
 
-export function resetStorageInBrowser(
-  prefix = 'apollo-map-studio:',
-  licenseKey = 'ams.webLicense.v1',
-): boolean {
-  let local: Storage;
-  let session: Storage;
-  try {
-    local = localStorage;
-    session = sessionStorage;
-    void local.length;
-  } catch {
-    return false;
-  }
-
-  const keysToRemove: string[] = [];
-
-  for (let index = 0; index < local.length; index += 1) {
-    const key = local.key(index);
-    if (key?.startsWith(prefix) || key === licenseKey) {
-      keysToRemove.push(key);
-    }
-  }
-
-  try {
-    for (const key of keysToRemove) local.removeItem(key);
-    session.clear();
-  } catch {
-    return false;
-  }
-
-  return true;
-}
-
-export async function installStorageReset(page: Page): Promise<void> {
+async function installStorageReset(page: Page): Promise<void> {
   if (pagesWithStorageResetInit.has(page)) return;
   pagesWithStorageResetInit.add(page);
 
@@ -122,26 +89,4 @@ export async function resetStorage(page: Page, options: { reload?: boolean } = {
     return;
   }
   if (options.reload && page.url() !== 'about:blank') await page.reload();
-}
-
-export async function seedPerpetualWebLicense(page: Page): Promise<void> {
-  await page.addInitScript((key) => {
-    try {
-      void localStorage.length;
-    } catch {
-      return;
-    }
-    const now = Date.now();
-    localStorage.setItem(
-      key,
-      JSON.stringify({
-        trialStart: now,
-        activation: {
-          license: { id: 'e2e', name: 'E2E Mock License', issued: now, expires: 0 },
-          expires: 0,
-          activatedAt: now,
-        },
-      }),
-    );
-  }, AMS_WEB_LICENSE_KEY);
 }

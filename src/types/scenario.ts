@@ -112,7 +112,7 @@ export interface SpeedEventAction {
 }
 
 /** 变道动作（相对当前车道偏移 ±N 条）。 */
-export interface LaneChangeEventAction {
+interface LaneChangeEventAction {
   kind: 'laneChange';
   relativeTargetLane: number;
   /** 相对参照实体（缺省=自身）。 */

@@ -34,6 +34,7 @@ import type {
 } from '@/types/apollo';
 import type { GeoPoint, MapEntity } from '@/types/entities';
 
+/** @public */
 export type GeometryPointsKind = 'lane' | 'polygon' | 'line';
 
 export interface GeometryPointsView {

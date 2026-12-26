@@ -18,7 +18,7 @@ export interface RecipeLane {
   degenerate?: boolean;
 }
 
-export interface RecipeRoad {
+interface RecipeRoad {
   sections: number[][];
   junctionId?: string;
 }
@@ -922,20 +922,20 @@ export async function reimportApolloText(
 
 // ─── fast real-UI geometry drawing ────────────────────────────────────────
 
-export type FastDrawKind = 'lane' | 'polygon' | 'line';
+type FastDrawKind = 'lane' | 'polygon' | 'line';
 
-export interface FastDrawLane {
+interface FastDrawLane {
   points: readonly LngLatTuple[];
   widthMeters?: number;
   degenerate?: boolean;
 }
 
-export interface FastDrawPolygon {
+interface FastDrawPolygon {
   element: string;
   points: readonly LngLatTuple[];
 }
 
-export interface FastDrawLine {
+interface FastDrawLine {
   element: string;
   points: readonly LngLatTuple[];
 }
@@ -946,7 +946,7 @@ export interface FastDrawRecipe {
   lines: readonly FastDrawLine[];
 }
 
-export const FAST_POLYGON_ELEMENTS: readonly PolygonElement[] = [
+const FAST_POLYGON_ELEMENTS: readonly PolygonElement[] = [
   'junction',
   'pncJunction',
   'parkingSpace',
@@ -955,7 +955,7 @@ export const FAST_POLYGON_ELEMENTS: readonly PolygonElement[] = [
   'area',
 ];
 
-export const FAST_LINE_ELEMENTS: readonly LineElement[] = [
+const FAST_LINE_ELEMENTS: readonly LineElement[] = [
   'signal',
   'stopSign',
   'yieldSign',
@@ -971,7 +971,7 @@ const FAST_LINE_MODE = 'Draw: Polyline';
 const FAST_CLOSE_POINT_DISTANCE_PX = 5;
 const FAST_CLOSE_POINT_GAP_MS = 560;
 
-export interface FastDrawSkipRecord {
+interface FastDrawSkipRecord {
   kind: FastDrawKind;
   element: string;
   index: number;
@@ -1078,7 +1078,7 @@ export function summarizeFastDrawable(recipe: FastDrawRecipe): FastDrawableSumma
   };
 }
 
-export interface FastDrawProgress {
+interface FastDrawProgress {
   kind: FastDrawKind;
   element: string;
   processed: number;
@@ -1163,10 +1163,7 @@ function lngLatOffset(origin: LngLatTuple, metersEast: number, metersNorth: numb
 }
 
 /** Two clickable endpoints around the entity's midpoint, at least `separationMeters` apart. */
-export function dummyLinePoints(
-  points: readonly LngLatTuple[],
-  separationMeters = 2,
-): LngLatTuple[] {
+function dummyLinePoints(points: readonly LngLatTuple[], separationMeters = 2): LngLatTuple[] {
   const origin = points[0] ?? ([0, 0] as LngLatTuple);
   const last = points[points.length - 1] ?? origin;
   const cosLat = Math.max(Math.cos((origin[1] * Math.PI) / 180), 1e-6);
@@ -1181,10 +1178,7 @@ export function dummyLinePoints(
 }
 
 /** Small clickable square around the entity's bbox centre for rejected polygons. */
-export function dummyPolygonPoints(
-  points: readonly LngLatTuple[],
-  halfSizeMeters = 2,
-): LngLatTuple[] {
+function dummyPolygonPoints(points: readonly LngLatTuple[], halfSizeMeters = 2): LngLatTuple[] {
   let minLon = Infinity;
   let minLat = Infinity;
   let maxLon = -Infinity;

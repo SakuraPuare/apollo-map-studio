@@ -34,7 +34,7 @@ import {
  * 纯函数，便于单测 & 与渲染解耦。
  */
 
-export interface TimelineKeyframe {
+interface TimelineKeyframe {
   time: number; // 秒
   label: string;
 }

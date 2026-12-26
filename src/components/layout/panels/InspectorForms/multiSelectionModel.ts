@@ -14,7 +14,7 @@ import {
 } from '@/lib/schemas';
 import { LaneInspectorSchema, applyFormValuesToEntity } from '../inspectorSchema';
 
-export type MultiFieldKind = 'number' | 'text' | 'boolean' | 'enum' | 'json';
+type MultiFieldKind = 'number' | 'text' | 'boolean' | 'enum' | 'json';
 
 export interface MultiFieldDescriptor {
   id: string;

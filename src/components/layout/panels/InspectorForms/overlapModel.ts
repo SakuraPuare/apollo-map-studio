@@ -44,6 +44,7 @@ export function describeObject(o: ObjectOverlapInfo): string {
   return `${o.objectType} ${shortId(o.objectId)}`;
 }
 
+/** @public */
 export function makeOverlapObject(
   objectType: OverlapObjectType,
   objectId: string,

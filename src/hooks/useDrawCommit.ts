@@ -36,17 +36,6 @@ export function notifyDrawRejection(reason: DrawRejectionReason): void {
   useUIStore.getState().showStatusNotice(t(DRAW_REJECTION_MESSAGE_KEYS[reason]), { tone: 'warn' });
 }
 
-/** Show a status notice when the current draft cannot commit; returns the reason. */
-export function notifyDrawGeometryRejection(
-  state: string,
-  points: LngLat[],
-  anchors: BezierAnchor[],
-): DrawRejectionReason | null {
-  const reason = getDrawRejectionReason(state, points, anchors);
-  if (reason) notifyDrawRejection(reason);
-  return reason;
-}
-
 export interface DrawCommitResult {
   /** Entities produced from the draft (0 when geometry or element is invalid). */
   created: number;

@@ -118,7 +118,7 @@ function parseRoadMarks(raw: unknown): LaneRoadMark[] {
     .sort((a, b) => a.sOffset - b.sOffset);
 }
 
-export function parseLane(raw: unknown, sectionS: number): OpenDriveLane {
+function parseLane(raw: unknown, sectionS: number): OpenDriveLane {
   const node = asRecord(raw);
   const lane: OpenDriveLane = {
     id: attrNumber(node, 'id'),

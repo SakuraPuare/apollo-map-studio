@@ -70,6 +70,7 @@ export const LANE_COLUMNS = [
  * Optional trailing lane columns for boundary metadata. When the header omits
  * any of these columns the corresponding existing lane boundary metadata is
  * preserved untouched.
+ * @public
  */
 export const LANE_BOUNDARY_COLUMNS = [
   'leftBoundaryTypes',
@@ -81,17 +82,29 @@ export const LANE_BOUNDARY_COLUMNS = [
 export const LANE_FULL_COLUMNS = [...LANE_COLUMNS, ...LANE_BOUNDARY_COLUMNS] as const;
 
 export const ROAD_COLUMNS = ['id', 'type', 'junctionId', 'sections'] as const;
-/** Optional trailing road column; omitted = keep derived edge types. */
+/**
+ * Optional trailing road column; omitted = keep derived edge types.
+ * @public
+ */
 export const ROAD_BOUNDARY_COLUMNS = ['boundaryEdgeTypes'] as const;
 export const ROAD_FULL_COLUMNS = [...ROAD_COLUMNS, ...ROAD_BOUNDARY_COLUMNS] as const;
 export const OVERLAP_COLUMNS = ['id', 'objects', 'regionIds'] as const;
-/** Optional trailing overlap column; empty cell = preserve existing polygons. */
+/**
+ * Optional trailing overlap column; empty cell = preserve existing polygons.
+ * @public
+ */
 export const OVERLAP_POLYGON_COLUMNS = ['regionPolygons'] as const;
 export const OVERLAP_FULL_COLUMNS = [...OVERLAP_COLUMNS, ...OVERLAP_POLYGON_COLUMNS] as const;
 export const SIGNAL_COLUMNS = ['id', 'type', 'signInfo', 'subsignals'] as const;
-/** Optional trailing signal column; omitted = preserve existing overlapIds. */
+/**
+ * Optional trailing signal column; omitted = preserve existing overlapIds.
+ * @public
+ */
 export const SIGNAL_OVERLAP_COLUMNS = ['overlapIds'] as const;
-/** Optional trailing signal geometry column; empty cell = preserve stopLines. */
+/**
+ * Optional trailing signal geometry column; empty cell = preserve stopLines.
+ * @public
+ */
 export const SIGNAL_STOP_LINE_COLUMNS = ['stopLines'] as const;
 export const SIGNAL_FULL_COLUMNS = [
   ...SIGNAL_COLUMNS,

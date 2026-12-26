@@ -14,7 +14,7 @@ export interface FixtureMapMeta {
 }
 
 /** Top-level proto block counts parsed from an exported Apollo text map. */
-export interface TargetTopLevelBlocks {
+interface TargetTopLevelBlocks {
   /** Counts keyed by raw protobuf field name (`lane`, `stop_sign`, `editor_meta`, ...). */
   raw: Record<string, number>;
   /** Entity counts keyed by the app's entity type names (`lane`, `stopSign`, `area`, ...). */
@@ -84,7 +84,7 @@ function summarizeTopLevel(raw: Record<string, number>): TargetTopLevelBlocks {
 }
 
 /** Load every committed map fixture (skips `manifest.json`), sorted by name. */
-export function loadFixtureMapMetas(): FixtureMapMeta[] {
+function loadFixtureMapMetas(): FixtureMapMeta[] {
   return fs
     .readdirSync(FIXTURE_MAP_DIR)
     .filter((file) => file.endsWith('.json') && file !== 'manifest.json')

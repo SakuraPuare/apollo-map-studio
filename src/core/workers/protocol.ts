@@ -55,9 +55,9 @@ export interface EntityFeatureGroup {
 }
 
 /** Worker → 主线程 */
-export type WorkerSyncPhase = 'send' | 'compile' | 'stitch';
+type WorkerSyncPhase = 'send' | 'compile' | 'stitch';
 
-export interface WorkerSyncProgress {
+interface WorkerSyncProgress {
   type: 'SYNC_PROGRESS';
   requestId: string;
   phase: WorkerSyncPhase;

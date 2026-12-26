@@ -18,7 +18,10 @@ export const SELECT_CLASS = `${INPUT_CLASS} text-[10px]`;
 
 export const ANY_SCHEMA: SchemaAnyNode = { kind: 'any' };
 
-/** 属性表单默认展开到扩展块/一级子对象，更深的数组项保持折叠（可用搜索强制展开）。 */
+/**
+ * 属性表单默认展开到扩展块/一级子对象，更深的数组项保持折叠（可用搜索强制展开）。
+ * @public
+ */
 export const DEFAULT_SCENARIO_EXPAND_DEPTH = 3;
 
 export type ScenarioPropertiesExpandMode = 'default' | 'expanded' | 'collapsed';
@@ -180,7 +183,10 @@ const RESERVED_FIELD_KEYS: Record<string, boolean> = {
   hasOwnProperty: true,
 };
 
-/** Keys that shadow prototype members cannot be safely created as raw JSON fields. */
+/**
+ * Keys that shadow prototype members cannot be safely created as raw JSON fields.
+ * @public
+ */
 export function isReservedFieldKey(key: string): boolean {
   return Object.hasOwn(RESERVED_FIELD_KEYS, key) || key in Object.prototype;
 }

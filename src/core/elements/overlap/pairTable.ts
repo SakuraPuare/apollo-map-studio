@@ -200,7 +200,7 @@ function pointSegmentDistanceM(p: GeoPoint, a: GeoPoint, b: GeoPoint, cosLat: nu
 }
 
 /** Minimum edge-to-edge distance between two rings in metres (0 when touching/crossing). */
-export function polygonGapMeters(a: readonly GeoPoint[], b: readonly GeoPoint[]): number {
+function polygonGapMeters(a: readonly GeoPoint[], b: readonly GeoPoint[]): number {
   if (a.length < 3 || b.length < 3) return Infinity;
   const cosLat = Math.cos(((a[0]!.y + b[0]!.y) / 2) * (Math.PI / 180)) || 1;
   let best = Infinity;
@@ -218,7 +218,7 @@ export function polygonGapMeters(a: readonly GeoPoint[], b: readonly GeoPoint[])
 }
 
 /** Do two polygons overlap, contain one another, or sit within tolM of each other? */
-export function polygonsTouchOrOverlap(
+function polygonsTouchOrOverlap(
   a: readonly GeoPoint[],
   b: readonly GeoPoint[],
   toleranceM: number,

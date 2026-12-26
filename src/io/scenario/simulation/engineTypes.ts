@@ -75,7 +75,7 @@ export interface EgoPathData extends PathData {
   singlePose: SimPose | null;
 }
 
-export type SpeedBaseline = 'vertex' | 'constant' | 'idm' | 'cruise' | 'none';
+type SpeedBaseline = 'vertex' | 'constant' | 'idm' | 'cruise' | 'none';
 
 export interface SpeedOverride {
   kind: 'held' | 'time' | 'rate' | 'distance';

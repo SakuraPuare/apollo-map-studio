@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 
 import { readPlatformMachineId } from './license/machine-id.cjs';
 
-export const ACCESS_GUARD_BLOCKLIST = ['daohu527', 'wheelos-tools', 'wheelos'];
+const ACCESS_GUARD_BLOCKLIST = ['daohu527', 'wheelos-tools', 'wheelos'];
 
 export interface AccessGuardIdentity {
   osUsername: string;
@@ -54,7 +54,7 @@ const IDENTITY_FIELDS = [
 
 let cachedIdentity: AccessGuardIdentity | null = null;
 
-export function getAccessGuardIdentity(): AccessGuardIdentity {
+function getAccessGuardIdentity(): AccessGuardIdentity {
   cachedIdentity ??= detectIdentity();
   return cachedIdentity;
 }

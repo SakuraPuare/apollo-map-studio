@@ -5,7 +5,7 @@ import { initReactI18next, useTranslation as useI18nextTranslation } from 'react
 import { en, zhCN, type TranslationKey } from './messages';
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type Locale, type TranslationParams } from './types';
 
-export { LOCALE_LABELS, SUPPORTED_LOCALES, DEFAULT_LOCALE } from './types';
+export { LOCALE_LABELS, SUPPORTED_LOCALES } from './types';
 export type { Locale, TranslationParams } from './types';
 export type { TranslationKey } from './messages';
 

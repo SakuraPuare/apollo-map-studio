@@ -20,7 +20,7 @@ export interface OpenDriveImportRequest {
   projString?: string;
 }
 
-export interface OpenDriveImportSuccessResponse {
+interface OpenDriveImportSuccessResponse {
   type: 'IMPORT_RESULT';
   requestId: string;
   result: OpenDriveImportResult;

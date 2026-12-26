@@ -24,12 +24,12 @@ import {
   topologyAffectingType,
 } from './mapMutationPipeline';
 
-export interface BulkAttributesApplySuccess {
+interface BulkAttributesApplySuccess {
   ok: true;
   applied: number;
 }
 
-export interface BulkAttributesApplyFailure {
+interface BulkAttributesApplyFailure {
   ok: false;
   error: string;
 }

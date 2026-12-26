@@ -132,7 +132,7 @@ function extendBounds(ctx: ConversionContext, point: GeoPoint): void {
   if (point.y > bounds.maxY) bounds.maxY = point.y;
 }
 
-export function projectEnuPoint(ctx: ConversionContext, point: EnuPoint): GeoPoint {
+function projectEnuPoint(ctx: ConversionContext, point: EnuPoint): GeoPoint {
   const projected = ctx.projection.toLonLat(point);
   const geo: GeoPoint =
     projected.z === undefined
@@ -148,7 +148,7 @@ function poseToEnu(pose: RoadPose): EnuPoint {
 
 // ─── Lane section bounds / sampling ─────────────────────────────────────
 
-export interface LaneBounds {
+interface LaneBounds {
   innerT: number;
   outerT: number;
 }
@@ -186,7 +186,7 @@ export function sectionLanes(section: LaneSection): OpenDriveLane[] {
 }
 
 /** Inner/outer lateral bounds of a lane evaluated within one specific lane section. */
-export function laneBoundsInSection(
+function laneBoundsInSection(
   road: OpenDriveRoad,
   section: LaneSection,
   laneId: number,
@@ -210,7 +210,7 @@ export function laneBoundsInSection(
   return null;
 }
 
-export function findSectionForS(road: OpenDriveRoad, s: number): LaneSection | null {
+function findSectionForS(road: OpenDriveRoad, s: number): LaneSection | null {
   const sections = road.laneSections;
   if (sections.length === 0) return null;
   let chosen = sections[0]!;
@@ -603,7 +603,7 @@ export function laneDirectionFor(rule: string, laneId: number, laneType?: string
   return leftHand ? 'BACKWARD' : 'FORWARD';
 }
 
-export function boundaryLineTypeForLane(rawType: string): BoundaryLineType {
+function boundaryLineTypeForLane(rawType: string): BoundaryLineType {
   const key = rawType
     .trim()
     .toLowerCase()
@@ -636,7 +636,7 @@ function boundaryLineTypeForRoadMark(type: string, color?: string): BoundaryLine
 }
 
 /** Apollo boundary type entries derived from lane `<roadMark>` records, with a lane-type fallback. */
-export function boundaryTypesForLane(lane: OpenDriveLane): LaneBoundaryTypeEntry[] {
+function boundaryTypesForLane(lane: OpenDriveLane): LaneBoundaryTypeEntry[] {
   const entries: LaneBoundaryTypeEntry[] = [];
   for (const mark of lane.roadMarks ?? []) {
     const mapped = boundaryLineTypeForRoadMark(mark.type, mark.color);
@@ -690,7 +690,7 @@ export function speedLimitMps(
   return undefined;
 }
 
-export function subsignalTypeFor(signal: RoadSignal): SubsignalType {
+function subsignalTypeFor(signal: RoadSignal): SubsignalType {
   const text = `${signal.type ?? ''} ${signal.subtype ?? ''} ${signal.name ?? ''}`.toLowerCase();
   const hasLeft = /left/.test(text);
   const hasRight = /right/.test(text);
@@ -713,7 +713,7 @@ export function subsignalTypeFor(signal: RoadSignal): SubsignalType {
 
 // ─── Geometry primitives ───────────────────────────────────────────────
 
-export function rectanglePolygonEnu(
+function rectanglePolygonEnu(
   center: EnuPoint,
   heading: number,
   length: number,
@@ -746,7 +746,7 @@ export function projectPolygon(
   return { points: enuPoints.map((point) => projectEnuPoint(ctx, point)) };
 }
 
-export function lineCurveFromEnu(
+function lineCurveFromEnu(
   ctx: ConversionContext,
   enuPoints: readonly EnuPoint[],
   heading: number,
@@ -771,7 +771,7 @@ export function lineCurveFromEnu(
   return { segments: [segment] };
 }
 
-export interface CrossLaneCurveOptions {
+interface CrossLaneCurveOptions {
   fallbackHalfWidth?: number;
   laneRange?: { fromLane?: number; toLane?: number };
 }
@@ -820,7 +820,7 @@ function nearestLaneBounds(
 }
 
 /** Stop-line style curve spanning the lane nearest to `t` (or `laneRange`) at road coordinate `s`. */
-export function buildCrossLaneCurve(
+function buildCrossLaneCurve(
   ctx: ConversionContext,
   road: OpenDriveRoad,
   s: number,

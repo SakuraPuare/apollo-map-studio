@@ -15,9 +15,9 @@ import {
   type GeometryDiff,
 } from './geometry';
 
-export const DEFAULT_ABS_EPSILON = 1e-5;
-export const DEFAULT_REL_EPSILON = 1e-12;
-export const DEFAULT_MAX_DIFFS = 50;
+const DEFAULT_ABS_EPSILON = 1e-5;
+const DEFAULT_REL_EPSILON = 1e-12;
+const DEFAULT_MAX_DIFFS = 50;
 
 export interface CompareOptions {
   absEpsilon?: number;
@@ -25,7 +25,7 @@ export interface CompareOptions {
   maxDiffs?: number;
 }
 
-export type CompareDiffKind = 'type' | 'value' | 'missing' | 'extra' | 'length' | 'bytes';
+type CompareDiffKind = 'type' | 'value' | 'missing' | 'extra' | 'length' | 'bytes';
 
 export interface CompareDiff {
   /** Dot/bracket path into the decoded map object, e.g. `lane[0].central_curve.segment[0].line_segment.point[1].x`. */
@@ -64,7 +64,7 @@ function previewString(value: string): string {
 }
 
 /** Compact, deterministic value description for diff entries. */
-export function describeValue(value: unknown): string {
+function describeValue(value: unknown): string {
   if (value === undefined) return 'undefined';
   if (value === null) return 'null';
   if (typeof value === 'number') return Number.isNaN(value) ? 'NaN' : String(value);

@@ -68,7 +68,7 @@ export function attrBoolean(node: unknown, key: string): boolean | undefined {
   return undefined;
 }
 
-export function toNumber(value: unknown, fallback = 0): number {
+function toNumber(value: unknown, fallback = 0): number {
   if (typeof value === 'number') return Number.isFinite(value) ? value : fallback;
   if (typeof value === 'string') {
     const trimmed = value.trim();

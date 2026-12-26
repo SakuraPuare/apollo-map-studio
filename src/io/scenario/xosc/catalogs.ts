@@ -12,7 +12,7 @@ import type { ParamMap } from './parameters';
 import { paramAttr, readParameterDeclarations, substituteString } from './parameters';
 import type { XoscImportOptions } from './types';
 
-export interface CatalogResolution {
+interface CatalogResolution {
   tag: string;
   node: XmlNode;
   catalogName: string;
@@ -23,7 +23,7 @@ export interface CatalogResolution {
   overrides: ParamMap;
 }
 
-export interface CatalogResolveOptions {
+interface CatalogResolveOptions {
   catalogType?: string;
   quiet?: boolean;
 }

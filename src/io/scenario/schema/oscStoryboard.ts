@@ -2,8 +2,6 @@ import { arr, bool, enumOf, int, num, protoObject, protoOneOf, refNode, str } fr
 import { RULE_VALUES } from './oscCommon';
 import type { SchemaRegistry } from './types';
 
-export const COORDINATE_SYSTEM_VALUES = ['entity', 'lane', 'road', 'trajectory'] as const;
-
 const TransitionDynamics = protoObject({
   dynamics_dimension: enumOf(['distance', 'rate', 'time'], { required: true }),
   dynamics_shape: enumOf(['linear', 'cubic', 'sinusoidal', 'step'], { default: 'linear' }),

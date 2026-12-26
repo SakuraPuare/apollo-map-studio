@@ -154,7 +154,7 @@ function StatusLeft({
   );
 }
 
-export const STATUS_NOTICE_AUTO_DISMISS_MS = 5000;
+const STATUS_NOTICE_AUTO_DISMISS_MS = 5000;
 
 function StatusNoticePill() {
   const { t } = useTranslation();

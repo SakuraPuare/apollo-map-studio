@@ -8,13 +8,13 @@ export interface MockFileSpec {
   bytes?: number[];
 }
 
-export interface PickerRequest {
+interface PickerRequest {
   accept: string;
   multiple: boolean;
   names: string[];
 }
 
-export interface DownloadRecord {
+interface DownloadRecord {
   filename: string;
   href: string;
   type: string;
@@ -34,7 +34,7 @@ export interface MockState {
   nativeMenuHandlers?: Array<(actionId: string) => void>;
 }
 
-export const DEFAULT_LICENSE_STATE = {
+const DEFAULT_LICENSE_STATE = {
   status: 'activated',
   canEdit: true,
   machineCode: 'E2E-MOCK',
@@ -285,106 +285,6 @@ export async function installDefaultE2EInit(page: Page): Promise<void> {
       storagePrefix: AMS_STORAGE_PREFIX,
     },
   );
-}
-
-export async function installDesktopBridgeMock(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    if (!window.__amsE2E) {
-      const state = {
-        bridgeCalls: [] as string[],
-        pickerRequests: [] as PickerRequest[],
-        downloads: [] as DownloadRecord[],
-      };
-      Object.defineProperty(window, '__amsE2E', {
-        configurable: true,
-        value: {
-          state,
-          setNextPickerFiles() {
-            return undefined;
-          },
-          setRealPicker() {
-            return undefined;
-          },
-          emitLicenseState() {
-            return undefined;
-          },
-        },
-      });
-    }
-
-    const state = window.__amsE2E.state as typeof window.__amsE2E.state & {
-      windowStateHandlers?: Array<(state: unknown) => void>;
-      nativeMenuHandlers?: Array<(actionId: string) => void>;
-    };
-    state.windowStateHandlers ??= [];
-    state.nativeMenuHandlers ??= [];
-
-    const windowState = {
-      platform: 'linux',
-      isMaximized: false,
-      isFullscreen: false,
-      isFocused: true,
-    };
-
-    window.__amsE2E.emitWindowState = (nextState: unknown) => {
-      for (const handler of state.windowStateHandlers ?? []) handler(nextState);
-    };
-    window.__amsE2E.emitNativeMenuAction = (actionId: unknown) => {
-      if (typeof actionId !== 'string') return;
-      for (const handler of state.nativeMenuHandlers ?? []) handler(actionId);
-    };
-
-    Object.defineProperty(window, 'apolloMapStudio', {
-      configurable: true,
-      value: {
-        platform: 'linux',
-        versions: { chrome: 'e2e', electron: 'e2e', node: 'e2e' },
-        async getAppInfo() {
-          state.bridgeCalls.push('getAppInfo');
-          return {
-            name: 'Apollo Map Studio',
-            productName: 'Apollo Map Studio',
-            version: '0.0.0-e2e',
-            platform: 'linux',
-            runtime: 'desktop',
-            docsAvailable: true,
-            versions: { chrome: 'e2e', electron: 'e2e', node: 'e2e' },
-          };
-        },
-        async openHelp() {
-          state.bridgeCalls.push('openHelp');
-          return true;
-        },
-        async getWindowState() {
-          state.bridgeCalls.push('getWindowState');
-          return windowState;
-        },
-        async minimizeWindow() {
-          state.bridgeCalls.push('minimizeWindow');
-        },
-        async toggleMaximizeWindow() {
-          state.bridgeCalls.push('toggleMaximizeWindow');
-        },
-        async closeWindow() {
-          state.bridgeCalls.push('closeWindow');
-        },
-        onWindowStateChange(handler: (value: unknown) => void) {
-          state.windowStateHandlers?.push(handler);
-          return () => {
-            state.windowStateHandlers = state.windowStateHandlers?.filter(
-              (item) => item !== handler,
-            );
-          };
-        },
-        onNativeMenuAction(handler: (actionId: string) => void) {
-          state.nativeMenuHandlers?.push(handler);
-          return () => {
-            state.nativeMenuHandlers = state.nativeMenuHandlers?.filter((item) => item !== handler);
-          };
-        },
-      },
-    });
-  });
 }
 
 export async function setNextPickerFiles(page: Page, files: MockFileSpec[]): Promise<void> {

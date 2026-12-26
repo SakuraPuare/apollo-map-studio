@@ -12,7 +12,7 @@
  * projection in the header), so distances are Euclidean in those units.
  */
 
-export type GeometryDiffKind =
+type GeometryDiffKind =
   'curve' | 'polygon' | 'point' | 'curve-array' | 'scalar' | 'samples' | 'missing';
 
 export interface GeometryDiff {

@@ -63,9 +63,7 @@ import {
 import { planEgoLaneRoute, planLaneChangeToMapLane, sampleLaneRoute } from './laneNetwork';
 import { EGO_HALF_LENGTH, EGO_HALF_WIDTH, planObstacleAvoidanceRoute } from './laneAvoidance';
 
-export { sampleSimulationTrace } from './engineSample';
-
-export const SIM_END_STOP_THRESHOLD = 0.5;
+const SIM_END_STOP_THRESHOLD = 0.5;
 const MAX_SIM_ITERATIONS = 2_000_000;
 
 // ─── Caches ──────────────────────────────────────────────────────────────────

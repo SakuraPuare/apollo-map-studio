@@ -70,7 +70,7 @@ function hasMissingJunctionRef(entity: MapEntity, entities: ReadonlyMap<string, 
   return entity.junctionId !== null && !entities.has(entity.junctionId);
 }
 
-export interface SearchIndexEntry {
+interface SearchIndexEntry {
   id: string;
   entityType: string;
   idText: string;

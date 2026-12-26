@@ -49,11 +49,7 @@ async function attachSafely(
   }
 }
 
-export async function attachDomDebug(
-  page: Page,
-  testInfo: TestInfo,
-  label = 'dom-debug',
-): Promise<void> {
+async function attachDomDebug(page: Page, testInfo: TestInfo, label = 'dom-debug'): Promise<void> {
   const html = await page.locator('body').evaluate((body) => body.outerHTML);
   const text = await page.locator('body').evaluate((body) => body.textContent ?? '');
 
@@ -67,20 +63,12 @@ export async function attachDomDebug(
   });
 }
 
-export async function attachAriaSnapshot(
-  page: Page,
-  testInfo: TestInfo,
-  label = 'aria',
-): Promise<void> {
+async function attachAriaSnapshot(page: Page, testInfo: TestInfo, label = 'aria'): Promise<void> {
   const snapshot = await page.locator('body').ariaSnapshot();
   await writeAttachment(testInfo, `${label}.yml`, snapshot, 'text/yaml');
 }
 
-export async function attachDebugJson(
-  page: Page,
-  testInfo: TestInfo,
-  label = 'debug',
-): Promise<void> {
+async function attachDebugJson(page: Page, testInfo: TestInfo, label = 'debug'): Promise<void> {
   const debug = {
     url: page.url(),
     title: await page.title().catch(() => ''),
@@ -132,7 +120,7 @@ export async function attachDebugJson(
   );
 }
 
-export async function attachMapCanvasScreenshot(
+async function attachMapCanvasScreenshot(
   page: Page,
   testInfo: TestInfo,
   label = 'map-canvas',
@@ -143,11 +131,7 @@ export async function attachMapCanvasScreenshot(
   await writeAttachment(testInfo, `${label}.png`, await target.screenshot(), 'image/png');
 }
 
-export async function attachScreenshot(
-  page: Page,
-  testInfo: TestInfo,
-  label = 'page',
-): Promise<void> {
+async function attachScreenshot(page: Page, testInfo: TestInfo, label = 'page'): Promise<void> {
   await testInfo.attach(`${label}.png`, {
     body: await page.screenshot({ fullPage: true }),
     contentType: 'image/png',
