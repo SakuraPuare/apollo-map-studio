@@ -1,4 +1,4 @@
-import type { Plugin } from 'vite';
+import { loadEnv, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import accessGuard from 'access-guard/vite';
 import react from '@vitejs/plugin-react';
@@ -109,50 +109,84 @@ function shouldAttachDocsDevServer(mode: string): boolean {
   return mode !== 'test' && mode !== 'benchmark';
 }
 
-export default defineConfig(({ mode }) => ({
-  plugins: [
-    shouldAttachDocsDevServer(mode) ? vitePressDocsDevPlugin() : null,
-    accessGuard({ blocklist: ACCESS_GUARD_BLOCKLIST }),
-    react(),
-    tailwindcss(),
-  ].filter((plugin): plugin is Plugin => Boolean(plugin)),
-  base: './',
-  resolve: {
-    alias: {
-      '@': path.resolve(import.meta.dirname, 'src'),
-    },
-  },
-  test: {
-    setupFiles: ['src/test/setup.ts'],
-    exclude: [
-      '**/node_modules/**',
-      '**/dist/**',
-      '**/dist-electron/**',
-      '**/.tmp/**',
-      '**/e2e/**',
-      '**/tests/e2e/**',
-      '**/electron-e2e/**',
-      '**/electron/**/*.test.cts',
-      '**/electron/**/*.spec.cts',
-    ],
-  },
-  build: {
-    // `maplibre-gl` is shipped as a prebuilt monolithic bundle, so once it's
-    // isolated into its own vendor chunk there is no finer-grained split left
-    // for the bundler to perform inside that package.
-    chunkSizeWarningLimit: 1200,
-    rolldownOptions: {
-      output: {
-        // Keep heavy dependencies out of the main entry chunk so the bundle
-        // can load in smaller parallel pieces and stay below Vite's warning limit.
-        manualChunks(id) {
-          if (!id.includes('node_modules')) {
-            return undefined;
-          }
+function isDevDiagnosticsEnabled(
+  command: string,
+  mode: string,
+  env: Record<string, string>,
+  flag: string,
+) {
+  // Diagnostics are strictly opt-in: only `vite` dev serve with the matching
+  // VITE_* flag (never builds, Vitest or benchmarks).
+  return (
+    command === 'serve' &&
+    mode !== 'test' &&
+    mode !== 'benchmark' &&
+    (env[flag] ?? process.env[flag]) === '1'
+  );
+}
 
-          return getVendorChunkName(id);
+export default defineConfig(({ command, mode }) => {
+  const env = loadEnv(mode, import.meta.dirname, 'VITE_');
+  // why-did-you-render v10 needs the automatic JSX runtime to resolve through
+  // its wrapper so function components are patched (`dev:wdyr`).
+  const wdyrJsxRuntime = isDevDiagnosticsEnabled(command, mode, env, 'VITE_WHY_DID_YOU_RENDER');
+  // Pre-bundle wdyr so the first dev load does not trigger an on-demand
+  // dependency optimization reload mid-session.
+  const optimizeDepsInclude = wdyrJsxRuntime
+    ? [
+        '@welldone-software/why-did-you-render',
+        '@welldone-software/why-did-you-render/jsx-dev-runtime',
+      ]
+    : [];
+
+  return {
+    plugins: [
+      shouldAttachDocsDevServer(mode) ? vitePressDocsDevPlugin() : null,
+      accessGuard({ blocklist: ACCESS_GUARD_BLOCKLIST }),
+      react(
+        wdyrJsxRuntime ? { jsxImportSource: '@welldone-software/why-did-you-render' } : undefined,
+      ),
+      tailwindcss(),
+    ].filter((plugin): plugin is Plugin => Boolean(plugin)),
+    ...(optimizeDepsInclude.length > 0 ? { optimizeDeps: { include: optimizeDepsInclude } } : {}),
+    base: './',
+    resolve: {
+      alias: {
+        '@': path.resolve(import.meta.dirname, 'src'),
+      },
+    },
+    test: {
+      setupFiles: ['src/test/setup.ts'],
+      exclude: [
+        '**/node_modules/**',
+        '**/dist/**',
+        '**/dist-electron/**',
+        '**/.tmp/**',
+        '**/e2e/**',
+        '**/tests/e2e/**',
+        '**/electron-e2e/**',
+        '**/electron/**/*.test.cts',
+        '**/electron/**/*.spec.cts',
+      ],
+    },
+    build: {
+      // `maplibre-gl` is shipped as a prebuilt monolithic bundle, so once it's
+      // isolated into its own vendor chunk there is no finer-grained split left
+      // for the bundler to perform inside that package.
+      chunkSizeWarningLimit: 1200,
+      rolldownOptions: {
+        output: {
+          // Keep heavy dependencies out of the main entry chunk so the bundle
+          // can load in smaller parallel pieces and stay below Vite's warning limit.
+          manualChunks(id) {
+            if (!id.includes('node_modules')) {
+              return undefined;
+            }
+
+            return getVendorChunkName(id);
+          },
         },
       },
     },
-  },
-}));
+  };
+});
