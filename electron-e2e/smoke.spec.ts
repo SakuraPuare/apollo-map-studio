@@ -201,6 +201,7 @@ test.describe('Electron desktop smoke', () => {
       'onWindowStateChange',
       'openHelp',
       'platform',
+      'setLocale',
       'toggleMaximizeWindow',
       'versions',
     ]);
@@ -384,7 +385,8 @@ test.describe('Electron desktop smoke', () => {
     await expect
       .poll(() => mainWindow.evaluate(() => window.__apolloE2eFilePickers[0]))
       .toEqual({
-        accept: '.bin,.txt,.pb.txt,application/octet-stream,text/plain',
+        accept:
+          '.bin,.txt,.pb.txt,.xodr,application/octet-stream,text/plain,application/xml,text/xml',
         clicked: true,
         multiple: false,
         type: 'file',
