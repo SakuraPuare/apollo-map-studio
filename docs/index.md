@@ -79,6 +79,7 @@ features:
 | 操作录屏与画廊                | [操作录屏](/guide/operation-videos) · [操作录屏画廊](/guide/retrace-gallery)                                                                             |
 | 二次开发架构与源码            | [架构入口](/architecture/) · [架构总览](/architecture/overview) · [精确复刻管线](/architecture/exact-retrace-pipeline)                                   |
 | API 与模块契约                | [API 总览](/api/) · [MapAttributesDialog](/api/components/map-attributes-dialog) · [Toolbox Geometry Tools](/api/core/toolbox-geometry-tools)            |
+| 共享包与宿主接入              | [Map packages（core / viewer）](/packages)                                                                                                               |
 | 参考查表与复刻工具            | [Reference 总览](/reference/) · [exact-map-cli](/reference/exact-map-cli) · [复刻脚本参考](/reference/retrace-scripts)                                   |
 | 添加新动作 / 工具 / 元素      | [操作手册](/recipes/) · [新增动作](/recipes/adding-a-new-action)                                                                                         |
 | 贡献代码、测试与 PR           | [贡献指南](/contributing/) · [开发环境](/contributing/development-setup) · [测试规范](/contributing/testing)                                             |

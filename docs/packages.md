@@ -37,8 +37,8 @@ apollo-map-studio 把地图类型、几何工具和只读地图查看器拆成�
 
 - `@apollo-map-studio/viewer` tarball 内部的 `package.json` 已把对 `@apollo-map-studio/core`
   的 `workspace:*` 改写成同一个 tag 下的 `apollo-map-studio-core-<core 版本>.tgz` 绝对 URL，
-  因此安装 viewer 时 pnpm 会一并按该 URL 拉取 core，无需宿主再配 workspace 或 file 路径。
-- 必须先在 GitHub 建好 Release 并上传两个 `.tgz`，再在宿主执行 `pnpm install`，否则 URL 404。
+  因此安装 viewer 时包管理器会一并按该 URL 拉取 core，无需宿主再配 workspace 或 file 路径。
+- 必须先在 GitHub 建好 Release 并上传两个 `.tgz`，再在宿主安装依赖（apollocloud 用 `npm install`），否则 URL 404。
 - 宿主安装后只需在应用代码里 `import { ApolloMapViewer } from '@apollo-map-studio/viewer'`
   （类型可从 viewer 或 `@apollo-map-studio/core` 导入）。apollocloud 的锁文件会固定 tarball
   的完整性哈希，升级即改 URL 后重新安装更新锁文件。
@@ -105,7 +105,7 @@ apollo-map-studio 把地图类型、几何工具和只读地图查看器拆成�
    ```
 
 6. 用 Web 端或直链验证两个附件可下载、`sha256` 与步骤 3 输出一致；然后在 apollocloud
-   更新依赖 URL、`pnpm install`，确认锁文件指向新 tarball 且地图只读展示正常。
+   更新依赖 URL、`npm install`，确认锁文件指向新 tarball 且地图只读展示正常。
 
 ## 版本与 tag 联动
 
