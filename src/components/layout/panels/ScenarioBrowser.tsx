@@ -1,8 +1,10 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { FaCarSide, FaTrafficLight, FaMap, FaXmark } from 'react-icons/fa6';
 import { clsx } from 'clsx';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useTranslation } from '@/i18n';
+import { makeProjection } from '@/io/proto/projection';
+import { scenarioBoundsLngLat } from '@/io/scenario/scenarioProjection';
 import { useApolloMapStore } from '@/store/apolloMapStore';
 import { useOpenDriveStore } from '@/store/openDriveStore';
 import { useScenarioStore, type ScenarioSession } from '@/store/scenarioStore';
@@ -23,6 +25,7 @@ const REFERENCE_MAP_STATUS_LABEL = {
   match: 'panels.scenarioBrowser.referenceMap.match',
   mismatch: 'panels.scenarioBrowser.referenceMap.mismatch',
   unloaded: 'panels.scenarioBrowser.referenceMap.notLoaded',
+  unknown: 'panels.scenarioBrowser.referenceMap.unknown',
 } as const;
 
 function ReferenceMapDeclaration({
@@ -74,12 +77,27 @@ function ReferenceMapBar() {
   const { t } = useTranslation();
   const apolloInfo = useApolloMapStore((s) => s.info);
   const apolloHeader = useApolloMapStore((s) => s.header);
+  const apolloBounds = useApolloMapStore((s) => s.bounds);
   const openDriveFilename = useOpenDriveStore((s) => s.filename);
+  const openDriveProj = useOpenDriveStore((s) => s.projString);
   const projString = useScenarioStore((s) => s.projString);
   const current = useScenarioStore((s) => s.current);
   const loaded = describeLoadedMap(apolloInfo, apolloHeader, openDriveFilename);
   const declared = describeScenarioMapDeclaration(current?.doc);
-  const status = referenceMapStatus(loaded, declared);
+  const scenarioBounds = useMemo(() => {
+    if (!current?.doc || !projString) return null;
+    try {
+      return scenarioBoundsLngLat(makeProjection(projString), current.doc);
+    } catch {
+      return null;
+    }
+  }, [current?.doc, projString]);
+  const status = referenceMapStatus(loaded, declared, {
+    scenarioProjString: projString,
+    loadedProjString: apolloInfo?.projString ?? openDriveProj,
+    scenarioBounds,
+    mapBounds: apolloBounds,
+  });
   const mapName = loaded?.filename ?? null;
 
   return (

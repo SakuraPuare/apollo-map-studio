@@ -56,7 +56,7 @@ test.describe('Timeline panel', () => {
     await loadTimelineScenario(ams, {
       simulatorTime: 12,
       filename: 'timeline-fixture.json',
-      projection: 'none',
+      projection: 'choose',
     });
     await expectTimelineTimes(timeline, { current: '00:00.00', duration: '00:12.00' });
     await expect(timeline.getByText('1 · vehicle', { exact: true })).toBeVisible();

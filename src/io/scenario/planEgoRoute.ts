@@ -1,4 +1,5 @@
 import type { MapEntity } from '@/types/entities';
+import type { Projection } from '@/io/proto/projection';
 import type { WorldPoint } from '@/types/scenario';
 import { buildLaneNetwork, planEgoLaneRoute } from './simulation/laneNetwork';
 
@@ -20,9 +21,10 @@ export function planEgoRoute(
   start: WorldPoint,
   end: WorldPoint,
   waypoints: WorldPoint[] = [],
+  projection?: Pick<Projection, 'fromLonLat'> | null,
 ): EgoRoutePlan {
   const straight: EgoRoutePlan = { kind: 'straight', waypoints: [], laneIds: [] };
-  const lanes = buildLaneNetwork(entities);
+  const lanes = buildLaneNetwork(entities, projection);
   if (lanes.lanes.size === 0) return straight;
   const route = planEgoLaneRoute(lanes, start, end, waypoints);
   if (!route) return straight;

@@ -400,7 +400,7 @@ test.describe('ScenarioBrowser scene E2E', () => {
     });
 
     await ams.setNextPickerFiles([scenarioFile('open-fixture.json', OPEN_SCENARIO)]);
-    await openScenarioFromMenu(ams, { projection: 'none' });
+    await openScenarioFromMenu(ams, { projection: 'choose' });
 
     await expect(browser.getByText('Loaded open-fixture.json')).toBeVisible();
     await expectPickerRequests(ams, [
@@ -430,7 +430,7 @@ test.describe('ScenarioBrowser scene E2E', () => {
     expectOpenScenarioExport(download!.text);
 
     await ams.setNextPickerFiles([scenarioFile('classic-fixture.json', CLASSIC_SCENARIO)]);
-    await openScenarioFromMenu(ams, { projection: 'none' });
+    await openScenarioFromMenu(ams, { projection: 'choose' });
     await expect(browser.getByText('Loaded classic-fixture.json')).toBeVisible();
     await expectScenarioSummary(browser, 'classic-fixture.json', {
       dirty: false,
@@ -521,7 +521,7 @@ test.describe('ScenarioBrowser scene E2E', () => {
     await ams.setNextPickerFiles([
       { name: 'bad-json.json', mimeType: 'application/json', text: '{' },
     ]);
-    await openScenarioFromMenu(ams, { projection: 'none' });
+    await openScenarioFromMenu(ams, { projection: 'choose' });
     await expect(browser.getByText(/^Failed to load bad-json\.json:/)).toBeVisible();
     await expectScenarioSummary(browser, 'untitled-openscenario.json', untitled);
 
@@ -534,7 +534,7 @@ test.describe('ScenarioBrowser scene E2E', () => {
     await ams.setNextPickerFiles([
       { name: 'bad-json.json', mimeType: 'application/json', text: '{' },
     ]);
-    await openScenarioFromMenu(ams, { projection: 'none' });
+    await openScenarioFromMenu(ams, { projection: 'choose' });
     await expect(browser.getByText(/^Failed to load bad-json\.json:/)).toBeVisible();
     await expectScenarioSummary(browser, 'untitled-openscenario.json', {
       dirty: true,

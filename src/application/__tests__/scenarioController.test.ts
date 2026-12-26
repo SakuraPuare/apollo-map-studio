@@ -288,6 +288,19 @@ describe('loadScenarioFromFile', () => {
 
     expect(useScenarioStore.getState().projString).toBe(MAP_PROJ);
   });
+
+  it('prompts for a projection instead of reusing the previous scenario projection without a map', async () => {
+    useScenarioStore.getState().setProjString('stale-proj');
+    const requestSpy = vi
+      .spyOn(useProjDialogStore.getState(), 'request')
+      .mockResolvedValue('dialog-proj');
+    const { file } = scenarioFile('valid.json', JSON.stringify(openRaw('no-map-proj')));
+
+    await expect(loadScenarioFromFile(file)).resolves.toMatchObject({ ok: true });
+
+    expect(requestSpy).toHaveBeenCalledTimes(1);
+    expect(useScenarioStore.getState().projString).toBe('dialog-proj');
+  });
 });
 
 describe('newScenarioFromUI / closeCurrentScenario mode transitions', () => {
@@ -438,5 +451,61 @@ describe('reference map binding helpers', () => {
 
     expect(referenceMapStatus(loadedById, declared)).toBe('match');
     expect(referenceMapStatus(loadedConflictingId, declared)).toBe('mismatch');
+  });
+
+  it('flags a projection mismatch even when the map identity matches', () => {
+    const loaded = describeLoadedMap(
+      { filename: 'base_map.bin', counts: {}, projString: MAP_PROJ, importedAt: 1 },
+      { version: 'xh_2026_contest-6' },
+      null,
+    );
+    const declared = { mapDir: 'modules/map/data/Xh_2026_contest', mapId: null };
+
+    expect(
+      referenceMapStatus(loaded, declared, {
+        scenarioProjString: '+proj=utm +zone=50',
+        loadedProjString: '+proj=utm +zone=10',
+      }),
+    ).toBe('mismatch');
+    expect(
+      referenceMapStatus(loaded, declared, {
+        scenarioProjString: '+proj=utm +zone=50',
+        loadedProjString: '+proj=utm +zone=50',
+      }),
+    ).toBe('match');
+  });
+
+  it('uses map bounds to verify identity when the imported filename is a generic base_map', () => {
+    const loaded = describeLoadedMap(
+      { filename: 'base_map.bin', counts: {}, projString: MAP_PROJ, importedAt: 1 },
+      { version: '1.4' },
+      null,
+    );
+    const declared = { mapDir: 'modules/map/data/san_mateo', mapId: null };
+    const mapBounds: [[number, number], [number, number]] = [
+      [-122.4, 37.4],
+      [-122.0, 37.7],
+    ];
+
+    expect(loaded?.names).toEqual(['base_map']);
+    expect(referenceMapStatus(loaded, declared)).toBe('unknown');
+    expect(
+      referenceMapStatus(loaded, declared, {
+        scenarioBounds: [
+          [-122.3, 37.5],
+          [-122.2, 37.6],
+        ],
+        mapBounds,
+      }),
+    ).toBe('match');
+    expect(
+      referenceMapStatus(loaded, declared, {
+        scenarioBounds: [
+          [-117.0, 37.5],
+          [-116.9, 37.6],
+        ],
+        mapBounds,
+      }),
+    ).toBe('mismatch');
   });
 });

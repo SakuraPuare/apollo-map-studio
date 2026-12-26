@@ -84,6 +84,27 @@ describe('planEgoRoute', () => {
     expect(plan.waypoints).toContainEqual({ x: 50, y: 0 });
   });
 
+  it('routes lon/lat lane entities once the projection converts them to world meters', () => {
+    const entities = entityMap([
+      lane('lonlat', [
+        [0, 0],
+        [0.001, 0],
+      ]),
+    ]);
+    const projection = {
+      fromLonLat: ({ x, y }: { x: number; y: number }) => ({
+        x: x * 100_000,
+        y: y * 100_000,
+      }),
+    };
+
+    const plan = planEgoRoute(entities, { x: 0, y: 0 }, { x: 100, y: 0 }, [], projection);
+
+    expect(plan.kind).toBe('lanes');
+    expect(plan.laneIds).toEqual(['lonlat']);
+    expect(plan.waypoints.at(-1)).toEqual({ x: 100, y: 0 });
+  });
+
   it('honors waypoint legs and ignores routingRequest start/end duplicates', () => {
     const entities = entityMap([
       lane(

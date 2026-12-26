@@ -64,7 +64,7 @@ export function useScenarioLayer(
 
   // Map lanes drive ego lane-following / lane-change preview; absent lanes fall
   // back to the straight/waypoint approximation inside the sampler.
-  const lanes = useMemo(() => buildLaneNetwork(entities), [entities]);
+  const lanes = useMemo(() => buildLaneNetwork(entities, proj), [entities, proj]);
   const simContext = useMemo<SimulationContext | undefined>(
     () => (lanes.lanes.size > 0 ? { lanes } : undefined),
     [lanes],

@@ -15,6 +15,7 @@ import { useMapStore } from '@/store/mapStore';
 import { useOpenDriveStore } from '@/store/openDriveStore';
 import { useProjDialogStore } from '@/store/projDialogStore';
 import { useUIStore } from '@/store/uiStore';
+import { areProjectionsEquivalent } from '@/io/proto/projection';
 import type { ApolloMapHeader, ApolloMapImportInfo } from '@/types/apollo';
 import type { ScenarioDoc, ScenarioFormat } from '@/types/scenario';
 import type { ScenarioReadOptions } from '@/io/scenario/scenarioFileIO';
@@ -55,7 +56,18 @@ export interface ScenarioMapDeclaration {
   mapId: string | null;
 }
 
-export type ReferenceMapStatus = 'undeclared' | 'unloaded' | 'match' | 'mismatch';
+export type ReferenceMapStatus = 'undeclared' | 'unloaded' | 'match' | 'mismatch' | 'unknown';
+
+export interface ReferenceMapMatchContext {
+  /** Active scenario render projection. */
+  scenarioProjString?: string | null;
+  /** Loaded map projection (Apollo info or OpenDRIVE sidecar). */
+  loadedProjString?: string | null;
+  /** Scenario WGS84 bounds, when the scenario has any geometry. */
+  scenarioBounds?: [[number, number], [number, number]] | null;
+  /** Loaded map WGS84 bounds. */
+  mapBounds?: [[number, number], [number, number]] | null;
+}
 
 export interface ReferenceMapBinding {
   mapDir?: string;
@@ -177,22 +189,66 @@ export function describeScenarioMapDeclaration(
   return { mapDir, mapId };
 }
 
-/** 比较场景声明的地图与当前已加载地图（mapId 优先，其次地图名，大小写不敏感）。 */
-export function referenceMapStatus(
-  loaded: LoadedMapIdentity | null | undefined,
-  declared: ScenarioMapDeclaration | null | undefined,
-): ReferenceMapStatus {
-  if (!declared) return 'undeclared';
-  if (!loaded) return 'unloaded';
+function projectionsEquivalent(
+  a: string | null | undefined,
+  b: string | null | undefined,
+): boolean | null {
+  if (!a || !b) return null;
+  try {
+    return areProjectionsEquivalent(a, b);
+  } catch {
+    return false;
+  }
+}
+
+function scenarioBoundsInsideMap(
+  scenarioBounds: [[number, number], [number, number]] | null | undefined,
+  mapBounds: [[number, number], [number, number]] | null | undefined,
+): boolean | null {
+  if (!scenarioBounds || !mapBounds) return null;
+  const [[sw, ss], [se, sn]] = mapBounds;
+  const span = Math.max(se - sw, sn - ss);
+  const margin = Math.max(0.001, span * 0.05);
+  const [[w, s], [e, n]] = scenarioBounds;
+  return w >= sw - margin && e <= se + margin && s >= ss - margin && n <= sn + margin;
+}
+
+function declaredMapIdentityStatus(
+  loaded: LoadedMapIdentity,
+  declared: ScenarioMapDeclaration,
+): 'match' | 'mismatch' | null {
   if (declared.mapId && loaded.mapId) {
     return declared.mapId.toLowerCase() === loaded.mapId.toLowerCase() ? 'match' : 'mismatch';
   }
-  const declaredBase = declared.mapDir ? mapFileBaseName(declared.mapDir) : '';
-  if (declaredBase && loaded.names.length > 0) {
-    const expected = declaredBase.toLowerCase();
-    return loaded.names.some((name) => name.toLowerCase() === expected) ? 'match' : 'mismatch';
+  const declaredBase = declared.mapDir ? mapFileBaseName(declared.mapDir).toLowerCase() : '';
+  const specificNames = loaded.names.filter((name) => !GENERIC_MAP_FILENAMES[name.toLowerCase()]);
+  if (!declaredBase || specificNames.length === 0) return null;
+  return specificNames.some((name) => name.toLowerCase() === declaredBase) ? 'match' : 'mismatch';
+}
+
+/**
+ * 比较场景声明的地图与当前已加载地图：
+ * 1. 双方都有投影时必须等价（否则即使同名也画在不同位置）；
+ * 2. 有 mapId / 具体地图名时按身份比较（generic base_map.bin 回退名不算身份）；
+ * 3. 身份未知（或同名但无法确认）时用场景/地图 WGS84 包围盒判断场景是否落在当前地图内。
+ */
+export function referenceMapStatus(
+  loaded: LoadedMapIdentity | null | undefined,
+  declared: ScenarioMapDeclaration | null | undefined,
+  context?: ReferenceMapMatchContext,
+): ReferenceMapStatus {
+  if (!declared) return 'undeclared';
+  if (!loaded) return 'unloaded';
+
+  if (projectionsEquivalent(context?.scenarioProjString, context?.loadedProjString) === false) {
+    return 'mismatch';
   }
-  return 'mismatch';
+
+  const identity = declaredMapIdentityStatus(loaded, declared);
+  const geometry = scenarioBoundsInsideMap(context?.scenarioBounds, context?.mapBounds);
+  if (identity === 'mismatch' || geometry === false) return 'mismatch';
+  if (identity === 'match' || geometry === true) return 'match';
+  return 'unknown';
 }
 
 /** 新场景的参考地图绑定：由已加载 Apollo/OpenDRIVE 地图推导。 */
@@ -250,9 +306,10 @@ export async function ensureScenarioProjection(): Promise<boolean> {
  * 读取并加载单个场景文件，替换当前场景，成功后切到 scene 模式。
  *
  * 投影来源（决定 x/y 米如何投到 lngLat 渲染）：
- *   1. 已有场景投影 / 已导入地图的 projString（apolloMapStore.info / openDriveStore）
+ *   1. 已导入地图的 projString（apolloMapStore.info / openDriveStore）
  *      —— 最常见，场景与地图同 CRS；
- *   2. 否则弹 ProjPickerDialog 让用户选（projDialogStore）。
+ *   2. 否则弹 ProjPickerDialog 让用户选（projDialogStore）。已有场景的投影
+ *      不沿用：新场景可能属于另一张地图/另一套 CRS。
  */
 export async function loadScenarioFromFile(file: File): Promise<LoadScenarioResult | null> {
   if (!confirmDiscardDirtyScenario('panels.scenarioBrowser.confirm.replaceDirty')) return null;
@@ -323,14 +380,17 @@ export function formatScenarioLoadMessage(
 
 /**
  * 解析渲染投影：已加载地图的 CRS 优先（切换地图后不会沿用上一份场景的旧投影），
- * 其次沿用已有场景投影，缺失则请求用户选择。
+ * 否则请求用户选择。未加载地图时不沿用上一份场景的投影——不同场景可能属于
+ * 不同 CRS，沿用旧值会把新场景画到错误位置。
  */
-async function resolveProjString(): Promise<string | null> {
+async function resolveProjString(reuseExistingScenarioProjection = false): Promise<string | null> {
   const mapProj =
     useApolloMapStore.getState().info?.projString ?? useOpenDriveStore.getState().projString;
   if (mapProj) return mapProj;
-  const existing = useScenarioStore.getState().projString;
-  if (existing) return existing;
+  if (reuseExistingScenarioProjection) {
+    const existing = useScenarioStore.getState().projString;
+    if (existing) return existing;
+  }
   return useProjDialogStore.getState().request();
 }
 
@@ -425,7 +485,7 @@ export function saveCurrentScenario(): boolean {
  */
 export async function newScenarioFromUI(format: ScenarioFormat): Promise<boolean> {
   if (!confirmDiscardDirtyScenario('panels.scenarioBrowser.confirm.replaceDirty')) return false;
-  const proj = await resolveProjString();
+  const proj = await resolveProjString(true);
   if (!proj) return false; // user cancelled projection picker
   const store = useScenarioStore.getState();
   store.setProjString(proj);

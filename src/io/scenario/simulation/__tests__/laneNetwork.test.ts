@@ -114,6 +114,24 @@ describe('buildLaneNetwork', () => {
     valid.successorIds.push('y');
     expect(path.successorIds).toEqual(['x']);
   });
+
+  it('converts lon/lat entity curves into world meters when given a projection', () => {
+    const lane = makeLane('lonlat_lane', [
+      { x: 122.0, y: 37.0 },
+      { x: 122.001, y: 37.0 },
+    ]);
+    const projection = {
+      fromLonLat: ({ x, y }: { x: number; y: number }) => ({ x: x * 1000, y: y * 1000 }),
+    };
+
+    const network = buildLaneNetwork(makeMap([lane]), projection);
+    const path = network.lanes.get('lonlat_lane')!;
+    expect(path.points).toEqual([
+      { x: 122000, y: 37000 },
+      { x: 122001, y: 37000 },
+    ]);
+    expect(path.length).toBeCloseTo(1);
+  });
 });
 
 describe('planEgoLaneRoute', () => {

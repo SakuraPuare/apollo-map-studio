@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from '@/i18n';
 import { useMapStore } from '@/store/mapStore';
 import { useScenarioStore } from '@/store/scenarioStore';
+import { useSafeProjection } from '@/hooks/useSafeProjection';
 import { planEgoRoute } from '@/io/scenario/planEgoRoute';
 import type { ScenarioEgo, WorldPoint } from '@/types/scenario';
 import { Section, NumRow, OptionalNumRow } from './scenarioFormRows';
@@ -13,6 +14,8 @@ export function ScenarioEgoForm({ ego }: { ego: ScenarioEgo }) {
   const setEgoPoint = useScenarioStore((s) => s.setEgoPoint);
   const updateEgo = useScenarioStore((s) => s.updateEgo);
   const setEgoWaypoints = useScenarioStore((s) => s.setEgoWaypoints);
+  const projString = useScenarioStore((s) => s.projString);
+  const proj = useSafeProjection(projString);
   const [planKind, setPlanKind] = useState<'lanes' | 'straight' | null>(null);
 
   const liveEgo = () => useScenarioStore.getState().current?.doc.ego ?? ego;
@@ -21,7 +24,7 @@ export function ScenarioEgoForm({ ego }: { ego: ScenarioEgo }) {
     const live = liveEgo();
     const { start, end } = live;
     if (!start || !end) return;
-    const plan = planEgoRoute(useMapStore.getState().entities, start, end, live.waypoints);
+    const plan = planEgoRoute(useMapStore.getState().entities, start, end, live.waypoints, proj);
     const nodes =
       plan.kind === 'lanes'
         ? [

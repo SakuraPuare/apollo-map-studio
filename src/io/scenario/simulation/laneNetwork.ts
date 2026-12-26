@@ -1,4 +1,5 @@
 import { curvePoints } from '@/core/geometry/primitives';
+import type { Projection as CoordinateProjection } from '@/io/proto/projection';
 import type { MapEntity } from '@/types/entities';
 import type { WorldPoint } from '@/types/scenario';
 import type { LaneChangeGeometry, LaneNetwork, LanePath, LaneRoute } from './types';
@@ -253,12 +254,29 @@ function routeLeg(net: LaneNetwork, from: WorldPoint, to: WorldPoint): LegRoute 
   return points.length >= 2 ? { laneIds, points } : null;
 }
 
-/** Build world-meter lane centerlines and topology from map entities. */
-export function buildLaneNetwork(entities: ReadonlyMap<string, MapEntity>): LaneNetwork {
+/**
+ * Build world-meter lane centerlines and topology from map entities.
+ *
+ * Map entities store lane curves in WGS84 lon/lat (`apolloMapToLonLat`), while
+ * routing targets and lane geometry are in projected world meters. Pass the
+ * active projection to convert lon/lat → world; omit it for tests/callers
+ * whose entities are already world-meter point clouds.
+ */
+export function buildLaneNetwork(
+  entities: ReadonlyMap<string, MapEntity>,
+  projection?: Pick<CoordinateProjection, 'fromLonLat'> | null,
+): LaneNetwork {
   const lanes = new Map<string, LanePath>();
   for (const entity of entities.values()) {
     if (entity.entityType !== 'lane') continue;
-    const points = normalizePoints(curvePoints(entity.centralCurve));
+    const curve = curvePoints(entity.centralCurve);
+    const worldPoints = projection
+      ? curve.map((point) => {
+          const world = projection.fromLonLat({ x: point.x, y: point.y });
+          return { ...point, x: world.x, y: world.y };
+        })
+      : curve;
+    const points = normalizePoints(worldPoints);
     if (points.length < 2) continue;
     const cumDist = cumulativeDistance(points);
     const length = cumDist[cumDist.length - 1]!;

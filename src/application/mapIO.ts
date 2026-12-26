@@ -178,6 +178,10 @@ async function importApolloFileWith(
     useApolloMapStore.getState().setImported(info, result.bounds, result.header);
     useMapStore.getState().replaceImportedEntities(result.entities);
     useOpenDriveStore.getState().clear();
+    // Scenario world coordinates use the map's projected CRS frame. When a
+    // scenario was opened before its map (guessed/picked projection), the
+    // map import is the first authoritative source of truth for that CRS.
+    useScenarioStore.getState().setProjString(info.projString);
     return info;
   } catch (error) {
     reportMapIOError('import', error);

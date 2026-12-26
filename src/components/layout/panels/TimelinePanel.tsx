@@ -6,6 +6,7 @@ import { usePlaybackStore } from '@/store/playbackStore';
 import { useScenarioStore } from '@/store/scenarioStore';
 import { useMapStore } from '@/store/mapStore';
 import { useUIStore } from '@/store/uiStore';
+import { useSafeProjection } from '@/hooks/useSafeProjection';
 import { buildLaneNetwork } from '@/io/scenario/simulation/laneNetwork';
 import type { SimulationContext } from '@/io/scenario/simulation/types';
 import type { ScenarioTarget } from '@/types/scenario';
@@ -524,8 +525,10 @@ export function TimelinePanel() {
   const duration = usePlaybackStore((s) => s.duration);
 
   const doc = useScenarioStore((s) => s.current?.doc ?? null);
+  const projString = useScenarioStore((s) => s.projString);
+  const proj = useSafeProjection(projString);
   const entities = useMapStore((s) => s.entities);
-  const lanes = useMemo(() => buildLaneNetwork(entities), [entities]);
+  const lanes = useMemo(() => buildLaneNetwork(entities, proj), [entities, proj]);
   const simContext = useMemo<SimulationContext | undefined>(
     () => (lanes.lanes.size > 0 ? { lanes } : undefined),
     [lanes],

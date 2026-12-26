@@ -3,6 +3,7 @@ import { useApolloMapStore } from '@/store/apolloMapStore';
 import type { ApolloMapImportInfo } from '@/types/apollo';
 import { useMapStore } from '@/store/mapStore';
 import { useProjDialogStore } from '@/store/projDialogStore';
+import { useScenarioStore } from '@/store/scenarioStore';
 import { useTaskProgressStore } from '@/store/taskProgressStore';
 import type { CrosswalkEntity } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
@@ -75,6 +76,8 @@ function resetStores() {
   useApolloMapStore.getState().clear();
   useMapStore.setState({ entities: new Map() });
   useMapStore.temporal.getState().clear();
+  useScenarioStore.setState({ current: null, projString: null });
+  useScenarioStore.temporal.getState().clear();
   useTaskProgressStore.setState({ activeTask: null });
   useProjDialogStore.setState({
     pending: false,
@@ -127,6 +130,21 @@ describe('mapIO edge cases', () => {
     } finally {
       errorSpy.mockRestore();
     }
+  });
+
+  it('syncs the open scenario projection from an imported Apollo map projection', async () => {
+    const bridge = fakeBridge();
+    const mapIO = await importMapIOModule(bridge);
+    useScenarioStore.setState({ projString: '+proj=utm +zone=50' });
+    fileIOMock.pickFile.mockResolvedValue({ name: 'base_map.bin' } as File);
+    bridge.importBin.mockResolvedValue(importResult('base_map.bin'));
+
+    await expect(mapIO.pickAndImportApollo()).resolves.toMatchObject({
+      filename: 'base_map.bin',
+      projString: UTM_PRESETS.sunnyvale,
+    });
+
+    expect(useScenarioStore.getState().projString).toBe(UTM_PRESETS.sunnyvale);
   });
 
   it('forwards text import worker progress into the import task', async () => {
