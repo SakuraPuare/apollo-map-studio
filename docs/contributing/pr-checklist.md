@@ -20,7 +20,10 @@ description: typecheck/lint/format/test/bench、范围纪律、anti-corruption �
 
 ```bash
 pnpm typecheck       # tsc + tsc -p tsconfig.electron.json
-pnpm lint            # ESLint
+pnpm lint            # ESLint（含 React effect 反模式规则）+ React Doctor
+pnpm lint:knip       # Knip：死文件 / 导出 / 依赖
+pnpm lint:deps       # dependency-cruiser：循环 / 未解析 / 孤立模块
+pnpm lint:dupes      # jscpd：重复代码
 pnpm format:check    # Prettier
 pnpm test            # Vitest run
 pnpm bench           # Vitest bench
@@ -35,7 +38,9 @@ flowchart TD
     B -->|red| F[修类型]
     B -->|green| C{pnpm lint}
     C -->|red| F
-    C -->|green| D{pnpm test}
+    C -->|green| C2{Knip / deps / dupes}
+    C2 -->|red| F
+    C2 -->|green| D{pnpm test}
     D -->|red| G[修测试 / 加测试]
     D -->|green| E{pnpm bench guard}
     E -->|red| H[改算法 / 调预算]
@@ -47,6 +52,28 @@ flowchart TD
 
 `pnpm typecheck` 包含两个 tsc 调用 —— web 与 electron 各一份 config。
 新 electron API 用法漏网很常见，记得跑 electron 那份。
+
+CI quality matrix 全跑这些门禁：`pnpm lint`（ESLint 额外启用
+`eslint-plugin-react-you-might-not-need-an-effect`，检查多余 effect /
+派生状态等 React effect 反模式，随后跑 React Doctor）、Knip、
+dependency-cruiser、jscpd。
+
+### 质量门禁 (Quality gates)
+
+| 命令              | 工具                  | 查什么                                     |
+| ----------------- | --------------------- | ------------------------------------------ |
+| `pnpm lint`       | ESLint + React Doctor | 规则/风格 + React effect 反模式 + 组件质量 |
+| `pnpm lint:knip`  | Knip                  | 未使用的文件、导出、依赖                   |
+| `pnpm lint:deps`  | dependency-cruiser    | 循环依赖、无法解析的 import、孤立模块图    |
+| `pnpm lint:dupes` | jscpd                 | 重复代码块                                 |
+
+::: warning 修 findings，别靠禁用
+
+- Knip 报死文件 / 导出 / 依赖：删掉或接到真实调用方；确属公共入口再进配置。
+- dependency-cruiser 报循环 / 未解析依赖：按分层规则改 import 方向，不要加 ignore。
+- jscpd 报重复：抽共享模块，不要复制一份再标 ignore。
+- 确属有意为之的禁用必须缩到最窄范围（单文件 / 单行）并在旁边写原因。
+  :::
 
 ## 范围纪律 (Scope discipline)
 
@@ -190,10 +217,12 @@ zh 与 en 必须同步。改一边不改另一边一周后必有人发 issue。�
 
 1. **type 错** —— 改类型，不要 `as any`。
 2. **lint 错** —— `pnpm lint:fix`，剩余手改。
-3. **format 错** —— `pnpm format`。
-4. **测试错** —— 看 stderr，本地复现，修。
-5. **bench 退化** —— 改算法，或证明退化合理后调预算。
-6. **build 错** —— 跨平台 case 问题（路径、行尾）多。
+3. **质量门禁错** —— Knip 删死代码/依赖，dependency-cruiser 改 import
+   方向，jscpd 抽共享模块；不要用 ignore 压掉。
+4. **format 错** —— `pnpm format`。
+5. **测试错** —— 看 stderr，本地复现，修。
+6. **bench 退化** —— 改算法，或证明退化合理后调预算。
+7. **build 错** —— 跨平台 case 问题（路径、行尾）多。
 
 ::: danger 不要 `--no-verify`
 绕过 husky / 强 push 到 main = 团队信任的耗损。修问题再 push。
@@ -254,17 +283,18 @@ zh 与 en 必须同步。改一边不改另一边一周后必有人发 issue。�
 
 ## 常见拒绝原因 (Common review rejections)
 
-| 原因                        | 修复                     |
-| --------------------------- | ------------------------ |
-| 单 PR 改太多                | 拆                       |
-| 没有撤销测试                | 加 `undoCancel`-style 测 |
-| 直接 import apolloCompile   | 走 entityOps             |
-| 函数 > 80 行                | 拆函数                   |
-| 文件 > 400 行               | 拆兄弟模块               |
-| 单测只跑 happy path         | 加 1 个 edge case        |
-| `as unknown as`             | 改类型守卫               |
-| 提交信息 `wip` / `fix typo` | 改 conventional          |
-| 双语 docs 漂移              | 同步另一边               |
+| 原因                         | 修复                           |
+| ---------------------------- | ------------------------------ |
+| 单 PR 改太多                 | 拆                             |
+| 没有撤销测试                 | 加 `undoCancel`-style 测       |
+| 直接 import apolloCompile    | 走 entityOps                   |
+| 函数 > 80 行                 | 拆函数                         |
+| 文件 > 400 行                | 拆兄弟模块                     |
+| 单测只跑 happy path          | 加 1 个 edge case              |
+| `as unknown as`              | 改类型守卫                     |
+| 提交信息 `wip` / `fix typo`  | 改 conventional                |
+| 双语 docs 漂移               | 同步另一边                     |
+| 死文件 / 循环依赖 / 重复代码 | 删 / 改 import 方向 / 抽象共享 |
 
 ## 相关源码 (Source links)
 

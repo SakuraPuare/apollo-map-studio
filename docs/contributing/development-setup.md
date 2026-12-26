@@ -106,6 +106,29 @@ pnpm electron:dev
 的 `electron:dev` 脚本。
 :::
 
+## 渲染诊断 (opt-in)
+
+正常 `pnpm dev` 不启用任何诊断，行为不变。下面两个模式都是显式 opt-in，
+只在开发服务器生效，生产构建（`pnpm build:web` / `pnpm build`）会排除诊断代码：
+
+- **React Scan** — `pnpm dev:scan`（设置 `VITE_REACT_SCAN=1`）在页面里显示
+  React Scan overlay，标出重新渲染的组件与次数，用来定位渲染热点。
+- **why-did-you-render** — `pnpm dev:wdyr`（设置 `VITE_WHY_DID_YOU_RENDER=1`）
+  在浏览器 console 输出不必要的 re-render 警告（哪些 prop / state 变化
+  触发了渲染）。
+
+## 质量检查脚本
+
+`pnpm lint` 现在等于 ESLint（额外包含 `eslint-plugin-react-you-might-not-need-an-effect`
+的 React effect 反模式检查）+ React Doctor。另外三条独立门禁和 CI quality
+matrix 跑的命令一致：
+
+| 命令              | 工具               | 检查内容                                 |
+| ----------------- | ------------------ | ---------------------------------------- |
+| `pnpm lint:knip`  | Knip               | 未使用的文件、导出、依赖                 |
+| `pnpm lint:deps`  | dependency-cruiser | 循环依赖、无法解析的 import 等模块图问题 |
+| `pnpm lint:dupes` | jscpd              | 重复代码块                               |
+
 ## 推荐 VS Code 扩展
 
 | 扩展                                   | 用途                     |
@@ -165,29 +188,34 @@ git 配置 `core.autocrlf=input` 也行。
 
 ## 常用脚本速查
 
-| 脚本                   | 作用                                |
-| ---------------------- | ----------------------------------- |
-| `pnpm dev`             | Web 开发服务器                      |
-| `pnpm build:web`       | Web 生产构建                        |
-| `pnpm build`           | Web 生产构建 + 桌面文档构建         |
-| `pnpm electron:dev`    | Electron 开发模式                   |
-| `pnpm electron:start`  | Electron 生产模式（已 build）       |
-| `pnpm package`         | 当前 OS 打包                        |
-| `pnpm package:linux`   | 打 Linux 包                         |
-| `pnpm package:mac`     | 打 macOS 包                         |
-| `pnpm package:win`     | 打 Windows 包                       |
-| `pnpm typecheck`       | tsc + tsc -p tsconfig.electron.json |
-| `pnpm lint`            | ESLint                              |
-| `pnpm lint:fix`        | ESLint --fix                        |
-| `pnpm format`          | Prettier --write                    |
-| `pnpm format:check`    | Prettier --check                    |
-| `pnpm test`            | Vitest run                          |
-| `pnpm bench`           | Vitest bench                        |
-| `pnpm docs:dev`        | VitePress 文档站                    |
-| `pnpm docs:build`      | VitePress build                     |
-| `pnpm media:retrace`   | WebM → 动画 WebP + sidecar          |
-| `pnpm gallery:retrace` | 生成复刻画廊页                      |
-| `pnpm retrace:docs`    | 生成逐地图/场景复刻步骤文档         |
+| 脚本                   | 作用                                   |
+| ---------------------- | -------------------------------------- |
+| `pnpm dev`             | Web 开发服务器                         |
+| `pnpm dev:scan`        | Vite dev + React Scan overlay          |
+| `pnpm dev:wdyr`        | Vite dev + why-did-you-render 警告     |
+| `pnpm build:web`       | Web 生产构建                           |
+| `pnpm build`           | Web 生产构建 + 桌面文档构建            |
+| `pnpm electron:dev`    | Electron 开发模式                      |
+| `pnpm electron:start`  | Electron 生产模式（已 build）          |
+| `pnpm package`         | 当前 OS 打包                           |
+| `pnpm package:linux`   | 打 Linux 包                            |
+| `pnpm package:mac`     | 打 macOS 包                            |
+| `pnpm package:win`     | 打 Windows 包                          |
+| `pnpm typecheck`       | tsc + tsc -p tsconfig.electron.json    |
+| `pnpm lint`            | ESLint（含 effect 规则）+ React Doctor |
+| `pnpm lint:knip`       | Knip：死文件 / 导出 / 依赖             |
+| `pnpm lint:deps`       | dependency-cruiser：模块依赖图         |
+| `pnpm lint:dupes`      | jscpd：重复代码                        |
+| `pnpm lint:fix`        | ESLint --fix                           |
+| `pnpm format`          | Prettier --write                       |
+| `pnpm format:check`    | Prettier --check                       |
+| `pnpm test`            | Vitest run                             |
+| `pnpm bench`           | Vitest bench                           |
+| `pnpm docs:dev`        | VitePress 文档站                       |
+| `pnpm docs:build`      | VitePress build                        |
+| `pnpm media:retrace`   | WebM → 动画 WebP + sidecar             |
+| `pnpm gallery:retrace` | 生成复刻画廊页                         |
+| `pnpm retrace:docs`    | 生成逐地图/场景复刻步骤文档            |
 
 ## 可选工具：精确复刻录屏与 WebP
 

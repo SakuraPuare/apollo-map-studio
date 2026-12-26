@@ -22,7 +22,10 @@ time.
 
 ```bash
 pnpm typecheck       # tsc + tsc -p tsconfig.electron.json
-pnpm lint            # ESLint
+pnpm lint            # ESLint (incl. React effect anti-pattern rules) + React Doctor
+pnpm lint:knip       # Knip: unused files / exports / deps
+pnpm lint:deps       # dependency-cruiser: circular / unresolved / orphan modules
+pnpm lint:dupes      # jscpd: duplicated code
 pnpm format:check    # Prettier
 pnpm test            # Vitest run
 pnpm bench           # Vitest bench
@@ -37,7 +40,9 @@ flowchart TD
     B -->|red| F[Fix types]
     B -->|green| C{pnpm lint}
     C -->|red| F
-    C -->|green| D{pnpm test}
+    C -->|green| C2{Knip / deps / dupes}
+    C2 -->|red| F
+    C2 -->|green| D{pnpm test}
     D -->|red| G[Fix / add tests]
     D -->|green| E{pnpm bench guard}
     E -->|red| H[Fix algorithm / adjust budget]
@@ -49,6 +54,32 @@ flowchart TD
 
 `pnpm typecheck` runs two tsc invocations (web and Electron). Forgotten
 Electron-side type slips are common — keep both green.
+
+The CI quality matrix runs all of these gates: `pnpm lint` (ESLint with
+`eslint-plugin-react-you-might-not-need-an-effect` enabling React effect
+anti-pattern checks for unnecessary effects and derived state, followed by
+React Doctor), Knip, dependency-cruiser, and jscpd.
+
+### Quality gates
+
+| Command           | Tool                  | Checks                                                       |
+| ----------------- | --------------------- | ------------------------------------------------------------ |
+| `pnpm lint`       | ESLint + React Doctor | Rules/style + React effect anti-patterns + component quality |
+| `pnpm lint:knip`  | Knip                  | Unused files, exports, dependencies                          |
+| `pnpm lint:deps`  | dependency-cruiser    | Circular, unresolved, and orphan module graph                |
+| `pnpm lint:dupes` | jscpd                 | Duplicated code blocks                                       |
+
+::: warning Fix findings; don't disable them
+
+- Knip flags a dead file / export / dependency: delete it or wire it to a
+  real caller; only add a config ignore for genuine public entry points.
+- dependency-cruiser flags a circular / unresolved dependency: fix the
+  import direction per the layering rules; don't add an ignore.
+- jscpd flags duplication: extract a shared module; don't copy it and add
+  an ignore marker.
+- An intentional disable must be scoped as narrowly as possible (single
+  file / line) with an inline reason.
+  :::
 
 ## Scope discipline
 
@@ -199,11 +230,14 @@ In order:
 
 1. **Type errors** — fix types, don't `as any`.
 2. **Lint errors** — `pnpm lint:fix`, then manual.
-3. **Format errors** — `pnpm format`.
-4. **Test failures** — read stderr, reproduce locally, fix.
-5. **Bench regression** — improve algorithm, or justify and adjust the
+3. **Quality gate errors** — delete dead code/deps for Knip, fix import
+   direction for dependency-cruiser, extract shared modules for jscpd; do
+   not paper over them with ignores.
+4. **Format errors** — `pnpm format`.
+5. **Test failures** — read stderr, reproduce locally, fix.
+6. **Bench regression** — improve algorithm, or justify and adjust the
    budget.
-6. **Build errors** — usually cross-platform (paths, line endings).
+7. **Build errors** — usually cross-platform (paths, line endings).
 
 ::: danger Never `--no-verify`
 Bypassing husky or force-pushing to main destroys team trust. Fix the
@@ -265,17 +299,18 @@ too big or the logic too tangled — split or simplify first.
 
 ## Common rejection reasons
 
-| Reason                      | Fix                         |
-| --------------------------- | --------------------------- |
-| PR changes too many things  | Split                       |
-| No undo regression test     | Add `undoCancel`-style test |
-| Direct apolloCompile import | Route through entityOps     |
-| Function > 80 lines         | Decompose                   |
-| File > 400 lines            | Sibling-module split        |
-| Tests only happy path       | Add at least one edge case  |
-| `as unknown as`             | Use a type guard            |
-| `wip` / `fix typo` commit   | Rewrite conventional        |
-| Bilingual docs drift        | Sync the other side         |
+| Reason                      | Fix                                            |
+| --------------------------- | ---------------------------------------------- |
+| PR changes too many things  | Split                                          |
+| No undo regression test     | Add `undoCancel`-style test                    |
+| Direct apolloCompile import | Route through entityOps                        |
+| Function > 80 lines         | Decompose                                      |
+| File > 400 lines            | Sibling-module split                           |
+| Tests only happy path       | Add at least one edge case                     |
+| `as unknown as`             | Use a type guard                               |
+| `wip` / `fix typo` commit   | Rewrite conventional                           |
+| Bilingual docs drift        | Sync the other side                            |
+| Dead file / cycle / dupes   | Delete / fix import direction / extract shared |
 
 ## Source links
 

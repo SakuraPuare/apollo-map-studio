@@ -11,7 +11,8 @@ push**。本章列出规则背后的"为什么"以及好 / 坏示例。
 ::: tip 三层防线
 
 1. **本地** — `.husky/pre-commit` 跑 lint-staged，自动修。
-2. **CI** — `pnpm format:check && pnpm lint`，红就 block。
+2. **CI** — `pnpm format:check`、`pnpm lint`（ESLint + React Doctor）、Knip、
+   dependency-cruiser、jscpd 都跑，红就 block。
 3. **Code Review** — 看人能看的（架构、命名、可读性），不要重复 linter 工作。
    :::
 
@@ -27,11 +28,19 @@ push**。本章列出规则背后的"为什么"以及好 / 坏示例。
 | --------------------------------------- | ----- | -------------------------------- |
 | `react-hooks/rules-of-hooks`            | error | 调用顺序错乱直接 runtime 崩      |
 | `react-hooks/exhaustive-deps`           | warn  | 闭包陷阱常见出 bug               |
+| `react-you-might-not-need-an-effect/*`  | error | 多余的 effect 是 render 抖动源   |
 | `eqeqeq`                                | error | `==` 几乎总是 bug                |
 | `no-restricted-syntax: as unknown as X` | error | 见下文 "类型纪律"                |
 | `max-lines: 400`                        | warn  | 控制单文件规模；超出请拆兄弟模块 |
 | `max-lines-per-function: 80`            | warn  | 同上                             |
 | `complexity: 15`                        | warn  | 圈复杂度高 = 难测难读            |
+
+### React effect 反模式
+
+ESLint 额外启用 `eslint-plugin-react-you-might-not-need-an-effect`，拦截把本不需要
+的推导或同步写进 `useEffect` 的反模式：能在渲染期计算的状态就不要 effect 里
+`setState`，响应事件的逻辑放 event handler，只有真正的外部同步才保留 effect
+（并 return cleanup）。`pnpm lint` 因此不只查语法/风格，也查 effect 用法。
 
 ### 尺寸约束的动机
 
@@ -220,6 +229,8 @@ UI 文件一旦同时承担"取 store / 数据投影 / mutation helper / JSX 渲
 - 一个 `useEffect` 一个职责。`useEffect` 里 5 个 if-else = 拆成 5 个 hook。
 - 副作用清理永远 return cleanup（`return () => unsub();`）。
 - 依赖列表用 `react-hooks/exhaustive-deps` 守，不要 `// eslint-disable`。
+- 先问"这段逻辑真的需要 effect 吗"：`eslint-plugin-react-you-might-not-need-an-effect`
+  会拦截多余的 effect 及派生状态反模式。
 
 ### 不要 prop drill 5 层
 
@@ -322,12 +333,33 @@ function getFirstSegmentLength(entity: MapEntity): number {
 ```bash
 pnpm format         # 修
 pnpm format:check   # 验
-pnpm lint           # ESLint
+pnpm lint           # ESLint（含 React effect 反模式规则）+ React Doctor
 pnpm lint:fix       # ESLint --fix
+pnpm lint:knip      # Knip：死文件 / 导出 / 依赖
+pnpm lint:deps      # dependency-cruiser：循环 / 未解析 / 孤立模块
+pnpm lint:dupes     # jscpd：重复代码块
 pnpm typecheck      # tsc --noEmit
 ```
 
-CI 全跑。本地 commit 前跑一遍。
+CI quality matrix 全跑。本地 commit 前跑一遍。
+
+### 质量门禁
+
+| 命令              | 工具                  | 查什么                                     |
+| ----------------- | --------------------- | ------------------------------------------ |
+| `pnpm lint`       | ESLint + React Doctor | 规则/风格 + React effect 反模式 + 组件质量 |
+| `pnpm lint:knip`  | Knip                  | 未使用的文件、导出、依赖                   |
+| `pnpm lint:deps`  | dependency-cruiser    | 循环依赖、无法解析的 import、孤立模块图    |
+| `pnpm lint:dupes` | jscpd                 | 重复代码块                                 |
+
+::: warning 修 findings，不要禁用
+
+- Knip 报死文件 / 导出 / 依赖：删掉，或接到真实调用方；确属公共入口再进配置。
+- dependency-cruiser 报循环或无法解析的依赖：按 [分层规则](#文件-模块组织)
+  改 import 方向，不要靠 ignore 绕过。
+- jscpd 报重复：抽共享模块或合并实现，不要复制一份再标 ignore。
+- 确属有意为之的禁用，只接受缩到最窄范围的 ignore / disable，并在旁边注释原因。
+  :::
 
 ## 相关源码 (Source links)
 

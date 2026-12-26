@@ -106,6 +106,33 @@ script handles it. If you see a `chrome-sandbox` error, you've modified
 the `electron:dev` script.
 :::
 
+## Render diagnostics (opt-in)
+
+Normal `pnpm dev` enables no diagnostics and behaves exactly as before. Both
+diagnostic modes below are explicitly opt-in, only run on the dev server,
+and production builds (`pnpm build:web` / `pnpm build`) exclude the
+diagnostics:
+
+- **React Scan** — `pnpm dev:scan` (sets `VITE_REACT_SCAN=1`) shows the
+  React Scan overlay in the page, highlighting re-rendering components and
+  their render counts to find render hot spots.
+- **why-did-you-render** — `pnpm dev:wdyr` (sets
+  `VITE_WHY_DID_YOU_RENDER=1`) logs unnecessary re-render warnings in the
+  browser console (which prop / state change triggered a render).
+
+## Quality check scripts
+
+`pnpm lint` now means ESLint (also including the
+`eslint-plugin-react-you-might-not-need-an-effect` React effect anti-pattern
+checks) + React Doctor. The three independent gates below match the commands
+run by the CI quality matrix:
+
+| Command           | Tool               | Checks                                        |
+| ----------------- | ------------------ | --------------------------------------------- |
+| `pnpm lint:knip`  | Knip               | Unused files, exports, dependencies           |
+| `pnpm lint:deps`  | dependency-cruiser | Circular, unresolved, and orphan module graph |
+| `pnpm lint:dupes` | jscpd              | Duplicated code blocks                        |
+
 ## Recommended VS Code extensions
 
 | Extension                 | Purpose                    |
@@ -167,25 +194,30 @@ Alternatively set `core.autocrlf=input` in git.
 
 ## Script cheat-sheet
 
-| Script                | Purpose                             |
-| --------------------- | ----------------------------------- |
-| `pnpm dev`            | Web dev server                      |
-| `pnpm build`          | Web production build                |
-| `pnpm electron:dev`   | Electron dev mode                   |
-| `pnpm electron:start` | Electron prod (after build)         |
-| `pnpm package`        | Package for current OS              |
-| `pnpm package:linux`  | Linux artifacts                     |
-| `pnpm package:mac`    | macOS artifacts                     |
-| `pnpm package:win`    | Windows artifacts                   |
-| `pnpm typecheck`      | tsc + tsc -p tsconfig.electron.json |
-| `pnpm lint`           | ESLint                              |
-| `pnpm lint:fix`       | ESLint --fix                        |
-| `pnpm format`         | Prettier --write                    |
-| `pnpm format:check`   | Prettier --check                    |
-| `pnpm test`           | Vitest run                          |
-| `pnpm bench`          | Vitest bench                        |
-| `pnpm docs:dev`       | VitePress docs site                 |
-| `pnpm docs:build`     | VitePress build                     |
+| Script                | Purpose                                    |
+| --------------------- | ------------------------------------------ |
+| `pnpm dev`            | Web dev server                             |
+| `pnpm dev:scan`       | Vite dev + React Scan overlay              |
+| `pnpm dev:wdyr`       | Vite dev + why-did-you-render logs         |
+| `pnpm build`          | Web production build                       |
+| `pnpm electron:dev`   | Electron dev mode                          |
+| `pnpm electron:start` | Electron prod (after build)                |
+| `pnpm package`        | Package for current OS                     |
+| `pnpm package:linux`  | Linux artifacts                            |
+| `pnpm package:mac`    | macOS artifacts                            |
+| `pnpm package:win`    | Windows artifacts                          |
+| `pnpm typecheck`      | tsc + tsc -p tsconfig.electron.json        |
+| `pnpm lint`           | ESLint (incl. effect rules) + React Doctor |
+| `pnpm lint:knip`      | Knip: dead files / exports / deps          |
+| `pnpm lint:deps`      | dependency-cruiser: module graph           |
+| `pnpm lint:dupes`     | jscpd: duplicated code                     |
+| `pnpm lint:fix`       | ESLint --fix                               |
+| `pnpm format`         | Prettier --write                           |
+| `pnpm format:check`   | Prettier --check                           |
+| `pnpm test`           | Vitest run                                 |
+| `pnpm bench`          | Vitest bench                               |
+| `pnpm docs:dev`       | VitePress docs site                        |
+| `pnpm docs:build`     | VitePress build                            |
 
 ## Troubleshooting
 

@@ -36,6 +36,14 @@ pnpm dev
 
 Open `http://localhost:5173` for the web editor.
 
+Optional render diagnostics (dev-only, opt-in; `pnpm dev` is unaffected and
+production builds exclude them):
+
+```bash
+pnpm dev:scan   # React Scan render overlay
+pnpm dev:wdyr   # why-did-you-render console warnings
+```
+
 For Electron development:
 
 ```bash
@@ -46,7 +54,10 @@ pnpm electron:dev
 
 ```bash
 pnpm typecheck
-pnpm lint
+pnpm lint            # ESLint (incl. React effect anti-patterns) + React Doctor
+pnpm lint:knip       # unused files / exports / dependencies
+pnpm lint:deps       # circular / unresolved module dependencies
+pnpm lint:dupes      # duplicated code (jscpd)
 pnpm format:check
 pnpm build:web
 pnpm docs:build
@@ -85,10 +96,12 @@ docs/                VitePress documentation site
 
 ## CI/CD
 
-GitHub Actions runs typecheck, lint, formatting, web build, docs build, and
-unit tests on every push and pull request. Benchmark budgets run every 20
-commits; cross-platform desktop packaging runs every 50 commits. Tag pushes
-matching `v*` always run the full pipeline and publish a GitHub Release.
+GitHub Actions runs typecheck, lint (ESLint with React effect anti-pattern
+checks plus React Doctor), Knip, dependency-cruiser, jscpd duplication,
+formatting, web build, docs build, and unit tests on every push and pull
+request. Benchmark budgets run every 20 commits; cross-platform desktop
+packaging runs every 50 commits. Tag pushes matching `v*` always run the full
+pipeline and publish a GitHub Release.
 
 ## License
 

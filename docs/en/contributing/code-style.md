@@ -12,7 +12,8 @@ and shows good vs bad examples.
 ::: tip Three lines of defense
 
 1. **Local** — `.husky/pre-commit` runs lint-staged, auto-fixing.
-2. **CI** — `pnpm format:check && pnpm lint`, red blocks the merge.
+2. **CI** — `pnpm format:check`, `pnpm lint` (ESLint + React Doctor), Knip,
+   dependency-cruiser, and jscpd all run; red blocks the merge.
 3. **Code review** — humans look at architecture, naming, readability.
    Don't re-do the linter's job.
    :::
@@ -29,11 +30,21 @@ codebase, and `tsc --noEmit` already runs in CI).
 | --------------------------------------- | ----- | --------------------------------------- |
 | `react-hooks/rules-of-hooks`            | error | Wrong call order = runtime crash        |
 | `react-hooks/exhaustive-deps`           | warn  | Closure traps cause bugs                |
+| `react-you-might-not-need-an-effect/*`  | error | Unnecessary effects cause render churn  |
 | `eqeqeq`                                | error | `==` is almost always a bug             |
 | `no-restricted-syntax: as unknown as X` | error | See "TypeScript discipline" below       |
 | `max-lines: 400`                        | warn  | AI-friendly; split into sibling modules |
 | `max-lines-per-function: 80`            | warn  | Same                                    |
 | `complexity: 15`                        | warn  | High complexity = hard to read or test  |
+
+### React effect anti-patterns
+
+ESLint additionally enables `eslint-plugin-react-you-might-not-need-an-effect`,
+which catches unnecessary `useEffect` anti-patterns: state derivable during
+render does not need an effect that calls `setState`, event logic belongs in
+event handlers, and only genuine external synchronization keeps an effect
+(with a cleanup function). `pnpm lint` therefore checks effect usage in
+addition to syntax and style.
 
 ### Why the AI-friendly size budgets
 
@@ -214,6 +225,9 @@ LaneInspector/
   five hooks.
 - Always return a cleanup function (`return () => unsub();`).
 - Trust `react-hooks/exhaustive-deps`. Do not `// eslint-disable` it.
+- First ask "does this logic really need an effect?":
+  `eslint-plugin-react-you-might-not-need-an-effect` blocks unnecessary
+  effects and derived-state anti-patterns.
 
 ### Don't prop-drill 5 levels
 
@@ -318,12 +332,37 @@ function getFirstSegmentLength(entity: MapEntity): number {
 ```bash
 pnpm format         # fix
 pnpm format:check   # verify
-pnpm lint           # ESLint
+pnpm lint           # ESLint (incl. React effect anti-pattern rules) + React Doctor
 pnpm lint:fix       # ESLint --fix
+pnpm lint:knip      # Knip: unused files / exports / dependencies
+pnpm lint:deps      # dependency-cruiser: circular / unresolved / orphan modules
+pnpm lint:dupes     # jscpd: duplicated code blocks
 pnpm typecheck      # tsc --noEmit
 ```
 
-CI runs them all. Run locally before commit.
+The CI quality matrix runs them all. Run locally before commit.
+
+### Quality gates
+
+| Command           | Tool                  | Checks                                                       |
+| ----------------- | --------------------- | ------------------------------------------------------------ |
+| `pnpm lint`       | ESLint + React Doctor | Rules/style + React effect anti-patterns + component quality |
+| `pnpm lint:knip`  | Knip                  | Unused files, exports, dependencies                          |
+| `pnpm lint:deps`  | dependency-cruiser    | Circular, unresolved, and orphan module graph                |
+| `pnpm lint:dupes` | jscpd                 | Duplicated code blocks                                       |
+
+::: warning Fix findings; don't disable them
+
+- Knip flags a dead file / export / dependency: delete it or wire it to a
+  real caller; only add a config ignore for genuine public entry points.
+- dependency-cruiser flags a circular or unresolved dependency: fix the
+  import direction per [Module organization](#module-organization), don't
+  route around it with an ignore rule.
+- jscpd flags duplication: extract a shared module or merge the
+  implementations; don't copy it and add an ignore marker.
+- When a disable truly is intentional, only a narrowly scoped ignore /
+  disable comment with an inline reason is acceptable.
+  :::
 
 ## Source links
 
