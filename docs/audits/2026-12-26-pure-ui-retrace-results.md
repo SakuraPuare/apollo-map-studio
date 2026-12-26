@@ -69,7 +69,14 @@ pnpm exec playwright test tests/e2e/verify-retrace-exports.spec.ts --project=chr
 - 校验器对源场景 JSON 与导出 JSON 做严格语义与 `rawExtras` 比对，0 失败。
 - 操作录像与 WebP 画廊见 [操作录屏](../guide/operation-videos) 与 [操作录屏画廊](../guide/retrace-gallery)。
 
-## 4. 复现入口
+## 4. 最终版本录屏与画廊（2026-12-26 重录）
+
+- 原始 WebM：**412** 条（380 个场景 + 15 张常规地图 + 16 个 `sunnyvale` 分片 + 1 条最终 UI 合并），约 **4.96 GB**，原始时长合计约 **29h10m**，位置 `.tmp/retrace-videos-raw/`（仅本机，不入 git）。
+- 动画 WebP：**412/412** 转换成功（`libwebp_anim`，480×300，长操作压缩为约 12 秒 time-lapse），合计约 **36.87 MB**（sidecar JSON 约 1.63 MB），位于 `docs/public/retrace-media/`。
+- 画廊：[操作录屏画廊](../guide/retrace-gallery.md)（412 条目；地图 32/32、场景 380/380 精确性全部 pass）。
+- `sunnyvale` 分片逐条录制 `map-sunnyvale-s0..s15`，最终合并录为 `map-sunnyvale`；该重录使用最终 `Draw Polyline`、`stopLines` 属性表和 16 分片 UI 合并流程。
+
+## 5. 复现入口
 
 - 方法与命令：[精确复刻与验证](../guide/exact-retrace-and-verification)
 - 下采样与批量属性表：[地图下采样与批量属性编辑](../guide/map-downsampling-and-attributes)

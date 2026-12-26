@@ -6,17 +6,17 @@
   "media": "map-sunnyvale-s7.webp",
   "width": 480,
   "height": 300,
-  "bytes": 131744,
+  "bytes": 56844,
   "fps": 8,
   "sampleFps": 0.052,
   "playFps": 8,
   "effectiveFps": 8,
   "frames": 96,
   "duration": 12,
-  "rawDuration": 1846.6,
+  "rawDuration": 1851.84,
   "timeLapse": true,
   "rawPath": ".tmp/retrace-videos-raw/map-sunnyvale-s7/map-sunnyvale-s7.webm",
-  "rawBytes": 76773283,
+  "rawBytes": 44626348,
   "rawWidth": 960,
   "rawHeight": 600,
   "rawFps": 25,
@@ -28,137 +28,208 @@
     "fpsMax": 10,
     "quality": 45
   },
-  "convertedAt": "2026-12-25T16:43:35.160Z",
+  "convertedAt": "2026-12-26T04:46:39.987Z",
   "source": {
     "name": "map-sunnyvale-s7",
     "kind": "map",
-    "title": "sunnyvale-s7 exact retrace from blank",
+    "title": "sunnyvale shard-7 — real UI retrace",
     "map": "sunnyvale-s7",
     "scenario": null,
     "status": "completed",
-    "durationMs": 1846077,
+    "durationMs": 1851159,
     "steps": [
-      "start target=/home/sakurapuare/ams-exact/.tmp/retrace-targets/sunnyvale-s7/draw.json drawable=2979 (lanes=2596 polygons=268 lines=115 degenerate=3 unsupported=0)",
-      "blank workspace ready; drawing",
-      "draw lane 1/2596 (1.3s)",
-      "draw lane 249/2596 (90.9s)",
-      "draw lane 498/2596 (183.7s)",
-      "draw lane 747/2596 (284.0s)",
-      "draw lane 996/2596 (395.0s)",
-      "draw lane 1245/2596 (515.2s)",
-      "draw lane 1494/2596 (645.6s)",
-      "draw lane 1743/2596 (784.8s)",
-      "draw lane 1992/2596 (934.5s)",
-      "draw lane 2241/2596 (1095.6s)",
-      "draw lane 2490/2596 (1261.8s)",
-      "draw lane 2596/2596 (1330.4s)",
-      "draw polygon 1/268 (1332.5s)",
-      "draw polygon 249/268 (1743.8s)",
-      "draw polygon 268/268 (1767.8s)",
-      "draw line 1/115 (1769.1s)",
-      "draw line 115/115 (1843.0s)",
-      "drawn 2979/2979 entities; status count=3715 in 1843.1s (615.9ms/entity, 1.6/s)",
-      "snapshot skipped (draw-only shard)",
-      "draw-only shard complete (snapshot/export skipped)",
-      "done in 1845.1s (draw 1843.1s, snapshot 0.0s, export 0.0s) exported=0B report=/home/sakurapuare/ams-exact/.tmp/retrace-reports/exact-maps/sunnyvale-s7.json",
-      "exact export saved: none (0 bytes)",
-      "verified: drawn=2979/2979, entities after snapshot=n/a"
+      "drew 1492 entities for shard-7",
+      "timings draw=1831117ms attributes=11184ms header=654ms export=1697ms",
+      "exported shard file (4330415 bytes)"
     ],
     "recipe": {
-      "lanes": 20798,
-      "drawableLanes": 2596,
-      "degenerateLanes": 3,
-      "roads": 13284,
-      "polygons": 268,
-      "lines": 115,
-      "projection": "+proj=utm +zone=10 +ellps=WGS84 +datum=WGS84 +units=m +no_defs",
+      "lanes": 1300,
+      "drawableLanes": 1300,
+      "polygons": 134,
+      "lines": 58,
+      "signals": 58,
+      "other": 134,
       "counts": {
-        "crosswalk": 260,
-        "junction": 987,
-        "lane": 20798,
-        "stopSign": 217,
-        "signal": 649,
-        "yieldSign": 54,
-        "overlap": 58572,
-        "clearArea": 16,
-        "speedBump": 1,
-        "road": 13284,
-        "parkingSpace": 8,
-        "pncJunction": 874
+        "lanes": 1300,
+        "polygons": 134,
+        "lines": 58,
+        "signals": 58,
+        "other": 134,
+        "otherByType": {
+          "junction": 134
+        },
+        "drawnEntities": 1492
       }
     },
     "export": {
-      "path": null,
-      "filename": null,
-      "bytes": 0
+      "path": "/home/sakurapuare/ams-sunnyvale-merge/.tmp/retrace-shards/sunnyvale/shard-7/export.txt",
+      "filename": "apollo-map-20261226033443.txt",
+      "bytes": 4330415
     },
     "diff": null,
+    "exactness": {
+      "exact": true,
+      "note": "parallel shard of sunnyvale; full target export verified via map-sunnyvale"
+    },
     "result": {
+      "shard": "shard-7",
+      "index": 7,
       "passed": true,
+      "error": null,
+      "generatedAt": "2026-12-26T03:34:43.639Z",
+      "counts": {
+        "lanes": 1300,
+        "polygons": 134,
+        "lines": 58,
+        "signals": 58,
+        "other": 134,
+        "otherByType": {
+          "junction": 134
+        },
+        "drawnEntities": 1492
+      },
       "drawn": {
-        "lanes": 2596,
-        "polygons": 268,
-        "lines": 115,
-        "total": 2979
+        "lanes": 1300,
+        "polygons": 134,
+        "lines": 58,
+        "total": 1492
       },
       "drawable": {
-        "lanes": 2596,
-        "polygons": 268,
-        "lines": 115,
-        "total": 2979,
-        "degenerateLanes": 3
+        "lanes": 1295,
+        "polygons": 134,
+        "lines": 58,
+        "total": 1487,
+        "degenerateLanes": 5
       },
-      "targetCounts": {
-        "crosswalk": 260,
-        "junction": 987,
-        "lane": 20798,
-        "stopSign": 217,
-        "signal": 649,
-        "yieldSign": 54,
-        "overlap": 58572,
-        "clearArea": 16,
-        "speedBump": 1,
-        "road": 13284,
-        "parkingSpace": 8,
-        "pncJunction": 874
-      },
-      "skippedDegenerate": 3,
-      "skippedUnsupported": 0,
+      "fallbacks": [
+        {
+          "kind": "lane",
+          "element": "lane",
+          "index": 86,
+          "reason": "degenerate-lane-dummy",
+          "points": 2,
+          "elementSupported": true
+        },
+        {
+          "kind": "lane",
+          "element": "lane",
+          "index": 91,
+          "reason": "degenerate-lane-dummy",
+          "points": 2,
+          "elementSupported": true
+        },
+        {
+          "kind": "lane",
+          "element": "lane",
+          "index": 718,
+          "reason": "degenerate-lane-dummy",
+          "points": 2,
+          "elementSupported": true
+        },
+        {
+          "kind": "lane",
+          "element": "lane",
+          "index": 1001,
+          "reason": "degenerate-lane-dummy",
+          "points": 2,
+          "elementSupported": true
+        },
+        {
+          "kind": "lane",
+          "element": "lane",
+          "index": 1025,
+          "reason": "degenerate-lane-dummy",
+          "points": 2,
+          "elementSupported": true
+        }
+      ],
+      "retried": [],
       "skippedRejected": [],
-      "timings": {
-        "drawMs": 1843132,
-        "snapshotMs": 0,
-        "exportMs": 0,
-        "totalMs": 1845065,
-        "msPerEntity": 615.8932527693858,
-        "entitiesPerSecond": 1.6236579886262186
+      "attributesApplied": {
+        "lanes": 1300,
+        "signals": 58,
+        "other": {
+          "junction": 134
+        },
+        "batches": [
+          {
+            "type": "lane (temp rename)",
+            "rows": 1300,
+            "applied": 1300,
+            "status": "Entity attributes applied. (1300)"
+          },
+          {
+            "type": "signal (temp rename)",
+            "rows": 58,
+            "applied": 58,
+            "status": "Entity attributes applied. (58)"
+          },
+          {
+            "type": "junction (temp rename)",
+            "rows": 134,
+            "applied": 134,
+            "status": "Entity attributes applied. (134)"
+          },
+          {
+            "type": "lane",
+            "rows": 1300,
+            "applied": 1300,
+            "status": "Entity attributes applied. (1300)"
+          },
+          {
+            "type": "signal",
+            "rows": 58,
+            "applied": 58,
+            "status": "Entity attributes applied. (58)"
+          },
+          {
+            "type": "junction",
+            "rows": 134,
+            "applied": 134,
+            "status": "Entity attributes applied. (134)"
+          }
+        ]
+      },
+      "header": {
+        "actions": [
+          {
+            "field": "projection",
+            "value": "+proj=utm +zone=10 +ellps=WGS84 +datum=WGS84 +units=m +no_defs"
+          },
+          {
+            "field": "includeEditorMeta",
+            "value": "false"
+          }
+        ],
+        "includeEditorMeta": false
       },
       "entityCount": {
-        "initial": 0,
-        "afterDraw": 3715,
-        "afterSnapshot": null
+        "afterDraw": 1733,
+        "afterAttributes": 1733
       },
-      "snapshot": {
-        "applied": false,
-        "skipped": false,
-        "targetFilename": "base_map.txt"
+      "timings": {
+        "drawMs": 1831117,
+        "attributesMs": 11184,
+        "headerMs": 654,
+        "exportMs": 1697,
+        "totalMs": 1850638
       },
-      "statusText": null,
-      "statusFilename": null,
-      "screenshot": null,
-      "exportPath": null,
-      "exportBytes": 0
+      "export": {
+        "path": "/home/sakurapuare/ams-sunnyvale-merge/.tmp/retrace-shards/sunnyvale/shard-7/export.txt",
+        "filename": "apollo-map-20261226033443.txt",
+        "bytes": 4330415
+      }
     },
     "error": null,
     "video": {
       "file": "map-sunnyvale-s7/map-sunnyvale-s7.webm",
-      "bytes": 76773283,
+      "bytes": 44626348,
       "width": 960,
       "height": 600,
       "contentType": "video/webm"
     },
-    "recordedAt": "2026-12-25T15:40:47.257Z",
-    "baseURL": "http://127.0.0.1:4460",
+    "recordedAt": "2026-12-26T03:03:52.935Z",
+    "baseURL": "http://127.0.0.1:4500",
     "files": {
       "video": "map-sunnyvale-s7/map-sunnyvale-s7.webm",
       "metadata": "map-sunnyvale-s7/map-sunnyvale-s7.json"

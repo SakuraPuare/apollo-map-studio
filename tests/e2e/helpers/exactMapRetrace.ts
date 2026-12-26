@@ -931,6 +931,28 @@ export interface AttributesBatchResult {
   status: string;
 }
 
+export async function waitForEditingUnlocked(
+  page: Page,
+  timeoutMs = 20 * 60 * 1000,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const blocked = await page.evaluate(() => {
+      const overlay = document.querySelector<HTMLElement>('[data-testid="task-progress-overlay"]');
+      if (overlay && overlay.getClientRects().length > 0) return true;
+      return Array.from(document.querySelectorAll('div')).some((element) =>
+        (element.textContent ?? '').includes('editing is temporarily locked'),
+      );
+    });
+    if (!blocked) return;
+    if (Date.now() > deadline) throw new Error('timed out waiting for editing lock to clear');
+    await page.waitForTimeout(250);
+  }
+}
+
+const EDITING_LOCK_ERROR =
+  /editing is disabled in read-only mode|editing is temporarily unavailable/i;
+
 export async function applyAttributesBatch(
   page: Page,
   type: string,
@@ -949,11 +971,19 @@ export async function applyAttributesBatch(
   await expect(page.getByTestId('map-attributes-file-name')).toHaveText(filename, {
     timeout: options.fillTimeoutMs ?? 60_000,
   });
+  await waitForEditingUnlocked(page);
   await page.getByTestId('map-attributes-apply').click();
   const deadline = Date.now() + (options.applyTimeoutMs ?? 300_000);
+  let lockRetries = 0;
   for (;;) {
     const outcome = await readAttributesDialogOutcome(page);
     if (outcome.error) {
+      if (EDITING_LOCK_ERROR.test(outcome.error) && lockRetries < 30) {
+        lockRetries += 1;
+        await waitForEditingUnlocked(page);
+        await page.getByTestId('map-attributes-apply').click();
+        continue;
+      }
       throw new Error(`attributes apply failed for type "${type}": ${outcome.error}`);
     }
     if (outcome.status) {

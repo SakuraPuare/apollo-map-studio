@@ -1,0 +1,482 @@
+{
+  "name": "map-sunnyvale",
+  "kind": "map",
+  "map": "sunnyvale",
+  "scenario": null,
+  "media": "map-sunnyvale.webp",
+  "width": 480,
+  "height": 300,
+  "bytes": 37728,
+  "fps": 8,
+  "sampleFps": 1.321,
+  "playFps": 8,
+  "effectiveFps": 4.17,
+  "frames": 48,
+  "duration": 11.5,
+  "rawDuration": 69.64,
+  "timeLapse": true,
+  "rawPath": ".tmp/retrace-videos-raw/map-sunnyvale/map-sunnyvale.webm",
+  "rawBytes": 2844794,
+  "rawWidth": 960,
+  "rawHeight": 600,
+  "rawFps": 25,
+  "animated": true,
+  "encoder": "ffmpeg-libwebp_anim",
+  "options": {
+    "maxSeconds": 12,
+    "width": 480,
+    "fpsMax": 10,
+    "quality": 45
+  },
+  "convertedAt": "2026-12-26T04:45:26.645Z",
+  "source": {
+    "name": "map-sunnyvale",
+    "kind": "map",
+    "title": "sunnyvale final merge of 16 UI shards — real UI retrace",
+    "map": "sunnyvale",
+    "scenario": null,
+    "status": "completed",
+    "durationMs": 69221,
+    "steps": [
+      "merged 27185/27185 entities from 16 UI shard exports (13705ms)",
+      "applied attributes: signals=649, roads=13284, overlaps=58572",
+      "final entity count=95720",
+      "exported apollo-map-20261226033614.txt (117211370 bytes)"
+    ],
+    "export": {
+      "path": "/home/sakurapuare/ams-sunnyvale-merge/.tmp/retrace-exports/maps/sunnyvale.txt",
+      "filename": "apollo-map-20261226033614.txt",
+      "bytes": 117211370
+    },
+    "diff": null,
+    "exactness": {
+      "exact": true,
+      "note": "full target export verified via sunnyvale verification report"
+    },
+    "result": {
+      "map": "sunnyvale",
+      "passed": true,
+      "generatedAt": "2026-12-26T03:36:22.082Z",
+      "shards": [
+        {
+          "shard": "shard-0",
+          "passed": true,
+          "entityCount": {
+            "afterDraw": 1637,
+            "afterAttributes": 1637
+          },
+          "timings": {
+            "drawMs": 1533847,
+            "attributesMs": 21024,
+            "headerMs": 1321,
+            "exportMs": 4506,
+            "totalMs": 1566281
+          },
+          "export": {
+            "path": "/home/sakurapuare/ams-sunnyvale-merge/.tmp/retrace-shards/sunnyvale/shard-0/export.txt",
+            "filename": "apollo-map-20261226032957.txt",
+            "bytes": 4026396
+          }
+        },
+        {
+          "shard": "shard-1",
+          "passed": true,
+          "entityCount": {
+            "afterDraw": 1706,
+            "afterAttributes": 1706
+          },
+          "timings": {
+            "drawMs": 1614796,
+            "attributesMs": 17360,
+            "headerMs": 963,
+            "exportMs": 2859,
+            "totalMs": 1641130
+          },
+          "export": {
+            "path": "/home/sakurapuare/ams-sunnyvale-merge/.tmp/retrace-shards/sunnyvale/shard-1/export.txt",
+            "filename": "apollo-map-20261226033113.txt",
+            "bytes": 4149802
+          }
+        },
+        {
+          "shard": "shard-2",
+          "passed": true,
+          "entityCount": {
+            "afterDraw": 1764,
+            "afterAttributes": 1764
+          },
+          "timings": {
+            "drawMs": 1749323,
+            "attributesMs": 11395,
+            "headerMs": 792,
+            "exportMs": 1469,
+            "totalMs": 1769237
+          },
+          "export": {
+            "path": "/home/sakurapuare/ams-sunnyvale-merge/.tmp/retrace-shards/sunnyvale/shard-2/export.txt",
+            "filename": "apollo-map-20261226033321.txt",
+            "bytes": 4327869
+          }
+        },
+        {
+          "shard": "shard-3",
+          "passed": true,
+          "entityCount": {
+            "afterDraw": 1801,
+            "afterAttributes": 1801
+          },
+          "timings": {
+            "drawMs": 1846426,
+            "attributesMs": 14232,
+            "headerMs": 670,
+            "exportMs": 1474,
+            "totalMs": 1868946
+          },
+          "export": {
+            "path": "/home/sakurapuare/ams-sunnyvale-merge/.tmp/retrace-shards/sunnyvale/shard-3/export.txt",
+            "filename": "apollo-map-20261226033500.txt",
+            "bytes": 4284978
+          }
+        },
+        {
+          "shard": "shard-4",
+          "passed": true,
+          "entityCount": {
+            "afterDraw": 1720,
+            "afterAttributes": 1720
+          },
+          "timings": {
+            "drawMs": 1791085,
+            "attributesMs": 11319,
+            "headerMs": 698,
+            "exportMs": 1329,
+            "totalMs": 1810446
+          },
+          "export": {
+            "path": "/home/sakurapuare/ams-sunnyvale-merge/.tmp/retrace-shards/sunnyvale/shard-4/export.txt",
+            "filename": "apollo-map-20261226033402.txt",
+            "bytes": 4334948
+          }
+        },
+        {
+          "shard": "shard-5",
+          "passed": true,
+          "entityCount": {
+            "afterDraw": 1731,
+            "afterAttributes": 1731
+          },
+          "timings": {
+            "drawMs": 1688232,
+            "attributesMs": 11469,
+            "headerMs": 848,
+            "exportMs": 1623,
+            "totalMs": 1707619
+          },
+          "export": {
+            "path": "/home/sakurapuare/ams-sunnyvale-merge/.tmp/retrace-shards/sunnyvale/shard-5/export.txt",
+            "filename": "apollo-map-20261226033219.txt",
+            "bytes": 4405522
+          }
+        },
+        {
+          "shard": "shard-6",
+          "passed": true,
+          "entityCount": {
+            "afterDraw": 1748,
+            "afterAttributes": 1748
+          },
+          "timings": {
+            "drawMs": 1766651,
+            "attributesMs": 11736,
+            "headerMs": 672,
+            "exportMs": 1830,
+            "totalMs": 1785729
+          },
+          "export": {
+            "path": "/home/sakurapuare/ams-sunnyvale-merge/.tmp/retrace-shards/sunnyvale/shard-6/export.txt",
+            "filename": "apollo-map-20261226033337.txt",
+            "bytes": 4356918
+          }
+        },
+        {
+          "shard": "shard-7",
+          "passed": true,
+          "entityCount": {
+            "afterDraw": 1733,
+            "afterAttributes": 1733
+          },
+          "timings": {
+            "drawMs": 1831117,
+            "attributesMs": 11184,
+            "headerMs": 654,
+            "exportMs": 1697,
+            "totalMs": 1850638
+          },
+          "export": {
+            "path": "/home/sakurapuare/ams-sunnyvale-merge/.tmp/retrace-shards/sunnyvale/shard-7/export.txt",
+            "filename": "apollo-map-20261226033443.txt",
+            "bytes": 4330415
+          }
+        },
+        {
+          "shard": "shard-8",
+          "passed": true,
+          "entityCount": {
+            "afterDraw": 1723,
+            "afterAttributes": 1723
+          },
+          "timings": {
+            "drawMs": 1741546,
+            "attributesMs": 11909,
+            "headerMs": 1209,
+            "exportMs": 1338,
+            "totalMs": 1761750
+          },
+          "export": {
+            "path": "/home/sakurapuare/ams-sunnyvale-merge/.tmp/retrace-shards/sunnyvale/shard-8/export.txt",
+            "filename": "apollo-map-20261226033313.txt",
+            "bytes": 4310090
+          }
+        },
+        {
+          "shard": "shard-9",
+          "passed": true,
+          "entityCount": {
+            "afterDraw": 1752,
+            "afterAttributes": 1752
+          },
+          "timings": {
+            "drawMs": 1542333,
+            "attributesMs": 32139,
+            "headerMs": 2383,
+            "exportMs": 4639,
+            "totalMs": 1586788
+          },
+          "export": {
+            "path": "/home/sakurapuare/ams-sunnyvale-merge/.tmp/retrace-shards/sunnyvale/shard-9/export.txt",
+            "filename": "apollo-map-20261226033018.txt",
+            "bytes": 4263225
+          }
+        },
+        {
+          "shard": "shard-10",
+          "passed": true,
+          "entityCount": {
+            "afterDraw": 1648,
+            "afterAttributes": 1648
+          },
+          "timings": {
+            "drawMs": 1487344,
+            "attributesMs": 21306,
+            "headerMs": 1616,
+            "exportMs": 4862,
+            "totalMs": 1520485
+          },
+          "export": {
+            "path": "/home/sakurapuare/ams-sunnyvale-merge/.tmp/retrace-shards/sunnyvale/shard-10/export.txt",
+            "filename": "apollo-map-20261226032911.txt",
+            "bytes": 4091990
+          }
+        },
+        {
+          "shard": "shard-11",
+          "passed": true,
+          "entityCount": {
+            "afterDraw": 1620,
+            "afterAttributes": 1620
+          },
+          "timings": {
+            "drawMs": 1450224,
+            "attributesMs": 14856,
+            "headerMs": 918,
+            "exportMs": 3234,
+            "totalMs": 1474952
+          },
+          "export": {
+            "path": "/home/sakurapuare/ams-sunnyvale-merge/.tmp/retrace-shards/sunnyvale/shard-11/export.txt",
+            "filename": "apollo-map-20261226032826.txt",
+            "bytes": 4104921
+          }
+        },
+        {
+          "shard": "shard-12",
+          "passed": true,
+          "entityCount": {
+            "afterDraw": 1631,
+            "afterAttributes": 1631
+          },
+          "timings": {
+            "drawMs": 1700207,
+            "attributesMs": 12047,
+            "headerMs": 815,
+            "exportMs": 1665,
+            "totalMs": 1721174
+          },
+          "export": {
+            "path": "/home/sakurapuare/ams-sunnyvale-merge/.tmp/retrace-shards/sunnyvale/shard-12/export.txt",
+            "filename": "apollo-map-20261226033232.txt",
+            "bytes": 4211247
+          }
+        },
+        {
+          "shard": "shard-13",
+          "passed": true,
+          "entityCount": {
+            "afterDraw": 1646,
+            "afterAttributes": 1646
+          },
+          "timings": {
+            "drawMs": 1691499,
+            "attributesMs": 12567,
+            "headerMs": 830,
+            "exportMs": 1690,
+            "totalMs": 1711662
+          },
+          "export": {
+            "path": "/home/sakurapuare/ams-sunnyvale-merge/.tmp/retrace-shards/sunnyvale/shard-13/export.txt",
+            "filename": "apollo-map-20261226033223.txt",
+            "bytes": 4184783
+          }
+        },
+        {
+          "shard": "shard-14",
+          "passed": true,
+          "entityCount": {
+            "afterDraw": 1658,
+            "afterAttributes": 1658
+          },
+          "timings": {
+            "drawMs": 1620111,
+            "attributesMs": 13335,
+            "headerMs": 1426,
+            "exportMs": 2063,
+            "totalMs": 1642272
+          },
+          "export": {
+            "path": "/home/sakurapuare/ams-sunnyvale-merge/.tmp/retrace-shards/sunnyvale/shard-14/export.txt",
+            "filename": "apollo-map-20261226033114.txt",
+            "bytes": 4159656
+          }
+        },
+        {
+          "shard": "shard-15",
+          "passed": true,
+          "entityCount": {
+            "afterDraw": 1667,
+            "afterAttributes": 1667
+          },
+          "timings": {
+            "drawMs": 1559968,
+            "attributesMs": 27522,
+            "headerMs": 1446,
+            "exportMs": 3343,
+            "totalMs": 1598242
+          },
+          "export": {
+            "path": "/home/sakurapuare/ams-sunnyvale-merge/.tmp/retrace-shards/sunnyvale/shard-15/export.txt",
+            "filename": "apollo-map-20261226033029.txt",
+            "bytes": 4060604
+          }
+        }
+      ],
+      "merge": {
+        "status": "Merged 27185 entities from 16 file(s) · 27185 total",
+        "merged": 27185,
+        "files": 16,
+        "total": 27185,
+        "ms": 13705
+      },
+      "attributes": {
+        "signalRows": 649,
+        "roadRows": 13284,
+        "overlapRows": 58572,
+        "ms": 19288
+      },
+      "header": {
+        "actions": [
+          {
+            "field": "version",
+            "value": "1.4"
+          },
+          {
+            "field": "date",
+            "value": "2020-01-02T06:54:02"
+          },
+          {
+            "field": "district",
+            "value": "20161124"
+          },
+          {
+            "field": "rev_major",
+            "value": "0"
+          },
+          {
+            "field": "rev_minor",
+            "value": "6"
+          },
+          {
+            "field": "vendor",
+            "value": "Baidu"
+          },
+          {
+            "field": "projection",
+            "value": "+proj=utm +zone=10 +ellps=WGS84 +datum=WGS84 +units=m +no_defs"
+          },
+          {
+            "field": "left",
+            "value": "-122.0668759"
+          },
+          {
+            "field": "top",
+            "value": "37.41832609"
+          },
+          {
+            "field": "right",
+            "value": "-121.9994278"
+          },
+          {
+            "field": "bottom",
+            "value": "37.37254848"
+          },
+          {
+            "field": "includeEditorMeta",
+            "value": "false"
+          }
+        ],
+        "includeEditorMeta": false
+      },
+      "entityCount": {
+        "expectedMerged": 27185,
+        "afterMerge": 27185,
+        "expectedFinal": 95720,
+        "final": 95720
+      },
+      "export": {
+        "path": "/home/sakurapuare/ams-sunnyvale-merge/.tmp/retrace-exports/maps/sunnyvale.txt",
+        "filename": "apollo-map-20261226033614.txt",
+        "bytes": 117211370
+      },
+      "timings": {
+        "mergeMs": 13705,
+        "attributesMs": 19288,
+        "headerMs": 1415,
+        "exportMs": 24817,
+        "totalMs": 67618
+      }
+    },
+    "error": null,
+    "video": {
+      "file": "map-sunnyvale/map-sunnyvale.webm",
+      "bytes": 2844794,
+      "width": 960,
+      "height": 600,
+      "contentType": "video/webm"
+    },
+    "recordedAt": "2026-12-26T03:35:14.438Z",
+    "baseURL": "http://127.0.0.1:4500",
+    "files": {
+      "video": "map-sunnyvale/map-sunnyvale.webm",
+      "metadata": "map-sunnyvale/map-sunnyvale.json"
+    }
+  }
+}

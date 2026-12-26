@@ -6,17 +6,17 @@
   "media": "map-demo.webp",
   "width": 480,
   "height": 300,
-  "bytes": 37970,
-  "fps": 10,
-  "sampleFps": 10,
-  "playFps": 10,
-  "effectiveFps": 5.54,
-  "frames": 51,
-  "duration": 9.2,
-  "rawDuration": 9.16,
-  "timeLapse": false,
+  "bytes": 61154,
+  "fps": 8,
+  "sampleFps": 4.167,
+  "playFps": 8,
+  "effectiveFps": 5.92,
+  "frames": 71,
+  "duration": 12,
+  "rawDuration": 23.04,
+  "timeLapse": true,
   "rawPath": ".tmp/retrace-videos-raw/map-demo/map-demo.webm",
-  "rawBytes": 715297,
+  "rawBytes": 1364966,
   "rawWidth": 960,
   "rawHeight": 600,
   "rawFps": 25,
@@ -28,7 +28,7 @@
     "fpsMax": 10,
     "quality": 45
   },
-  "convertedAt": "2026-12-25T16:41:59.075Z",
+  "convertedAt": "2026-12-26T04:45:24.963Z",
   "source": {
     "name": "map-demo",
     "kind": "map",
@@ -36,20 +36,26 @@
     "map": "demo",
     "scenario": null,
     "status": "completed",
-    "durationMs": 8406,
+    "durationMs": 22777,
     "steps": [
-      "start target=/home/sakurapuare/ams-exact/.tmp/retrace-targets/demo/draw.json drawable=2 (lanes=1 polygons=0 lines=1 degenerate=0 unsupported=0)",
+      "prepare recording view (collapse sidebar)",
+      "start target=/home/sakurapuare/ams-pure-ui-test/.tmp/retrace-targets/demo/draw.json expected=2 (lanes=1 polygons=0 lines=1 degenerate=0 unsupported=0) attributes=(lanes=1 roads=0 overlaps=1 signals=0 other=1)",
       "blank workspace ready; drawing",
-      "draw lane 1/1 (1.4s)",
-      "draw line 1/1 (2.8s)",
-      "drawn 2/2 entities; status count=3 in 2.9s (433.5ms/entity, 2.3/s)",
-      "apply snapshot /home/sakurapuare/ams-exact/.tmp/retrace-targets/demo/base_map.txt",
-      "snapshot applied in 1.8s; status=\"base_map.txtlane=1 road=0UTM 10N\" entities=3",
+      "draw lane 1/1 (4.5s)",
+      "draw line 1/1 (8.1s)",
+      "drawn 2/2 entities; status count=3 in 8.3s (1630.0ms/entity, 0.6/s, fallbacks=0, retried=0)",
+      "keeping 1 auto-derived overlap(s); overlap sheet replaces all overlaps",
+      "renamed drawn entities to temp ids (2 batch(es))",
+      "apply attributes lane rows=1",
+      "apply attributes stopSign rows=1",
+      "apply attributes overlap rows=1",
+      "attributes applied in 7.0s; entities=3",
+      "header applied in 1.5s (fields=8, includeEditorMeta=false)",
       "export Apollo map text",
-      "exported base_map-20261225151259.txt (122199 bytes) in 1.0s -> /home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/demo.txt",
-      "done in 7.6s (draw 2.9s, snapshot 1.8s, export 1.0s) exported=122199B report=/home/sakurapuare/ams-exact/.tmp/retrace-reports/exact-maps/demo.json",
-      "exact export saved: /home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/demo.txt (122199 bytes)",
-      "verified: drawn=2/2, entities after snapshot=3"
+      "exported apollo-map-20261226030409.txt (6469 bytes) in 1.4s -> /home/sakurapuare/ams-pure-ui-test/.tmp/retrace-exports/maps/demo.txt",
+      "done in 21.5s (draw 8.3s, attributes 7.0s, header 1.5s, export 1.4s) exported=6469B report=/home/sakurapuare/ams-pure-ui-test/.tmp/retrace-reports/exact-maps/demo.json",
+      "exact export saved: /home/sakurapuare/ams-pure-ui-test/.tmp/retrace-exports/maps/demo.txt (6469 bytes)",
+      "verified: drawn=2/2, entities=3, fallbacks=0"
     ],
     "recipe": {
       "lanes": 1,
@@ -66,9 +72,9 @@
       }
     },
     "export": {
-      "path": "/home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/demo.txt",
-      "filename": "base_map-20261225151259.txt",
-      "bytes": 122199
+      "path": "/home/sakurapuare/ams-pure-ui-test/.tmp/retrace-exports/maps/demo.txt",
+      "filename": "apollo-map-20261226030409.txt",
+      "bytes": 6469
     },
     "diff": null,
     "result": {
@@ -91,43 +97,42 @@
         "stopSign": 1,
         "overlap": 1
       },
+      "degenerateLanes": 0,
       "skippedDegenerate": 0,
+      "fallbacks": 0,
+      "retried": 0,
       "skippedUnsupported": 0,
       "skippedRejected": [],
       "timings": {
-        "drawMs": 2895,
-        "snapshotMs": 1752,
-        "exportMs": 1004,
-        "totalMs": 7629,
-        "msPerEntity": 433.5,
-        "entitiesPerSecond": 2.306805074971165
+        "drawMs": 8288,
+        "attributesMs": 6974,
+        "headerMs": 1534,
+        "exportMs": 1376,
+        "totalMs": 21542,
+        "msPerEntity": 1630,
+        "entitiesPerSecond": 0.6134969325153374
       },
       "entityCount": {
         "initial": 0,
         "afterDraw": 3,
-        "afterSnapshot": 3
+        "afterAttributes": 3
       },
-      "snapshot": {
-        "applied": true,
-        "skipped": false,
-        "targetFilename": "base_map.txt"
-      },
-      "statusText": "base_map.txtlane=1 road=0UTM 10N",
-      "statusFilename": "base_map.txt",
+      "statusText": "apollo-maplane=1 road=0UTM 10N",
+      "statusFilename": "apollo-map",
       "screenshot": null,
-      "exportPath": "/home/sakurapuare/ams-exact/.tmp/retrace-exports/maps/demo.txt",
-      "exportBytes": 122199
+      "exportPath": "/home/sakurapuare/ams-pure-ui-test/.tmp/retrace-exports/maps/demo.txt",
+      "exportBytes": 6469
     },
     "error": null,
     "video": {
       "file": "map-demo/map-demo.webm",
-      "bytes": 715297,
+      "bytes": 1364966,
       "width": 960,
       "height": 600,
       "contentType": "video/webm"
     },
-    "recordedAt": "2026-12-25T15:12:52.482Z",
-    "baseURL": "http://127.0.0.1:4460",
+    "recordedAt": "2026-12-26T03:03:48.048Z",
+    "baseURL": "http://127.0.0.1:4480",
     "files": {
       "video": "map-demo/map-demo.webm",
       "metadata": "map-demo/map-demo.json"

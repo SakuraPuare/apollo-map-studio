@@ -1,0 +1,244 @@
+{
+  "name": "map-sunnyvale-s15",
+  "kind": "map",
+  "map": "sunnyvale-s15",
+  "scenario": null,
+  "media": "map-sunnyvale-s15.webp",
+  "width": 480,
+  "height": 300,
+  "bytes": 59918,
+  "fps": 8,
+  "sampleFps": 0.06,
+  "playFps": 8,
+  "effectiveFps": 8,
+  "frames": 96,
+  "duration": 12,
+  "rawDuration": 1599.88,
+  "timeLapse": true,
+  "rawPath": ".tmp/retrace-videos-raw/map-sunnyvale-s15/map-sunnyvale-s15.webm",
+  "rawBytes": 38305364,
+  "rawWidth": 960,
+  "rawHeight": 600,
+  "rawFps": 25,
+  "animated": true,
+  "encoder": "ffmpeg-libwebp_anim",
+  "options": {
+    "maxSeconds": 12,
+    "width": 480,
+    "fpsMax": 10,
+    "quality": 45
+  },
+  "convertedAt": "2026-12-26T04:46:27.567Z",
+  "source": {
+    "name": "map-sunnyvale-s15",
+    "kind": "map",
+    "title": "sunnyvale shard-15 — real UI retrace",
+    "map": "sunnyvale-s15",
+    "scenario": null,
+    "status": "completed",
+    "durationMs": 1599197,
+    "steps": [
+      "drew 1493 entities for shard-15",
+      "timings draw=1559968ms attributes=27522ms header=1446ms export=3343ms",
+      "exported shard file (4060604 bytes)"
+    ],
+    "recipe": {
+      "lanes": 1300,
+      "drawableLanes": 1300,
+      "polygons": 135,
+      "lines": 58,
+      "signals": 3,
+      "other": 190,
+      "counts": {
+        "lanes": 1300,
+        "polygons": 135,
+        "lines": 58,
+        "signals": 3,
+        "other": 190,
+        "otherByType": {
+          "yieldSign": 54,
+          "speedBump": 1,
+          "pncJunction": 135
+        },
+        "drawnEntities": 1493
+      }
+    },
+    "export": {
+      "path": "/home/sakurapuare/ams-sunnyvale-merge/.tmp/retrace-shards/sunnyvale/shard-15/export.txt",
+      "filename": "apollo-map-20261226033029.txt",
+      "bytes": 4060604
+    },
+    "diff": null,
+    "exactness": {
+      "exact": true,
+      "note": "parallel shard of sunnyvale; full target export verified via map-sunnyvale"
+    },
+    "result": {
+      "shard": "shard-15",
+      "index": 15,
+      "passed": true,
+      "error": null,
+      "generatedAt": "2026-12-26T03:30:30.808Z",
+      "counts": {
+        "lanes": 1300,
+        "polygons": 135,
+        "lines": 58,
+        "signals": 3,
+        "other": 190,
+        "otherByType": {
+          "yieldSign": 54,
+          "speedBump": 1,
+          "pncJunction": 135
+        },
+        "drawnEntities": 1493
+      },
+      "drawn": {
+        "lanes": 1300,
+        "polygons": 135,
+        "lines": 58,
+        "total": 1493
+      },
+      "drawable": {
+        "lanes": 1298,
+        "polygons": 135,
+        "lines": 58,
+        "total": 1491,
+        "degenerateLanes": 2
+      },
+      "fallbacks": [
+        {
+          "kind": "lane",
+          "element": "lane",
+          "index": 459,
+          "reason": "degenerate-lane-dummy",
+          "points": 2,
+          "elementSupported": true
+        },
+        {
+          "kind": "lane",
+          "element": "lane",
+          "index": 1273,
+          "reason": "degenerate-lane-dummy",
+          "points": 2,
+          "elementSupported": true
+        }
+      ],
+      "retried": [],
+      "skippedRejected": [],
+      "attributesApplied": {
+        "lanes": 1300,
+        "signals": 3,
+        "other": {
+          "yieldSign": 54,
+          "speedBump": 1,
+          "pncJunction": 135
+        },
+        "batches": [
+          {
+            "type": "lane (temp rename)",
+            "rows": 1300,
+            "applied": 1300,
+            "status": "Entity attributes applied. (1300)"
+          },
+          {
+            "type": "signal (temp rename)",
+            "rows": 3,
+            "applied": 3,
+            "status": "Entity attributes applied. (3)"
+          },
+          {
+            "type": "yieldSign (temp rename)",
+            "rows": 54,
+            "applied": 54,
+            "status": "Entity attributes applied. (54)"
+          },
+          {
+            "type": "speedBump (temp rename)",
+            "rows": 1,
+            "applied": 1,
+            "status": "Entity attributes applied. (1)"
+          },
+          {
+            "type": "pncJunction (temp rename)",
+            "rows": 135,
+            "applied": 135,
+            "status": "Entity attributes applied. (135)"
+          },
+          {
+            "type": "lane",
+            "rows": 1300,
+            "applied": 1300,
+            "status": "Entity attributes applied. (1300)"
+          },
+          {
+            "type": "signal",
+            "rows": 3,
+            "applied": 3,
+            "status": "Entity attributes applied. (3)"
+          },
+          {
+            "type": "yieldSign",
+            "rows": 54,
+            "applied": 54,
+            "status": "Entity attributes applied. (54)"
+          },
+          {
+            "type": "speedBump",
+            "rows": 1,
+            "applied": 1,
+            "status": "Entity attributes applied. (1)"
+          },
+          {
+            "type": "pncJunction",
+            "rows": 135,
+            "applied": 135,
+            "status": "Entity attributes applied. (135)"
+          }
+        ]
+      },
+      "header": {
+        "actions": [
+          {
+            "field": "projection",
+            "value": "+proj=utm +zone=10 +ellps=WGS84 +datum=WGS84 +units=m +no_defs"
+          },
+          {
+            "field": "includeEditorMeta",
+            "value": "false"
+          }
+        ],
+        "includeEditorMeta": false
+      },
+      "entityCount": {
+        "afterDraw": 1667,
+        "afterAttributes": 1667
+      },
+      "timings": {
+        "drawMs": 1559968,
+        "attributesMs": 27522,
+        "headerMs": 1446,
+        "exportMs": 3343,
+        "totalMs": 1598242
+      },
+      "export": {
+        "path": "/home/sakurapuare/ams-sunnyvale-merge/.tmp/retrace-shards/sunnyvale/shard-15/export.txt",
+        "filename": "apollo-map-20261226033029.txt",
+        "bytes": 4060604
+      }
+    },
+    "error": null,
+    "video": {
+      "file": "map-sunnyvale-s15/map-sunnyvale-s15.webm",
+      "bytes": 38305364,
+      "width": 960,
+      "height": 600,
+      "contentType": "video/webm"
+    },
+    "recordedAt": "2026-12-26T03:03:52.451Z",
+    "baseURL": "http://127.0.0.1:4500",
+    "files": {
+      "video": "map-sunnyvale-s15/map-sunnyvale-s15.webm",
+      "metadata": "map-sunnyvale-s15/map-sunnyvale-s15.json"
+    }
+  }
+}

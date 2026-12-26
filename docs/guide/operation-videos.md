@@ -5,7 +5,7 @@ description: '用 Playwright 为每个精确复刻操作录制真实 UI 视频�
 
 # 操作录屏（每个操作一段视频）
 
-每个精确复刻操作（每张地图、每个场景配方、`sunnyvale` 的每个分片）都可以录成一段真实 UI 操作视频，用于回看、验收与演示。录屏由现有 E2E helper 驱动真实鼠标、键盘、表单与导出路径，不是合成动画。
+每个精确复刻操作（每张地图、每个场景配方、`sunnyvale` 的每个分片以及最终 UI 合并）都可以录成一段真实 UI 操作视频，用于回看、验收与演示。录屏由现有 E2E helper 驱动真实鼠标、键盘、表单与导出路径，不是合成动画。
 
 流水线分三段：
 
@@ -19,14 +19,14 @@ description: '用 Playwright 为每个精确复刻操作录制真实 UI 视频�
 
 | 项               | 数值                                                                                 |
 | ---------------- | ------------------------------------------------------------------------------------ |
-| 原始 WebM 数量   | **403**（380 个场景 + 15 张常规地图 + 8 个 `sunnyvale` 分片）                        |
+| 原始 WebM 数量   | **412**（380 个场景 + 15 张常规地图 + 16 个 `sunnyvale` 分片 + 1 条最终合并）        |
 | 原始分辨率/编码  | 960×600，VP9 WebM                                                                    |
-| 原始大小/总时长  | 约 2.9 GB / 约 13h35m                                                                |
+| 原始大小/总时长  | 约 4.96 GB / 约 29h10m                                                               |
 | 原始位置         | `.tmp/retrace-videos-raw/<op>/<op>.webm` + `<op>.json` + `manifest.json`（不入 git） |
-| WebP 数量/成功率 | 403/403，`libwebp_anim`                                                              |
-| WebP 分辨率/大小 | 480×300，合计约 35.45 MB（sidecar JSON 另约 38 MB）                                  |
+| WebP 数量/成功率 | 412/412，`libwebp_anim`                                                              |
+| WebP 分辨率/大小 | 480×300，合计约 36.87 MB（sidecar JSON 另约 1.63 MB）                                |
 | WebP 位置        | `docs/public/retrace-media/<op>.webp` + `<op>.json`                                  |
-| 画廊             | [操作录屏画廊](./retrace-gallery.md)（403 条目；地图 23/23、场景 380/380）           |
+| 画廊             | [操作录屏画廊](./retrace-gallery.md)（412 条目；地图 32/32、场景 380/380）           |
 
 ## 2. 录制布局与流程
 
@@ -51,14 +51,17 @@ description: '用 Playwright 为每个精确复刻操作录制真实 UI 视频�
     map-<mapName>.webm                  960×600 VP9 WebM
     map-<mapName>.json                  元数据（status/durationMs/steps/recipe/export/diff/result/error/video 等）
   map-sunnyvale-s0/
-    map-sunnyvale-s0.webm               sunnyvale 分片 0（属性/header/导出）
+    map-sunnyvale-s0.webm               sunnyvale 分片 0（几何/属性/header/导出）
     map-sunnyvale-s0.json
+  map-sunnyvale/
+    map-sunnyvale.webm                  sunnyvale 最终合并（16 分片导出 → 道路/Overlap/Header → 导出）
+    map-sunnyvale.json
   scenario-<setId>__<scenarioId>/
     scenario-<setId>__<scenarioId>.webm 场景配方录屏
     scenario-<setId>__<scenarioId>.json 场景元数据（含语义/JSON diff 结果）
 ```
 
-- 地图操作名为 `map-<mapName>`；`sunnyvale` 的 8 个分片为 `map-sunnyvale-s0` … `map-sunnyvale-s7`，因此地图录屏共 23 条（15 张常规地图 + 8 个分片）。
+- 地图操作名为 `map-<mapName>`；`sunnyvale` 的 16 个分片为 `map-sunnyvale-s0` … `map-sunnyvale-s15`，最终 UI 合并为 `map-sunnyvale`，因此地图录屏共 32 条（15 张常规地图 + 16 个分片 + 1 条最终合并）。
 - 场景操作名为 `scenario-<recipeName>`，`recipeName` 形如 `<setId>__<scenarioId>`。
 - `<op>.json` 的主要字段：`name`、`kind`、`title`、`map` / `scenario`、`status`、`durationMs`、`steps`、`recipe`、`export`、`diff`、`result`、`error`、`video`（file/bytes/width/height/contentType）、`recordedAt`、`baseURL`。
 - `steps` 记录该操作实际执行的关键步骤（绘制里程碑、属性批次、Header 应用、导出路径、严格 diff 结果等）。
@@ -79,7 +82,10 @@ node scripts/record-exact-videos.mjs \
   --maps none --scenarios 665f4cd8d151dbe34bb51fc9__643e932deebb29325678d3ca
 
 # 全量（地图与场景分开跑，控制并发与磁盘）
-node scripts/record-exact-videos.mjs --maps all --scenarios none --workers 8
+node scripts/record-exact-videos.mjs \
+  --maps demo,Straight_Road_V1.0,ParkingLot_V1.0,Curve_Road_V1.0,Junction_V1.0,borregas_ave,xh_2025_gs_contest,apollo_virtual_map,xh_2024_contest,xh_2025_contest,Xh_2026_contest,san_mateo,sunnyvale_loop,sunnyvale_big_loop,sunnyvale_with_two_offices \
+  --scenarios none --workers 8
+# sunnyvale 分片 + 最终合并录制：见 §4.3
 node scripts/record-exact-videos.mjs --maps none --scenarios all --workers 10
 
 # 断点续跑 / 指定输出根
@@ -124,6 +130,24 @@ PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
 | `RECORD_EXACT_RESUME`    | 未设置                    | `1` 跳过已有 WebM                                      |
 
 直接调用 spec 不会自动重写根目录 `manifest.json`；需要汇总清单时使用包装脚本。
+
+### 4.3 sunnyvale 16 分片 + 最终合并录制
+
+`sunnyvale` 的最终复刻链路是「16 个分片并行绘制 + 1 次 UI 合并」，录制也按这个链路执行：
+
+```bash
+# 分片录制（每个分片输出 map-sunnyvale-s<N> WebM + JSON 元数据）
+SUNNYVALE_SHARDS=1 SUNNYVALE_PHASE=shards SUNNYVALE_SHARD_VIDEO=1 \
+SUNNYVALE_VIDEO_OUT=.tmp/retrace-videos-raw PLAYWRIGHT_BASE_URL=http://127.0.0.1:4500 \
+  pnpm exec playwright test tests/e2e/sunnyvale-sharded.spec.ts --project=chromium --workers=16
+
+# 最终合并录制（输出 map-sunnyvale，含 16 分片导出 → 道路/Overlap → Header → 导出）
+SUNNYVALE_SHARDS=1 SUNNYVALE_PHASE=final SUNNYVALE_SHARD_VIDEO=1 \
+SUNNYVALE_VIDEO_OUT=.tmp/retrace-videos-raw PLAYWRIGHT_BASE_URL=http://127.0.0.1:4500 \
+  pnpm exec playwright test tests/e2e/sunnyvale-sharded.spec.ts --project=chromium --workers=1
+```
+
+分片和最终合并都会写 `<op>/<op>.webm` 与 `<op>.json` 到 `SUNNYVALE_VIDEO_OUT`（默认 `.tmp/retrace-videos-raw`）；先清空各分片旧的 `export.txt` / `report.json`，确保 `final` 阶段等待的是本次录制生成的分片。
 
 ## 5. 转换为动画 WebP
 

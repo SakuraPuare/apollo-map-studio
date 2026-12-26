@@ -209,24 +209,14 @@ EXACT_RETRACE_MAP=demo,borregas_ave PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
 
 ### 6.3 大图与分片
 
-`sunnyvale` 包含 20,798 lane / 23,835 可绘制实体，单页真实鼠标绘制耗时很长。流水线支持把目标拆成多个分片目录（`sunnyvale-s0` … `sunnyvale-s7`）：
+`sunnyvale` 包含 20,798 lane 等数万实体，单页真实鼠标绘制耗时很长。最终流水线使用 `scripts/prepare-sunnyvale-shards.mjs --map sunnyvale --shards 16` 把目标拆成 16 个连续分片（`.tmp/retrace-shards/sunnyvale/shard-0..15`），再在真实 UI 中合并分片导出：
 
-1. 每个分片目录包含实体子集 `draw.json` / `attributes.json` 与完整目标 `base_map.txt`（满足目标可用性检查）；
-2. 分片 0 负责完整属性、header 与导出；分片 1–7 通过 `EXACT_MAP_DRAW_ONLY=sunnyvale-s1,...,sunnyvale-s7` 只绘制；
-3. 各分片可在独立预览端口/进程中并行运行；例如：
+1. 每个分片目录包含连续实体子集 `draw.json` / `attributes.json` 与 `shard.json`；分片只应用 lanes / signals / other，不应用 road / overlap；
+2. 运行 `SUNNYVALE_SHARDS=1 SUNNYVALE_PHASE=shards pnpm exec playwright test tests/e2e/sunnyvale-sharded.spec.ts --project=chromium --workers=16` 并行绘制并导出各分片到 `.tmp/retrace-shards/sunnyvale/shard-<i>/export.txt`；
+3. 运行 `SUNNYVALE_SHARDS=1 SUNNYVALE_PHASE=final pnpm exec playwright test tests/e2e/sunnyvale-sharded.spec.ts --project=chromium --workers=1`，在真实 UI 中通过 **Toolbox → Merge map files** 合并 16 个分片导出，随后应用完整 signals（含停止线）/roads/overlaps、Map Metadata Header 并导出 `.tmp/retrace-exports/maps/sunnyvale.txt`；
+4. 需要录制视频时追加 `SUNNYVALE_SHARD_VIDEO=1` 与 `SUNNYVALE_VIDEO_OUT=.tmp/retrace-videos-raw`，分片输出 `map-sunnyvale-s0..s15`，最终合并输出 `map-sunnyvale`（见 [操作录屏](./operation-videos.md)）。
 
-```bash
-EXACT_MAP_DRAW_ONLY=sunnyvale-s1,sunnyvale-s2,sunnyvale-s3,sunnyvale-s4,sunnyvale-s5,sunnyvale-s6,sunnyvale-s7 \
-EXACT_RETRACE_MAP=sunnyvale-s0,sunnyvale-s1,sunnyvale-s2,sunnyvale-s3,sunnyvale-s4,sunnyvale-s5,sunnyvale-s6,sunnyvale-s7 \
-PLAYWRIGHT_BASE_URL=http://127.0.0.1:<port> \
-  pnpm exec playwright test tests/e2e/exact-retrace-maps.spec.ts --project=chromium --workers=8
-```
-
-验证前需处理分片目录：`exact-map-cli.mjs verify` 会扫描 `--target-dir` 下所有包含 `base_map.txt` 的子目录，如果分片目录留在 `.tmp/retrace-targets/`，会为每个分片查找 `.tmp/retrace-exports/maps/<shard>.txt` 并报 missing export。规范做法（任选其一）：
-
-- 验证 canonical 地图前删除分片目录：`rm -rf .tmp/retrace-targets/sunnyvale-s*`；
-- 使用 `verify --map <地图名列表>` 显式限定；
-- 将分片放在独立的 `--target-dir` 并用单独目录验证。
+分片导出只是中间产物；验证仍针对最终合并导出的 `sunnyvale.txt`。`exact-map-cli.mjs verify --map sunnyvale` 可直接验证。分片文件不在 `.tmp/retrace-targets/` 下，因此不存在旧的 `verify` 扫描分片目录问题。
 
 ## 7. 步骤四：地图验证
 
@@ -306,7 +296,7 @@ PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
 - **地图录屏**：运行 `runExactMapRetrace`（真实鼠标绘制 → 批量属性 → Map Metadata → 导出）；录制 spec 不再重复导航或折叠侧栏，`installBlankDrawInit` / `openBlankWorkspace` / `prepareRecordingView` 均由 helper 完成。
 - **场景录屏**：运行 `authorScenarioFromRecipe`（场景工具 + Inspector + 表单树 + 导出）；录制 spec 只安装初始化脚本并委托 helper 打开空白工作区、创建场景与折叠侧栏。
 - **目标就绪**：地图录屏要求 `.tmp/retrace-targets/<map>/` 同时存在 `draw.json`、`attributes.json` 与 `base_map.txt`；`--list` 与 `checkExactTarget` 按三者判断目标是否可录。
-- **当前统计**：403 条原始 WebM = 380 个场景 + 15 张常规地图 + 8 个 `sunnyvale` 分片；原始 WebM 仅保存在 `.tmp/retrace-videos-raw/`。转换后 403 条动画 WebP（480×300，合计约 35.45 MB）提交在 `docs/public/retrace-media/`，画廊页 403 条目。
+- **当前统计**：412 条原始 WebM = 380 个场景 + 15 张常规地图 + 16 个 `sunnyvale` 分片 + 1 条最终 UI 合并；原始 WebM 仅保存在 `.tmp/retrace-videos-raw/`。转换后 412 条动画 WebP（480×300，合计约 36.87 MB）提交在 `docs/public/retrace-media/`，画廊页 412 条目（地图 32/32、场景 380/380 验证 pass）。
 
 ```bash
 # 录制

@@ -65,6 +65,10 @@ const PHASE = (process.env.SUNNYVALE_PHASE ?? 'all').trim().toLowerCase();
 const RECORD_VIDEO = process.env.SUNNYVALE_SHARD_VIDEO === '1' || process.env.E2E_RECORD === '1';
 const SHARD_MAP = process.env.SUNNYVALE_SHARD_MAP?.trim() || 'sunnyvale';
 const SHARD_ROOT = path.resolve(process.cwd(), '.tmp/retrace-shards', SHARD_MAP);
+const VIDEO_OUT_ROOT = path.resolve(
+  process.cwd(),
+  process.env.SUNNYVALE_VIDEO_OUT?.trim() || '.tmp/retrace-videos-raw',
+);
 const WAIT_SHARDS_MS = Number(process.env.SUNNYVALE_WAIT_SHARDS_MS ?? 20 * 60 * 1000);
 
 interface ShardManifestEntry {
@@ -154,10 +158,33 @@ function resolveShardDir(entry: ShardManifestEntry): string {
 
 const manifest = SHARDED_ENABLED ? readShardManifest() : null;
 
-async function saveShardVideo(page: Page, title: string): Promise<void> {
-  const match = /^(shard-\d+|final):/.exec(title);
+function readJsonFile(filePath: string): Record<string, unknown> | null {
+  try {
+    return JSON.parse(fs.readFileSync(filePath, 'utf8')) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+function recordValue(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+async function saveShardVideo(
+  page: Page,
+  title: string,
+  startedAt: number,
+  testStatus: string | undefined,
+): Promise<void> {
+  const match = /^(shard-(\d+)|final):/.exec(title);
   const label = match?.[1] ?? 'video';
-  const dir = path.join(SHARD_ROOT, label);
+  const shardIndex = match?.[2] !== undefined ? Number(match[2]) : null;
+  const isFinal = shardIndex === null;
+  const mapName = isFinal ? SHARD_MAP : `${SHARD_MAP}-s${shardIndex}`;
+  const operationName = `map-${mapName}`;
+  const dir = path.join(VIDEO_OUT_ROOT, operationName);
   try {
     await page
       .context()
@@ -165,15 +192,106 @@ async function saveShardVideo(page: Page, title: string): Promise<void> {
       .catch(() => undefined);
     const video = page.video();
     if (!video) {
-      console.error(`[sunnyvale-sharded] no video track for ${label}`);
+      console.error(`[sunnyvale-sharded] no video track for ${operationName}`);
       return;
     }
     fs.mkdirSync(dir, { recursive: true });
-    const videoPath = path.join(dir, `${label}.webm`);
+    const videoPath = path.join(dir, `${operationName}.webm`);
     await video.saveAs(videoPath);
+    const stat = fs.statSync(videoPath);
+    const reportPath = isFinal
+      ? path.join(EXACT_REPORT_DIR, `${SHARD_MAP}-sharded.json`)
+      : path.join(SHARD_ROOT, label, 'report.json');
+    const report = readJsonFile(reportPath);
+    const passed = report ? report.passed !== false : testStatus === 'passed';
+    const reportExport = recordValue(report?.export);
+    const reportTimings = recordValue(report?.timings);
+    const reportCounts = recordValue(report?.counts);
+    const shardCount = manifest?.shardCount ?? manifest?.shards.length ?? 0;
+    const steps: string[] = [];
+    if (isFinal) {
+      const merge = recordValue(report?.merge);
+      const attributes = recordValue(report?.attributes);
+      const entityCount = recordValue(report?.entityCount);
+      if (merge) {
+        steps.push(
+          `merged ${merge.merged}/${merge.total} entities from ${merge.files} UI shard exports (${String(merge.ms)}ms)`,
+        );
+      }
+      if (attributes) {
+        steps.push(
+          `applied attributes: signals=${attributes.signalRows}, roads=${attributes.roadRows}, overlaps=${attributes.overlapRows}`,
+        );
+      }
+      if (entityCount) {
+        steps.push(`final entity count=${entityCount.final}`);
+      }
+      if (reportExport) {
+        steps.push(`exported ${reportExport.filename} (${reportExport.bytes} bytes)`);
+      }
+    } else if (report) {
+      const drawn = recordValue(report.drawn);
+      if (drawn) {
+        steps.push(`drew ${drawn.total} entities for shard-${shardIndex}`);
+      }
+      if (reportTimings) {
+        steps.push(
+          `timings draw=${reportTimings.drawMs}ms attributes=${reportTimings.attributesMs}ms header=${reportTimings.headerMs}ms export=${reportTimings.exportMs}ms`,
+        );
+      }
+      if (reportExport) {
+        steps.push(`exported shard file (${reportExport.bytes} bytes)`);
+      }
+    }
+    const recipe = isFinal
+      ? undefined
+      : reportCounts
+        ? {
+            lanes: reportCounts.lanes,
+            drawableLanes: reportCounts.lanes,
+            polygons: reportCounts.polygons,
+            lines: reportCounts.lines,
+            signals: reportCounts.signals,
+            other: reportCounts.other,
+            counts: reportCounts,
+          }
+        : undefined;
+    const meta: Record<string, unknown> = {
+      name: operationName,
+      kind: 'map',
+      title: isFinal
+        ? `${SHARD_MAP} final merge of ${shardCount} UI shards — real UI retrace`
+        : `${SHARD_MAP} shard-${shardIndex} — real UI retrace`,
+      map: mapName,
+      scenario: null,
+      status: passed ? 'completed' : 'failed',
+      durationMs: Math.max(1, Date.now() - startedAt),
+      steps,
+      recipe,
+      export: reportExport ?? null,
+      diff: null,
+      exactness: {
+        exact: passed,
+        note: isFinal
+          ? 'full target export verified via sunnyvale verification report'
+          : `parallel shard of ${SHARD_MAP}; full target export verified via map-${SHARD_MAP}`,
+      },
+      result: report ?? { passed },
+      error: report?.error ?? null,
+      video: {
+        file: `${operationName}/${operationName}.webm`,
+        bytes: stat.size,
+        width: 960,
+        height: 600,
+        contentType: 'video/webm',
+      },
+      recordedAt: new Date(startedAt).toISOString(),
+      baseURL: process.env.PLAYWRIGHT_BASE_URL ?? null,
+    };
+    fs.writeFileSync(path.join(dir, `${operationName}.json`), `${JSON.stringify(meta, null, 2)}\n`);
     console.log(`[sunnyvale-sharded] saved video ${videoPath}`);
   } catch (error) {
-    console.error(`[sunnyvale-sharded] failed to save video for ${label}:`, error);
+    console.error(`[sunnyvale-sharded] failed to save video for ${operationName}:`, error);
   }
 }
 
@@ -230,10 +348,11 @@ async function applyBatchWhenUnlocked(
 const shardTest = test.extend<{ shardVideoRecorder: boolean }>({
   shardVideoRecorder: [
     async ({ page }, use, testInfo) => {
+      const startedAt = Date.now();
       try {
         await use(true);
       } finally {
-        if (RECORD_VIDEO) await saveShardVideo(page, testInfo.title);
+        if (RECORD_VIDEO) await saveShardVideo(page, testInfo.title, startedAt, testInfo.status);
       }
     },
     { auto: true },

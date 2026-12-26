@@ -6,17 +6,17 @@
   "media": "scenario-66c44a85f35ff86b467afeb7__66ab0b95ab7a801b4fc6fb32.webp",
   "width": 480,
   "height": 300,
-  "bytes": 77704,
+  "bytes": 88338,
   "fps": 8,
-  "sampleFps": 2.521,
+  "sampleFps": 1.255,
   "playFps": 8,
-  "effectiveFps": 6.98,
-  "frames": 82,
+  "effectiveFps": 7.66,
+  "frames": 90,
   "duration": 11.75,
-  "rawDuration": 37.28,
+  "rawDuration": 74.88,
   "timeLapse": true,
   "rawPath": ".tmp/retrace-videos-raw/scenario-66c44a85f35ff86b467afeb7__66ab0b95ab7a801b4fc6fb32/scenario-66c44a85f35ff86b467afeb7__66ab0b95ab7a801b4fc6fb32.webm",
-  "rawBytes": 3053429,
+  "rawBytes": 4768572,
   "rawWidth": 960,
   "rawHeight": 600,
   "rawFps": 25,
@@ -28,7 +28,7 @@
     "fpsMax": 10,
     "quality": 45
   },
-  "convertedAt": "2026-12-25T16:44:17.375Z",
+  "convertedAt": "2026-12-26T04:47:53.652Z",
   "source": {
     "name": "scenario-66c44a85f35ff86b467afeb7__66ab0b95ab7a801b4fc6fb32",
     "kind": "scenario",
@@ -36,12 +36,13 @@
     "map": null,
     "scenario": "66c44a85f35ff86b467afeb7__66ab0b95ab7a801b4fc6fb32",
     "status": "completed",
-    "durationMs": 36741,
+    "durationMs": 74216,
     "steps": [
       "install blank scenario init",
+      "prepare recording view (collapse sidebar)",
       "author scenario from blank via real UI (openscenario, custom PROJ +proj=tmerc +lat_0=0 +lon_0=0 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs)",
       "export scenario JSON (66c44a85f35ff86b467afeb7__66ab0b95ab7a801b4fc6fb32.json, 5315 bytes); diffs=0",
-      "verify semantics (semanticDiffs=0, rawExtraDiffs=0, jsonDiffs=0, authoredModelDiffs=0, mergeDiffs=0)"
+      "verify semantics (semanticDiffs=0, rawExtraDiffs=0, jsonDiffs=0, authoredModelDiffs=0)"
     ],
     "recipe": {
       "format": "openscenario",
@@ -69,15 +70,13 @@
         "semanticDiffs": 0,
         "rawExtraDiffs": 0,
         "jsonDiffs": 0,
-        "authoredModelDiffs": 0,
-        "mergeDiffs": 0
+        "authoredModelDiffs": 0
       },
       "details": {
         "semanticDiffs": [],
         "rawExtraDiffs": [],
         "jsonDiffs": [],
-        "authoredModelDiffs": [],
-        "mergeDiffs": []
+        "authoredModelDiffs": []
       }
     },
     "result": {
@@ -86,16 +85,16 @@
         "placedTrafficLights": 0
       },
       "timings": {
-        "createMs": 4823,
-        "egoMs": 10292,
-        "obstaclesMs": 17915,
+        "createMs": 17051,
+        "egoMs": 11785,
+        "obstaclesMs": 22585,
         "lightsMs": 0,
-        "rawMs": 2030,
-        "exportMs": 656,
-        "totalMs": 36024
+        "rawMs": 19589,
+        "exportMs": 816,
+        "totalMs": 73229
       },
       "placementErrors": 5,
-      "maxPlacementErrorMeters": 0.21899789540773068,
+      "maxPlacementErrorMeters": 0.32398152964254556,
       "exported": {
         "filename": "66c44a85f35ff86b467afeb7__66ab0b95ab7a801b4fc6fb32.json",
         "bytes": 5315
@@ -104,13 +103,13 @@
     "error": null,
     "video": {
       "file": "scenario-66c44a85f35ff86b467afeb7__66ab0b95ab7a801b4fc6fb32/scenario-66c44a85f35ff86b467afeb7__66ab0b95ab7a801b4fc6fb32.webm",
-      "bytes": 3053429,
+      "bytes": 4768572,
       "width": 960,
       "height": 600,
       "contentType": "video/webm"
     },
-    "recordedAt": "2026-12-25T15:45:28.699Z",
-    "baseURL": "http://127.0.0.1:4460",
+    "recordedAt": "2026-12-26T03:56:46.842Z",
+    "baseURL": "http://127.0.0.1:4480",
     "files": {
       "video": "scenario-66c44a85f35ff86b467afeb7__66ab0b95ab7a801b4fc6fb32/scenario-66c44a85f35ff86b467afeb7__66ab0b95ab7a801b4fc6fb32.webm",
       "metadata": "scenario-66c44a85f35ff86b467afeb7__66ab0b95ab7a801b4fc6fb32/scenario-66c44a85f35ff86b467afeb7__66ab0b95ab7a801b4fc6fb32.json"
