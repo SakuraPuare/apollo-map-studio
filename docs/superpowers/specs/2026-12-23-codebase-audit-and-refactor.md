@@ -1,4 +1,9 @@
-# 2026-12-23 全量代码审查与重构设计
+---
+title: 全量代码审查与重构设计（2026-12-23）
+description: Apollo Map Studio 的死代码、冗余校验、补丁与架构问题诊断、重构方案与分阶段计划。
+---
+
+# 全量代码审查与重构设计（2026-12-23）
 
 范围：`src/`、`electron/`、`scripts/`、`tools/`。结论基于源码审查（模块分区并行），并已对照
 `pnpm typecheck`、`pnpm test`、`pnpm lint`、`react-doctor` 当前全绿基线。
@@ -49,7 +54,7 @@
 | `src/core/geometry/snap.ts:490-497`                                   | `collectSnapGuidePoints` 先跑完整 `collectCandidates`（构建所有边）再丢弃，只为取几个点                           | P1   |
 | `src/core/workers/spatialFeatures.ts:5-37`                            | 源 featureId 省略 stop-line/position 索引产生重复 ID，下游用 O(n²) + 模块级可变 `seen` 补丁重写                   | P1   |
 | `src/hooks/mapEventRouter/eventHandlers.ts:302-310` + `useDragPan.ts` | 同一份 dragPan 启停逻辑在 mousemove 与 hook 两处独立维护，事件热路径每帧读 store、查实体、`queryRenderedFeatures` | P1   |
-| `src/components/layout/panels/MapMetadataForm.tsx:13-28,29-38`        | 长篇跨 agent 工作日志注释残留；同时兼容 `rev_major` / `revMajor` 两种 wire shape，真实契约不清                    | P1   |
+| `src/components/layout/panels/MapMetadataForm.tsx:13-28,29-38`        | 长篇内部开发日志注释残留；同时兼容 `rev_major` / `revMajor` 两种 wire shape，真实契约不清                         | P1   |
 | `src/components/layout/panels/InspectorForms/*.tsx`                   | 两套并行表单架构：`SchemaForm` 与 7 个手写 `useEntityFormSync` + `mutations` 表单，同步逻辑重复                   | P1   |
 | `src/components/layout/panels/SettingsPanel.tsx:33-35,283-287`        | `getDraftKey` 只返回 `entry.id`；`open` 门控与上层条件挂载重复                                                    | P1   |
 | `src/lib/web-license-provider.ts:48-52,131-165,177-179`               | 只读 `getState` 每次写 localStorage；`activate` 未捕获 fetch/JSON 异常；`onChange` 空实现                         | P1   |

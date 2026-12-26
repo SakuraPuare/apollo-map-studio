@@ -5,4 +5,12 @@ export { ParkingSpaceForm } from './parkingSpace';
 export { RoadForm } from './road';
 export { SignalForm } from './signal';
 export { StopSignForm } from './stopSign';
-export { ClearAreaForm, CrosswalkForm, RSUForm, SpeedBumpForm, YieldSignForm } from './readOnly';
+export {
+  ClearAreaForm,
+  CrosswalkForm,
+  ParkingLotForm,
+  RSUForm,
+  SpeedBumpForm,
+  SpeedControlForm,
+  YieldSignForm,
+} from './readOnly';

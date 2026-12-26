@@ -6,18 +6,18 @@ description: DevTools、source maps、worker 调试、maplibre debug=true、FSM 
 # 调试地图管线
 
 地图管线 = mapStore → entityOps → spatial.worker → maplibre cold layer →
-渲染。任何一节卡住都会出现 "实体在数据里但没显示"、"FPS 跳水" 等症状。
-本章给你一套系统化排查方法。
+渲染。任何一环异常都会出现 "实体在数据里但没显示"、"FPS 跳水" 等症状。
+本章提供一套系统化排查方法。
 
 ::: tip 调试金字塔
 
-1. **看数据**（mapStore） —— 实体在不在？
-2. **看 worker** —— SYNC 是否成功？hit-test 走没走？
-3. **看 maplibre** —— source 是否更新？feature 是否进了 layer？
-4. **看 FSM** —— 当前 state 是不是预期？
-5. **看 React** —— 组件 render 次数？
+1. **数据**（mapStore） —— 实体是否存在？
+2. **Worker** —— SYNC 是否成功？hit-test 是否执行？
+3. **MapLibre** —— source 是否更新？feature 是否进入 layer？
+4. **FSM** —— 当前 state 是否符合预期？
+5. **React** —— 组件 render 次数是否异常？
 
-按顺序往下查，不要乱跳。
+按顺序逐层排查，避免跳步。
 :::
 
 ## 调试链路全景
@@ -43,15 +43,15 @@ sequenceDiagram
 
 ### Source Maps
 
-`vite.config.ts` 已经默认开启 dev sourcemaps。验证：
+`vite.config.ts` 默认开启 dev sourcemaps。验证方式：
 
 ```bash
 pnpm dev
 # 打开 DevTools → Sources → 应能看到 .ts/.tsx 文件而不是 .js
 ```
 
-production build 默认 **不** 出 sourcemap，避免源码泄漏。如果排查
-production 构建，临时打开：
+production build 默认 **不** 生成 sourcemap，避免源码泄漏。如需排查
+production 构建，可临时开启：
 
 ```ts
 // vite.config.ts
@@ -68,8 +68,8 @@ build: {
 - **Profiler 面板**：录一段交互，看哪个组件 re-render 多了。
 
 ::: warning re-render 不一定是性能问题
-React 重渲非常快，真正卡的是 maplibre 重绘。先用 maplibre debug 模式
-确认 GPU 路径，再回头看 React。
+React 重渲染开销通常很小，真正的瓶颈多在 maplibre 重绘。应先使用
+maplibre debug 模式确认 GPU 路径，再检查 React。
 :::
 
 ### MapLibre debug=true
@@ -91,7 +91,7 @@ window.__map.showCollisionBoxes = true;
 window.__map.showOverdrawInspector = true;
 ```
 
-`showOverdrawInspector` 红 = 重绘，亮红区域是性能罪魁。
+`showOverdrawInspector` 中亮红区域表示重绘集中，通常对应性能瓶颈。
 
 ## 2. 看 mapStore
 
@@ -117,7 +117,7 @@ const tmp = window.__mapStore.temporal.getState();
 console.log('past:', tmp.pastStates.length, 'future:', tmp.futureStates.length);
 ```
 
-`pastStates.length` 不增长 = 你的 mutation 没被记录（可能用了 `setState`
+`pastStates.length` 不增长表示 mutation 未被记录（可能使用了 `setState`
 而非 `produce`）。
 
 ## 3. Worker 调试
@@ -129,8 +129,8 @@ console。
 
 ### console 跨线程
 
-worker 里 `console.log` 出现在 worker 自己的 console group（顶部 dropdown
-切换）。看不到别忘了切线程。
+worker 中的 `console.log` 出现在 worker 自己的 console group 中，可通过
+顶部下拉框切换线程。
 
 ### postMessage 监控
 
@@ -145,18 +145,19 @@ window.__spatialWorker.addEventListener('message', (ev) =>
 );
 ```
 
-::: warning 不要用 `JSON.stringify(msg)` 打长消息
-1k entity 的 SYNC 字符串化几兆，DevTools 直接卡死。打 `msg.type` 即可。
+::: warning 不要用 `JSON.stringify(msg)` 输出长消息
+1k entity 的 SYNC 字符串化后可达数 MB，会导致 DevTools 卡顿。只输出
+`msg.type` 即可。
 :::
 
 ### Worker 不响应
 
 按顺序排查：
 
-1. **Worker 加载失败？** Network 面板看 `*.worker.js` 状态。
-2. **Worker 抛异常？** `worker.onerror` 应该在 bridge 里日志化。
-3. **消息名拼错？** worker `onmessage` switch 里 default 加 warn。
-4. **死循环？** Performance 面板录制，worker thread 100% CPU = 死循环。
+1. **Worker 加载失败？** 在 Network 面板查看 `*.worker.js` 状态。
+2. **Worker 抛异常？** `worker.onerror` 应在 bridge 中记录日志。
+3. **消息名拼错？** 在 worker `onmessage` switch 的 default 分支中输出 warn。
+4. **死循环？** 使用 Performance 面板录制，worker thread 100% CPU 表示死循环。
 
 ## 4. MapLibre 内部状态
 
@@ -176,12 +177,12 @@ window.__map.querySourceFeatures('cold', { filter: ['==', 'id', 'lane_xxx'] });
 
 ### "feature 在 source 里但没渲染"
 
-99% 是 layer filter 不匹配。检查 `properties.kind` 拼写、layer 顺序
-（被遮盖）、`paint.fill-opacity` 是否为 0。
+通常是 layer filter 不匹配。检查 `properties.kind` 拼写、layer 顺序
+（被遮挡）、`paint.fill-opacity` 是否为 0。
 
 ### "缩放级别看不见"
 
-layer `minzoom` / `maxzoom` 限制。`window.__map.getZoom()` 看当前级别。
+受 layer `minzoom` / `maxzoom` 限制。通过 `window.__map.getZoom()` 查看当前级别。
 
 ## 5. FSM Inspector
 
@@ -195,7 +196,7 @@ const { inspect } = createBrowserInspector({ autoStart: import.meta.env.DEV });
 export const editorActor = createActor(editorMachine, { inspect }).start();
 ```
 
-打开 https://stately.ai/registry/inspect 即可看到实时 FSM transitions。
+打开 https://stately.ai/registry/inspect 可查看实时 FSM transitions。
 
 ### 命令行查看当前状态
 
@@ -204,32 +205,25 @@ window.__editorActor.getSnapshot().value;
 window.__editorActor.getSnapshot().context;
 ```
 
-## 6. Log Channels
+## 6. 日志与断点
 
-`browser DevTools console / worker protocol logs` 定义了分类日志：
+开发环境通过以下方式定位问题：
 
-| Channel        | 用途                     |
-| -------------- | ------------------------ |
-| `FSM`          | FSM transitions          |
-| `WORKER_SYNC`  | spatial worker SYNC 时序 |
-| `KEY_BINDINGS` | 键盘事件匹配             |
-| `COLD_LAYER`   | cold source setData      |
-| `OVERLAP`      | overlap 推导             |
-| `IMPORT`       | apollo 导入解码          |
-| `EXPORT`       | apollo 导出编码          |
+- 在关键路径使用 `console.warn` / `console.error`（ESLint 允许 warn 与 error）。
+- 在 Chrome DevTools 中使用条件断点、logpoint 或 `debugger` 语句，无需修改源码。
+- 通过 Sources 面板直接对 `.ts` / `.tsx` 源文件下断点。
 
-启用：
+| 关注点              | 建议位置                            |
+| ------------------- | ----------------------------------- |
+| FSM transitions     | `src/core/fsm/editorMachine.ts`     |
+| spatial worker SYNC | `src/core/workers/spatialBridge.ts` |
+| 键盘事件匹配        | `src/hooks/useActionDispatcher.ts`  |
+| cold source setData | `src/hooks/useColdLayer.ts`         |
+| overlap 推导        | `src/core/workers/overlapBridge.ts` |
+| apollo 导入导出     | `src/io/proto/`                     |
 
-```js
-// DevTools console
-localStorage.setItem('log:channels', 'FSM,WORKER_SYNC,COLD_LAYER');
-location.reload();
-```
-
-或 URL 参数：`?log=FSM,WORKER_SYNC`。
-
-::: tip 默认全关
-production 全关 = 0 噪音。dev 也全关 = 最低开销。按需打开。
+::: tip 保持生产环境安静
+`console.log` 仅用于本地调试，不要提交到生产代码。
 :::
 
 ## 7. Electron 调试
@@ -238,8 +232,9 @@ production 全关 = 0 噪音。dev 也全关 = 最低开销。按需打开。
 pnpm electron:dev
 ```
 
-主进程：在终端里看 `console.log`。
-渲染进程：和 web 一样，DevTools `Cmd+Opt+I`（macOS）或 `Ctrl+Shift+I`。
+主进程：在终端查看 `console.log`。
+渲染进程：与 Web 版本一致，使用 DevTools（macOS `Cmd+Opt+I`，Windows/Linux
+`Ctrl+Shift+I`）。
 
 主进程加断点：
 
@@ -253,7 +248,7 @@ electron --inspect=5858 .
 
 ### 录帧
 
-DevTools → Performance → Record 5 秒，跑你的复现路径。
+在 DevTools → Performance 中录制 5 秒，执行复现路径。
 
 关注：
 
@@ -264,7 +259,7 @@ DevTools → Performance → Record 5 秒，跑你的复现路径。
 
 ### Vitest bench
 
-不复现卡顿但想看回归：
+无法复现卡顿但需要检测回归时：
 
 ```bash
 pnpm bench
@@ -275,13 +270,13 @@ node scripts/check-bench-budget.mjs bench-results.json
 
 ## 修改的文件 (Files modified)
 
-调试不直接改文件，但你可能需要：
+调试本身不修改文件，常见临时改动如下：
 
-| 文件                                              | 改动               |
-| ------------------------------------------------- | ------------------ |
-| `vite.config.ts`                                  | 临时打开 sourcemap |
-| `src/components/map/MapCanvas.tsx`                | `debug: true`      |
-| `browser DevTools console / worker protocol logs` | 加新 channel       |
+| 文件                                | 改动               |
+| ----------------------------------- | ------------------ |
+| `vite.config.ts`                    | 临时打开 sourcemap |
+| `src/components/map/MapCanvas.tsx`  | `debug: true`      |
+| `src/core/workers/spatialBridge.ts` | 临时加日志         |
 
 ## 常见症状速查
 
@@ -291,19 +286,19 @@ node scripts/check-bench-budget.mjs bench-results.json
 | 撤销后崩溃           | FSM 是否收到 CANCEL                    |
 | Pan 卡顿             | maplibre debug overdraw inspector      |
 | Worker 不响应        | Network 面板 + worker.onerror          |
-| 快捷键无效           | log channel `KEY_BINDINGS`             |
+| 快捷键无效           | 检查 `useActionDispatcher` 匹配逻辑    |
 | 导出 proto 字段空    | proto2 optional 是否显式 set           |
 | 导入后文本框为空     | inspector schema read adapter          |
 | FPS 在 1k 实体后骤降 | RAF 合并是否生效（看 worker 调用频率） |
 
 ## 相关源码 (Source links)
 
-- [`browser DevTools console / worker protocol logs`](browser DevTools console / worker protocol logs)
-- [`src/store/mapStore.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/store/mapStore.ts) — `__mapStore` 全局挂载
+- [`src/store/mapStore.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/store/mapStore.ts)
+- [`src/hooks/useActionDispatcher.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/hooks/useActionDispatcher.ts)
 - [`src/components/map/MapCanvas.tsx`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/components/map/MapCanvas.tsx)
 - [Architecture: Cold Layer Pipeline](../architecture/cold-layer)
 
-::: danger 不要在 production 留 console.log
-ESLint 已经配 `no-console: warn (allow: warn,error)`。如果你必须 log
-生产线索，用 log channel + `localStorage` 控制开关。
+::: danger 不要在 production 保留 console.log
+ESLint 已配置 `no-console: warn (allow: warn,error)`。生产环境需要记录线索时，
+使用 `console.warn` / `console.error`，避免使用 `console.log`。
 :::

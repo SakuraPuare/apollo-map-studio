@@ -254,7 +254,7 @@ sequenceDiagram
 4. **Esc 关闭**：CommandPalette open 时按 Esc，断言关闭。
 5. **Dockview 重置**：调用 `handleResetLayout`，断言面板回到默认布局。
 
-E2E 覆盖位于 `e2e/workspace-layout.spec.ts`（如果未来添加 Playwright）。
+布局持久化与面板行为的 E2E 位于 `tests/e2e/dockview-layout.spec.ts`；SSR/动作分发测试位于 `src/components/layout/WorkspaceLayout/__tests__/WorkspaceLayout.actions.ssr.test.tsx`。
 
 ## 常见问答
 

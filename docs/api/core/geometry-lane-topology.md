@@ -68,7 +68,7 @@ export function reconcileLaneTopologyIncremental(
 
 ### `reconcileLaneTopologyIncremental(entities, { dirtyIds, previousEntities? })`
 
-增量入口。`dirtyIds` 涵盖本轮所有几何变化的 lane / junction id。流程：
+增量入口。`dirtyIds` 涵盖本次增量调用涉及的全部几何变化 lane / junction id。流程：
 
 1. `buildTopologyIndices(entities)` 同上（incremental 不复用旧索引——成本不高）。
 2. `collectAffectedLanes(indices, dirtyIds, previousEntities)`：把 dirty lanes

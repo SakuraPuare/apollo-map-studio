@@ -29,14 +29,14 @@ description: AMS Desktop 的离线激活流程、机器码生成、Ed25519 签�
 
 | Status             | 中文含义   | `canEdit` | Banner 颜色                | 触发条件                          |
 | ------------------ | ---------- | --------- | -------------------------- | --------------------------------- |
-| `trial`            | 试用中     | ✅        | 青色（短于 3 天才显示）    | 首次启动、无任何激活信息          |
-| `activated`        | 已激活     | ✅        | 绿色（剩余 ≤ 14 天才显示） | 验签通过 + 在有效期内             |
-| `expired_trial`    | 试用过期   | ❌        | 琥珀色                     | trial 7 天用完且未激活            |
-| `expired_license`  | 许可证过期 | ❌        | 琥珀色                     | 激活码合法但已过期                |
-| `tampered`         | 检测到篡改 | ❌        | 红色                       | 系统时钟回拨、license.json 被改   |
-| `machine_mismatch` | 机器不匹配 | ❌        | 红色                       | 把别人机器上的 license 拷贝过来   |
-| `invalid`          | 验签失败   | ❌        | 红色                       | 激活码格式正确但 Ed25519 签名错误 |
-| `not_started`      | 待启动     | ❌        | 灰色                       | 激活码 `notBefore` 还未到         |
+| `trial`            | 试用中     | 是        | 青色（短于 3 天才显示）    | 首次启动、无任何激活信息          |
+| `activated`        | 已激活     | 是        | 绿色（剩余 ≤ 14 天才显示） | 验签通过 + 在有效期内             |
+| `expired_trial`    | 试用过期   | 否        | 琥珀色                     | trial 7 天用完且未激活            |
+| `expired_license`  | 许可证过期 | 否        | 琥珀色                     | 激活码合法但已过期                |
+| `tampered`         | 检测到篡改 | 否        | 红色                       | 系统时钟回拨、license.json 被改   |
+| `machine_mismatch` | 机器不匹配 | 否        | 红色                       | 把别人机器上的 license 拷贝过来   |
+| `invalid`          | 验签失败   | 否        | 红色                       | 激活码格式正确但 Ed25519 签名错误 |
+| `not_started`      | 待启动     | 否        | 灰色                       | 激活码 `notBefore` 还未到         |
 
 ### 状态转换
 
@@ -64,10 +64,10 @@ stateDiagram-v2
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│ 🛡 Licensed · 13d remaining            [🔑 Manage license] │   activated（≤14天）
-│ ⏱ Trial: 5d remaining                  [🔑 Activate]       │   trial（≤3天）
-│ ⚠ License expired — read-only mode...   [🔑 Activate]       │   expired_*
-│ ⚠ Tampering detected — read-only mode...[🔑 Activate]       │   tampered
+│ Licensed · 13d remaining              [Manage license] │   activated（≤14天）
+│ Trial: 5d remaining                    [Activate]       │   trial（≤3天）
+│ License expired — read-only mode...     [Activate]       │   expired_*
+│ Tampering detected — read-only mode...  [Activate]       │   tampered
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -82,7 +82,7 @@ stateDiagram-v2
 │ Apollo Map Studio License        status: trial · 5d trial left   │
 ├──────────────────────────────────────────────────────────────────┤
 │ THIS MACHINE'S CODE                                              │
-│  M-AB12-CD34-EF56-GH78-IJ90      [📋 Copy]                       │
+│  M-AB12-CD34-EF56-GH78-IJ90      [Copy]                          │
 │  Send this code to your license vendor. They will reply with     │
 │  an activation code that is valid only on this machine.          │
 │                                                                  │
@@ -253,11 +253,11 @@ sequenceDiagram
 
 | 工具          | 模型                | 是否离线 | 客户端验签 |
 | ------------- | ------------------- | -------- | ---------- |
-| AMS           | 离线 + Ed25519      | ✅       | ✅         |
-| JetBrains IDE | 服务器换 token      | ❌       | 部分       |
-| Sublime Text  | 离线 license code   | ✅       | RSA        |
-| Adobe CC      | 联网 license server | ❌       | —          |
-| 1Password     | 联网 + biometric    | ❌       | —          |
+| AMS           | 离线 + Ed25519      | 是       | 是         |
+| JetBrains IDE | 服务器换 token      | 否       | 部分       |
+| Sublime Text  | 离线 license code   | 是       | RSA        |
+| Adobe CC      | 联网 license server | 否       | —          |
+| 1Password     | 联网 + biometric    | 否       | —          |
 
 AMS 选离线模型是因为目标场景（车厂内部数据/机密路网）**不允许联网激活**。
 

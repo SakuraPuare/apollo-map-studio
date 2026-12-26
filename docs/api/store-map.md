@@ -13,12 +13,12 @@ Apollo HD-map 的 18 种实体类型与编辑器内部的 6 种基础绘制图�
 
 ## 模块边界
 
-| Store            | 范围                                             | 是否进 zundo                        |
-| ---------------- | ------------------------------------------------ | ----------------------------------- |
-| `mapStore`       | 实体表 (Map<id, MapEntity>)                      | 是（`partialize: { entities }`）    |
-| `apolloMapStore` | `header` / `bounds` / `info` / `lastError`       | 否（导入上下文，与编辑历史解耦）    |
-| `uiStore`        | grid / snap / cursor / layerStates / currentZoom | 否（UX 偏好）                       |
-| `settingsStore`  | historyLimit / mapZoom / laneHalfWidth           | 否（用户偏好持久化到 localStorage） |
+| Store            | 范围                                                             | 是否进 zundo                               |
+| ---------------- | ---------------------------------------------------------------- | ------------------------------------------ |
+| `mapStore`       | 实体表 (Map<id, MapEntity>)                                      | 是（`partialize: { entities }`）           |
+| `apolloMapStore` | `header` / `bounds` / `info` / `lastError` / `includeEditorMeta` | 否（导入上下文与导出开关，与编辑历史解耦） |
+| `uiStore`        | grid / snap / cursor / layerStates / currentZoom                 | 否（UX 偏好）                              |
+| `settingsStore`  | historyLimit / mapZoom / laneHalfWidth                           | 否（用户偏好持久化到 localStorage）        |
 
 ## 类型签名
 
@@ -33,13 +33,24 @@ interface MapState {
 
 interface MapActions {
   addEntity(entity: MapEntity): void;
+  addEntities(entities: Iterable<MapEntity>): void;
   updateEntity(id: string, entity: MapEntity): void;
+  updateEntities(changes: Iterable<readonly [string, MapEntity]>): number;
+  applyEntitiesAsync(
+    changes: Iterable<readonly [string, MapEntity]>,
+    options?: { onProgress?: (fraction: number) => void; preserveDerived?: boolean },
+  ): Promise<number | 'stale' | 'blocked'>;
   removeEntity(id: string): void;
+  renameEntity(id: string, newId: string): RenameEntityResult;
   reparentEntity(childId: string, target: ParentTarget): ReparentResult;
   batchImport(entities: MapEntity[]): void;
   replaceImportedEntities(entities: MapEntity[]): void;
   replaceImportedEntityMap(entities: Map<string, MapEntity>): void;
-  recomputeOverlapsAsync(): Promise<{
+  applyBulkAttributes(type: MapAttributesType, tsv: string): BulkAttributesApplyResult;
+  recomputeOverlapsAsync(options?: {
+    timeoutMs?: number;
+    onProgress?: (progress: OverlapProgress) => void;
+  }): Promise<{
     pairsTested: number;
     pairsMatched: number;
     overlapsCreated: number;
@@ -55,7 +66,7 @@ export const useMapStore: import('zustand').UseBoundStore<MapStore> & {
 };
 ```
 
-> Source: `src/store/mapStore.ts:29-264`
+> Source: `src/store/mapStore.ts`
 
 ## Actions
 
@@ -136,20 +147,27 @@ if (result.rejected) {
 }
 ```
 
+### `updateEntities(changes)` / `applyEntitiesAsync(changes, options?)`
+
+- `updateEntities(changes)` 在一次 immer producer 中批量替换已有实体并运行拓扑 / Overlap / road-boundary 派生流水线；返回实际写入数量，只读时返回 `0`。
+- `applyEntitiesAsync(changes, options?)` 是 Toolbox 与 RoadForm 等批量编辑使用的协作式版本：`preserveDerived: true` 时直接写入 upserts 并跳过派生流水线（保留手工边界/samples/topology/overlap），并重置三个全局缓存；默认路径运行完整派生流水线。返回值与进度细节见 [Store / mapStore](./store/map-store.md)。
+
+### `applyBulkAttributes(type, tsv)`
+
+Toolbox 批量实体属性的原子写入入口：只读检查 → `parseAttributesTsv` → `applyAttributeRows` → 成功才替换 `entities` 并重置缓存。后端实现位于 `src/core/elements/attributes/{spec,types,parser,apply}.ts`（无 barrel）；解析器按实体类型校验列适用性，应用层对所有行 id 变化执行一次 `renameEntityIds` 批量重命名。TSV 格式与应用语义见 [MapAttributesDialog](./components/map-attributes-dialog.md)，模块契约见 [core/elements-attributes](./core/elements-attributes.md)。
+
 ### `batchImport(entities: MapEntity[]): void`
 
 **导入路径专用**：一次性写入所有实体 → 一次 `reconcileLaneTopology`
 （full 模式）→ 一次 `reconcileOverlaps({ mode: 'full' })`，全部收口到
-单个 zundo 事务。5 万实体规模下同步 reconcile 大约 450ms，acceptable
-for import path；超大图建议 caller 走 `recomputeOverlapsAsync` 异步通道。
+单个 zundo 事务。5 万实体规模下同步 reconcile 约 450ms，适合导入路径；
+超大图可由调用方走 `recomputeOverlapsAsync` 异步通道。
 
 不做 `assertEditable` 检查 —— 导入是替换式操作，不属于"编辑"。
 
 ### `replaceImportedEntities(entities: MapEntity[]): void`
 
-将一组实体替换当前 entities 表，并清空 zundo 历史。导入后必须用这条
-路径而不是逐个 addEntity，否则会爆 zundo 历史栈。
-内部调用 `replaceImportedEntityMap`。
+将一组实体替换当前 entities 表，并清空 zundo 历史；同时为导入的 lane 打上 `LANE_TOPOLOGY_OVERRIDE_PATH` 钉位，保留导入文件中的 authored topology（如官方赛题地图的 `junction_id: null` 与单向 neighbor 数组）。内部调用 `replaceImportedEntityMap`。
 
 ### `replaceImportedEntityMap(entities: Map<string, MapEntity>): void`
 
@@ -211,4 +229,14 @@ UI 入口务必走 `useActionDispatcher` 的 `undo/redo` —— dispatcher 会�
 ## 测试入口
 
 `src/store/__tests__/mapStore.test.ts` 覆盖 R1 undo cancel、incremental
-reconcile drift、cascadeDeleteRefs corner case 等。
+reconcile drift、cascadeDeleteRefs corner case 等；批量属性测试位于
+`src/components/layout/panels/__tests__/mapAttributesDialog.model.test.tsx`。
+
+## 相关页面
+
+- [Store / mapStore 详细参考](./store/map-store.md)
+- [apolloMapStore](./store/apollo-map-store.md)
+- [MapAttributesDialog](./components/map-attributes-dialog.md)
+- [core/elements-attributes](./core/elements-attributes.md)
+- [MapOutline / MapMetadataForm](./components/map-outline.md)
+- [io/map-io](./io/map-io.md)

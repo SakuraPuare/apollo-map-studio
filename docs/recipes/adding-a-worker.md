@@ -11,13 +11,13 @@ Workers 把昂贵的同步计算挪出主线程：cold layer 编译、空间索�
 
 ::: tip 何时新增 worker
 
-- 主线程长任务 > 16ms（卡帧）。
+- 主线程长任务 > 16ms（导致卡帧）。
 - 计算可异步且没有 DOM/Canvas 依赖。
 - 输入输出可结构化克隆（无函数、无 class instance、无 SharedArrayBuffer
   之外的不可克隆类型）。
 
-否则（短任务 / 高频小数据）放主线程更省事，跨线程的 postMessage 开销会
-吃掉收益。
+对于短任务或高频小数据，保留在主线程更简单，跨线程 postMessage 开销会
+抵消收益。
 :::
 
 ## 目标 (Goal)
@@ -27,9 +27,9 @@ Workers 把昂贵的同步计算挪出主线程：cold layer 编译、空间索�
 
 ## 前置条件 (Prerequisites)
 
-- 已读 [Cold Layer Pipeline](../architecture/cold-layer)。
-- 知道 `spatial.worker.ts` / `overlap.worker.ts` 的契约。
-- 你的工作内容确实 > 16ms（先 measure 再下手）。
+- 已阅读 [Cold Layer Pipeline](../architecture/cold-layer)。
+- 了解 `spatial.worker.ts` / `overlap.worker.ts` 的契约。
+- 任务耗时确实 > 16ms（先测量再实现）。
 
 ## Worker 总览
 
@@ -62,8 +62,8 @@ export type HistogramResponse = { type: 'HISTO_READY'; requestId: string; bins: 
 ```
 
 ::: warning 给消息名加前缀
-`HISTO_*` 前缀避免与 `SYNC`、`HIT_TEST` 等公用名字冲突。Worker 单文件 OK，
-将来若多 worker 共享一个 channel 则必须前缀。
+`HISTO_*` 前缀用于避免与 `SYNC`、`HIT_TEST` 等公共消息名冲突。单文件 worker
+可以不前缀；若将来多个 worker 共享一个 channel，则必须加前缀。
 :::
 
 ### 2. 创建 worker 文件
@@ -107,9 +107,9 @@ function reply(r: HistogramResponse) {
 ```
 
 ::: danger 不要在 worker 里 import React / DOM
-worker 上下文没有 `window`、`document`、`React`。任何此类 import 在打包时
-看不出错，运行时崩溃。把工具放在 `src/core/workers/utils/` 子目录，明确
-worker-only。
+worker 上下文没有 `window`、`document`、`React`。此类 import 在打包时可能
+不报错，但运行时会崩溃。将工具放在 `src/core/workers/utils/` 子目录，明确
+仅用于 worker。
 :::
 
 ### 3. 写主线程 bridge
@@ -155,16 +155,16 @@ export function queryBins(binCount: number): Promise<number[]> {
 }
 ```
 
-::: tip RAF 合并 = 60fps 的命脉
-mapStore 在一次 zundo 操作里可能触发 5 次订阅回调。直接每次 postMessage
-就是 5 次跨线程 clone。用 RAF 合并到下一帧只发 1 次，ToolStrip 流畅度
-立竿见影。
+::: tip 使用 RAF 合并请求
+mapStore 在一次 zundo 操作中可能触发 5 次订阅回调。若每次都 postMessage，
+会产生 5 次跨线程 clone。用 RAF 合并到下一帧只发送 1 次，可明显改善
+ToolStrip 流畅度。
 :::
 
 ### 4. Vite worker import 配置
 
 `?worker` 后缀是 Vite 内置语法，会把 worker 打包成独立 chunk。无需额外
-配置。`?worker&inline` 则内联（小文件可用，大文件别用）。
+配置。`?worker&inline` 则内联（适用于小文件，大文件不建议使用）。
 
 ### 5. 主线程调用
 
@@ -218,7 +218,7 @@ it('produces 8 bins from samples', () => {
       `histogram-*.js` chunk。
 - [ ] 1k entities SYNC 不卡主线程：DevTools Performance 看 main thread
       gap < 4ms。
-- [ ] 同帧 100 次调用合并为 1 次 postMessage（看 worker `onmessage` 计数）。
+- [ ] 同帧 100 次调用合并为 1 次 postMessage（检查 worker `onmessage` 计数）。
 - [ ] 错误消息有 `requestId`，pending map 能定位回响应。
 - [ ] worker 崩溃后 bridge 不死锁：用 `worker.onerror` 兜底所有 pending。
 
@@ -235,7 +235,7 @@ structuredClone(payload);
 console.timeEnd('clone');
 ```
 
-### Transferable 没用上
+### 未使用 Transferable
 
 `ArrayBuffer` 大数组应当 transfer 而不是 clone：
 
@@ -243,8 +243,8 @@ console.timeEnd('clone');
 worker.postMessage({ buffer }, [buffer]); // 第二参数 = transfer list
 ```
 
-GeoJSON Feature 字符串无法 transfer，先 `JSON.stringify` + `TextEncoder`
-变 `Uint8Array` 再 transfer 是常见优化。
+GeoJSON Feature 字符串无法直接 transfer，可先通过 `JSON.stringify` +
+`TextEncoder` 转为 `Uint8Array` 再 transfer。
 
 ### Worker import 路径不对
 
@@ -258,9 +258,9 @@ Vite 要求 `?worker` 后缀。直接 `import` worker 文件会被当普通模�
 
 ### worker 与 main 共享类型
 
-Workers 自己也是 TS 编译，但它们 **不能** import `@/components/*`。
-保持 worker 只依赖 `@/types/*`、`@/core/workers/*`、`@/core/geometry/*`。
-否则 tree-shake 失败时整个 React 都会被打进 worker chunk。
+Workers 同样经过 TS 编译，但 **不能** import `@/components/*`。
+worker 应只依赖 `@/types/*`、`@/core/workers/*`、`@/core/geometry/*`。
+否则在 tree-shake 失败时整个 React 都会被打进 worker chunk。
 
 ## 相关源码 (Source links)
 
@@ -274,8 +274,8 @@ Workers 自己也是 TS 编译，但它们 **不能** import `@/components/*`。
 ### 增量协议
 
 参考 `spatial.worker.ts` 的 `INCREMENTAL` 消息：只传 `added` /
-`removed` / `updated`，worker 内部维护 cache，避免每次 SYNC 整表重算。
-P1 phase 完成后大幅降低 postMessage 开销。
+`removed` / `updated`，worker 内部维护 cache，避免每次 SYNC 整表重算，
+可显著降低 postMessage 开销。
 
 ### 流式响应
 
@@ -287,7 +287,7 @@ self.postMessage({ type: 'HISTO_CHUNK', offset: 0, total: 1000, items: chunk });
 self.postMessage({ type: 'HISTO_DONE' });
 ```
 
-主线程边收边渲，1k entities 时首屏延迟从 80ms 降到 10ms。
+主线程边收边渲染，可显著降低大图场景的首屏延迟。
 
 ### Shared Worker 与 ServiceWorker
 
@@ -298,5 +298,5 @@ self.postMessage({ type: 'HISTO_DONE' });
 
 - 在 worker 里 fetch 用户文件（违反 CSP，且不可靠）。
 - 在 worker 里 `eval()`（CSP `script-src` 直接 block）。
-- 在 worker 里维持长期 setInterval（页面切走仍跑，电池杀手）。
+- 在 worker 里维持长期 setInterval（页面切走后仍在运行，增加耗电）。
   :::

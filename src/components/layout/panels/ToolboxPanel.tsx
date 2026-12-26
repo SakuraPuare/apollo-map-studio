@@ -3,8 +3,9 @@ import {
   FaArrowsRotate,
   FaChartSimple,
   FaCompress,
-  FaFileArrowUp,
+  FaLayerGroup,
   FaRotate,
+  FaSliders,
   FaTriangleExclamation,
 } from 'react-icons/fa6';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -18,7 +19,8 @@ import {
 import { useLicenseStore } from '@/store/licenseStore';
 import { useMapStore } from '@/store/mapStore';
 import { useTaskProgressStore } from '@/store/taskProgressStore';
-import { MapSnapshotDialog, useMapSnapshotDialogStore } from './MapSnapshotDialog';
+import { MapAttributesDialog, useMapAttributesDialogStore } from './MapAttributesDialog';
+import { MapMergeDialog, useMapMergeDialogStore } from './MapMergeDialog';
 
 export type BusyTool = 'simplify' | 'derive' | 'overlap';
 type ResultTone = 'ok' | 'warn' | 'error';
@@ -43,7 +45,8 @@ interface ToolboxPanelViewProps {
   onSimplify: (toleranceMeters: number) => void;
   onRederive: () => void;
   onOverlap: () => void;
-  onOpenSnapshot: () => void;
+  onOpenAttributes: () => void;
+  onOpenMerge?: () => void;
 }
 
 export function ToolboxPanel() {
@@ -73,9 +76,11 @@ export function ToolboxPanel() {
         onSimplify={(tolerance) => void runSimplify(tolerance, setBusyTool, setResult)}
         onRederive={() => void runRederive(setBusyTool, setResult)}
         onOverlap={() => void runOverlap(setBusyTool, setResult)}
-        onOpenSnapshot={() => useMapSnapshotDialogStore.getState().openDialog()}
+        onOpenAttributes={() => useMapAttributesDialogStore.getState().openDialog()}
+        onOpenMerge={() => useMapMergeDialogStore.getState().openDialog()}
       />
-      <MapSnapshotDialog />
+      <MapAttributesDialog />
+      <MapMergeDialog />
     </>
   );
 }
@@ -90,7 +95,8 @@ export function ToolboxPanelView({
   onSimplify,
   onRederive,
   onOverlap,
-  onOpenSnapshot,
+  onOpenAttributes,
+  onOpenMerge,
 }: ToolboxPanelViewProps) {
   const { t } = useTranslation();
   const parsedTolerance = Number(toleranceMeters);
@@ -168,13 +174,23 @@ export function ToolboxPanelView({
         </div>
       </ToolSection>
 
-      <ToolSection title={t('panels.toolbox.section.snapshot')}>
+      <ToolSection title={t('panels.toolbox.section.attributes')}>
         <ToolButton
-          icon={<FaFileArrowUp className="size-3.5" />}
-          label={t('panels.toolbox.action.applySnapshot')}
-          testId="toolbox-map-snapshot"
+          icon={<FaSliders className="size-3.5" />}
+          label={t('panels.toolbox.attributes.open')}
+          testId="toolbox-map-attributes"
           disabled={disabled}
-          onClick={onOpenSnapshot}
+          onClick={onOpenAttributes}
+        />
+      </ToolSection>
+
+      <ToolSection title={t('panels.toolbox.section.merge')}>
+        <ToolButton
+          icon={<FaLayerGroup className="size-3.5" />}
+          label={t('panels.toolbox.merge.open')}
+          testId="toolbox-map-merge"
+          disabled={disabled}
+          onClick={() => onOpenMerge?.()}
         />
       </ToolSection>
 

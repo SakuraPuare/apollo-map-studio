@@ -41,48 +41,49 @@ modules referenceable from anywhere.
 
 ## Top-level API (must read)
 
-| Module                                                     | Source                                               | Summary                                                          |
-| ---------------------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------- |
-| [Store / Map](/en/api/store-map)                           | `src/store/mapStore.ts`                              | entities Map + zundo undo + cascade                              |
-| [Store / UI](/en/api/store-ui)                             | `src/store/uiStore.ts`                               | grid / snap / layer / connect mode                               |
-| [Geo / Projection](/en/api/geo-projection)                 | `src/lib/geo.ts` + `src/io/proto/projection.ts`      | haversine + proj4 ENU↔WGS84                                      |
-| [Geo / Lane Geometry](/en/api/geo-lane-geometry)           | `src/core/geometry/*`                                | interpolate / topology / junctions                               |
-| [Geo / Overlap Calc](/en/api/geo-overlap-calc)             | `src/core/elements/overlap/*`                        | reconcile / R-tree / pairTable                                   |
-| [Proto / Loader](/en/api/proto-loader)                     | `src/io/proto/loader.ts`                             | `protobufjs.Root` cache + glob ?raw                              |
-| [Proto / Codec](/en/api/proto-codec)                       | `binCodec.ts` + `textCodec.ts`                       | unified bin / txt entry                                          |
-| [Proto / Schema](/en/api/proto-schema)                     | `src/proto/**/*.proto`                               | Apollo HD-map proto2 schema index                                |
-| [Export / Base Map](/en/api/export-base-map)               | `src/io/mapIO.ts` + worker                           | `exportApolloBin/Text` → file download                           |
-| [Export / Sim Map](/en/api/export-sim-map)                 | (planned — not implemented)                          | sim_map derivation pipeline placeholder                          |
-| [Export / Routing Map](/en/api/export-routing-map)         | (planned — not implemented)                          | routing_map derivation placeholder                               |
-| [Import / Parse Base Map](/en/api/import-parse-base-map)   | `src/io/mapIO.ts` + worker                           | `pickAndImportApollo` full flow                                  |
-| [MapSnapshotDialog](./components/map-snapshot-dialog.md)   | `src/components/layout/panels/MapSnapshotDialog.tsx` | Toolbox exact snapshot modal + headerless projection interaction |
-| [Toolbox geometry tools](./core/toolbox-geometry-tools.md) | `src/core/toolbox/geometryTools.ts`                  | downsampling / rederive / geometry stats                         |
-| [Hooks index](/en/api/hooks)                               | `src/hooks/*`                                        | event routing / layer scheduler list                             |
+| Module                                                       | Source                                                                                    | Summary                                        |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| [Store / Map](/en/api/store-map)                             | `src/store/mapStore.ts`                                                                   | entities Map + zundo undo + cascade            |
+| [Store / UI](/en/api/store-ui)                               | `src/store/uiStore.ts`                                                                    | grid / snap / layer / connect mode             |
+| [Geo / Projection](/en/api/geo-projection)                   | `src/lib/geo.ts` + `src/io/proto/projection.ts`                                           | haversine + proj4 ENU↔WGS84                    |
+| [Geo / Lane Geometry](/en/api/geo-lane-geometry)             | `src/core/geometry/*`                                                                     | interpolate / topology / junctions             |
+| [Geo / Overlap Calc](/en/api/geo-overlap-calc)               | `src/core/elements/overlap/*`                                                             | reconcile / R-tree / pairTable                 |
+| [Proto / Loader](/en/api/proto-loader)                       | `src/io/proto/loader.ts`                                                                  | `protobufjs.Root` cache + glob ?raw            |
+| [Proto / Codec](/en/api/proto-codec)                         | `binCodec.ts` + `textCodec.ts`                                                            | unified bin / txt entry                        |
+| [Proto / Schema](/en/api/proto-schema)                       | `src/proto/**/*.proto`                                                                    | Apollo HD-map proto2 schema index              |
+| [Export / Base Map](/en/api/export-base-map)                 | `src/application/mapIO.ts` + worker                                                       | `exportApolloBin/Text` → file download         |
+| [Export / Sim Map](/en/api/export-sim-map)                   | `src/io/proto/simMap.ts` + worker                                                         | sim_map downsampled derivation + export        |
+| [Export / Routing Map](/en/api/export-routing-map)           | `src/io/proto/routingMap.ts` + worker                                                     | routing_map topology graph derivation + export |
+| [Import / Parse Base Map](/en/api/import-parse-base-map)     | `src/application/mapIO.ts` + worker                                                       | `pickAndImportApollo` / `importFile` full flow |
+| [MapAttributesDialog](./components/map-attributes-dialog.md) | `src/components/layout/panels/MapAttributesDialog.tsx` + `src/core/elements/attributes/*` | Toolbox bulk entity-attributes TSV dialog      |
+| [Toolbox geometry tools](./core/toolbox-geometry-tools.md)   | `src/core/toolbox/geometryTools.ts`                                                       | downsampling / rederive / geometry stats       |
+| [Hooks index](/en/api/hooks)                                 | `src/hooks/*`                                                                             | event routing / layer scheduler list           |
 
-## Exact retrace related pages
+## Downsampling, bulk attributes, and verification
 
-The following pages cover the 0.25 m map/scenario exact retrace downsampling, snapshot, and verification chain:
+The following pages cover the map/scenario exact retrace downsampling, bulk attribute editing, and verification chain:
 
-- [Map snapshot and downsampling](../guide/map-snapshot-and-downsampling.md) — user guide: generate downsampled targets, real-UI redraw, apply exact snapshot
-- [Exact retrace and verification](../guide/exact-retrace-and-verification.md) — full 16-map / 380-scenario retrace results and field-by-field verification
-- [Exact retrace pipeline](../architecture/exact-retrace-pipeline.md) — data flow and module responsibilities (target generation → fast draw → snapshot restore → export deep compare)
+- [Toolbox downsampling and bulk entity attributes](../guide/map-downsampling-and-attributes.md) — user guide: downsampled targets, bulk entity attributes, and pure-UI retrace
+- [Exact retrace and verification](../guide/exact-retrace-and-verification.md) — full map/scenario retrace workflow and field-by-field verification
+- [Exact retrace pipeline](../architecture/exact-retrace-pipeline.md) — data flow and module responsibilities (target generation → pure-UI drawing and attribute editing → export deep compare)
 
 ## IO sub-tree
 
-| Module                                                     | Source                          | One-liner                              |
-| ---------------------------------------------------------- | ------------------------------- | -------------------------------------- |
-| [io/map-io](/en/api/io/map-io)                             | `src/io/mapIO.ts`               | Apollo file pipeline glue              |
-| [io/apollo-io-bridge](/en/api/io/apollo-io-bridge)         | `src/io/apolloIOBridge.ts`      | main-thread → worker promise gateway   |
-| [io/apollo-io-protocol](/en/api/io/apollo-io-protocol)     | `src/io/apolloIOProtocol.ts`    | worker IPC message contract            |
-| [io/file-io](/en/api/io/file-io)                           | `src/io/fileIO.ts`              | `<input>` picker + Blob downloader     |
-| [io/proto-loader](/en/api/io/proto-loader)                 | `src/io/proto/loader.ts`        | `protobufjs.Root` cache                |
-| [io/proto-codec-bin](/en/api/io/proto-codec-bin)           | `src/io/proto/binCodec.ts`      | `decodeMapBin` / `encodeMapBin`        |
-| [io/proto-codec-text](/en/api/io/proto-codec-text)         | `src/io/proto/textCodec*`       | hand-written protobuf text parser      |
-| [io/proto-adapter](/en/api/io/proto-adapter)               | `src/io/proto/adapter.ts`       | ENU↔WGS84 + header / counts            |
-| [io/proto-projection](/en/api/io/proto-projection)         | `src/io/proto/projection.ts`    | proj4 wrapper + UTM presets            |
-| [io/proto-entity-bridge](/en/api/io/proto-entity-bridge)   | `src/io/proto/entityBridge*`    | proto ↔ MapEntity bidirectional bridge |
-| [io/proto-apollo-geojson](/en/api/io/proto-apollo-geojson) | `src/io/proto/apolloGeoJson.ts` | bounds computation (import preview)    |
-| [io/proto-editor-meta](/en/api/io/proto-editor-meta)       | `src/io/proto/editorMeta.ts`    | editor-only metadata pass-through      |
+| Module                                                     | Source                                         | One-liner                                        |
+| ---------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------ |
+| [io/map-io](/en/api/io/map-io)                             | `src/application/mapIO.ts` + `src/io/mapIO.ts` | Apollo / OpenDRIVE import-export controller      |
+| [io/apollo-io-bridge](/en/api/io/apollo-io-bridge)         | `src/io/apolloIOBridge.ts`                     | main-thread → worker promise gateway             |
+| [io/apollo-io-protocol](/en/api/io/apollo-io-protocol)     | `src/io/apolloIOProtocol.ts`                   | worker IPC message contract                      |
+| [io/file-io](/en/api/io/file-io)                           | `src/io/fileIO.ts`                             | `<input>` picker + Blob downloader               |
+| [io/proto-loader](/en/api/io/proto-loader)                 | `src/io/proto/loader.ts`                       | `protobufjs.Root` cache                          |
+| [io/proto-codec-bin](/en/api/io/proto-codec-bin)           | `src/io/proto/binCodec.ts`                     | `decodeMapBin` / `encodeMapBin`                  |
+| [io/proto-codec-text](/en/api/io/proto-codec-text)         | `src/io/proto/textCodec*`                      | hand-written protobuf text parser                |
+| [io/proto-adapter](/en/api/io/proto-adapter)               | `src/io/proto/adapter.ts`                      | ENU↔WGS84 + header / counts                      |
+| [io/proto-projection](/en/api/io/proto-projection)         | `src/io/proto/projection.ts`                   | proj4 wrapper + UTM presets                      |
+| [io/proto-entity-bridge](/en/api/io/proto-entity-bridge)   | `src/io/proto/entityBridge*`                   | proto ↔ MapEntity bidirectional bridge           |
+| [io/proto-apollo-geojson](/en/api/io/proto-apollo-geojson) | `src/io/proto/apolloGeoJson.ts`                | bounds computation (import preview)              |
+| [io/proto-editor-meta](/en/api/io/proto-editor-meta)       | `src/io/proto/editorMeta.ts`                   | editor-only metadata pass-through                |
+| [io/header-patch](/en/api/io/header-patch)                 | `src/io/proto/headerPatch.ts`                  | header edit patch and blank-map export semantics |
 
 ## Naming conventions
 
@@ -107,31 +108,33 @@ The following pages cover the 0.25 m map/scenario exact retrace downsampling, sn
 - Adding a draw tool → read [hooks index](/en/api/hooks) and
   `core/fsm/editorMachine`.
 
-## Symbols flagged "planned"
+## Export variants
 
-`export-sim-map` and `export-routing-map` describe pipelines that have
-not yet been implemented in the codebase. The pages exist so the public
-API surface can be ratified before sidebar shuffles. The actual export
-helpers today only emit `base_map.bin` / `base_map.txt`; sim_map and
-routing_map derivation runs upstream of Apollo Map Studio.
+`export-base-map`, `export-sim-map`, and `export-routing-map` describe the
+three export paths: `base_map`, `sim_map`, and `routing_map`. All three share
+the export context in `src/application/mapIO.ts` and the
+`BEGIN_EXPORT` / `FINISH_EXPORT` protocol in `apolloIO.worker`, selected by
+`BEGIN_EXPORT.variant`.
 
 Read paired pages side-by-side; the zh and en versions describe the
 same symbols at the same depth — only the register differs.
 
 ## Quick lookup table
 
-| What you want to do                         | Start with                                                                                   | Key symbols                                                 |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Add a mutator                               | [store-map](/en/api/store-map)                                                               | `addEntity / updateEntity / removeEntity / batchImport`     |
-| Add a UI preference toggle                  | [store-ui](/en/api/store-ui)                                                                 | `toggleGrid / setLayerVisible / setSnapTarget`              |
-| Inspect the R-tree                          | [geo-overlap-calc](/en/api/geo-overlap-calc)                                                 | `SpatialIndex / bboxForEntity / getSharedSpatialIndex`      |
-| Align two lane endpoints                    | [geo-lane-geometry](/en/api/geo-lane-geometry)                                               | `applyLaneJunctions / planConnection / applyLaneConnection` |
-| Add / change an Apollo entity               | [proto-schema](/en/api/proto-schema) + [proto-entity-bridge](/en/api/io/proto-entity-bridge) | `BRIDGES / raw<Entity>ToEntity / entityToRaw<Entity>`       |
-| Add a worker message                        | [io/apollo-io-protocol](/en/api/io/apollo-io-protocol)                                       | `ApolloIORequest / ApolloIOResponse`                        |
-| Change the projection fallback              | [io/proto-projection](/en/api/io/proto-projection)                                           | `UTM_PRESETS / makeProjection`                              |
-| Debug a wrong fitBounds                     | [io/proto-apollo-geojson](/en/api/io/proto-apollo-geojson)                                   | `computeApolloMapBounds`                                    |
-| Track a phantom proto byte after round-trip | [io/proto-entity-bridge](/en/api/io/proto-entity-bridge)                                     | `enumFromProtoOptional / pointFromProto.z handling`         |
-| Add editor-only metadata                    | [io/proto-editor-meta](/en/api/io/proto-editor-meta)                                         | `EditorMeta / readEditorMeta / writeEditorMeta`             |
+| What you want to do                         | Start with                                                                                                               | Key symbols                                                                       |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| Add a mutator                               | [store-map](/en/api/store-map)                                                                                           | `addEntity / updateEntity / removeEntity / batchImport`                           |
+| Add a UI preference toggle                  | [store-ui](/en/api/store-ui)                                                                                             | `toggleGrid / setLayerVisible / setSnapTarget`                                    |
+| Inspect the R-tree                          | [geo-overlap-calc](/en/api/geo-overlap-calc)                                                                             | `SpatialIndex / bboxForEntity / getSharedSpatialIndex`                            |
+| Align two lane endpoints                    | [geo-lane-geometry](/en/api/geo-lane-geometry)                                                                           | `applyLaneJunctions / planConnection / applyLaneConnection`                       |
+| Add / change an Apollo entity               | [proto-schema](/en/api/proto-schema) + [proto-entity-bridge](/en/api/io/proto-entity-bridge)                             | `BRIDGES / raw<Entity>ToEntity / entityToRaw<Entity>`                             |
+| Add a worker message                        | [io/apollo-io-protocol](/en/api/io/apollo-io-protocol)                                                                   | `ApolloIORequest / ApolloIOResponse`                                              |
+| Change the projection fallback              | [io/proto-projection](/en/api/io/proto-projection)                                                                       | `UTM_PRESETS / makeProjection`                                                    |
+| Debug a wrong fitBounds                     | [io/proto-apollo-geojson](/en/api/io/proto-apollo-geojson)                                                               | `computeApolloMapBounds`                                                          |
+| Track a phantom proto byte after round-trip | [io/proto-entity-bridge](/en/api/io/proto-entity-bridge)                                                                 | `enumFromProtoOptional / pointFromProto.z handling`                               |
+| Add editor-only metadata                    | [io/proto-editor-meta](/en/api/io/proto-editor-meta)                                                                     | `EditorMeta / readEditorMeta / writeEditorMeta`                                   |
+| Edit header export patch                    | [io/header-patch](/en/api/io/header-patch)                                                                               | `pickEditableHeaderPatch / applyHeaderPatch / applyBlankHeaderPatch`              |
+| Apply bulk entity attributes                | [core/elements-attributes](./core/elements-attributes.md) + [MapAttributesDialog](./components/map-attributes-dialog.md) | `applyBulkAttributes / parseAttributesTsv / applyAttributeRows / renameEntityIds` |
 
 ## Versioning & stability
 
@@ -169,8 +172,8 @@ The directories below list every page under `docs/en/api/` (including compatibil
 - [proto-codec](./proto-codec.md) — bin / txt codec
 - [proto-schema](./proto-schema.md) — proto schema index
 - [export-base-map](./export-base-map.md) — base_map export
-- [export-sim-map](./export-sim-map.md) — sim_map placeholder (planned)
-- [export-routing-map](./export-routing-map.md) — routing_map placeholder (planned)
+- [export-sim-map](./export-sim-map.md) — sim_map derived export
+- [export-routing-map](./export-routing-map.md) — routing_map derived export
 - [import-parse-base-map](./import-parse-base-map.md) — import/parse overview
 - [electron](./electron.md) — Electron integration overview
 - [hooks](./hooks.md) — hooks overview
@@ -187,7 +190,8 @@ The directories below list every page under `docs/en/api/` (including compatibil
 - [components/license-banner](./components/license-banner.md)
 - [components/map-canvas](./components/map-canvas.md)
 - [components/map-outline](./components/map-outline.md)
-- [components/map-snapshot-dialog](./components/map-snapshot-dialog.md)
+- [components/map-attributes-dialog](./components/map-attributes-dialog.md)
+- [components/scenario-properties-editor](./components/scenario-properties-editor.md)
 - [components/menu-bar](./components/menu-bar.md)
 - [components/proj-picker-dialog](./components/proj-picker-dialog.md)
 - [components/search-panel](./components/search-panel.md)
@@ -217,6 +221,7 @@ The directories below list every page under `docs/en/api/` (including compatibil
 - [core/elements](./core/elements.md) — element catalogue
 - [core/elements-derive](./core/elements-derive.md) — derive engine
 - [core/elements-overlap](./core/elements-overlap.md) — Overlap reconcile
+- [core/elements-attributes](./core/elements-attributes.md) — bulk attribute TSV specs, parsing, and atomic apply
 - [core/elements/overlap](./core/elements/overlap.md) — compatibility entry
 - [core/fsm-editor-machine](./core/fsm-editor-machine.md) — editor state machine
 - [core/fsm/index](./core/fsm/index.md) — compatibility entry
@@ -283,6 +288,7 @@ The directories below list every page under `docs/en/api/` (including compatibil
 - [io/proto-codec-bin](./io/proto-codec-bin.md)
 - [io/proto-codec-text](./io/proto-codec-text.md)
 - [io/proto-editor-meta](./io/proto-editor-meta.md)
+- [io/header-patch](./io/header-patch.md)
 - [io/proto-entity-bridge](./io/proto-entity-bridge.md)
 - [io/proto-loader](./io/proto-loader.md)
 - [io/proto-projection](./io/proto-projection.md)

@@ -9,7 +9,7 @@ description: src/core/toolbox/geometryTools.ts 的导出契约：simplifyRoadGeo
 > barrel：`src/core/toolbox/index.ts`（重导出全部公开函数与类型）
 > 测试：`src/core/toolbox/__tests__/geometryTools.test.ts`
 > UI 调用方：`src/components/layout/panels/ToolboxPanel.tsx`
-> 文档：本文覆盖 **纯函数层**；快照对话框见 [MapSnapshotDialog](../components/map-snapshot-dialog.md)
+> 相关 UI：Toolbox 的几何维护入口（`ToolboxPanel`）；批量实体属性对话框见 [MapAttributesDialog](../components/map-attributes-dialog.md)
 
 ## Purpose & Invariants
 
@@ -146,7 +146,7 @@ applyDerive(entity, { cause: 'editGeometry', prev: entity });
 
 - 只有曲线真的发生变化（`changed === true`）才替换对应 curve；三条都没变化时返回原 `lane` 引用。
 - 返回的新 lane 只覆盖发生变化的 curve（`leftBoundary` / `rightBoundary` 不变时保留原子对象），**不更新** `lane.length`、`lane.turn`、`leftBoundary.length`、`rightBoundary.length`、samples 或 row 边界。
-- 源码注释解释：下采样只减少点数，保留作者写的 samples / boundaries / topology，而不是重新派生它们（2026-12-25 精确复刻修正）。
+- 下采样只减少点数，保留作者写的 samples / boundaries / topology，而不是重新派生它们。
 
 ### road 简化：`simplifyRoad`
 
@@ -192,7 +192,7 @@ const changed = await useMapStore.getState().applyEntitiesAsync(result.changes, 
 
 为什么必须带 `preserveDerived: true`：
 
-- 普通 `applyEntitiesAsync` 会跑完整 `applyMapMutationAsync` 流水线：lane topology reconcile → overlap reconcile（incremental）→ road boundary reconcile → 失效变更 lane 缓存。对于下采样后的 lane/road 几何，这会重新派生边界/采样/拓扑并触发 overlap / road-boundary 变化的副作用，导致与精确目标（0.25 m canonical target）的实体计数、ID、道路分组、拓扑、overlap 出现差异。
+- 普通 `applyEntitiesAsync` 会跑完整 `applyMapMutationAsync` 流水线：lane topology reconcile → overlap reconcile（incremental）→ road boundary reconcile → 失效变更 lane 缓存。对于下采样后的 lane/road 几何，这会重新派生边界/采样/拓扑并触发 overlap / road-boundary 变化的副作用，导致与下采样参考目标（canonical target）的实体计数、ID、道路分组、拓扑、overlap 出现差异。
 - `preserveDerived: true` 分支只把 `changes`（已由上一步 `simplify*` 生成的新实体）直接写入 `entities`，跳过上述 topology / overlap / road-boundary 派生；同时**显式重置三个全局缓存**：
   - `resetSharedSpatialIndex()`（共享 RBush 空间索引重置）
   - `clearLaneArcLengthCache()`（lane 弧长缓存清空）
@@ -287,13 +287,21 @@ const stats = collectGeometryStats(useMapStore.getState().entities);
 
 Toolbox 层测试（`src/components/layout/panels/__tests__/toolboxSearch.ssr.test.tsx`、`toolbox.e2e.spec.tsx`）额外验证：空地图/实体统计渲染、tolerance 输入与按钮禁用、简化后点数下降且实体数不变（实现走 `simplifyRoadGeometryAsync` + `applyEntitiesAsync(..., { preserveDerived: true })`）、只读 license 拦截写回、undo 恢复简化前 geometry stats，以及无变化时不触发 mutation。
 
+## Toolbox 面板入口
+
+`ToolboxPanel` 在同一面板中提供三类几何维护与批量属性入口：
+
+- 简化 / 派生重算 / Overlap 重算按钮分别调用 `simplifyRoadGeometryAsync`、`rederiveEditableGeometryAsync` 与 `recomputeOverlapsAsync`；
+- 实体属性按钮 `toolbox-map-attributes` 打开 [MapAttributesDialog](../components/map-attributes-dialog.md)，由 `mapStore.applyBulkAttributes(type, tsv)` 原子提交非几何属性（同样跳过派生流水线并重置三个全局缓存）；
+- 只读许可或渲染阻塞时，Toolbox 按钮进入禁用态；store 侧仍由 `assertEditable` 守卫。
+
 ## 相关链接
 
 - [core/ 层概览](./index.md)
 - [elements/derive](./elements-derive.md) — `hasDeriveRules` / `applyDerive` 与 `_userOverrides` 钉位语义
-- [`mapStore`](../store/map-store.md) — `applyEntitiesAsync`（含 `preserveDerived` 与缓存重置）与 `updateEntities`
-- [MapSnapshotDialog](../components/map-snapshot-dialog.md) — Toolbox 的精确快照入口
-- [地图快照与下采样](../../guide/map-snapshot-and-downsampling.md) — 0.25 m 配方与用户流程
+- [`mapStore`](../store/map-store.md) — `applyEntitiesAsync`（含 `preserveDerived` 与缓存重置）、`updateEntities` 与 `applyBulkAttributes`
+- [MapAttributesDialog](../components/map-attributes-dialog.md) — Toolbox 的批量实体属性对话框
+- [下采样与批量属性](../../guide/map-downsampling-and-attributes.md) — 用户流程与操作指南
 - [精确复刻与验收](../../guide/exact-retrace-and-verification.md) — 全量重绘/导出/比对结果
 - [精确复刻管线](../../architecture/exact-retrace-pipeline.md) — 架构与数据流
 - [英文镜像](/en/api/core/toolbox-geometry-tools)

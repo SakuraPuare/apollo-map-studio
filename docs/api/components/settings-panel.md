@@ -1,6 +1,6 @@
 ---
 title: SettingsPanel
-description: Modal 设置弹窗——撤销历史上限、地图视口（lng/lat/zoom）、Lane 半宽与箭头间距，所有写入直接落 settingsStore + 持久化。
+description: '设置弹窗——基于 settingsRegistry 的标签页/分组条目模型（number / boolean / select / action），覆盖语言、撤销历史、视口、底图、绘制与渲染设置，写入直接落 settingsStore。'
 ---
 
 # SettingsPanel
@@ -8,18 +8,22 @@ description: Modal 设置弹窗——撤销历史上限、地图视口（lng/lat
 > 源码：
 >
 > - `src/components/layout/panels/SettingsPanel.tsx`
-> - `src/components/layout/panels/MapMetadataForm.tsx`（在 [MapOutline](./map-outline.md) 中嵌入，本页不重复展开）
+> - `src/components/layout/panels/settingsRegistry.ts`
+> - `src/components/layout/panels/builtinSettingsTabs.ts`
+> - `src/components/layout/panels/MapMetadataForm.tsx`（在 [MapOutline](./map-outline.md) 中嵌入，本页不涉及）
 
-## 用途与 UX 角色
+## 用途
 
-`SettingsPanel` 是一个 modal 弹窗，承载所有"用户偏好"设置。当前包含 4 个 section：
+`SettingsPanel` 是设置 modal，承载所有用户偏好设置。面板通过 `settingsRegistry` 的声明式条目渲染，不硬编码字段；内置标签页（`registerBuiltinSettingsTabs()`）包括：
 
-1. **Undo History** — `historyLimit`（zundo 内部上限），范围由 `MIN_HISTORY_LIMIT` / `MAX_HISTORY_LIMIT` 限定。
-2. **Map Viewport** — `mapCenterLng` / `mapCenterLat` / `mapZoom`（写入后**重启应用方生效**，因为 MapLibre `Map` 实例已挂载）。
-3. **Lane** — `laneHalfWidth`（默认半宽，米）+ `laneArrowSpacing`（车道箭头间距，像素）。
-4. **Layout** — "Reset Layout to Default" 按钮：清掉两个 layout key 并 reload。
+| 标签页    | 分组与条目                                                                                                                                                                                       |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| General   | Interface：语言选择（`SUPPORTED_LOCALES`）；Undo：`historyLimit`；Layout：`resetWorkspaceLayout` action                                                                                          |
+| Map       | Viewport：`mapCenterLng` / `mapCenterLat` / `mapZoom`；Map Tools：`basemap` 选择、`basemapOpacity`、`gridEnabled`、`snapEnabled`                                                                 |
+| Editing   | Interaction：`snapRadius` / `clickThreshold` / `hitBboxPadding` / `hitTestRadius`；Drawing：`drawKeepTool`；Lane：`laneHalfWidth`、`laneSpeedLimit`（以 km/h 展示/提交 mps）、`laneBoundaryType` |
+| Rendering | Lane Symbols：`laneArrowSize` / `laneArrowSpacing` / `laneArrowOpacity`；Lane Geometry：线宽、透明度等渲染项                                                                                     |
 
-弹窗以 modal 形式覆盖（`bg-black/60 backdrop-blur-sm`），ESC 关闭，点 backdrop 关闭。
+`resetWorkspaceLayout` 调用 `clearAllSavedLayouts()` 后 reload 页面。Map Viewport 的写入在应用重启后生效（MapLibre 实例已挂载）；其余字段实时写 store。
 
 ## 组件接口
 
@@ -28,142 +32,96 @@ interface SettingsPanelProps {
   open: boolean;
   onClose: () => void;
 }
+
+export function SettingsPanel(props: SettingsPanelProps): JSX.Element | null;
 ```
 
-| Prop      | 类型         | 默认值 | 说明       |
-| --------- | ------------ | ------ | ---------- |
-| `open`    | `boolean`    | —      | 控制可见性 |
-| `onClose` | `() => void` | —      | 关闭回调   |
+未打开时返回 `null`，整棵 modal 不渲染。打开时按 Esc 或点击遮罩调用 `onClose()`。
 
-未打开时返回 `null`，整棵 modal 不在 DOM 中。
-
-## NumInput 子组件
-
-文件内通用受控 number input：
+## 设置注册表（`settingsRegistry.ts`）
 
 ```ts
-function NumInput(props: {
+export interface SettingsTabDef {
+  id: string;
+  labelKey: TranslationKey;
+  icon: IconType;
+  sections: readonly SettingsSectionDef[];
+}
+export interface SettingsSectionDef {
+  id: string;
+  titleKey: TranslationKey;
+  noteKey?: TranslationKey;
+  entries: readonly SettingsEntryDef[];
+}
+
+export type SettingsEntryDef =
+  NumberSettingEntryDef | BooleanSettingEntryDef | SelectSettingEntryDef | ActionSettingEntryDef;
+
+export function registerSettingsTab(def: SettingsTabDef): void;
+export function getSettingsTabs(): readonly SettingsTabDef[];
+```
+
+- `NumberSettingEntryDef`：`min` / `max` / `step` / `value(settings)` / `commit(settings, value)` / 可选 `format` / `rangeLabelKey` / `slider`；输入用本地 draft，blur/Enter 时 clamp 并 commit；`slider: true` 时拖动即时 commit。
+- `BooleanSettingEntryDef`：`value(settings)` / `commit(settings, value)`。
+- `SelectSettingEntryDef`：`options`（`SelectOptionDef[]`）/ 可选 `enumCategory` / `hint(settings)`。
+- `ActionSettingEntryDef`：`run()` 按钮，可选 `tone: 'danger'`。
+
+`registerSettingsTab` 按 `id` 去重（同 id 替换），`getSettingsTabs()` 返回注册表数组。`builtinSettingsTabs.ts` 在面板初始化时调用 `registerBuiltinSettingsTabs()`（带 `registered` 守卫，只注册一次）。
+
+## 渲染与 testid
+
+每个 number / select 条目的值控件带 `data-testid="setting-<entry.id>-value"`；带 `hint` 的选择项渲染 `data-testid="setting-<entry.id>-hint"`。`NumInput` 子组件的 props：
+
+```ts
+interface NumInputProps {
+  id?: string;
   value: string;
-  onChange: (v: string) => void;
+  onChange: (value: string) => void;
   min: number;
   max: number;
   step?: number;
-  onCommit: (n: number) => void;
+  onCommit: (value: number) => void;
   onReset: () => void;
-}): JSX.Element;
+  ariaLabel?: string;
+}
 ```
 
-行为：
-
-- 输入时只更新 draft（字符串），不写 store——避免每按一键都触发持久化。
-- `onBlur` 调用 `commit()`：`Number(value)` 有效 → clamp 到 `[min,max]` → `onCommit(n)`；无效 → `onReset()`。
-- `Enter` 触发 blur。
+行为：输入只更新 draft（字符串），不写 store；`onBlur` 对有限数 clamp 到 `[min,max]` 后 `onCommit`，否则 `onReset`；Enter 触发 blur。
 
 ## 内部状态
 
-| 钩子                                                                      | 用途                               |
-| ------------------------------------------------------------------------- | ---------------------------------- |
-| `useSettingsStore(s.historyLimit)` + `setHistoryLimit`                    | undo 历史上限                      |
-| `useSettingsStore(s.mapCenterLng/Lat/Zoom)` + `setMapCenter / setMapZoom` | 视口                               |
-| `useSettingsStore(s.laneHalfWidth/laneArrowSpacing)` + setters            | Lane 默认                          |
-| 6 个 `useState<string>` `draft*`                                          | 各字段的临时草稿值，blur 时 commit |
-
-`useEffect([open, onClose])` 挂载 `Escape` 全局监听器，关闭时 cleanup。
+- `activeTabId`：当前标签页；
+- `drafts: Record<string, string>`：所有 number 条目的本地草稿，打开时由 `buildInitialDrafts` 生成，按条目 id 寻址；
+- 订阅 `useSettingsStore` 快照作为条目 `value` / `commit` 的来源。
 
 ## 副作用
 
-| 时机                | 行为                                               |
-| ------------------- | -------------------------------------------------- |
-| `Esc` keydown       | `onClose()`                                        |
-| Backdrop click      | `onClose()`                                        |
-| 字段 blur / Enter   | clamp + 写 settingsStore                           |
-| `Reset Layout` 按钮 | `clearAllSavedLayouts(); window.location.reload()` |
-
-## 渲染骨架
-
-```jsx
-<div className="fixed inset-0 z-50 flex items-center justify-center">
-  <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-  <div className="relative w-full max-w-md bg-zinc-900 border border-white/10 rounded-xl shadow-2xl overflow-hidden">
-    <Header title="Settings" onClose={onClose} />
-    <div className="px-5 py-4 space-y-5 max-h-[60vh] overflow-y-auto">
-      <Section title="Undo History">…</Section>
-      <Section title="Map Viewport (restart to apply)">…</Section>
-      <Section title="Lane">…</Section>
-      <Section title="Layout">…</Section>
-    </div>
-  </div>
-</div>
-```
+| 时机                          | 行为                                               |
+| ----------------------------- | -------------------------------------------------- |
+| `Esc` keydown                 | `onClose()`                                        |
+| Backdrop click                | `onClose()`                                        |
+| 字段 blur / Enter             | clamp + 写 settingsStore（或 `onReset` 恢复）      |
+| `resetWorkspaceLayout` action | `clearAllSavedLayouts(); window.location.reload()` |
 
 ## 性能注释
 
-- **Draft + commit 模式**：避免每次 keystroke 都序列化整个 settings store；blur 才落库。
-- **Lazy loaded**：通过 `WorkspaceLayout/lazyPanels.tsx:26-29` 的 `LazySettingsPanel` 懒加载；不在初始 bundle 中。
-- **`max-h-[60vh] overflow-y-auto`**：保证小屏也可滚动查看所有选项。
-
-## 已知缺口
-
-- "Restart to apply" 提示仅在 Map Viewport section 显示——其他字段的实时性未做明确提示，用户不一定知道哪些立即生效。
-- "Reset Layout" 现在会清当前两个 layout key 后 reload。若 dockview 仍异常，通常需要直接使用 `View → Reset Layout`。
+- **Draft + commit 模式**：避免每次 keystroke 都触发 `settingsStore` 持久化；blur 才落库。
+- **懒加载**：通过 `WorkspaceLayout/lazyPanels.tsx` 的 `LazySettingsPanel` 加载，不进入初始 bundle。
+- **可滚动内容区**：面板内容区独立滚动，小屏可访问全部设置项。
 
 ## 源码索引
 
-| 关注点            | 文件位置                     |
-| ----------------- | ---------------------------- |
-| 组件主体          | `SettingsPanel.tsx:63-240`   |
-| `NumInput` 子组件 | `SettingsPanel.tsx:17-54`    |
-| Esc 监听          | `SettingsPanel.tsx:86-93`    |
-| Undo History 段   | `SettingsPanel.tsx:117-137`  |
-| Map Viewport 段   | `SettingsPanel.tsx:139-186`  |
-| Lane 段           | `SettingsPanel.tsx:188-219`  |
-| Layout reset 按钮 | `SettingsPanel.tsx:221-235`  |
-| `settingsStore`   | `src/store/settingsStore.ts` |
+| 关注点               | 文件位置                                                                                        |
+| -------------------- | ----------------------------------------------------------------------------------------------- |
+| 面板主体             | `SettingsPanel.tsx`                                                                             |
+| `NumInput`           | `SettingsPanel.tsx`                                                                             |
+| 设置条目类型与注册表 | `settingsRegistry.ts`                                                                           |
+| 内置标签页定义       | `builtinSettingsTabs.ts`                                                                        |
+| 测试                 | `src/components/layout/panels/__tests__/settingsPanel.ssr.test.tsx`、`settingsRegistry.test.ts` |
 
-## 跨页参考
+## 相关页面
 
-- [WorkspaceLayout](./workspace-layout.md) — 父组件（modal 在最外层）
-- [`settingsStore`](/api/store/) — 数据源
-- [MapOutline](./map-outline.md) — 嵌入了 `MapMetadataForm`（本页姊妹 docs 中介绍）
-
-## 英文镜像
-
-[/en/api/components/settings-panel](/en/api/components/settings-panel)
-
-## 与其他组件的协作
-
-本组件位于 [WorkspaceLayout](./workspace-layout.md) 装配的 React 树中——大部分协作通过 store / context 完成，少量通过 props 直接传递。下表枚举可观察到的耦合点：
-
-| 组件                                     | 协作方式                                                            |
-| ---------------------------------------- | ------------------------------------------------------------------- |
-| [WorkspaceLayout](./workspace-layout.md) | 直接 mount 并/或注入 `actorRef` / 调度 callback                     |
-| [MapCanvas](./map-canvas.md)             | 通过 `mapStore.entities` 间接联动（修改后冷层 round-trip 重渲染）   |
-| [LayerTree](./layer-tree.md)             | 通过 `mapStore` 共享实体状态                                        |
-| [InspectorForms](./inspector-forms.md)   | 通过 `editorMachine.context.selectedEntityId` 同步选中实体          |
-| [Action Registry](/api/core/)            | 共享同一份 `ACTION_DEFS`；新增交互通常加 action，而不是组件特化逻辑 |
-
-::: tip 维护建议
-当组件之间需要**直接 prop 传递**时，先问自己：能不能改放到 store？如果该数据被 ≥3 个组件读取，store 通常更合适；2 个之间则 props 更轻量。
-:::
-
-## 设计 Token 与样式约定
-
-本组件遵循 [架构](/architecture/) "Design tokens" 章节的命名约定：
-
-- 背景：`bg-ams-bg-base` / `bg-ams-surface-active` / `bg-ams-surface-hover`
-- 文字：`text-ams-text-primary` / `text-ams-text-secondary` / `text-ams-text-muted` / `text-ams-text-disabled`
-- 边界：`border-ams-border-subtle` / `border-ams-border-strong`
-- 强调：`text-ams-accent` / `bg-ams-accent`
-
-新增样式应优先复用以上 token。如果当前 token 不能精确表达意图，再扩展 `src/index.css` 的 `@theme` 块。
-
-## 测试策略
-
-| 测试类型                | 关注点                                                         |
-| ----------------------- | -------------------------------------------------------------- |
-| 单元（vitest）          | Pure 函数、reducer、derived selector                           |
-| 组件（testing-library） | props → render output、用户交互 → 回调触发                     |
-| 集成                    | 与 store 协同（mock 全局 store） / 与 actor 协同（mock actor） |
-| E2E（Playwright）       | 跨组件流程（draw → undo → redo / import → 编辑 → export）      |
-
-测试文件遵循 `__tests__/{component}.test.tsx` 命名约定，与组件同级。
+- [MapOutline](./map-outline.md) — 内嵌 `MapMetadataForm`
+- [`settingsStore`](../store/settings-store.md) — 设置字段与持久化
+- [`uiStore`](../store/ui-store.md) — grid / snap 等运行时开关
+- [WorkspaceLayout](./workspace-layout.md) — modal 的挂载方

@@ -34,7 +34,7 @@ import { laneIsMergeOverridePath } from '@/core/elements/overlap/overridePaths';
 import { useLicenseStore } from '@/store/licenseStore';
 import { useMapStore } from '@/store/mapStore';
 import type { LicenseState } from '@/lib/license-bridge';
-import type { ObjectOverlapInfo, OverlapEntity, PassageGroup } from '@/types/apollo';
+import type { ObjectOverlapInfo, OverlapEntity, Passage, PassageGroup } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
 
 const editableLicenseState: LicenseState = {
@@ -290,11 +290,12 @@ describe('PNC junction passage group transforms', () => {
     expect(next[0]).toBe(groups[0]);
   });
 
-  it('updates passage lane refs and preserves other passage refs', () => {
+  it('updates a passage by index, including renames, and preserves sibling passages', () => {
     const groups = passageGroups();
     const original = groups[0]!.passages[0]!;
-    const next = updatePassageInGroup(groups, 'passagegroup_1', {
+    const next = updatePassageInGroup(groups, 0, 0, {
       ...original,
+      id: 'passage_renamed',
       laneIds: ['lane_b', 'lane_c'],
       signalIds: ['signal_a'],
       stopSignIds: ['stop_a'],
@@ -303,6 +304,7 @@ describe('PNC junction passage group transforms', () => {
     });
 
     expect(next[0]?.passages[0]).toMatchObject({
+      id: 'passage_renamed',
       laneIds: ['lane_b', 'lane_c'],
       signalIds: ['signal_a'],
       stopSignIds: ['stop_a'],
@@ -310,6 +312,20 @@ describe('PNC junction passage group transforms', () => {
       type: 'EXIT',
     });
     expect(next[1]).toBe(groups[1]);
+  });
+
+  it('leaves other passages in the same group untouched when updating one', () => {
+    const groups = passageGroups();
+    const second: Passage = { ...groups[0]!.passages[0]!, id: 'passage_2' };
+    const withTwo = [{ ...groups[0]!, passages: [...groups[0]!.passages, second] }];
+
+    const next = updatePassageInGroup(withTwo, 0, 0, {
+      ...withTwo[0]!.passages[0]!,
+      laneIds: ['lane_b'],
+    });
+
+    expect(next[0]?.passages[0]?.laneIds).toEqual(['lane_b']);
+    expect(next[0]?.passages[1]).toBe(second);
   });
 
   it('removes a passage from its group and leaves other groups untouched', () => {

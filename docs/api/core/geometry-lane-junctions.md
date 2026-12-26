@@ -199,7 +199,7 @@ sequenceDiagram
 | `decorateBoundary` per lane        | O(B + sliceCost)       | B=segments；slice 是 O(P)                                                                         |
 | `offsetPolylineDeg` per parallel   | O(P)                   | dense collapse 最坏 O(P²)                                                                         |
 
-实测：500 lane × 全量 decorate ≈ 250ms naive；Phase E incremental 单 dirty < 5ms。
+参考量级：500 lane × 全量 decorate ≈ 250ms（naive）；incremental 单 dirty < 5ms。
 
 ## 测试覆盖
 

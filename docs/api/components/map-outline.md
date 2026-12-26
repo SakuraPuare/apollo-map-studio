@@ -1,6 +1,6 @@
 ---
 title: MapOutline
-description: 只读结构概要面板——按 Apollo 实体类型逐项计数，做孤儿/悬挂引用健康检查，并在底部嵌入 Apollo 头部元数据。
+description: 结构概要面板——按 Apollo 实体类型逐项计数，做孤儿/悬挂引用健康检查，并在底部嵌入可编辑的 Apollo 头部元数据与 bounds。
 ---
 
 # MapOutline
@@ -20,9 +20,9 @@ description: 只读结构概要面板——按 Apollo 实体类型逐项计数�
 4. **健康检查**：
    - **Unparented Lanes** — lane 既无 `junctionId` 也未在任何 RoadSection 中
    - **Dangling junction_id** — `lane.junctionId` / `road.junctionId` / `rsu.junctionId` 引用的 junction 不存在
-5. **MapMetadataForm**（底部嵌入）— 显示 `apollo.hdmap.Map.header` 的 12 个字段：version / date / projection.proj / district / generation / rev_major / rev_minor / vendor / left / top / right / bottom。
+5. **MapMetadataForm**（底部嵌入）— 展示并编辑 `apollo.hdmap.Map.header` 的文本字段（version / date / district / generation / rev_major / rev_minor / vendor）、projection 与 bounds（left / top / right / bottom），以及导出 `editor_meta` 开关。可编辑范围取决于地图来源：导入 / OpenDRIVE 地图的 projection 与 bounds 为只读（CRS 通过投影切换流程修改），空白 / created 地图可直接编辑。
 
-整个面板**只读**——任何编辑都通过其他面板（LayerTree, Inspector）进行。
+概要计数与健康检查为只读；底部元数据表单提供与地图来源匹配的 Header 编辑能力。
 
 ## Props 接口
 
@@ -77,11 +77,31 @@ export function MapOutline(): JSX.Element;
 
 ## MapMetadataForm 嵌入
 
-底部 `<MapMetadataForm />` 通过 `useApolloMapStore(s.header, s.info)` 读 Apollo 导入数据。如果用户尚未导入 Apollo `.bin/.txt`，显示占位文本：
+底部 `<MapMetadataForm />` 绑定 `useApolloMapStore` 的 `header` / `info` / `includeEditorMeta`。表单根据 `info` 与 `info.source` 切换可编辑范围：
 
-> No Apollo map imported. Header metadata becomes available after import.
+| 地图状态                                     | 渲染区块与可编辑范围                                                                                                                                                |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 无 `info`（空白工作区）                      | `panels.metadata.noMetadata` 占位 + Edit Header Info（8 个字段，含 projection）+ Edit Map Bounds（4 个数值输入）+ `editor_meta` 开关                                |
+| `info.source === 'created'`                  | Source Info（文件名、时间、`projString`、`metadata-edit-projection` 切换按钮）+ Edit Header Info（8 个字段，含 projection）+ Edit Map Bounds + `editor_meta` 开关   |
+| `info.source === 'imported'` / `'opendrive'` | Source Info + Edit Header Info（仅 7 个文本字段，不含 projection）+ 只读 Map Bounds（6 位小数展示）+ `editor_meta` 开关；projection 通过 Source Info 的切换按钮修改 |
 
-如果已导入：分三段（Source / Header / Bounds）显示。**只读**——`apolloMapStore` 当前没有 `setHeader` mutator（详见组件源码顶部注释，`MapMetadataForm.tsx:6-26`）。
+区块细节：
+
+| 区块             | 内容与编辑行为                                                                                                                                                                                                                                                                         |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Source Info      | 仅在 `info` 存在时渲染：文件名、导入时间（`formatDateTime`）、`info.projString` 与 `metadata-edit-projection` 按钮；按钮调用 `switchMapProjection` 打开 [ProjPickerDialog](./proj-picker-dialog.md) 切换 CRS                                                                           |
+| Edit Header Info | `<Section>` 的文本/投影输入，testid `metadata-header-<field>`：created / 空白工作区含 7 个文本字段 + `projection`（8 个）；imported / OpenDRIVE 仅 7 个文本字段（projection 输入不渲染）；输入即调用 `apolloMapStore.updateHeaderField`，空值删除字段；末尾始终渲染 `editor_meta` 开关 |
+| Edit Map Bounds  | 仅 created / 空白工作区渲染：4 个数值输入 `metadata-bounds-<field>`，支持中间态草稿（如 `-`、`116.`）；有限数值立即写回，空串删除字段；非有限草稿在 blur 时回退                                                                                                                        |
+| Map Bounds       | 仅 imported / OpenDRIVE 渲染的只读数值展示：`left` / `top` / `right` / `bottom`（默认 6 位小数，缺失显示 `—`）                                                                                                                                                                         |
+| Editor Meta      | 复选框 `metadata-include-editor-meta`（位于 Edit Header Info 内），绑定 `includeEditorMeta` / `setIncludeEditorMeta`，控制导出是否写入 `editor_meta`                                                                                                                                   |
+
+说明：
+
+- 表单不额外渲染重复的只读 Header Info / Bounds 展示区块；created 地图的文本字段与数值由可编辑输入直接呈现当前值。
+- import / OpenDRIVE 地图的 projection 与 bounds 由导入与投影管线（`switchMapProjection`）独占：`updateHeaderField` 对这两类地图的 `projection` 与 bounds 编辑直接忽略（`MapMetadataForm` 也不渲染这些输入），文本字段仍可编辑。
+- `parseHeader` 同时兼容 proto snake_case 与 camelCase（`rev_major` / `revMajor`、`rev_minor` / `revMinor`），字符串、数字与 `Uint8Array` 字节字段均转为展示值；无效/字节解码失败显示 `—`。
+- `HeaderNumberInput` 用本地字符串草稿保持输入流畅，并在外部值变化时同步草稿。
+- 导出时 created / 空白地图的 header 补丁包含 projection 与有限 bounds；imported 地图补丁只含文本字段（详见 [io/header-patch](../io/header-patch.md) 与 [apolloMapStore](../store/apollo-map-store.md)）。
 
 ## 性能注释
 
@@ -91,26 +111,25 @@ export function MapOutline(): JSX.Element;
 
 ## 已知缺口
 
-- 无法编辑 header（详见组件顶部注释）；
 - 无法点击某行跳转过滤（未来可考虑链接到 SearchPanel）；
-- "Total" 行没有按图层可见性过滤——隐藏图层的实体仍然计入。
+- 概要统计行没有按图层可见性过滤——隐藏图层的实体仍然计入。
 
 ## 源码索引
 
-| 关注点            | 文件位置                        |
-| ----------------- | ------------------------------- |
-| 组件主体          | `MapOutline.tsx:102-158`        |
-| `computeStats`    | `MapOutline.tsx:64-100`         |
-| `Section`         | `MapOutline.tsx:160-167`        |
-| `Row`             | `MapOutline.tsx:169-176`        |
-| 类型常量          | `MapOutline.tsx:10-55`          |
-| `MapMetadataForm` | `MapMetadataForm.tsx`（整文件） |
+| 关注点         | 文件位置                                                              |
+| -------------- | --------------------------------------------------------------------- |
+| 组件主体       | `MapOutline.tsx`                                                      |
+| `computeStats` | `MapOutline.tsx` / `panelData.ts`                                     |
+| 元数据表单     | `MapMetadataForm.tsx`                                                 |
+| 测试           | `src/components/layout/panels/__tests__/mapMetadataForm.ssr.test.tsx` |
 
 ## 跨页参考
 
 - [WorkspaceLayout](./workspace-layout.md) → SidebarPanel → MapOutline（`activeTab='explorer'`）
 - [LayerTree](./layer-tree.md) — 互补的可编辑视图
-- [`apolloMapStore`](/api/store/) — header / bounds / info 来源
+- [`apolloMapStore`](/api/store/apollo-map-store.md) — header / bounds / info / includeEditorMeta 来源
+- [io/header-patch](../io/header-patch.md) — 导出时 Header 补丁字段与空白图语义
+- [io/map-io](../io/map-io.md) — 导出上下文与投影切换
 - [`mapStore`](/api/store/store-map) — `entities` 来源
 
 ## 英文镜像

@@ -9,7 +9,7 @@ description: Promise 化的弹窗 store——导入时若 header 缺投影，弹
 
 ## 用途
 
-Apollo 地图的 `header.projection.proj` 是 PROJ.4 字符串。但实测中很多手工导出的 base_map 没有这个字段——直接拒绝导入会让用户没有出路，自动猜测又风险高。所以编辑器走一条交互路径：
+Apollo 地图的 `header.projection.proj` 是 PROJ.4 字符串，但部分手工导出的 base_map 缺少该字段。直接拒绝导入不可行，自动猜测风险较高，因此编辑器走一条交互路径：
 
 ```
 mapIO 解码 header → header.projection 缺失 → projDialogStore.request()
@@ -113,7 +113,7 @@ sequenceDiagram
 
 ## 调用方
 
-- `src/io/mapIO.ts` — 解码后发现 header 缺 proj 时 `await request()`
+- `src/application/mapIO.ts` — 模块初始化注入默认投影提示；OpenDRIVE 导入缺投影时也调用 `request()`
 - `src/components/layout/WorkspaceLayout.tsx` — `useProjDialogStore(s => s.pending)` 触发挂载
 - `src/components/dialogs/ProjPickerDialog.tsx` — 调用 `resolve`
 

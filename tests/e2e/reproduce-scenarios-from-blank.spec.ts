@@ -163,12 +163,11 @@ test.describe('reproduce scenarios from a blank workspace via real UI', () => {
         if (
           report.jsonDiffs.length > 0 ||
           report.authoredModelDiffs.length > 0 ||
-          report.mergeDiffs.length > 0 ||
           report.semanticDiffs.length > 0 ||
           report.rawExtraDiffs.length > 0
         ) {
           failures.push(
-            `${entry.name}\n  json: ${report.jsonDiffs.join('; ')}\n  authored: ${report.authoredModelDiffs.join('; ')}\n  merge: ${report.mergeDiffs.join('; ')}\n  semantic: ${report.semanticDiffs.join('; ')}\n  raw: ${report.rawExtraDiffs.join('; ')}`,
+            `${entry.name}\n  json: ${report.jsonDiffs.join('; ')}\n  authored: ${report.authoredModelDiffs.join('; ')}\n  semantic: ${report.semanticDiffs.join('; ')}\n  raw: ${report.rawExtraDiffs.join('; ')}`,
           );
         }
       } catch (error) {

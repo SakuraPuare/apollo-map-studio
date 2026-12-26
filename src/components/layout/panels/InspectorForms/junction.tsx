@@ -4,7 +4,7 @@ import { junctionSchema, junctionTypeOptions } from '@/lib/schemas';
 import type { JunctionEntity } from '@/types/apollo';
 import { useEntityForm } from './formSync';
 import { EntityIdField } from './entityIdField';
-import { MapGeometryPointsEditor } from './geometryPointsEditor';
+import { MapGeometryPointsEditor, OverlapIdsField } from './geometryPointsEditor';
 import { applyJunctionFormValuesToEntity, junctionFormValuesFromEntity } from './junctionFormModel';
 import { useTranslation } from '@/i18n';
 
@@ -29,6 +29,7 @@ export function JunctionForm({ entity }: { entity: JunctionEntity }) {
             enumCategory="junctionType"
           />
           <Value label={t('common.overlaps')} value={entity.overlapIds.length || '—'} />
+          <OverlapIdsField entity={entity} />
         </Section>
         <MapGeometryPointsEditor entity={entity} />
       </form>

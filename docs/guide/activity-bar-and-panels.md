@@ -21,13 +21,13 @@ description: 左侧 Activity Bar 五个 Tab、Sidebar 切换、Dockview 面板�
 
 `ActivityBar.tsx:11-17` 注册：
 
-| Tab id     | 图标                 | label    | 对应面板                      |
-| ---------- | -------------------- | -------- | ----------------------------- |
-| `explorer` | 📁 FaFolderTree      | Explorer | `MapOutline`                  |
-| `layers`   | 🗂 FaLayerGroup       | Layers   | `LayerTree`                   |
-| `search`   | 🔍 FaMagnifyingGlass | Search   | `SearchPanel`                 |
-| `timeline` | ⏱ FaClock            | Timeline | （切换中央 Dockview 焦点）    |
-| `settings` | ⚙ FaGear             | Settings | 直接打开 `SettingsPanel` 模态 |
+| Tab id     | 图标              | label    | 对应面板                      |
+| ---------- | ----------------- | -------- | ----------------------------- |
+| `explorer` | FaFolderTree      | Explorer | `MapOutline`                  |
+| `layers`   | FaLayerGroup      | Layers   | `LayerTree`                   |
+| `search`   | FaMagnifyingGlass | Search   | `SearchPanel`                 |
+| `timeline` | ⏱ FaClock         | Timeline | （切换中央 Dockview 焦点）    |
+| `settings` | FaGear            | Settings | 直接打开 `SettingsPanel` 模态 |
 
 Tab 区分上下两组（`tabs.slice(0, 4)` 与 `tabs.slice(4)`）：上四组在顶部、`settings` 单独在底部，模仿 VS Code 布局。
 
@@ -71,7 +71,7 @@ Apollo info 的 `MapMetadataForm` 还提供编辑 header 的字段：vendor / di
 
 ```
 ┌──────────────────────────────────┐
-│ 🔍  search id or type...          │
+│     search id or type...          │
 ├──────────────────────────────────┤
 │ lane    ▸  lane_AbCd123XyZ       │
 │ lane    ▸  lane_PqRs456UvW       │

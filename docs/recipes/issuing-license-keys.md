@@ -5,14 +5,14 @@ description: tools/license-gen 流程、私钥管理、过期策略、与 machin
 
 # 签发离线激活码
 
-Apollo Map Studio 桌面版用 Ed25519 签名做离线激活：客户端生成
-machineCode → 你用私钥签发 activationCode → 客户端验签放行。整个过程
-**不需要联网**，特别适合内网 / 涉密场景。
+Apollo Map Studio 桌面版使用 Ed25519 签名实现离线激活：客户端生成
+machineCode → 签发方用私钥签发 activationCode → 客户端验签放行。整个过程
+**不需要联网**，适用于内网 / 涉密场景。
 
 ::: danger 私钥唯一性
-私钥泄漏 = 任何人都能签发激活码。永远不要把 `tools/license-gen/keys/private.pem`
-提交到 git；keys/ 目录已在 `.gitignore`。生产私钥必须保存在 HSM /
-1Password Vault / 离线机器中。
+私钥泄漏意味着任何人都可以签发激活码。不要将
+`tools/license-gen/keys/private.pem` 提交到 git；`keys/` 目录已在 `.gitignore`
+中。生产私钥应保存在 HSM / 1Password Vault / 离线机器中。
 :::
 
 ## 目标 (Goal)
@@ -32,12 +32,12 @@ machineCode → 你用私钥签发 activationCode → 客户端验签放行。�
 ```mermaid
 sequenceDiagram
     participant Client as 客户机
-    participant Vendor as 你（签发方）
+    participant Vendor as 签发方
     participant Code as activationCode
 
     Client->>Client: 启动桌面版
     Client->>Client: 生成 machineCode<br/>（CPU id + MAC + diskUUID 哈希）
-    Client->>Vendor: 把 machineCode 发给你（邮件/工单）
+    Client->>Vendor: 提交 machineCode（邮件/工单）
     Vendor->>Vendor: 用私钥签发 activationCode
     Vendor->>Code: APMS1.<base64-payload>.<base64-sig>
     Code-->>Client: 邮件/打印
@@ -61,13 +61,13 @@ node gen-keys.mjs --out keys/
 输出：
 
 ```
-keys/private.pem   # 仅你保存
+keys/private.pem   # 仅签发方保存
 keys/public.pem    # 嵌入 Electron 包
 ```
 
-::: warning 永远不要复用私钥
-每个产品线 / 主版本 一对密钥。`v1` 与 `v2` 升级时换私钥，能让旧激活码
-作废。
+::: warning 不要复用私钥
+每个产品线 / 主版本使用一对独立密钥。`v1` 与 `v2` 升级时更换私钥，可使
+旧激活码失效。
 :::
 
 ### 2. 嵌入公钥
@@ -99,11 +99,11 @@ pnpm package:linux
 Machine Code: ABCD-EFGH-JKLM-NPQR
 ```
 
-让客户复制并发给你。
+由客户复制后发送给签发方。
 
 ::: tip machineCode 不可逆
-machineCode = `sha256(cpu-id || mac || disk-uuid)` 截断 + 分组。**不能**
-反推机器信息——你拿到的只是个不透明的标识。
+machineCode = `sha256(cpu-id || mac || disk-uuid)` 截断 + 分组。**无法**
+反推机器信息，签发方获得的只是不透明标识。
 :::
 
 ### 4. 签发激活码
@@ -133,15 +133,15 @@ APMS1.eyJsaWMiOiJMSUMtMjAyNi0wMDQyIi...eyJleHAiOjE3...AaBbCc...
 - 签名
 
 ::: tip 激活码可以公开
-没有匹配的 machineCode，攻击者无法在另一台机器使用。所以激活码本身
-不是秘密，但 machineCode + activationCode 同时泄漏 = 多设备复用。
-建议在邮件里只放激活码，machineCode 由客户自己保留。
+没有匹配的 machineCode 时，激活码无法在另一台机器使用。因此激活码本身
+不是秘密，但 machineCode 与 activationCode 同时泄漏会导致多设备复用。
+建议邮件中仅包含激活码，machineCode 由客户保留。
 :::
 
 ### 6. 客户激活
 
-桌面版"激活"对话框 → 粘贴 activationCode → "验证"。
-通过时落地 `~/.apollo-map-studio/license.json`，下次启动直接通过。
+在桌面版 "激活" 对话框中粘贴 activationCode 并点击 "验证"。验证通过后
+写入 `~/.apollo-map-studio/license.json`，后续启动直接通过。
 
 ### 7. 续期 / 替换机器
 
@@ -195,8 +195,8 @@ node tools/license-gen/issue.mjs \
 
 ### 验签通过但客户端报 "expired"
 
-服务器签发时用 `--expires` 而你机器时区不对。永远用 ISO UTC：
-`2027-01-01T00:00:00Z`，不要用本地时间。
+使用 `--expires` 签发时若本机时区不一致可能导致偏差。始终使用 ISO UTC：
+`2027-01-01T00:00:00Z`，不要使用本地时间。
 
 ### 私钥误提交到 git
 
@@ -211,25 +211,25 @@ node tools/license-gen/gen-keys.mjs --out keys/
 # 4. 旧激活码全部作废，重新签发
 ```
 
-::: danger 这是 P0 事故
-立即拉群、立刻轮换、不要犹豫。
+::: danger 这是严重安全事故
+应立即通知团队并轮换密钥。
 :::
 
 ### 客户的 machineCode 每次启动都变
 
-可能客户使用了虚机 + 没有持久化 MAC。建议给虚机用户单独 SKU，绑定
-licenseSeed 而非 machineCode。或要求客户固定 MAC。
+通常由虚拟机未持久化 MAC 导致。建议为虚拟机用户提供单独 SKU，绑定
+licenseSeed 而非 machineCode，或要求客户固定 MAC。
 
 ### 激活后还是反复弹激活窗
 
-`~/.apollo-map-studio/license.json` 写盘失败（权限 / 磁盘满）。检查
-路径：`echo $HOME` + `ls -la ~/.apollo-map-studio/`。Windows 上对应
+`~/.apollo-map-studio/license.json` 写盘失败（权限 / 磁盘满）。检查路径：
+`echo $HOME` 与 `ls -la ~/.apollo-map-studio/`。Windows 上对应
 `%APPDATA%\apollo-map-studio\`。
 
 ### 多个 license 文件冲突
 
-如果客户复制了 license.json 到另一台机器，本地 machineCode 不匹配会
-报错。教育客户每次新机器要重新激活；不要复制 license 文件。
+客户将 license.json 复制到另一台机器时，本地 machineCode 不匹配会报错。
+应告知客户在新机器上重新激活，不要复制 license 文件。
 
 ## 相关源码 (Source links)
 
@@ -269,12 +269,11 @@ const { has } = useLicenseFeatures();
 
 ### 时间证明
 
-担心客户改本地时间绕开过期？写入 license.json 时同时记录上次启动时间，
-新启动时间 < 上次启动时间 = 时钟回拨，警告并退出。本项目已实现
+为防止通过修改本地时间绕过过期，写入 license.json 时同时记录上次启动时间；
+若新启动时间早于上次启动时间，则判定为时钟回拨并警告退出。本项目已实现
 "monotonic launch timestamp"。
 
 ::: warning 不是真正的 DRM
-任何客户端验证都可被反编译绕过。激活码的目的是 **合规 + 计费**，不是
-防止盗版。盗版用户从来不是付费用户的潜在转化群体——把精力放在易用性
-上更划算。
+任何客户端验证都可被反编译绕过。激活码用于 **合规 + 计费**，而不是防止
+盗版。应将精力集中在产品易用性上。
 :::

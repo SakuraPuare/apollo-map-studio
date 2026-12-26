@@ -6,10 +6,9 @@ description: 在 editorMachine 中注册新的 draw FSM 状态、补 ToolStrip �
 # 新增一个绘制工具
 
 绘制工具 = `editorMachine` 的一个 **draw 状态** + 一个 ToolStrip 按钮 +
-落盘 commit。我们把 "新增工具" 拆成三个独立的子任务，分别可单测，
-最后串成完整链路。
+落盘 commit。新增工具可拆成三个独立子任务，分别编写单元测试，最后串成完整链路。
 
-::: tip 现存的 6 个 draw 状态
+::: tip 现有 6 个 draw 状态
 `drawPolyline` / `drawCatmullRom` / `drawBezier` / `drawArc` /
 `drawRotatedRect` / `drawPolygon`。新增的 draw 工具应当遵循同样的事件
 契约（`MOUSE_DOWN`、`MOUSE_MOVE`、`DOUBLE_CLICK`、`CONFIRM`、`CANCEL`）。
@@ -183,7 +182,7 @@ GeoJSON Polygon。这样旋转 / 缩放 / undo 不会丢精度，也不会污染
 
 ### 5. 整合 snap / connect
 
-如果椭圆需要参与捕捉（snap）或拓扑连接（connect），在
+如果椭圆需要参与捕捉（snap）或拓扑连接（connect），需在
 `src/core/geometry/snap.ts` 注册其端点 / 中心点。
 
 ```ts
@@ -235,8 +234,8 @@ it('drawEllipse stays in state until second MOUSE_DOWN', () => {
 - [ ] FSM 路径测试：`idle → drawEllipse → idle` 完整跑通。
 - [ ] 双击落盘：双击直接 commit（即便只画了一个 anchor 也要安全失败）。
 - [ ] ESC 取消：FSM 回到 `idle`，drawPoints 清空。
-- [ ] mid-draw undo：开始画椭圆 → 按 Ctrl+Z，FSM 必须先收 `CANCEL` 再
-      `temporal.undo()`，否则会复现 R1 缺陷。
+- [ ] mid-draw undo：开始画椭圆 → 按 Ctrl+Z，FSM 必须先接收 `CANCEL` 再
+      执行 `temporal.undo()`，否则会复现 R1 缺陷。
 - [ ] snap 高亮：靠近其它实体时端点 / 中心点能吸附。
 - [ ] cold layer 渲染：commit 后 1 帧内出现在地图上。
 - [ ] 性能：连续画 50 个椭圆，p99 帧时间 < 16ms。
@@ -256,9 +255,9 @@ it('drawEllipse stays in state until second MOUSE_DOWN', () => {
 
 ### Undo 后 FSM 残留 drawPoints
 
-R1 闭合：`useActionDispatcher.ts:76-82` 必须先发 `CANCEL` 再 `temporal.undo()`。
-没改这里 ⇒ undo 后 mapStore 回滚了，但 FSM 的 `drawPoints` 还指向不存在的
-context，下次 `CONFIRM` 会崩。回归测试在
+R1 闭合要求 `useActionDispatcher.ts` 在 `temporal.undo()` 之前先发送 `CANCEL`。
+若缺失该步骤，undo 后 mapStore 已回滚，但 FSM 的 `drawPoints` 仍指向不存在的
+context，下次 `CONFIRM` 会崩溃。回归测试见
 [`undoCancel.test.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/hooks/__tests__/undoCancel.test.ts)。
 
 ### ToolStrip 不显示按钮
@@ -279,7 +278,7 @@ ActionDef 没加 `drawTool` 字段，或 `toolStripSlot` 拼错。`toolStripSlot
 
 ### Apollo 元素工具
 
-如果你画的不是几何图形而是 Apollo 元素（如 Lane、Junction），把
+如果绘制的是 Apollo 元素（如 Lane、Junction）而非普通几何图形，需要将
 `activeElement` 一起注入 FSM 上下文：
 
 ```ts
@@ -301,7 +300,7 @@ if (polygonSelfIntersects(context.drawPoints)) {
 }
 ```
 
-::: danger 永远不要让无效几何进 mapStore
-落盘 = 真相。一旦无效几何写入 mapStore，后续所有计算（overlap、
-junction graph、export）都会被污染。所有几何校验在 commit 前完成。
+::: danger 不要让无效几何写入 mapStore
+一旦无效几何写入 mapStore，后续所有计算（overlap、junction graph、export）
+都会被污染。所有几何校验必须在 commit 前完成。
 :::

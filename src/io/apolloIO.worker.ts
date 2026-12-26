@@ -21,7 +21,7 @@ import {
 } from './proto/projection';
 import { buildSimMap } from './proto/simMap';
 import { buildRoutingGraph, encodeRoutingGraphBin } from './proto/routingMap';
-import { applyHeaderPatch } from './proto/headerPatch';
+import { applyBlankHeaderPatch, applyHeaderPatch } from './proto/headerPatch';
 import {
   hydrateEntitySourcesFromEditorMeta,
   writeEntitySourcesToEditorMeta,
@@ -64,6 +64,7 @@ interface PendingExport {
   variant: ApolloExportVariant;
   projString: string;
   header?: ApolloMapHeader | null;
+  includeEditorMeta?: boolean;
   entities: MapEntity[];
   total: number;
 }
@@ -425,6 +426,7 @@ interface ExportJob {
   baseMapSource: ApolloExportBaseMapSource;
   variant: ApolloExportVariant;
   header?: ApolloMapHeader | null;
+  includeEditorMeta?: boolean;
 }
 
 function resolveBaseMap(
@@ -540,7 +542,16 @@ function writeExportedProjectionHeader(map: Record<string, unknown>, projString:
 }
 
 async function runExport(job: ExportJob): Promise<void> {
-  const { requestId, entities, projString, format, baseMapSource, variant, header } = job;
+  const {
+    requestId,
+    entities,
+    projString,
+    format,
+    baseMapSource,
+    variant,
+    header,
+    includeEditorMeta,
+  } = job;
   activeExportRequests.add(requestId);
   try {
     throwIfExportCancelled(requestId);
@@ -556,8 +567,18 @@ async function runExport(job: ExportJob): Promise<void> {
     });
     const { baseMap, shouldCacheBlankMap } = resolveBaseMap(baseMapSource, projString);
     const merged = entitiesToApolloMap(baseMap, entities);
-    applyHeaderPatch(merged, header);
-    writeEntitySourcesToEditorMeta(merged, entities);
+    if (shouldCacheBlankMap) {
+      // Blank maps export exactly the header fields the author set in the
+      // metadata form: never fabricate a projection or recompute bounds.
+      applyBlankHeaderPatch(merged, header);
+    } else {
+      applyHeaderPatch(merged, header);
+    }
+    if (includeEditorMeta === false) {
+      delete merged.editor_meta;
+    } else {
+      writeEntitySourcesToEditorMeta(merged, entities);
+    }
 
     // An imported map whose source header had no projection, exported with the
     // local-ENU default it was imported with, must stay projection-less: never
@@ -572,8 +593,9 @@ async function runExport(job: ExportJob): Promise<void> {
       !cachedImportProjection.hadHeaderProjection &&
       isLocalProjection(projString) &&
       areProjectionsEquivalent(projString, cachedImportProjection.defaultProjString);
-    const previousProj = readHeaderProjString(merged);
+    const previousProj = shouldCacheBlankMap ? null : readHeaderProjString(merged);
     const projectionChanged =
+      !shouldCacheBlankMap &&
       !preserveHeaderlessProjection &&
       (previousProj === null || sanitizeProjString(previousProj) !== projString);
 
@@ -585,18 +607,11 @@ async function runExport(job: ExportJob): Promise<void> {
     });
     const { map: enuMap } = await apolloMapFromLonLat(merged, projString);
     throwIfExportCancelled(requestId);
-    if (projectionChanged) {
+    if (!shouldCacheBlankMap && projectionChanged) {
       writeExportedProjectionHeader(enuMap, projString);
       const bounds = computeApolloMapBounds(
         enuMap as Parameters<typeof computeApolloMapBounds>[0],
       ) as ApolloMapBounds | null;
-      setApolloMapBounds(enuMap, bounds);
-    }
-    if (shouldCacheBlankMap) {
-      const bounds = computeApolloMapBounds(
-        enuMap as Parameters<typeof computeApolloMapBounds>[0],
-      ) as ApolloMapBounds | null;
-      setApolloMapBounds(merged, bounds);
       setApolloMapBounds(enuMap, bounds);
     }
     if (variant !== 'base') {
@@ -623,6 +638,7 @@ interface BeginExportOptions {
   variant: ApolloExportVariant;
   projString: string;
   header?: ApolloMapHeader | null;
+  includeEditorMeta?: boolean;
   total: number;
 }
 
@@ -662,6 +678,7 @@ async function finishExport(requestId: string): Promise<void> {
     baseMapSource: pending.baseMapSource,
     variant: pending.variant,
     header: pending.header,
+    includeEditorMeta: pending.includeEditorMeta,
   });
   cancelledExportRequests.delete(requestId);
 }
@@ -694,6 +711,7 @@ self.onmessage = (event: MessageEvent<ApolloIORequest>) => {
             variant: req.variant ?? 'base',
             projString: req.projString,
             header: req.header,
+            includeEditorMeta: req.includeEditorMeta,
             total: req.total,
           });
           break;

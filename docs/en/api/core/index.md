@@ -66,7 +66,12 @@ src/core/
 │   ├── hitTest.ts                    pointToPolyline/PolygonDist(Geo)
 │   ├── laneJunctions.ts              applyLaneJunctions (stitch + decorate)
 │   ├── laneJunctions/internal.ts     decorateBoundary / endpointDirection / sideJoinOffset
-│   └── coords.ts / anchorConvert.ts / compile.ts
+│   ├── coords.ts / anchorConvert.ts / compile.ts
+│   └── attributes/          ← bulk entity attributes domain
+│       ├── spec.ts               supported types / column sets / per-type applicability
+│       ├── types.ts              LaneAttributeRow / SignalAttributeRow / OtherAttributeRow / AttributeMutationResult
+│       ├── parser.ts             parseAttributesTsv (header + row validation)
+│       └── apply.ts              applyAttributeRows (atomic clone-and-swap, batch renames)
 ├── toolbox/            ← Toolbox panel pure-function backend
 │   ├── index.ts             barrel re-exports
 │   └── geometryTools.ts     simplifyRoadGeometry(Async) / rederiveEditableGeometry(Async) / collectGeometryStats
@@ -89,7 +94,7 @@ src/core/
 | ----------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | Action registry         | [actions/registry](./actions-registry)              | `ACTION_DEFS`, `getMenuActions`, `matchesKeybinding`, `formatShortcut`                                         |
 | Editor FSM              | [fsm/editorMachine](./fsm-editor-machine)           | `editorMachine`, `DrawTool`, `EditorContext`, `EditorEvent`                                                    |
-| Element catalogue       | [elements](./elements)                              | `MAP_ELEMENTS`, `ELEMENT_MAP`, `elementColor`, `laneTypeColor`                                                 |
+| Element catalogue       | [elements](./elements.md)                           | `MAP_ELEMENTS`, `ELEMENT_MAP`, `elementColor`, `laneTypeColor`                                                 |
 | Derive engine           | [elements/derive](./elements-derive)                | `applyDerive`, `markUserOverride`, `clearUserOverride`, `DeriveRule`                                           |
 | Overlap reconcile       | [elements/overlap](./elements-overlap)              | `reconcileOverlaps`, `SpatialIndex`, `makeOverlapId`                                                           |
 | Apollo geometry compile | [geometry/apolloCompile](./geometry-apollo-compile) | `createApolloEntity`, `compileApolloFeatures`, `inferLaneTurn`, `getApolloEditPoints`                          |
@@ -101,6 +106,7 @@ src/core/
 | Hit test                | [geometry/hitTest](./geometry-hit-test)             | `pointToPolylineDistGeo`, `pointToPolygonDistGeo`, `pointInPolygon`                                            |
 | Lane junctions          | [geometry/laneJunctions](./geometry-lane-junctions) | `applyLaneJunctions`, `decorateBoundary`, `sideJoinOffset`                                                     |
 | Toolbox geometry tools  | [toolbox/geometryTools](./toolbox-geometry-tools)   | `simplifyRoadGeometry(Async)`, `rederiveEditableGeometry(Async)`, `collectGeometryStats`, `GeometryToolResult` |
+| Bulk entity attributes  | [elements/attributes](./elements-attributes)        | `parseAttributesTsv`, `applyAttributeRows`, `MAP_ATTRIBUTES_TYPES`, `OTHER_TYPE_SPECS`, `headerHintForType`    |
 | Spatial worker          | [workers/spatial](./workers-spatial)                | dispatch only; state lives in `SpatialState`                                                                   |
 | Overlap worker          | [workers/overlap](./workers-overlap)                | `OverlapWorkerBridge.reconcileFull`                                                                            |
 | Worker protocol         | [workers/protocol](./workers-protocol)              | `WorkerRequest`, `WorkerResponse`, `EntityFeatureGroup`, `HitResult`                                           |
@@ -165,9 +171,10 @@ flowchart TD
 
 - [Architecture overview](/en/architecture/)
 - [toolbox/geometryTools](./toolbox-geometry-tools.md) — downsampling, rederive, and `preserveDerived` call contract
-- [MapSnapshotDialog](../components/map-snapshot-dialog.md) — Toolbox exact snapshot modal
-- [Exact retrace pipeline](../../architecture/exact-retrace-pipeline.md) — 0.25 m map/scenario exact retrace architecture
-- [Map snapshot and downsampling](../../guide/map-snapshot-and-downsampling.md) — user guide
+- [elements/attributes](./elements-attributes.md) — bulk attribute TSV specs, parsing, and atomic apply
+- [MapAttributesDialog](../components/map-attributes-dialog.md) — Toolbox bulk entity-attributes dialog
+- [Exact retrace pipeline](../../architecture/exact-retrace-pipeline.md) — map/scenario exact retrace architecture
+- [Toolbox downsampling and bulk entity attributes](../../guide/map-downsampling-and-attributes.md) — user guide
 - [lib/entityOps](/en/api/lib/entity-ops) — proto anti-corruption layer (R2),
   the only bridge between UI code and `core/`.
 - [hooks/useColdLayer](/en/api/hooks/use-cold-layer) — main-thread cold-layer

@@ -33,11 +33,11 @@ description: 导出入口、base_map / sim_map / routing_map 三种产物、二�
 
 Apollo 自动驾驶栈在 runtime 用三类地图文件：
 
-| 产物                    | 含义                                                | AMS 是否产出                                                  |
-| ----------------------- | --------------------------------------------------- | ------------------------------------------------------------- |
-| `base_map.bin` / `.txt` | 完整高精地图（lane / road / junction / signal / …） | ✅ 直接产出                                                   |
-| `sim_map.bin`           | 用于仿真显示的简化版（多边形+少量字段）             | ⚠️ 由 Apollo `sim_map_generator` 离线生成；AMS 不直接产出     |
-| `routing_map.bin`       | 用于规划的拓扑图（仅 lane connections）             | ⚠️ 由 Apollo `routing_map_generator` 离线生成；AMS 不直接产出 |
+| 产物                    | 含义                                                | AMS 是否产出                                                     |
+| ----------------------- | --------------------------------------------------- | ---------------------------------------------------------------- |
+| `base_map.bin` / `.txt` | 完整高精地图（lane / road / junction / signal / …） | 直接产出                                                         |
+| `sim_map.bin`           | 用于仿真显示的简化版（多边形+少量字段）             | 注意：由 Apollo `sim_map_generator` 离线生成；AMS 不直接产出     |
+| `routing_map.bin`       | 用于规划的拓扑图（仅 lane connections）             | 注意：由 Apollo `routing_map_generator` 离线生成；AMS 不直接产出 |
 
 ::: warning 仅产 base_map
 当前版本 AMS 只导出 `base_map`。`sim_map` 与 `routing_map` 仍由 Apollo 工具链 `bazel run //modules/map/tools:sim_map_generator -- --map_dir=...` 生成。AMS 已经为这两类增加了导出钩子（`apolloIOProtocol.ts` 中的 `format` 联合类型），但实际 worker 路径暂未实现。
@@ -283,14 +283,14 @@ bazel run //modules/map/tools:routing_map_generator -- \
 
 ## 检查清单（发版前） / Pre-release Checklist
 
-| ✓   | 项                                                                  |
-| --- | ------------------------------------------------------------------- |
-| ☐   | `⌘S` 导出 `.bin`，文件大小合理（KB ~ MB）                           |
-| ☐   | `⇧⌘S` 导出 `.txt`，textproto 可被 `protoc` 解码                     |
-| ☐   | round-trip 验证 (`importBin → exportBin → importBin`) entity 数一致 |
-| ☐   | overlap 数量稳定（不增不减）                                        |
-| ☐   | `_userOverrides` 字段在 round-trip 后保留                           |
-| ☐   | header.projection / vendor / district 不变                          |
-| ☐   | 大图（>10k entities）耗时 < 5s                                      |
-| ☐   | progress 进度条正确显示，无回退                                     |
-| ☐   | 导出后内存释放（DevTools 性能记录）                                 |
+| 完成 | 项                                                                  |
+| ---- | ------------------------------------------------------------------- |
+| [ ]  | `⌘S` 导出 `.bin`，文件大小合理（KB ~ MB）                           |
+| [ ]  | `⇧⌘S` 导出 `.txt`，textproto 可被 `protoc` 解码                     |
+| [ ]  | round-trip 验证 (`importBin → exportBin → importBin`) entity 数一致 |
+| [ ]  | overlap 数量稳定（不增不减）                                        |
+| [ ]  | `_userOverrides` 字段在 round-trip 后保留                           |
+| [ ]  | header.projection / vendor / district 不变                          |
+| [ ]  | 大图（>10k entities）耗时 < 5s                                      |
+| [ ]  | progress 进度条正确显示，无回退                                     |
+| [ ]  | 导出后内存释放（DevTools 性能记录）                                 |

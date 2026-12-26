@@ -1,46 +1,71 @@
 import { useRef } from 'react';
 
-interface StableRow<T extends object> {
+export interface StableRow<T extends object> {
   item: T;
   rowKey: string;
   index: number;
 }
 
-interface PreviousRow<T extends object> {
+export interface PreviousRow<T extends object> {
   item: T;
   rowKey: string;
   signature: string;
 }
 
+export interface StableRowKeyState<T extends object> {
+  previousRows: PreviousRow<T>[];
+  itemKeys: WeakMap<T, string>;
+  keyPrefix: string;
+  nextId: number;
+}
+
+export function createStableRowKeyState<T extends object>(keyPrefix: string): StableRowKeyState<T> {
+  return {
+    previousRows: [],
+    itemKeys: new WeakMap(),
+    keyPrefix,
+    nextId: 0,
+  };
+}
+
 /**
- * Keeps React row identity stable for editable arrays whose persisted model has no row ids.
+ * Pure row-key reconciliation: remembers keys on item objects and signatures,
+ * falls back to positional continuity for same-length arrays, and guarantees
+ * uniqueness within one render pass.
  */
-export function useStableRowKeys<T extends object>(
+export function reconcileStableRowKeys<T extends object>(
+  state: StableRowKeyState<T>,
   items: readonly T[],
   keyPrefix: string,
   getSignature: (item: T) => string,
 ): StableRow<T>[] {
-  const previousRows = useRef<PreviousRow<T>[]>([]);
-  const itemKeys = useRef<WeakMap<T, string> | null>(null);
-  const keyPrefixRef = useRef(keyPrefix);
-  const nextId = useRef(0);
-
-  if (itemKeys.current === null) itemKeys.current = new WeakMap();
-
-  if (keyPrefixRef.current !== keyPrefix) {
-    previousRows.current = [];
-    itemKeys.current = new WeakMap();
-    keyPrefixRef.current = keyPrefix;
-    nextId.current = 0;
+  if (state.keyPrefix !== keyPrefix) {
+    state.previousRows = [];
+    state.itemKeys = new WeakMap();
+    state.keyPrefix = keyPrefix;
+    state.nextId = 0;
   }
 
-  const previous = previousRows.current;
+  const previous = state.previousRows;
   const usedPrevious = new Set<number>();
+  const usedKeys = new Set<string>();
   const sameLength = previous.length === items.length;
+  const freshKey = (): string => {
+    let candidate = `${keyPrefix}-${state.nextId}`;
+    state.nextId += 1;
+    while (usedKeys.has(candidate)) {
+      candidate = `${keyPrefix}-${state.nextId}`;
+      state.nextId += 1;
+    }
+    return candidate;
+  };
+  const signatures: string[] = new Array(items.length);
 
   const rows = items.map((item, index) => {
     const signature = getSignature(item);
-    let rowKey = itemKeys.current!.get(item);
+    signatures[index] = signature;
+    let rowKey = state.itemKeys.get(item);
+    let remembered = Boolean(rowKey);
 
     if (rowKey) {
       const matchingPreviousIndex = previous.findIndex(
@@ -55,25 +80,45 @@ export function useStableRowKeys<T extends object>(
       if (matchingPreviousIndex >= 0) {
         usedPrevious.add(matchingPreviousIndex);
         rowKey = previous[matchingPreviousIndex]!.rowKey;
-      } else if (sameLength && previous[index]) {
+      } else if (sameLength && previous[index] && !usedPrevious.has(index)) {
         usedPrevious.add(index);
         rowKey = previous[index].rowKey;
       } else {
-        rowKey = `${keyPrefix}-${nextId.current}`;
-        nextId.current += 1;
+        rowKey = freshKey();
       }
-
-      itemKeys.current!.set(item, rowKey);
+      remembered = true;
     }
+
+    if (usedKeys.has(rowKey)) {
+      rowKey = freshKey();
+      remembered = true;
+    }
+    usedKeys.add(rowKey);
+    if (remembered) state.itemKeys.set(item, rowKey);
 
     return { item, rowKey, index };
   });
 
-  previousRows.current = rows.map(({ item, rowKey }) => ({
+  state.previousRows = rows.map(({ item, rowKey }, index) => ({
     item,
     rowKey,
-    signature: getSignature(item),
+    signature: signatures[index]!,
   }));
 
   return rows;
+}
+
+/**
+ * Keeps React row identity stable for editable arrays whose persisted model has no row ids.
+ */
+export function useStableRowKeys<T extends object>(
+  items: readonly T[],
+  keyPrefix: string,
+  getSignature: (item: T) => string,
+): StableRow<T>[] {
+  const stateRef = useRef<StableRowKeyState<T> | null>(null);
+  if (stateRef.current === null) {
+    stateRef.current = createStableRowKeyState<T>(keyPrefix);
+  }
+  return reconcileStableRowKeys(stateRef.current, items, keyPrefix, getSignature);
 }

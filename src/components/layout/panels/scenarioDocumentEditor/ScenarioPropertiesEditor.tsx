@@ -10,6 +10,26 @@ import type { ScenarioPropertiesExpandMode } from './model';
 
 type EditorMode = 'form' | 'raw';
 
+interface ScenarioEditorRawBridge {
+  getScenarioRaw?: () => Record<string, unknown> | null;
+}
+
+function isMutableRawBridge(value: unknown): value is ScenarioEditorRawBridge {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * E2E harness hook: read-only access to the live raw document. Attached once at module load
+ * (the app bundle imports this module through the scenarios view) and intentionally never
+ * detached, so tests can inspect the document while the sidebar is collapsed for recording.
+ */
+if (typeof window !== 'undefined' && '__amsE2E' in window) {
+  const bridge = window.__amsE2E;
+  if (isMutableRawBridge(bridge)) {
+    bridge.getScenarioRaw = () => useScenarioStore.getState().current?.doc.raw ?? null;
+  }
+}
+
 function EditorModeToggle({
   mode,
   onChange,

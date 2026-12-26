@@ -38,7 +38,7 @@ description: Inspector 面板的字段类型、Schema-driven 表单、Lane / Ove
 │    Direction       [FORWARD ▼]           │
 │    Speed Limit     [16.6   ] m/s         │
 │    Speed Limit     [60     ] km/h        │
-│    ID              lane_AbCd123XyZ       │  ← read-only Value
+│    ID              lane_AbCd123XyZ       │  ← editable (rename cascades references)
 │  ▾ Boundaries                            │
 │    Left Width      [1.75 ] m             │
 │    Right Width     [1.75 ] m             │
@@ -70,19 +70,19 @@ const entity = useMapStore((s) => (selectedId ? s.entities.get(selectedId) : und
 
 ### 实体 → 表单调度表
 
-| `entityType`                                                  | 渲染组件           | 文件位置                          | 表单类别            |
-| ------------------------------------------------------------- | ------------------ | --------------------------------- | ------------------- |
-| `lane`                                                        | `LaneForm`         | `InspectorForms/lane.tsx`         | Schema-driven       |
-| `junction`                                                    | `JunctionForm`     | `InspectorForms/junction.tsx`     | Simple              |
-| `parkingSpace`                                                | `ParkingSpaceForm` | `InspectorForms/parkingSpace.tsx` | Simple              |
-| `signal`                                                      | `SignalForm`       | `InspectorForms/signal.tsx`       | Simple              |
-| `stopSign`                                                    | `StopSignForm`     | `InspectorForms/stopSign.tsx`     | Simple              |
-| `road`                                                        | `RoadForm`         | `InspectorForms/road.tsx`         | Simple              |
-| `pncJunction`                                                 | `PNCJunctionForm`  | `InspectorForms/pncJunction.tsx`  | Custom（嵌套数组）  |
-| `overlap`                                                     | `OverlapForm`      | `InspectorForms/overlap.tsx`      | Custom（pin/unpin） |
-| `area` / `barrierGate`                                        | 各自的 `*Form`     | `InspectorForms/<entity>.tsx`     | Simple              |
-| `crosswalk` / `speedBump` / `yieldSign` / `clearArea` / `rsu` | 各自的 `*Form`     | `InspectorForms/readOnly.tsx`     | Read-only           |
-| 其它（绘制中临时 entity）                                     | `DrawingForm`      | `InspectorForms/DrawingForm.tsx`  | 绘制态 fallback     |
+| `entityType`                                                                                  | 渲染组件           | 文件位置                          | 表单类别              |
+| --------------------------------------------------------------------------------------------- | ------------------ | --------------------------------- | --------------------- |
+| `lane`                                                                                        | `LaneForm`         | `InspectorForms/lane.tsx`         | Schema-driven         |
+| `junction`                                                                                    | `JunctionForm`     | `InspectorForms/junction.tsx`     | Simple                |
+| `parkingSpace`                                                                                | `ParkingSpaceForm` | `InspectorForms/parkingSpace.tsx` | Simple                |
+| `signal`                                                                                      | `SignalForm`       | `InspectorForms/signal.tsx`       | Simple                |
+| `stopSign`                                                                                    | `StopSignForm`     | `InspectorForms/stopSign.tsx`     | Simple                |
+| `road`                                                                                        | `RoadForm`         | `InspectorForms/road.tsx`         | Simple                |
+| `pncJunction`                                                                                 | `PNCJunctionForm`  | `InspectorForms/pncJunction.tsx`  | Custom（嵌套数组）    |
+| `overlap`                                                                                     | `OverlapForm`      | `InspectorForms/overlap.tsx`      | Custom（pin/unpin）   |
+| `area` / `barrierGate`                                                                        | 各自的 `*Form`     | `InspectorForms/<entity>.tsx`     | Simple                |
+| `crosswalk` / `speedBump` / `yieldSign` / `clearArea` / `rsu` / `parkingLot` / `speedControl` | 各自的 `*Form`     | `InspectorForms/readOnly.tsx`     | Simple + 几何点编辑器 |
+| 其它（绘制中临时 entity）                                                                     | `DrawingForm`      | `InspectorForms/DrawingForm.tsx`  | 绘制态 fallback       |
 
 ## Schema-driven 表单 (Lane 为例)
 
@@ -108,25 +108,25 @@ interface EntitySchema<TEntity, TFormValues> {
 
 下表全部字段来自 `LaneInspectorSchema` (`inspectorSchema.ts:263-435`)。
 
-| Field name                    | 类型     | Section    | 校验范围             | 适配器 (read / write)                     | 说明                                    |
-| ----------------------------- | -------- | ---------- | -------------------- | ----------------------------------------- | --------------------------------------- |
-| `type`                        | enum     | Attributes | `LaneType` 枚举      | `e.type` ↔ `{ ...e, type: v }`            | 车道类别                                |
-| `turn`                        | enum     | Attributes | `LaneTurn` 枚举      | 同上                                      | 转弯类型                                |
-| `direction`                   | enum     | Attributes | `LaneDirection` 枚举 | 同上                                      | 方向                                    |
-| `speedLimit`                  | number   | Attributes | 0..50, step 0.5      | `e.speedLimit ?? 0`                       | 限速 m/s                                |
-| `speedLimitKmh`               | number   | Attributes | 0..180, step 1       | `speedLimit * 3.6` ↔ `km/h / 3.6`         | 限速 km/h，可视化输入，存储仍为 m/s     |
-| `leftWidth`                   | number   | Boundaries | 0.5..10, step 0.1    | `readLeftWidth` / `writeLeftWidth`        | 左侧半宽，写时**统一**应用到所有 sample |
-| `rightWidth`                  | number   | Boundaries | 0.5..10, step 0.1    | `readRightWidth` / `writeRightWidth`      | 右侧半宽                                |
-| `leftBoundaryType`            | enum     | Boundaries | `BoundaryLineType`   | `e.leftBoundary.boundaryType[0].types[0]` | 写时折叠为单段 boundaryType             |
-| `rightBoundaryType`           | enum     | Boundaries | 同上                 | 同上                                      |                                         |
-| `ID` (RO)                     | readonly | Attributes | —                    | `e.id`                                    | 真实 ID                                 |
-| `Length` (RO)                 | readonly | Boundaries | —                    | `e.length.toFixed(2)` m                   | 自动派生                                |
-| `L/R Virtual` (RO)            | readonly | Boundaries | —                    | `e.leftBoundary.virtual`                  | 虚拟边界标记                            |
-| `Junction` (RO)               | readonly | Topology   | —                    | 渲染 `<LaneRef>`                          | 可点跳转                                |
-| `Predecessors` / `Successors` | readonly | Topology   | —                    | 渲染 `<LaneRefList>`                      | 拓扑前后继                              |
-| `L/R Neighbors (fwd/rev)`     | readonly | Topology   | —                    | `LaneRefList`                             | 邻接车道                                |
-| `Self-Reverse`                | readonly | Topology   | —                    | `LaneRefList`                             | 自反车道                                |
-| `Overlaps`                    | readonly | Topology   | —                    | `LaneRefList`                             | 关联 overlap                            |
+| Field name                    | 类型     | Section    | 校验范围                | 适配器 (read / write)                     | 说明                                    |
+| ----------------------------- | -------- | ---------- | ----------------------- | ----------------------------------------- | --------------------------------------- |
+| `type`                        | enum     | Attributes | `LaneType` 枚举         | `e.type` ↔ `{ ...e, type: v }`            | 车道类别                                |
+| `turn`                        | enum     | Attributes | `LaneTurn` 枚举         | 同上                                      | 转弯类型                                |
+| `direction`                   | enum     | Attributes | `LaneDirection` 枚举    | 同上                                      | 方向                                    |
+| `speedLimit`                  | number   | Attributes | 0..50, step 0.5         | `e.speedLimit ?? 0`                       | 限速 m/s                                |
+| `speedLimitKmh`               | number   | Attributes | 0..180, step 1          | `speedLimit * 3.6` ↔ `km/h / 3.6`         | 限速 km/h，可视化输入，存储仍为 m/s     |
+| `leftWidth`                   | number   | Boundaries | 0.5..10, step 0.1       | `readLeftWidth` / `writeLeftWidth`        | 左侧半宽，写时**统一**应用到所有 sample |
+| `rightWidth`                  | number   | Boundaries | 0.5..10, step 0.1       | `readRightWidth` / `writeRightWidth`      | 右侧半宽                                |
+| `leftBoundaryType`            | enum     | Boundaries | `BoundaryLineType`      | `e.leftBoundary.boundaryType[0].types[0]` | 写时折叠为单段 boundaryType             |
+| `rightBoundaryType`           | enum     | Boundaries | 同上                    | 同上                                      |                                         |
+| `ID`                          | string   | Attributes | 非空 / 不与其他实体冲突 | `EntityIdField` → `renameEntity`          | 可编辑；重命名级联更新全图引用          |
+| `Length` (RO)                 | readonly | Boundaries | —                       | `e.length.toFixed(2)` m                   | 自动派生                                |
+| `L/R Virtual` (RO)            | readonly | Boundaries | —                       | `e.leftBoundary.virtual`                  | 虚拟边界标记（批量属性表可写）          |
+| `Junction` (RO)               | readonly | Topology   | —                       | 渲染 `<LaneRef>`                          | 可点跳转                                |
+| `Predecessors` / `Successors` | readonly | Topology   | —                       | 渲染 `<LaneRefList>`                      | 拓扑前后继                              |
+| `L/R Neighbors (fwd/rev)`     | readonly | Topology   | —                       | `LaneRefList`                             | 邻接车道                                |
+| `Self-Reverse`                | readonly | Topology   | —                       | `LaneRefList`                             | 自反车道                                |
+| `Overlaps`                    | readonly | Topology   | —                       | `LaneRefList`                             | 关联 overlap                            |
 
 ### 提交流程 / Commit Flow
 
@@ -173,14 +173,25 @@ sequenceDiagram
 
 ## Overlap 表单 (`overlap.tsx`)
 
-`OverlapForm` 不走 schema 流程，因为它的核心字段 `is_merge` 和 `regionOverlaps` 都是**几何派生**，不是简单字段。它提供两类“pin”按钮：
+`OverlapForm` 不走 schema 流程。它提供：
 
-| Pin 类型               | 作用                                    | 写入路径                              |
-| ---------------------- | --------------------------------------- | ------------------------------------- |
-| Lane × Lane `is_merge` | 钉死某一条 lane 在 overlap 中的合流语义 | `objects.<i>.laneOverlapInfo.isMerge` |
-| Region polygon         | 钉死整个 region 多边形与 ID 引用        | `regionOverlaps`                      |
+- **Participants**：对象列表（类型、对象 ID、`startS` / `endS` / `isMerge` / `regionOverlapId`）的增删改；
+- **Region Overlaps**：region ID 增删、多边形（`GeometryPointsEditor`）与点坐标编辑；
+- 两类 **pin** 按钮：钉死某条 lane 的合流语义（`objects.<i>.laneOverlapInfo.isMerge`）或整个 region 多边形与 ID 引用（`regionOverlaps`）。
 
 钉住后，`core/elements/overlap/reconcile.ts` 在下次几何编辑时不会重算这些值。点击 “pinned ×” 即解锁。
+
+## 几何点、边界与采样编辑
+
+- `MapGeometryPointsEditor`（`geometryPointsEditor.tsx`）为 lane、多边形实体与线状实体提供逐点 X/Y 数值修改与增删顶点；lane 中心线修改会重建 segment 元数据并触发派生（尊重 `_userOverrides`）。
+- lane 额外提供左右边界曲线点编辑器（`lane-boundary-left` / `lane-boundary-right`）与四组宽度采样编辑器（`lane-samples-left` / `lane-samples-right` / `lane-samples-left-road` / `lane-samples-right-road`，逐采样 `s` / `width` 增删改）。
+- `RoadForm` 可编辑 section ID / lane ID 列表、`junctionId`、road boundary 的 outer 边与 hole 增删、每条边的 `type`。
+- `SignalForm` 可编辑子灯 ID / 类型 / 位置与 stop line 曲线列表。
+- 未选中实体时显示 **Map Metadata** 表单：空白/新建地图可编辑 Header 文本、投影、bounds 与 `Include editor metadata` 开关；导入 Apollo Map / OpenDRIVE 地图的 Header 文本仍可编辑，但投影与 bounds 只读展示，CRS 通过 Source Info 的 **Edit**（`metadata-edit-projection` → `switchMapProjection()`）切换。说明见 [Toolbox 下采样与实体属性](./map-downsampling-and-attributes.md)。
+
+## 批量属性与 Inspector 的分工
+
+Inspector 适合单实体精修；Toolbox 的 **Entity attributes…** 对话框适合按实体类型批量设置非几何字段（ID、拓扑引用、边界类型、道路 section、Overlap 对象/region、Header 以外的共享属性）。两者修改同一 store，均可撤销；字段格式见 [Toolbox 下采样与实体属性](./map-downsampling-and-attributes.md)。
 
 ## PNCJunction 表单 (`pncJunction.tsx`)
 
@@ -258,7 +269,7 @@ Inspector **本身不写 localStorage**。所有变更通过 `mapStore.updateEnt
 - `src/components/layout/panels/InspectorForms/overlap.tsx:65-157` — Overlap pin 控件
 - `src/components/layout/panels/InspectorForms/pncJunction.tsx:151-262` — passage groups
 - `src/components/layout/panels/InspectorForms/<entity>.tsx` — 简单实体的手写表单
-- `src/components/layout/panels/InspectorForms/readOnly.tsx` — 只读摘要表单
+- `src/components/layout/panels/InspectorForms/readOnly.tsx` — 简单实体表单（属性 + 几何点编辑器）
 - `src/components/layout/panels/InspectorForms/formSync.ts` — 手写表单同步 hook
 - `src/types/inspectorSchema.ts:263-435` — `LaneInspectorSchema`
 - `src/types/inspectorSchema.ts:444-540` — `formValuesFromEntity` / `diffFormAgainstEntity` / `shouldPersistForm` / `applyFormValuesToEntity`
@@ -267,17 +278,19 @@ Inspector **本身不写 localStorage**。所有变更通过 `mapStore.updateEnt
 
 ## Section 列表 / Section Glossary
 
-| Section 名            | 出现于                     | 含义                                                  |
-| --------------------- | -------------------------- | ----------------------------------------------------- |
-| Attributes            | 所有                       | 标量字段（type / turn / direction / speedLimit / id） |
-| Boundaries            | lane                       | 半宽 + 边界类型 + 长度                                |
-| Topology              | lane                       | 拓扑引用 (pred/succ/邻接/junction/overlap)            |
-| Geometry              | junction / parkingSpace 等 | 控制点 / 多边形顶点                                   |
-| Passage Groups        | pncJunction                | passage 嵌套树                                        |
-| Overlap               | overlap                    | 自身 ID + 个数统计                                    |
-| Participants          | overlap                    | objects[] 列表                                        |
-| Lane × Lane Semantics | overlap                    | is_merge 切换                                         |
-| Region Overlaps       | overlap                    | region polygon pin                                    |
+| Section 名            | 出现于                     | 含义                                                                                      |
+| --------------------- | -------------------------- | ----------------------------------------------------------------------------------------- |
+| Attributes            | 所有                       | 标量字段（type / turn / direction / speedLimit / id）                                     |
+| Boundaries            | lane                       | 半宽 + 边界类型 + 长度                                                                    |
+| Topology              | lane                       | 拓扑引用 (pred/succ/邻接/junction/overlap)                                                |
+| Geometry              | lane / polygon / line 实体 | 控制点 / 多边形顶点 / 曲线点                                                              |
+| Samples               | lane                       | 四组宽度采样（s / width）                                                                 |
+| Map Metadata          | 未选中实体                 | Header 文本 / 空白地图的投影与 bounds / 导入地图的 Edit projection / editor metadata 开关 |
+| Passage Groups        | pncJunction                | passage 嵌套树                                                                            |
+| Overlap               | overlap                    | 自身 ID + 个数统计                                                                        |
+| Participants          | overlap                    | objects[] 列表                                                                            |
+| Lane × Lane Semantics | overlap                    | is_merge 切换                                                                             |
+| Region Overlaps       | overlap                    | region polygon pin                                                                        |
 
 ## Schema vs Custom 对比 / Schema vs Custom
 
@@ -290,12 +303,12 @@ Inspector **本身不写 localStorage**。所有变更通过 `mapStore.updateEnt
 
 ## 与 react-hook-form 的契约 / RHF Contract
 
-| 设置            | 值                                     | 必须保留？           |
-| --------------- | -------------------------------------- | -------------------- |
-| `mode`          | `'onChange'`                           | ✅ 必须；R1 回归依赖 |
-| `defaultValues` | `formValuesFromEntity(schema, entity)` | ✅                   |
-| `resolver`      | `zodResolverZ4(schema.validation)`     | ✅                   |
-| `keepDirty` etc | 默认                                   | 可改                 |
+| 设置            | 值                                     | 必须保留？        |
+| --------------- | -------------------------------------- | ----------------- |
+| `mode`          | `'onChange'`                           | 必须；R1 回归依赖 |
+| `defaultValues` | `formValuesFromEntity(schema, entity)` | 是                |
+| `resolver`      | `zodResolverZ4(schema.validation)`     | 是                |
+| `keepDirty` etc | 默认                                   | 可改              |
 
 ## 相关文档 / See also
 
@@ -305,3 +318,4 @@ Inspector **本身不写 localStorage**。所有变更通过 `mapStore.updateEnt
 - [Editing & Snapping](./editing-and-snapping.md) — 几何拖拽时 derive 与 override 的交互
 - [Settings](./settings.md) — `historyLimit` 影响撤销栈深度
 - [Drawing Lanes](./drawing-lanes.md) — 绘制中字段 default 来自哪里
+- [Toolbox 下采样与实体属性](./map-downsampling-and-attributes.md) — 批量属性表、Map Metadata 与 Inspector 控件总览

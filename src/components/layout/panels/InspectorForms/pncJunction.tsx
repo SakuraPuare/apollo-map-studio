@@ -15,7 +15,8 @@ import {
   type AvailablePassageRefs,
 } from './pncJunctionModel';
 import { EntityIdField } from './entityIdField';
-import { MapGeometryPointsEditor } from './geometryPointsEditor';
+import { DraftTextField } from './draftTextField';
+import { MapGeometryPointsEditor, OverlapIdsField } from './geometryPointsEditor';
 import { useTranslation } from '@/i18n';
 
 const PASSAGE_TYPES: readonly PassageType[] = ['UNKNOWN_PASSAGE', 'ENTRANCE', 'EXIT'];
@@ -203,19 +204,35 @@ function IdMultiSelect({ label, currentIds, availableIds, onChange }: IdMultiSel
 
 interface PassageBlockProps {
   passage: Passage;
+  entityId: string;
+  groupIndex: number;
+  passageIndex: number;
   available: AvailablePassageRefs;
   onChange: (next: Passage) => void;
   onRemove: () => void;
 }
 
-function PassageBlock({ passage, available, onChange, onRemove }: PassageBlockProps) {
+function PassageBlock({
+  passage,
+  entityId,
+  groupIndex,
+  passageIndex,
+  available,
+  onChange,
+  onRemove,
+}: PassageBlockProps) {
   const { t } = useTranslation();
   return (
     <div className="min-w-0 border border-white/5 rounded p-2 mb-2 bg-zinc-900/30">
       <div className="flex flex-wrap items-center gap-2 mb-1">
-        <span className="text-[10px] font-mono text-zinc-500 truncate flex-1" title={passage.id}>
-          {shortId(passage.id)}
-        </span>
+        <DraftTextField
+          ariaLabel={t('common.id')}
+          testId={`pnc-group-${groupIndex}-passage-${passageIndex}-id`}
+          syncKey={`${entityId}:${groupIndex}:${passageIndex}:passage`}
+          value={passage.id}
+          onCommit={(id) => onChange({ ...passage, id })}
+          className="min-w-0 flex-1 rounded border border-white/10 bg-zinc-800/50 px-1 py-0.5 font-mono text-[10px] text-zinc-400 focus:border-cyan-500/50 focus:outline-none"
+        />
         <select
           value={passage.type}
           onChange={(e) => onChange({ ...passage, type: e.target.value as PassageType })}
@@ -266,44 +283,66 @@ function PassageBlock({ passage, available, onChange, onRemove }: PassageBlockPr
 
 interface PassageGroupsSectionProps {
   groups: PassageGroup[];
+  entityId: string;
   available: AvailablePassageRefs;
   onGroupsChange: (groups: PassageGroup[]) => void;
 }
 
-function PassageGroupsSection({ groups, available, onGroupsChange }: PassageGroupsSectionProps) {
+function PassageGroupsSection({
+  groups,
+  entityId,
+  available,
+  onGroupsChange,
+}: PassageGroupsSectionProps) {
   const { t } = useTranslation();
-  const updatePassage = (gid: string, next: Passage) =>
-    onGroupsChange(updatePassageInGroup(groups, gid, next));
-  const addPassage = (gid: string) => onGroupsChange(addPassageToGroup(groups, gid));
-  const removePassage = (gid: string, pid: string) =>
-    onGroupsChange(removePassageFromGroup(groups, gid, pid));
+  const updatePassage = (groupIndex: number, passageIndex: number, next: Passage) =>
+    onGroupsChange(updatePassageInGroup(groups, groupIndex, passageIndex, next));
+  const renameGroup = (groupIndex: number, id: string) =>
+    onGroupsChange(groups.map((group, gi) => (gi === groupIndex ? { ...group, id } : group)));
+  const addPassage = (groupIndex: number) => {
+    const gid = groups[groupIndex]?.id;
+    if (gid === undefined) return;
+    onGroupsChange(addPassageToGroup(groups, gid));
+  };
+  const removePassage = (groupIndex: number, passageIndex: number) => {
+    const group = groups[groupIndex];
+    const passage = group?.passages[passageIndex];
+    if (!group || !passage) return;
+    onGroupsChange(removePassageFromGroup(groups, group.id, passage.id));
+  };
 
   return (
     <Section title={t('inspector.pnc.passageGroups')}>
       {groups.length === 0 && (
         <div className="text-[10px] text-zinc-600 italic py-1">{t('inspector.pnc.noGroups')}</div>
       )}
-      {groups.map((group) => (
+      {groups.map((group, groupIndex) => (
         <div
-          key={group.id}
+          key={groupIndex}
           className="min-w-0 border border-white/10 rounded p-2 mb-2 bg-zinc-900/40"
         >
           <PassageGroupHeader
             group={group}
+            entityId={entityId}
+            groupIndex={groupIndex}
+            onRename={(id) => renameGroup(groupIndex, id)}
             onRemove={() => onGroupsChange(removePassageGroup(groups, group.id))}
           />
-          {group.passages.map((p) => (
+          {group.passages.map((p, passageIndex) => (
             <PassageBlock
-              key={p.id}
+              key={passageIndex}
               passage={p}
+              entityId={entityId}
+              groupIndex={groupIndex}
+              passageIndex={passageIndex}
               available={available}
-              onChange={(next) => updatePassage(group.id, next)}
-              onRemove={() => removePassage(group.id, p.id)}
+              onChange={(next) => updatePassage(groupIndex, passageIndex, next)}
+              onRemove={() => removePassage(groupIndex, passageIndex)}
             />
           ))}
           <button
             type="button"
-            onClick={() => addPassage(group.id)}
+            onClick={() => addPassage(groupIndex)}
             className="text-[10px] text-zinc-400 hover:text-cyan-300 px-2 py-0.5 rounded hover:bg-white/5 w-full text-left"
           >
             {t('inspector.pnc.addPassage')}
@@ -321,13 +360,33 @@ function PassageGroupsSection({ groups, available, onGroupsChange }: PassageGrou
   );
 }
 
-function PassageGroupHeader({ group, onRemove }: { group: PassageGroup; onRemove: () => void }) {
+function PassageGroupHeader({
+  group,
+  entityId,
+  groupIndex,
+  onRename,
+  onRemove,
+}: {
+  group: PassageGroup;
+  entityId: string;
+  groupIndex: number;
+  onRename: (id: string) => void;
+  onRemove: () => void;
+}) {
   const { t } = useTranslation();
   return (
-    <div className="flex items-center gap-2 mb-2">
-      <span className="text-[10px] font-mono text-zinc-400 flex-1 truncate" title={group.id}>
+    <div className="flex flex-wrap items-center gap-2 mb-2">
+      <span className="text-[10px] font-mono text-zinc-400 shrink-0" title={group.id}>
         {t('inspector.pnc.group', { id: shortId(group.id) })}
       </span>
+      <DraftTextField
+        ariaLabel={t('common.id')}
+        testId={`pnc-group-${groupIndex}-id`}
+        syncKey={`${entityId}:${groupIndex}:group`}
+        value={group.id}
+        onCommit={(id) => onRename(id)}
+        className="min-w-0 flex-1 rounded border border-white/10 bg-zinc-800/50 px-1 py-0.5 font-mono text-[10px] text-zinc-400 focus:border-cyan-500/50 focus:outline-none"
+      />
       <span className="text-[10px] text-zinc-600">{group.passages.length}</span>
       <button
         type="button"
@@ -347,7 +406,9 @@ export function PNCJunctionForm({ entity }: { entity: PNCJunctionEntity }) {
   const entities = useMapStore((s) => s.entities);
   const available = useMemo(() => collectPassageRefIds(entities), [entities]);
   const setGroups = (passageGroups: PassageGroup[]) => {
-    updateEntity(entity.id, { ...entity, passageGroups });
+    const live = useMapStore.getState().entities.get(entity.id);
+    const target = live?.entityType === 'pncJunction' ? live : entity;
+    updateEntity(target.id, { ...target, passageGroups });
   };
 
   return (
@@ -356,10 +417,12 @@ export function PNCJunctionForm({ entity }: { entity: PNCJunctionEntity }) {
         <Value label={t('common.id')} value={<EntityIdField entityId={entity.id} />} />
         <Value label={t('common.vertices')} value={entity.polygon.points.length || '—'} />
         <Value label={t('common.overlaps')} value={entity.overlapIds.length || '—'} />
+        <OverlapIdsField entity={entity} />
       </Section>
       <MapGeometryPointsEditor entity={entity} />
       <PassageGroupsSection
         groups={entity.passageGroups}
+        entityId={entity.id}
         available={available}
         onGroupsChange={setGroups}
       />

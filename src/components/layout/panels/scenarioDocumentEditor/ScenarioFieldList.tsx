@@ -4,6 +4,7 @@ import type { SchemaNode } from '@/io/scenario/schema';
 import { ScenarioAnyEditor } from './ScenarioAnyEditor';
 import { ScenarioFieldRow } from './ScenarioFieldRow';
 import { ScenarioNodeEditor } from './ScenarioNodeEditor';
+import { ScenarioUnknownFieldForm } from './ScenarioUnknownFieldForm';
 import {
   ANY_SCHEMA,
   fieldIsRequired,
@@ -12,6 +13,7 @@ import {
   formatPath,
   initialValueFor,
   nodeNeedsInitialization,
+  normalizeUnknownFieldKey,
   SELECT_CLASS,
   subtreeContainsQuery,
   unknownKeysFor,
@@ -51,6 +53,12 @@ export function ScenarioFieldList({
   const hiddenPaths = new Set(handlers.hiddenPaths ?? []);
   const rendered: RenderedField[] = [];
   const missingOptional: string[] = [];
+  const addUnknownKey = (rawKey: string): boolean => {
+    const key = normalizeUnknownFieldKey(fields, record, rawKey);
+    if (key === null) return false;
+    handlers.onSetValue([...path, key], null);
+    return true;
+  };
 
   const matchesQuery = (key: string, fieldPathKey: string, fieldValue: unknown): boolean => {
     if (query === '' || showAll) return true;
@@ -173,6 +181,10 @@ export function ScenarioFieldList({
             );
           })}
         </div>
+      )}
+
+      {query === '' && includeUnknown && (
+        <ScenarioUnknownFieldForm pathKey={pathKey} onAdd={addUnknownKey} />
       )}
 
       {query !== '' &&

@@ -265,7 +265,7 @@ DevTools Performance：
 - `Object.assign` / 展开运算符 — 直接写 mutation（在 immer producer 里）。
   :::
 
-## 常见坑 (Common pitfalls)
+## 常见问题
 
 ### bench 不报数
 

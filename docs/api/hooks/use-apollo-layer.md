@@ -12,9 +12,8 @@ description: 把导入的只读 Apollo HD 地图作为青色色调的分类图�
 区分"导入数据"和"用户正在编辑的数据"，色调统一选用青色 / 信号黄色家族。
 
 > **当前状态**：所有 Apollo 实体在导入阶段已被桥接到 `mapStore.entities`
-> 并由冷层渲染。本 hook 注册的 sources 在运行期始终保持空 FC（line 217-220），
-> 只剩 layer specs 作为 z-order 占位。这是 P9 重构前的过渡产物，
-> 计划在分图层 UI 落地时再次启用真实数据流。
+> 并由冷层渲染。本 hook 注册的 sources 在运行期保持空 FC，
+> layer specs 作为 z-order 占位；分图层视图接入真实数据流时可直接复用这些 layers。
 
 ## 当前 vs 未来
 
@@ -144,7 +143,7 @@ const beforeId = coldLayer?.id;
 
 确保用户编辑（cold + hot + overlay）始终覆盖在导入图之上。
 
-### Sources 永远空 FC（过渡产物）
+### Sources 保持空 FC（z-order 占位）
 
 ```ts
 // useApolloLayer.ts:213-220

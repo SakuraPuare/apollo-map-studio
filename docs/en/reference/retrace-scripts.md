@@ -1,11 +1,11 @@
 ---
 title: retrace Scripts Reference
-description: All flags/environment variables, selection and resume behavior, EXACT_MAP_DRAW_ONLY, ffmpeg/libwebp_anim requirements, output layout, and examples for record-exact-videos.mjs, convert-retrace-media.mjs, and build-retrace-gallery.mjs.
+description: All flags, environment variables, selection and resume behavior, EXACT_MAP_DRAW_ONLY, ffmpeg/libwebp_anim requirements, output layout, and examples for record-exact-videos.mjs, convert-retrace-media.mjs, and build-retrace-gallery.mjs.
 ---
 
 # retrace Scripts Reference
 
-This page summarizes the three Node scripts in the exact retrace recording and gallery pipeline. They chain together as:
+This page documents the three Node scripts in the exact retrace recording and gallery pipeline. They chain together as:
 
 ```text
 scripts/record-exact-videos.mjs   →  .tmp/retrace-videos-raw/<op>/<op>.webm + <op>.json + manifest.json
@@ -21,27 +21,30 @@ Corresponding aliases in `package.json`:
 | `pnpm gallery:retrace` | `node scripts/build-retrace-gallery.mjs`   |
 | (no alias)             | `node scripts/record-exact-videos.mjs ...` |
 
-> `pnpm record:videos` points at the legacy representative recorder `scripts/record-retrace-videos.mjs` (output `.tmp/retrace-videos/`), not the same pipeline as the full exact-retrace `record-exact-videos.mjs` (output `.tmp/retrace-videos-raw/`). See [Operation videos](../guide/operation-videos.md) for the legacy flow.
-
 ## 1. `scripts/record-exact-videos.mjs`
 
-Records a Playwright WebM video for each exact retrace operation (map: blank draw + snapshot + export; scenario: blank real-UI authoring + export + exact diff). The actual Playwright tests live in `tests/e2e/record-exact.spec.ts`; this script selects operations, prepares/reuses the preview server, injects environment variables, and aggregates `manifest.json`.
+Records a Playwright WebM video for each exact retrace operation:
+
+- **Maps**: blank-workspace real-mouse geometry drawing (including degenerate-lane fallback and rejection retry) → Toolbox bulk entity attributes → metadata form header/projection/bounds (with `Include editor metadata` unchecked) → `File → Export Apollo Map (.txt)`.
+- **Scenarios**: blank-workspace `File → New Scenario` → canvas tools + Inspector for ego/obstacles/traffic lights → `ScenarioPropertiesEditor` form tree for metadata, extension blocks, and per-field JSON → `File → Export Scenario` → semantic / raw extras / full JSON comparison.
+
+The actual Playwright tests live in `tests/e2e/record-exact.spec.ts`; this script selects operations, prepares/reuses the preview server, injects environment variables, and aggregates `manifest.json`.
 
 ### 1.1 Flags and Defaults
 
-| Flag                            | Default                           | Description                                                                                                                                                                                             |
-| ------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--maps <all\|list\|none>`      | `all` when neither selector given | Map names (comma/whitespace separated, optional `map-` prefix); `all` = 16 standard maps (`ALL_MAP_NAMES`, excluding `sunnyvale-s*` shards); explicit names also accept any target-ready map directory. |
-| `--scenarios <all\|list\|none>` | `all` when neither selector given | Scenario recipe names (comma/whitespace separated, optional `scenario-` prefix); `all` = every scenario in the manifest (currently 380).                                                                |
-| `--out <dir>`                   | `.tmp/retrace-videos-raw`         | Output root, resolved relative to repo root (absolute paths also accepted).                                                                                                                             |
-| `--port <n>`                    | `4173`                            | Preview port when no base URL is given; integer 1–65535.                                                                                                                                                |
-| `--base-url <url>`              | none                              | Reuse a running server; when absent, reads env `PLAYWRIGHT_BASE_URL`, otherwise uses `http://127.0.0.1:<port>`.                                                                                         |
-| `--workers <n>`                 | `1`                               | Playwright parallel workers, integer 1–64 (operations are independent and can run in parallel).                                                                                                         |
-| `--resume`                      | `false`                           | Skip operations whose WebM already exists (writes `RECORD_EXACT_RESUME=1`).                                                                                                                             |
-| `--build`                       | `false`                           | Run `pnpm build:web` before auto-starting the preview server.                                                                                                                                           |
-| `--reporter <name>`             | `line`                            | Playwright reporter.                                                                                                                                                                                    |
-| `--list`                        | `false`                           | Print available maps (marked `[target missing]`) and scenario list, then exit.                                                                                                                          |
-| `--help`, `-h`                  | `false`                           | Print usage.                                                                                                                                                                                            |
+| Flag                             | Default                              | Description                                                                                                                                                                                                 |
+| -------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--maps <all\|names\|none>`      | `all` when neither selector is given | Map names (comma/whitespace separated, optional `map-` prefix); `all` = 16 standard maps (`ALL_MAP_NAMES`); explicit names also accept maps whose target directory has both `draw.json` and `base_map.txt`. |
+| `--scenarios <all\|names\|none>` | `all` when neither selector is given | Scenario recipe names (comma/whitespace separated, optional `scenario-` prefix); `all` = every scenario in the manifest.                                                                                    |
+| `--out <dir>`                    | `.tmp/retrace-videos-raw`            | Output root, resolved relative to repo root (absolute paths also accepted).                                                                                                                                 |
+| `--port <n>`                     | `4173`                               | Preview port when no base URL is given; integer 1–65535.                                                                                                                                                    |
+| `--base-url <url>`               | none                                 | Reuse a running server; when absent, reads env `PLAYWRIGHT_BASE_URL`, otherwise uses `http://127.0.0.1:<port>`.                                                                                             |
+| `--workers <n>`                  | `1`                                  | Playwright parallel workers, integer 1–64 (operations are independent and can run in parallel).                                                                                                             |
+| `--resume`                       | `false`                              | Skip operations whose WebM already exists (writes `RECORD_EXACT_RESUME=1`).                                                                                                                                 |
+| `--build`                        | `false`                              | Run `pnpm build:web` before auto-starting the preview server.                                                                                                                                               |
+| `--reporter <name>`              | `line`                               | Playwright reporter.                                                                                                                                                                                        |
+| `--list`                         | `false`                              | Print available maps (marked `[target missing]`) and the scenario list, then exit.                                                                                                                          |
+| `--help`, `-h`                   | `false`                              | Print usage.                                                                                                                                                                                                |
 
 Selection rules:
 
@@ -49,6 +52,7 @@ Selection rules:
 - List values are split by `[,\s]+` and emptied; `none` skips that class; unknown map/scenario names error before starting Playwright.
 - After deduplicating map tokens, explicit names are accepted if they are one of the 16 standard maps, or if the target directory has both `draw.json` and `base_map.txt` (`targetReady`); `all` expands to the 16 standard maps.
 - Scenario names come from the manifest: first `tests/e2e/fixtures/draw-recipes/scenarios/manifest.json`, otherwise `.tmp/draw-recipes/scenarios/manifest.json`; if neither exists, scan fixture directory `*.json` filenames.
+- `[target missing]` in `--list` means the map has not generated `draw.json` + `base_map.txt` yet (the recording operation is skipped).
 
 ### 1.2 Server and Runtime Environment
 
@@ -76,16 +80,24 @@ Playwright invocation shape:
   --reporter=<name>
 ```
 
-`runId` = first 14 chars of UTC timestamp (`YYYYMMDDHHmmss`) + `-<pid>`, ensuring concurrent/multi-agent runs do not clear each other's output. On success the `.tmp/playwright-exact-results/<runId>` directory is deleted; on failure it is kept and the Playwright exit code returned (default 1).
+`runId` = first 14 chars of UTC timestamp (`YYYYMMDDHHmmss`) + `-<pid>`, ensuring concurrent runs do not clear each other's output. On success the `.tmp/playwright-exact-results/<runId>` directory is deleted; on failure it is kept and the Playwright exit code returned (default 1).
 
 ### 1.3 Selection and Resume Semantics
 
 - Under `--resume`, at test definition time the spec registers skips for operations whose `<out>/<op>/<op>.webm` already exists; the script recounts existing WebMs at the end. If Playwright passes but produced no new videos: when `--resume` and videos already exist, prints `resume: N/M video(s) already exist.` and returns `0`; otherwise prints `no videos were produced` and returns `1`.
 - Outside `--resume`, existing videos are not skipped; re-recording overwrites the same operation directory.
-- Selected maps missing targets (`draw.json` or `base_map.txt`) are skipped by the spec; after a successful script exit it reports the count of operations without videos. `--list` marks names with `[target missing]`.
+- Selected maps missing targets (`draw.json` / `base_map.txt` / `attributes.json`) are skipped by the spec; after a successful script exit it reports the count of operations without videos. `--list` marks names with `[target missing]`.
 - If Playwright exits non-zero, the script still scans and writes `manifest.json` (`lastRun.exitCode` records failure) and returns the original exit code.
 
-### 1.4 Output Layout and Manifest
+### 1.4 Recording Layout and Camera
+
+- **Avoid duplicate navigation**: the recording spec does not repeat navigation or initialization calls. The map branch calls `runExactMapRetrace` directly (which performs `installBlankDrawInit` → `openBlankWorkspace` → `prepareRecordingView`); the scenario branch calls only `installScenarioInit` then `authorScenarioFromRecipe` (`openBlankScenarioWorkspace` opens the blank workspace and creates the scenario).
+- **Left sidebar collapse and summary assertions**: `openBlankWorkspace` calls `prepareRecordingView` when `RECORD_EXACT=1` (closing `workspace-panel-sidebar` through the View menu; idempotent). `runExactMapRetrace` always calls it and passes `recordingView: true`; scenario authoring with `RECORD_EXACT=1` calls it at start, reopens the sidebar for the form phase, and collapses it again before export so the video stays focused on the map. `openBlankScenarioWorkspace` gates sidebar-dependent title/summary assertions on visibility and `assertSummaryContains` skips while the sidebar is hidden; final obstacle/traffic-light counts are verified through the live raw bridge when the sidebar is hidden.
+- **Camera follows the current entity (maps)**: when `drawGeometryFast` runs with `recordingView: true` (always set by `runExactMapRetrace`, defaulted from `RECORD_EXACT=1` for standalone calls), it runs `fitBounds(bbox + 15% padding, { padding: 120, animate: false, maxZoom: 20 })` for every entity, keeping the current entity centered with surrounding context visible; non-recording callers only frame when an entity is off-screen or its span is too large/small. Scenario authoring frames the scenario bounds via `fitScenarioBounds` after placement steps.
+- **Video spec**: Playwright `video: { mode: 'on', size: { width: 960, height: 600 } }`; the spec enables `mode: 'parallel'`; map operations time out at 24 h, scenario operations at 1 h. Persistence happens in fixture teardown: unless the test is skipped, even failures save the recorded WebM with `status: "failed"` and an `error` message.
+- **Operation steps**: `ExactRecordingSession.step()` records key phases (prepare recording view, draw/attributes/header/export progress, scenario create/ego/obstacles/lights/form tree/export/diff verification).
+
+### 1.5 Output Layout and Manifest
 
 ```text
 <out>/
@@ -98,24 +110,22 @@ Playwright invocation shape:
     scenario-<recipeName>.json
 ```
 
-Playwright config: `video: { mode: 'on', size: { width: 960, height: 600 } }`; the spec enables `mode: 'parallel'`; map operations time out at 24 h, scenario operations at 1 h. Persistence happens in fixture teardown: unless the test is skipped, even failures save the recorded WebM with `status: "failed"` and an `error` message.
-
 Per-operation metadata JSON fields:
 
-| Field                     | Description                                                                                                                                                                                                                                                                                               |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name` / `kind` / `title` | Operation name (`map-...` / `scenario-...`), kind (`map` / `scenario`), title.                                                                                                                                                                                                                            |
-| `map` / `scenario`        | Map name or scenario recipe name; the other side is `null`.                                                                                                                                                                                                                                               |
-| `status`                  | `completed` (test passed with no errorMessage) or `failed` / other Playwright status.                                                                                                                                                                                                                     |
-| `durationMs`              | Wall-clock time from `beginRecording` to teardown.                                                                                                                                                                                                                                                        |
-| `steps`                   | Operation progress lines (map draw/snapshot/export, scenario install/author/export/diff verify).                                                                                                                                                                                                          |
-| `recipe`                  | Map: `lanes / drawableLanes / degenerateLanes / roads / polygons / lines / projection / counts`; scenario: `format / map / projection / obstacles / trafficLights / events / trajectoryVertices / waypoints / counts`.                                                                                    |
-| `export`                  | Map: `{ path, filename, bytes }` (`null` for draw-only); scenario: `{ filename, bytes }`.                                                                                                                                                                                                                 |
-| `diff`                    | `null` for maps; for scenarios `{ counts: { semanticDiffs, rawExtraDiffs, jsonDiffs, authoredModelDiffs, mergeDiffs }, details: {...} }`.                                                                                                                                                                 |
-| `result`                  | Map: `passed / drawn / drawable / targetCounts / skippedDegenerate / skippedUnsupported / skippedRejected / timings / entityCount / snapshot / statusText / statusFilename / screenshot / exportPath / exportBytes`; scenario: `counts / timings / placementErrors / maxPlacementErrorMeters / exported`. |
-| `error`                   | Failure message or `null`.                                                                                                                                                                                                                                                                                |
-| `video`                   | `{ file, bytes, width: 960, height: 600, contentType: 'video/webm' }`.                                                                                                                                                                                                                                    |
-| `recordedAt` / `baseURL`  | ISO start time and server URL.                                                                                                                                                                                                                                                                            |
+| Field                     | Description                                                                                                                                                                                                                                                                                                                            |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name` / `kind` / `title` | Operation name (`map-...` / `scenario-...`), kind (`map` / `scenario`), title.                                                                                                                                                                                                                                                         |
+| `map` / `scenario`        | Map name or scenario recipe name; the other side is `null`.                                                                                                                                                                                                                                                                            |
+| `status`                  | `completed` (test passed with no errorMessage) or `failed` / other Playwright status.                                                                                                                                                                                                                                                  |
+| `durationMs`              | Wall-clock time from `beginRecording` to teardown.                                                                                                                                                                                                                                                                                     |
+| `steps`                   | Operation progress lines (map: prepare recording view, draw progress, derived overlap cleanup, attribute batches, header, export; scenario: install init, prepare recording view, create/ego/obstacles/lights/form tree, export, diff verification).                                                                                   |
+| `recipe`                  | Map: `lanes / drawableLanes / degenerateLanes / roads / polygons / lines / projection / counts`; scenario: `format / map / projection / obstacles / trafficLights / events / trajectoryVertices / waypoints / counts`.                                                                                                                 |
+| `export`                  | Map: `{ path, filename, bytes }` (`null` for draw-only); scenario: `{ filename, bytes }`.                                                                                                                                                                                                                                              |
+| `diff`                    | `null` for maps; for scenarios `{ counts: { semanticDiffs, rawExtraDiffs, jsonDiffs, authoredModelDiffs }, details: {...} }` (all counts must be zero for an exact scenario export).                                                                                                                                                   |
+| `result`                  | Map: `passed / drawn / drawable / targetCounts / degenerateLanes / skippedDegenerate / fallbacks / retried / skippedUnsupported / skippedRejected / timings / entityCount / statusText / statusFilename / screenshot / exportPath / exportBytes`; scenario: `counts / timings / placementErrors / maxPlacementErrorMeters / exported`. |
+| `error`                   | Failure message or `null`.                                                                                                                                                                                                                                                                                                             |
+| `video`                   | `{ file, bytes, width: 960, height: 600, contentType: 'video/webm' }`.                                                                                                                                                                                                                                                                 |
+| `recordedAt` / `baseURL`  | ISO start time and server URL.                                                                                                                                                                                                                                                                                                         |
 
 Root `manifest.json` is generated by scanning all subdirectories under the output root that contain `<name>.webm`:
 
@@ -124,7 +134,7 @@ Root `manifest.json` is generated by scanning all subdirectories under the outpu
   "generatedAt": "…",
   "root": "<out absolute path>",
   "lastRun": {
-    "runId": "20261225120000-12345",
+    "runId": "…",
     "baseURL": "http://127.0.0.1:4173",
     "startedAt": "…",
     "finishedAt": "…",
@@ -139,7 +149,7 @@ Root `manifest.json` is generated by scanning all subdirectories under the outpu
     "workers": 8,
     "resume": false
   },
-  "count": 403,
+  "count": 1,
   "operations": [
     {
       "…operation metadata": "…",
@@ -151,18 +161,19 @@ Root `manifest.json` is generated by scanning all subdirectories under the outpu
 }
 ```
 
-### 1.5 `EXACT_MAP_DRAW_ONLY` (Sharding-Only Environment Variable)
+### 1.6 `EXACT_MAP_DRAW_ONLY` (Draw-Only Environment Variable)
 
-`EXACT_MAP_DRAW_ONLY` is not parsed as a flag by `record-exact-videos.mjs`; it is read at runtime by `tests/e2e/helpers/exactMapRetrace.ts`: a comma-separated map list; matching operations **only run fast drawing**, skipping snapshot, screenshot, and export. Used for `sunnyvale-s1..s7` parallel shard recording/drawing (shard 0 is not listed in this variable and handles the full snapshot and export):
+`EXACT_MAP_DRAW_ONLY` is not parsed as a flag by `record-exact-videos.mjs`; it is read at runtime by `tests/e2e/helpers/exactMapRetrace.ts`: a comma-separated map list; matching operations **only run real-UI drawing**, skipping bulk attributes, the metadata form, screenshot, and export:
 
 ```bash
-EXACT_MAP_DRAW_ONLY=sunnyvale-s1,sunnyvale-s2,sunnyvale-s3,sunnyvale-s4,sunnyvale-s5,sunnyvale-s6,sunnyvale-s7 \
-  node scripts/record-exact-videos.mjs --maps sunnyvale-s0,sunnyvale-s1,sunnyvale-s2,sunnyvale-s3,sunnyvale-s4,sunnyvale-s5,sunnyvale-s6,sunnyvale-s7 --scenarios none --workers 8
+EXACT_MAP_DRAW_ONLY=sunnyvale_loop,sunnyvale_big_loop \
+  node scripts/record-exact-videos.mjs \
+    --maps sunnyvale_loop,sunnyvale_big_loop --scenarios none --workers 2
 ```
 
-Draw-only operations still require the map target directory to have `draw.json` and `base_map.txt`; in the report `snapshot.applied=false`, `export.bytes=0` (note `snapshot.skipped` only reflects `DRAW_MAP_SKIP_SNAPSHOT`, and may still be `false` for draw-only).
+Draw-only operations still require the map target directory to have `draw.json`, `attributes.json`, and `base_map.txt`; in the report `attributesApplied` is empty, `entityCount.afterAttributes=null`, and `export.bytes=0`. Draw-only targets do not produce a complete verifiable export; `verify` reports them as `missing export file`, so verify complete maps with complete targets and complete exports.
 
-### 1.6 Examples
+### 1.7 Examples
 
 ```bash
 # List recordable maps and scenarios (and target readiness)
@@ -172,7 +183,7 @@ node scripts/record-exact-videos.mjs --list
 node scripts/record-exact-videos.mjs \
   --maps demo --scenarios 665f4cd8d151dbe34bb51fc9__643e932deebb29325678d3ca --port 4401
 
-# Record all 16 maps / all 380 scenarios (parallel, resumable)
+# Record all 16 maps / all scenarios (parallel, resumable)
 node scripts/record-exact-videos.mjs --maps all --scenarios none --workers 8
 node scripts/record-exact-videos.mjs --maps none --scenarios all --workers 10 --resume
 
@@ -219,7 +230,7 @@ Argument parse/unknown option errors print an error and usage, exit code `2`. If
 
 - Prefer `ffmpeg -hide_banner -encoders` output containing `libwebp_anim` → use `ffmpeg -y -v error -i <raw> -vf <filter> -an -c:v libwebp_anim -quality <q> -loop 0 <tmpOut>`.
 - If ffmpeg has no WebP encoder: try in order `img2webp` next to `--ffmpeg`, then `img2webp` on `PATH` (probe `img2webp -version` succeeds) → extract frames with ffmpeg (`-fps_mode passthrough`, PNG into a temp directory), then `img2webp -loop 0 -lossy -q <q> -m 4 -d <delayMs> <frames...> -o <tmpOut>`; delay is `max(10, round(1000 / playFps))`.
-- If neither is available: error and explain to use `--ffmpeg` or install WebP tools, exit code `1`. Self-check: `ffmpeg -hide_banner -encoders | grep -i webp`. Historical run environment was ffmpeg 8.0.1 (with `libwebp_anim`).
+- If neither is available: error and explain to use `--ffmpeg` or install WebP tools, exit code `1`. Self-check: `ffmpeg -hide_banner -encoders | grep -i webp`.
 
 ### 2.4 Duration, Sampling, and Time-Lapse Rules
 
@@ -270,7 +281,7 @@ node scripts/convert-retrace-media.mjs --ffmpeg /opt/homebrew/bin/ffmpeg --allow
 
 ## 3. `scripts/build-retrace-gallery.mjs` (`pnpm gallery:retrace`)
 
-Generates the Chinese gallery page `docs/guide/retrace-gallery.md` from raw metadata, WebP sidecars, and exactness verification reports.
+Generates the gallery page `docs/guide/retrace-gallery.md` from raw metadata, WebP sidecars, and exactness verification reports.
 
 ### 3.1 Flags and Defaults
 
@@ -301,24 +312,18 @@ It also scans `.tmp/retrace-reports/*.json` whose filenames match `/exact|verif|
 
 - **Raw metadata**: collects each operation's JSON from `<videos-dir>` (`<op>/<op>.json`, first JSON in the directory, or root `manifest.json` entries), used for name/kind/map/scenario/raw duration/export info and metadata-embedded diff fields.
 - **Media**: collects `<op>.json` sidecars and `<op>.webp` presence, dimensions, bytes, fps, thumbnail/raw durations, time-lapse flag, etc. from `<media-dir>`.
-- **Verification reports**: `loadVerification` parses report JSON (supports `maps` / `scenarios` / `operations` / `entries` / `results` arrays or objects with alias fields; recognizes pass/fail strings and `exact` / `passed` / `diffs` / `semanticDiffs` / `rawExtraDiffs` / `maxDelta` fields).
+- **Verification reports**: `loadVerification` parses report JSON (supports `maps` / `scenarios` / `operations` / `entries` / `results` arrays or objects with alias fields; recognizes pass/fail strings and `exact` / `passed` / `nonGeometryDiffs` / `entitySetDiffs` / `geometryMissing` / `geometryMaxDeltaMeters` / `semanticDiffs` / `rawExtraDiffs` / `jsonDiffs` fields).
   - Builds a case-insensitive alias index by `name`, `map`, `scenario`, and scenario-name segments split on `__`;
   - Lookup tries operation name, map name, scenario name, and split segments in order, preferring same-`kind` records;
   - When an entry has both metadata diff and a report record, any fail means fail; otherwise any pass means pass; otherwise shows unverified.
-- **Exactness display**: each entry shows `pass` / `fail` / `unverified`, with `diffs / pathDiffs / maxDelta` details from the report or raw metadata `diff.counts` / `details`.
-- **Grouping**: grouped by map (`map-*`) and scenario (`scenario-*`); entries include operation name, map/scenario id, raw and thumbnail durations, export filename/bytes/status, exactness status, embedded `![...](/retrace-media/<op>.webp)` animated image, and local raw path text `.tmp/retrace-videos-raw/<op>/…` (raw WebM is not embedded).
+- **Exactness display**: each entry shows `pass` / `fail` / `unverified`, with `nonGeometryDiffs` / `entitySetDiffs` / `geometryMissing` / `geometryMaxDeltaMeters` / `semanticDiffs` details from the report or raw metadata `diff` fields.
+- **Grouping**: grouped by map (`map-*`) and scenario (`scenario-*`); scenarios are further grouped by recipe `scenarioSet`. Entries include operation name, map/scenario id, raw and thumbnail durations, export filename/bytes/status, exactness status, embedded `![...](/retrace-media/<op>.webp)` animated image, and local raw path text `.tmp/retrace-videos-raw/<op>/…` (raw WebM is not embedded).
 
 ### 3.3 Output Page Contents
 
 The generated page includes: title and description, overview (operation count, WebP generated count, total thumbnail bytes, total duration, exactness stats, report paths, raw/thumbnail directories), an exactness verification section, map list, and scenario list. When data is empty it still writes a page with explanatory text (no dead links). The script does not fail on missing `videos-dir`/`media-dir`/some WebPs; it only prints `[warnings]` in the summary log; argument parse errors exit `2`.
 
-### 3.4 Historical Run Results
-
-- 403 operations: 15 standard maps other than `sunnyvale` + `sunnyvale`'s 8 parallel shards `sunnyvale-s0..s7` (full `sunnyvale` export verified via shard 0) + 380 scenario recipes; gallery counts 23 maps + 380 scenarios.
-- Thumbnails 403/403, about 35.45 MB total (`docs/public/retrace-media/`, about 38 MB with sidecars); raw total about 13h35m → thumbnail total about 1h16m.
-- Verification: maps 23/23 pass, scenarios 380/380 pass, report `.tmp/retrace-reports/map-exactness.json` (generated 2026-12-25T16:27:07.324Z, 24 entries = 16 maps + 8 shard rows).
-
-### 3.5 Examples
+### 3.4 Examples
 
 ```bash
 pnpm gallery:retrace
@@ -339,6 +344,5 @@ node scripts/build-retrace-gallery.mjs \
 - [Exact retrace pipeline](../architecture/exact-retrace-pipeline.md)
 - [exact-map-cli reference](./exact-map-cli.md)
 - [Operation videos](../guide/operation-videos.md)
-- [Operation video gallery](../../guide/retrace-gallery.md)
-- [Exact retrace results (2026-12-25)](../../audits/2026-12-25-exact-retrace-results.md)
+- [Operation video gallery](/guide/retrace-gallery)
 - [Development setup](../contributing/development-setup.md) (ffmpeg notes)

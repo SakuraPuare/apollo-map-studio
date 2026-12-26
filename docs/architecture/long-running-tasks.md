@@ -61,8 +61,8 @@
   RDP 使用 `Float64Array` 预投影而不是为每个点创建对象。
 - 批量写回前对副作用去重：例如 road boundary 先建立 lane → road 索引，每条
   affected road 只重算一次。
-- 几何相交前先做 bbox 预筛；全量 Overlap 在 Sunnyvale Big Loop 的实测从
-  ~115 s 降到 ~10 s。
+- 几何相交前先做 bbox 预筛；全量 Overlap 在 Sunnyvale Big Loop 上的基准测量从
+  约 115 s 降到约 10 s。
 - 用真实大图测量并记录基线，不以“理论上更快”代替数据。
 
 ## 6. 测试要求
@@ -87,11 +87,15 @@
 | 重算派生字段                     | 主线程协作分片              | 重算 + 应用两阶段        | 自动 | 8 ms 时间片 + 阶段间让出                           |
 | 重算 Overlap                     | `overlap.worker`            | 逐 lane 扫描进度         | 自动 | Worker                                             |
 
-> **下采样只减点（`preserveDerived`）**：Toolbox 的 `Apply simplification` 现在以
+> **下采样只减点（`preserveDerived`）**：Toolbox 的 `Apply simplification` 以
 > `applyEntitiesAsync(changes, { preserveDerived: true })` 写回，只减少 lane/road 曲线点数
 > （`simplifyLane` 保留左右采样/边界类型/拓扑，`simplifyRoad` 只简化 section 边界点），
 > **不重算** lane 边界/采样、lane 拓扑、overlap 或 road boundary；写回后只重置空间索引与
-> lane 缓存。`重算派生字段` 与 `重算 Overlap` 仍走完整 mutation 管线，不要混用。该不变量是
+> lane 缓存。`重算派生字段` 与 `重算 Overlap` 仍走完整 mutation 管线，不要混用。Road Inspector
+> 的边界与 section 编辑同样使用 `preserveDerived`，避免 reconcile 覆盖已编辑的 outer/hole 边；
+> Toolbox 的批量实体属性（`src/core/elements/attributes/` 的 parser/apply，经
+> `mapStore.applyBulkAttributes` 写入，ID 变更走 `renameEntityIds` 批量重命名）直接写入解析后的
+> 属性/创建结果，不走 derive 管线，只重置空间索引、lane 拓扑与 arc-length 缓存。该不变量是
 > [精确复刻流水线](./exact-retrace-pipeline.md) 的基础（下采样目标与原图实体计数/拓扑/overlap
 > 保持一致）。
 

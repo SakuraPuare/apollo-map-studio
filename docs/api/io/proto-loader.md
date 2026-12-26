@@ -40,7 +40,7 @@ export function getMapType(): Promise<protobuf.Type>;
 ## 异常
 
 - 资源缺失 → `Error: Proto file not found in bundle: <name>`；
-- 同步 fetch 回退 → `Error: no such Type ...`（regression bug，已留
+- 同步 fetch 回退 → `Error: no such Type ...`（已知回归点，测试中保留
   延迟 then 防御）。
 
 ## 测试

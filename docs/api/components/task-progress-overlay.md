@@ -127,7 +127,7 @@ return (
 
 - [WorkspaceLayout](./workspace-layout.md) — 始终挂载于根
 - [`taskProgressStore`](/api/store/) — 启动/结束任务 API
-- 调用方：`src/io/mapIO.ts` / `src/io/apolloIOBridge.ts` / `src/io/apolloIO.worker.ts` / `src/core/workers/spatialBridge.ts`
+- 调用方：`src/application/mapIO.ts`（`src/io/mapIO.ts` 兼容门面）/ `src/io/apolloIOBridge.ts` / `src/io/apolloIO.worker.ts` / `src/core/workers/spatialBridge.ts`
 
 ## 英文镜像
 
@@ -173,11 +173,11 @@ return (
 
 ## 与其他组件的协作
 
-| 组件                                                                          | 协作方式                                                                                                                          |
-| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| [WorkspaceLayout](./workspace-layout.md)                                      | 始终 mount 在树根（`WorkspaceLayout.tsx:177`）                                                                                    |
-| `taskProgressStore` 调用方                                                    | `src/io/mapIO.ts` / `src/io/apolloIOBridge.ts` / `src/io/apolloIO.worker.ts` / `src/core/workers/spatialBridge.ts` 等长任务发起方 |
-| [CommandPalette](./command-palette.md) / [SettingsPanel](./settings-panel.md) | z-index 不冲突（Overlay z=100 > modal z=50）                                                                                      |
+| 组件                                                                          | 协作方式                                                                                                                                   |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| [WorkspaceLayout](./workspace-layout.md)                                      | 始终 mount 在树根（`WorkspaceLayout.tsx:177`）                                                                                             |
+| `taskProgressStore` 调用方                                                    | `src/application/mapIO.ts` / `src/io/apolloIOBridge.ts` / `src/io/apolloIO.worker.ts` / `src/core/workers/spatialBridge.ts` 等长任务发起方 |
+| [CommandPalette](./command-palette.md) / [SettingsPanel](./settings-panel.md) | z-index 不冲突（Overlay z=100 > modal z=50）                                                                                               |
 
 ## 故障排查
 
@@ -197,4 +197,4 @@ return (
 经验值——比 1s 慢一点，避免和 60Hz 整除节拍同步导致视觉"跳跃"，比 1.5s 快避免显得拖沓。
 
 **为什么单实例而非队列？**
-长任务通常是用户主动触发（导入/导出），同时跑两个长任务的 UX 本身就奇怪。如果未来需要并发，可以改 store 为栈，overlay 显示最新任务并把旧任务摞到下方。
+长任务通常由用户主动触发（导入/导出），当前 store 以单个活动任务为模型；如需并发任务展示，可将 store 改为栈并在 overlay 中折叠旧任务。

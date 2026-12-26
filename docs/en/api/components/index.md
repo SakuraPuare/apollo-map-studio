@@ -37,8 +37,8 @@ flowchart TB
   Root --> TaskProgressOverlay
   Root --> ActivationDialog
   Dockview --> ToolboxPanel[Toolbox Panel<br/>= ToolboxPanelView]
-  ToolboxPanel --> MapSnapshotDialog[MapSnapshotDialog]
-  MapSnapshotDialog -.headerless import.-> ProjPickerDialog
+  ToolboxPanel --> MapAttributesDialog[MapAttributesDialog]
+  MapAttributesDialog -. applyBulkAttributes .-> MapStore[(mapStore)]
 ```
 
 Per [`ARCHITECTURE.md`](/en/architecture/), `components/` sits at the top of
@@ -48,39 +48,41 @@ lists which lower-tier modules it directly consumes.
 
 ## Component index
 
-| Component                                         | Tier             | Primary role                                                                                                                                                                            | Source                                                                                   |
-| ------------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| [WorkspaceLayout](./workspace-layout.md)          | Shell (root)     | Full-screen grid: MenuBar / LicenseBanner / ToolStrip / Dockview / StatusBar; injects `EditorProvider` + `SidebarProvider`                                                              | `src/components/layout/WorkspaceLayout.tsx`                                              |
-| [MapCanvas](./map-canvas.md)                      | Map (core)       | MapLibre GL container; hosts cold/hot/grid/Apollo layers + event router                                                                                                                 | `src/components/map/MapCanvas.tsx`                                                       |
-| [MenuBar](./menu-bar.md)                          | Shell            | Top-level menu (File / Edit / View / Tools / Help) + mode toggle                                                                                                                        | `src/components/layout/MenuBar.tsx`                                                      |
-| [ToolStrip](./tool-strip.md)                      | Shell            | Tool strip: default/connect + 11 element icons + tool variants + view toggles                                                                                                           | `src/components/layout/ToolStrip.tsx`                                                    |
-| [ActivityBar](./activity-bar.md)                  | Shell            | VS Code-style left activity rail: Explorer / Layers / Search / Timeline / Settings                                                                                                      | `src/components/layout/ActivityBar.tsx`                                                  |
-| [MapOutline](./map-outline.md)                    | Sidebar Panel    | Read-only structural overview: per-type counts, health checks, Apollo header metadata                                                                                                   | `src/components/layout/panels/MapOutline.tsx`                                            |
-| [LayerTree](./layer-tree.md)                      | Sidebar Panel    | `react-arborist` drag-and-drop tree: Road / Junction / Lane parenthood                                                                                                                  | `src/components/layout/panels/LayerTree.tsx` + `LayerTree/`                              |
-| [SearchPanel](./search-panel.md)                  | Sidebar Panel    | Flat substring search across id / entityType (200-result safety cap)                                                                                                                    | `src/components/layout/panels/SearchPanel.tsx`                                           |
-| [InspectorForms](./inspector-forms.md)            | Inspector Panel  | Entity-form dispatcher (Lane / Road / Signal / PNCJunction / Overlap / 17 Apollo entities)                                                                                              | `src/components/layout/panels/InspectorForms.tsx` + `InspectorForms/` + `SchemaForm.tsx` |
-| [LaneRefList](./lane-ref-list.md)                 | Inspector Helper | Clickable lane-id pill row that routes `SELECT_ENTITY` FSM events                                                                                                                       | `src/components/layout/panels/LaneRefList.tsx`                                           |
-| [SettingsPanel](./settings-panel.md)              | Modal            | Undo limit / viewport center / lane half-width / arrow spacing etc. user prefs                                                                                                          | `src/components/layout/panels/SettingsPanel.tsx` + `MapMetadataForm.tsx`                 |
-| [StatusBar](./status-bar.md)                      | Shell            | Bottom status bar: mode / entity count / cursor / zoom / Apollo info                                                                                                                    | `src/components/layout/StatusBar.tsx`                                                    |
-| [TimelinePanel](./timeline-panel.md)              | Bottom Panel     | Scene-mode timeline: tracks + keyframes + playhead (PoC, not yet wired to a store)                                                                                                      | `src/components/layout/panels/TimelinePanel.tsx`                                         |
-| [CommandPalette](./command-palette.md)            | Overlay          | `cmdk` palette, ⌘K to open, bound to Action Registry                                                                                                                                    | `src/components/layout/panels/CommandPalette.tsx`                                        |
-| [TaskProgressOverlay](./task-progress-overlay.md) | Overlay          | Full-screen long-running task progress (import/export, spatial worker tasks)                                                                                                            | `src/components/layout/TaskProgressOverlay.tsx`                                          |
-| [ProjPickerDialog](./proj-picker-dialog.md)       | Modal            | Opens when an Apollo map is imported without a PROJ string, three input modes                                                                                                           | `src/components/dialogs/ProjPickerDialog.tsx`                                            |
-| [MapSnapshotDialog](./map-snapshot-dialog.md)     | Modal (Toolbox)  | Toolbox "Apply exact map snapshot…": choose a `.txt/.pb.txt/.bin` snapshot and replace the current map exactly through shared `importFile`; links to `ProjPickerDialog` when headerless | `src/components/layout/panels/MapSnapshotDialog.tsx` + `ToolboxPanel.tsx`                |
-| [LicenseBanner](./license-banner.md)              | Shell            | Trial countdown / expiry warning banner, opens the activation dialog                                                                                                                    | `src/components/license/LicenseBanner.tsx`                                               |
-| [ActivationDialog](./activation-dialog.md)        | Modal            | Surfaces machine code + accepts an activation token → Ed25519 verification                                                                                                              | `src/components/license/ActivationDialog.tsx`                                            |
+| Component                                                   | Tier             | Primary role                                                                                                                                                       | Source                                                                                                         |
+| ----------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| [WorkspaceLayout](./workspace-layout.md)                    | Shell (root)     | Full-screen grid: MenuBar / LicenseBanner / ToolStrip / Dockview / StatusBar; injects `EditorProvider` + `SidebarProvider`                                         | `src/components/layout/WorkspaceLayout.tsx`                                                                    |
+| [MapCanvas](./map-canvas.md)                                | Map (core)       | MapLibre GL container; hosts cold/hot/grid/Apollo layers + event router                                                                                            | `src/components/map/MapCanvas.tsx`                                                                             |
+| [MenuBar](./menu-bar.md)                                    | Shell            | Top-level menu (File / Edit / View / Tools / Help) + mode toggle                                                                                                   | `src/components/layout/MenuBar.tsx`                                                                            |
+| [ToolStrip](./tool-strip.md)                                | Shell            | Tool strip: default/connect + 11 element icons + tool variants + view toggles                                                                                      | `src/components/layout/ToolStrip.tsx`                                                                          |
+| [ActivityBar](./activity-bar.md)                            | Shell            | VS Code-style left activity rail: Explorer / Layers / Search / Timeline / Settings                                                                                 | `src/components/layout/ActivityBar.tsx`                                                                        |
+| [MapOutline](./map-outline.md)                              | Sidebar Panel    | Read-only structural overview: per-type counts, health checks, Apollo header metadata                                                                              | `src/components/layout/panels/MapOutline.tsx`                                                                  |
+| [LayerTree](./layer-tree.md)                                | Sidebar Panel    | `react-arborist` drag-and-drop tree: Road / Junction / Lane parenthood                                                                                             | `src/components/layout/panels/LayerTree.tsx` + `LayerTree/`                                                    |
+| [SearchPanel](./search-panel.md)                            | Sidebar Panel    | Flat substring search across id / entityType (200-result safety cap)                                                                                               | `src/components/layout/panels/SearchPanel.tsx`                                                                 |
+| [InspectorForms](./inspector-forms.md)                      | Inspector Panel  | Entity-form dispatcher (Lane / Road / Signal / PNCJunction / Overlap / 17 Apollo entities)                                                                         | `src/components/layout/panels/InspectorForms.tsx` + `InspectorForms/` + `SchemaForm.tsx`                       |
+| [LaneRefList](./lane-ref-list.md)                           | Inspector Helper | Clickable lane-id pill row that routes `SELECT_ENTITY` FSM events                                                                                                  | `src/components/layout/panels/LaneRefList.tsx`                                                                 |
+| [SettingsPanel](./settings-panel.md)                        | Modal            | Undo limit / viewport center / lane half-width / arrow spacing etc. user prefs                                                                                     | `src/components/layout/panels/SettingsPanel.tsx` + `MapMetadataForm.tsx`                                       |
+| [StatusBar](./status-bar.md)                                | Shell            | Bottom status bar: mode / entity count / cursor / zoom / Apollo info                                                                                               | `src/components/layout/StatusBar.tsx`                                                                          |
+| [TimelinePanel](./timeline-panel.md)                        | Bottom Panel     | Scene-mode timeline: tracks + keyframes + playhead (PoC, not yet wired to a store)                                                                                 | `src/components/layout/panels/TimelinePanel.tsx`                                                               |
+| [CommandPalette](./command-palette.md)                      | Overlay          | `cmdk` palette, ⌘K to open, bound to Action Registry                                                                                                               | `src/components/layout/panels/CommandPalette.tsx`                                                              |
+| [TaskProgressOverlay](./task-progress-overlay.md)           | Overlay          | Full-screen long-running task progress (import/export, spatial worker tasks)                                                                                       | `src/components/layout/TaskProgressOverlay.tsx`                                                                |
+| [ProjPickerDialog](./proj-picker-dialog.md)                 | Modal            | Opens when an Apollo map is imported without a PROJ string, three input modes                                                                                      | `src/components/dialogs/ProjPickerDialog.tsx`                                                                  |
+| [MapAttributesDialog](./map-attributes-dialog.md)           | Modal (Toolbox)  | Toolbox "Entity attributes…": paste a TSV sheet for one entity type to set non-geometry attributes, IDs, references, road sections, and overlap regions atomically | `src/components/layout/panels/MapAttributesDialog.tsx` + `src/core/elements/attributes/*` + `ToolboxPanel.tsx` |
+| [ScenarioPropertiesEditor](./scenario-properties-editor.md) | Panel (Scene)    | Scenario document form tree, extension/grading sections, per-field JSON for unknown fields, validation list, and Raw JSON mode                                     | `src/components/layout/panels/scenarioDocumentEditor/*`                                                        |
+| [LicenseBanner](./license-banner.md)                        | Shell            | Trial countdown / expiry warning banner, opens the activation dialog                                                                                               | `src/components/license/LicenseBanner.tsx`                                                                     |
+| [ActivationDialog](./activation-dialog.md)                  | Modal            | Surfaces machine code + accepts an activation token → Ed25519 verification                                                                                         | `src/components/license/ActivationDialog.tsx`                                                                  |
 
-## Toolbox and exact snapshot
+## Toolbox and bulk entity attributes
 
-The Toolbox panel (`src/components/layout/panels/ToolboxPanel.tsx`) hosts geometry downsampling, derived-field recomputation, Overlap recomputation, and the exact snapshot entry. The snapshot entry is provided by [MapSnapshotDialog](./map-snapshot-dialog.md):
+The Toolbox panel (`src/components/layout/panels/ToolboxPanel.tsx`) hosts geometry downsampling, derived-field recomputation, Overlap recomputation, and the bulk entity-attributes entry. The attribute entry is provided by [MapAttributesDialog](./map-attributes-dialog.md):
 
-- The Toolbox button `toolbox-map-snapshot` (`Apply exact map snapshot…`) calls `useMapSnapshotDialogStore.getState().openDialog()`; the dialog renders nothing by default, and `<MapSnapshotDialog />` is mounted persistently in `ToolboxPanel`.
-- Snapshots import through the shared `importFile` pipeline; files without `header.projection.proj` trigger [ProjPickerDialog](./proj-picker-dialog.md) (`Choose Coordinate System`) during import, and the snapshot dialog closes after a successful import.
-- For the pure-function contract of downsampling / rederive / stats and `preserveDerived` semantics see [toolbox/geometryTools](../core/toolbox-geometry-tools.md); for store batch writeback see [`mapStore`](../store/map-store.md).
+- The Toolbox button `toolbox-map-attributes` (`Entity attributes…`) calls `useMapAttributesDialogStore.getState().openDialog()`; the dialog renders nothing by default, and `<MapAttributesDialog />` is mounted persistently in `ToolboxPanel`.
+- The dialog applies a TSV sheet for one entity type through `mapStore.applyBulkAttributes(type, tsv)`: the whole batch is validated and applied atomically as a single undo step, skipping the derive pipeline and resetting the spatial/topology/arc-length caches.
+- Header fields, projection, bounds, and the `Include editor metadata` toggle are edited through `MapMetadataForm` inside [MapOutline](./map-outline.md); export header behavior is documented in [io/header-patch](../io/header-patch.md).
+- For the pure-function contract of downsampling / rederive / stats and `preserveDerived` semantics see [toolbox/geometryTools](../core/toolbox-geometry-tools.md); for the bulk-attributes parser/apply backend see [elements/attributes](../core/elements-attributes.md); for store batch writeback see [`mapStore`](../store/map-store.md).
 
 Related user and architecture docs:
 
-- [Map snapshot and downsampling](../../guide/map-snapshot-and-downsampling.md)
+- [Toolbox downsampling and bulk entity attributes](../../guide/map-downsampling-and-attributes.md)
 - [Exact retrace and verification](../../guide/exact-retrace-and-verification.md)
 - [Exact retrace pipeline](../../architecture/exact-retrace-pipeline.md)
 
@@ -203,18 +205,19 @@ flowchart LR
 
 Test file locations per component (see [contributing guide](/en/contributing/)):
 
-| Component             | Tests                                                                                       |
-| --------------------- | ------------------------------------------------------------------------------------------- |
-| WorkspaceLayout       | (integration; covered via `e2e/` Playwright)                                                |
-| MapCanvas             | `src/components/map/__tests__/MapCanvas.test.tsx`                                           |
-| InspectorForms.lane   | `src/components/layout/panels/__tests__/lane-form.test.tsx`                                 |
-| LayerTree.treeBuilder | `src/components/layout/panels/__tests__/treeBuilder.test.ts`                                |
-| SearchPanel           | `src/components/layout/panels/__tests__/search.test.tsx`                                    |
-| SchemaForm            | `src/components/layout/panels/__tests__/SchemaForm.test.tsx`                                |
-| Overlap inspector     | `src/components/layout/panels/__tests__/overlap-form.test.tsx`                              |
-| MapSnapshotDialog     | `src/components/layout/panels/__tests__/mapSnapshotDialog.ssr.test.tsx`                     |
-| ToolboxPanel          | `src/components/layout/panels/__tests__/toolboxSearch.ssr.test.tsx`, `toolbox.e2e.spec.tsx` |
-| Action Registry       | `src/core/actions/__tests__/registry.test.ts`                                               |
+| Component                | Tests                                                                                                                  |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| WorkspaceLayout          | (integration; covered via `e2e/` Playwright)                                                                           |
+| MapCanvas                | `src/components/map/__tests__/MapCanvas.test.tsx`                                                                      |
+| InspectorForms.lane      | `src/components/layout/panels/__tests__/lane-form.test.tsx`                                                            |
+| LayerTree.treeBuilder    | `src/components/layout/panels/__tests__/treeBuilder.test.ts`                                                           |
+| SearchPanel              | `src/components/layout/panels/__tests__/search.test.tsx`                                                               |
+| SchemaForm               | `src/components/layout/panels/__tests__/SchemaForm.test.tsx`                                                           |
+| Overlap inspector        | `src/components/layout/panels/__tests__/overlap-form.test.tsx`                                                         |
+| MapAttributesDialog      | `src/components/layout/panels/__tests__/mapAttributesDialog.ssr.test.tsx`, `mapAttributesDialog.model.test.tsx`        |
+| ScenarioPropertiesEditor | `src/components/layout/panels/__tests__/scenarioPropertiesEditor.ssr.test.tsx`, `scenarioDocumentEditor*.ssr.test.tsx` |
+| ToolboxPanel             | `src/components/layout/panels/__tests__/toolboxSearch.ssr.test.tsx`, `toolbox.e2e.spec.tsx`                            |
+| Action Registry          | `src/core/actions/__tests__/registry.test.ts`                                                                          |
 
 ## Maintenance contract
 

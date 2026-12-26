@@ -322,7 +322,7 @@ Regression test: `src/hooks/__tests__/undoCancel.test.ts`.
 ## See also
 
 - [actions/registry](./actions-registry) — `DrawTool` + SELECT_TOOL action definitions
-- [elements](./elements) — `MapElementType` and element → tool mapping
+- [elements](./elements.md) — `MapElementType` and element → tool mapping
 - [geometry/validation](./geometry-validation) — `wouldSelfIntersect` / `polygonSelfIntersects`
 - [geometry/interpolate](./geometry-interpolate) — `mirrorPoint` / `BezierAnchor` / `cubicBezier`
 - [hooks/useDrawCommit](/en/api/hooks/use-draw-commit) — FSM commit → mapStore.addEntity

@@ -1,6 +1,6 @@
 ---
 title: Drawing lanes
-description: Author Apollo Lane entities with the Bezier / Arc tools — central curve, half-width, boundary types, neighbour twins, junction insertion.
+description: Author Apollo Lane entities with Polyline / Bezier / Arc tools — central curve, half-width, boundary types, neighbour twins, junction insertion.
 ---
 
 # Drawing lanes
@@ -11,7 +11,7 @@ Lanes are the core authoring unit of an Apollo HD Map. This page walks through t
 
 ```mermaid
 flowchart LR
-  Tool[ToolStrip lane → drawBezier/drawArc] --> FSM
+  Tool[ToolStrip lane → drawPolyline/drawBezier/drawArc] --> FSM
   FSM --> DrawCommit[useDrawCommit]
   DrawCommit --> Adapter[entityOps.createLaneFromCurve]
   Adapter --> Store[mapStore.addEntity]
@@ -31,10 +31,11 @@ flowchart LR
 
 ### 1. Pick lane → tool
 
-ToolStrip's `lane` element exposes `drawBezier` (default) and `drawArc` only (`src/core/elements.ts:50-58`).
+ToolStrip's `lane` element exposes `drawPolyline`, `drawBezier` (default), and `drawArc`. `drawPolyline` keeps clicked vertices verbatim as line segments (no curve resampling).
 
 ### 2. Drop anchors
 
+- **drawPolyline:** click vertices and double-click to commit; vertices remain exact line-segment points.
 - **drawBezier:** click anchor, drag to set tangent (handleOut), release; repeat. Double-click to commit. Anchors with no drag (< 1e-6 deg displacement) become corners (`handleIn/Out = null`).
 - **drawArc:** click 1 = start, click 2 = arc midpoint, click 3 = end (commits).
 
@@ -88,7 +89,7 @@ Lanes whose endpoints fall inside a junction polygon receive `junctionId`. `stit
 
 | Option           | Default                  | Notes                                                                           |
 | ---------------- | ------------------------ | ------------------------------------------------------------------------------- |
-| Tool             | `drawBezier`             | `MAP_ELEMENTS[lane].defaultTool`                                                |
+| Tool             | `drawBezier`             | `MAP_ELEMENTS[lane].defaultTool`; also `drawPolyline` / `drawArc`               |
 | `laneHalfWidth`  | 1.5 m                    | `settingsStore.laneHalfWidth`                                                   |
 | `LaneType`       | `CITY_DRIVING`           | 7 values: NONE / CITY_DRIVING / BIKING / SIDEWALK / PARKING / SHOULDER / SHARED |
 | `LaneTurn`       | `NO_TURN`                | NO_TURN / LEFT_TURN / RIGHT_TURN / U_TURN                                       |
@@ -98,16 +99,16 @@ Lanes whose endpoints fall inside a junction polygon receive `junctionId`. `stit
 
 ## Shortcut cheatsheet
 
-| Action        | Key / Mouse              | Notes                                |
-| ------------- | ------------------------ | ------------------------------------ |
-| Pick lane     | ToolStrip lane icon      | activates `MAP_ELEMENTS[lane]`       |
-| Bezier / Arc  | `B` / `A`                | tool actions                         |
-| Drop anchor   | click                    | `MOUSE_DOWN`                         |
-| Drag tangent  | hold + move              | `MOUSE_MOVE [isDraggingHandle]`      |
-| Commit        | dbl-click / 3rd click    | `DOUBLE_CLICK` / `[twoPointsLaid]`   |
-| Cancel        | `Esc`                    | `CANCEL`                             |
-| Select & edit | click lane → drag handle | `selected → editingPoint`            |
-| Connect lanes | `C`                      | predecessor/successor stitching mode |
+| Action                  | Key / Mouse              | Notes                                |
+| ----------------------- | ------------------------ | ------------------------------------ |
+| Pick lane               | ToolStrip lane icon      | activates `MAP_ELEMENTS[lane]`       |
+| Polyline / Bezier / Arc | `P` / `B` / `A`          | tool actions                         |
+| Drop anchor             | click                    | `MOUSE_DOWN`                         |
+| Drag tangent            | hold + move              | `MOUSE_MOVE [isDraggingHandle]`      |
+| Commit                  | dbl-click / 3rd click    | `DOUBLE_CLICK` / `[twoPointsLaid]`   |
+| Cancel                  | `Esc`                    | `CANCEL`                             |
+| Select & edit           | click lane → drag handle | `selected → editingPoint`            |
+| Connect lanes           | `C`                      | predecessor/successor stitching mode |
 
 ## Troubleshooting
 

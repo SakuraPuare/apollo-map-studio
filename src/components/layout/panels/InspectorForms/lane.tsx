@@ -7,7 +7,7 @@ import {
   shouldPersistForm,
 } from '../inspectorSchema';
 import { SchemaForm } from '../SchemaForm';
-import { MapGeometryPointsEditor } from './geometryPointsEditor';
+import { MapGeometryPointsEditor, OverlapIdsField } from './geometryPointsEditor';
 
 export function laneFormValuesFromEntity(entity: LaneEntity): LaneFormValues {
   return formValuesFromEntity(LaneInspectorSchema, entity);
@@ -31,6 +31,7 @@ export function LaneForm({ entity }: { entity: LaneEntity }) {
   return (
     <>
       <SchemaForm schema={LaneInspectorSchema} entity={entity} />
+      <OverlapIdsField entity={entity} />
       <MapGeometryPointsEditor entity={entity} />
     </>
   );

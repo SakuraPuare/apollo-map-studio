@@ -1,3 +1,8 @@
+---
+title: Architecture Patterns and Boundaries（2026-12-24）
+description: Layering, mutation pipeline, element descriptors, and IO boundaries used by Apollo Map Studio.
+---
+
 # Architecture Patterns and Boundaries
 
 Status: active (2026-12-24)

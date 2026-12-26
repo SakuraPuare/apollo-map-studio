@@ -1,18 +1,18 @@
 ---
 title: Exact Retrace Pipeline
-description: End-to-end architecture for field-exact 0.25 m map and scenario retrace from a blank workspace through the real UI — canonical target generation, the preserveDerived invariant, drawing recipes, fast real-UI drawing, snapshot restore, strict comparison, scenario source-template merging, Sunnyvale sharding, and the recording/WebP pipeline.
+description: Architecture for field-exact 0.25 m map and scenario authoring from a blank workspace through the real UI — canonical target generation, the preserveDerived invariant, drawing recipes and attribute sheets, fast real-UI drawing, bulk attributes, metadata-form export settings, strict non-geometry plus geometry-deviation comparison, form-tree scenario authoring, parallel runs, and the recording/WebP pipeline.
 ---
 
 # Exact Retrace Pipeline
 
-This page explains the engineering architecture and invariants behind "redraw a map or scenario from a blank workspace through the real UI so the final export is field-for-field equal to the original target". The goal is not visual similarity but **0 diff** between the decoded export and target object trees (with only floating-point values within tiny tolerance). For results and measured numbers see [Exact retrace results (2026-12-25)](../../audits/2026-12-25-exact-retrace-results.md); for operating steps see [Exact retrace and verification](../guide/exact-retrace-and-verification.md).
+This page explains the engineering architecture and invariants behind authoring a map or scenario from a blank workspace through the real UI so the final export matches the target contract: strict equality for all non-geometry fields and entity sets, with geometry deviation reported numerically in meters. For operating steps and commands see [Exact Retrace and Verification](../guide/exact-retrace-and-verification.md); for the user-facing Toolbox and attribute-sheet reference see [Toolbox Downsampling and Bulk Entity Attributes](../guide/map-downsampling-and-attributes.md).
 
 ## 1. Overview
 
 ```mermaid
 flowchart TB
   subgraph Target["1. Target generation (real UI)"]
-    SRC[Original base_map.bin/txt] --> IMPORT[Real File picker import]
+    SRC[Original base_map.bin/txt] --> IMPORT[File → Import Apollo]
     IMPORT --> TB[Toolbox: tolerance 0.25<br/>Apply simplification]
     TB --> EXPORT1[File → Export Apollo Map .txt]
     EXPORT1 --> BASE[.tmp/retrace-targets/&lt;map&gt;/base_map.txt<br/>+ target-report.json]
@@ -20,31 +20,35 @@ flowchart TB
 
   subgraph Recipe["2. Target derivation"]
     BASE --> CLI1[exact-map-cli build-recipes]
-    CLI1 --> DRAW[draw.json + target-meta.json]
+    CLI1 --> DRAW[draw.json<br/>geometry recipe]
+    CLI1 --> ATTR[attributes.json<br/>non-geometry attribute sheet]
+    CLI1 --> META[target-meta.json]
   end
 
-  subgraph MapRetrace["3. Map retrace (real UI)"]
+  subgraph MapRetrace["3. Map retrace (pure UI)"]
     DRAW --> BLANK[Blank workspace]
+    ATTR --> BULK[Toolbox → Entity attributes<br/>TSV bulk apply]
     BLANK --> FAST[drawGeometryFast<br/>sticky draw + real mouse + Enter]
-    FAST --> SNAP[Toolbox → Map snapshot<br/>load base_map.txt]
-    SNAP --> EXPORT2[File → Export Apollo Map .txt]
+    FAST --> BULK
+    BULK --> HEADER[Metadata form<br/>header / projection / bounds<br/>uncheck Include editor metadata]
+    HEADER --> EXPORT2[File → Export Apollo Map .txt]
     EXPORT2 --> OUTMAP[.tmp/retrace-exports/maps/&lt;map&gt;.txt]
   end
 
   subgraph VerifyMap["4. Strict verification"]
-    OUTMAP --> CLI2[exact-map-cli verify<br/>compareProtoTrees]
+    OUTMAP --> CLI2[exact-map-cli verify<br/>compareExactMapTrees]
     BASE --> CLI2
     CLI2 --> REPORT[.tmp/retrace-reports/map-exactness.json]
   end
 
-  subgraph Scenario["Scenario pipeline"]
-    SREC[Scenario recipe] --> AUTHOR[Real UI authoring: ego/obstacles/lights/Raw JSON]
-    AUTHOR --> PATCH[Source JSON template merge<br/>buildScenarioRawPatch]
-    PATCH --> EXPORT3[File → Export Scenario]
+  subgraph Scenario["Scenario pipeline (pure UI)"]
+    SREC[Scenario recipe] --> NEW[File → New Scenario<br/>choose format and custom PROJ]
+    NEW --> ENTITIES[Canvas tools + Inspector<br/>ego / obstacles / traffic lights]
+    ENTITIES --> FORM[ScenarioPropertiesEditor form tree<br/>extension blocks / grading / per-field JSON for unknown fields]
+    FORM --> EXPORT3[File → Export Scenario]
     EXPORT3 --> OUTSCN[.tmp/draw-recipes/exported/scenarios/&lt;name&gt;.json]
-    OUTSCN --> DIFF[diffScenarioSemantics / RawExtras / Json<br/>+ authoredModel / merge]
-    SRCJSON[Original source JSON] --> PATCH
-    SRCJSON --> DIFF
+    SRCJSON[Original source JSON] --> DIFF[Semantic / raw extras / full JSON deep compare]
+    OUTSCN --> DIFF
   end
 
   subgraph Media["5. Recording / WebP / gallery"]
@@ -58,246 +62,357 @@ flowchart TB
   OUTSCN -. record .-> REC
 ```
 
-The pipeline consists of two independent proofs that share the `exact/` tools:
+Core design principles:
 
-1. **Maps**: `canonical 0.25 m target` → tolerance=0 drawing recipe → coarse real-UI drawing → exact snapshot → export → strict decoded-tree deep compare (target vs export).
-2. **Scenarios**: scenario recipe + original source JSON → per-entity real-UI authoring → merge UI-authored values into the source JSON as the structural template → export → semantic + raw extras + source JSON deep compare (`abs 1e-6 / rel 1e-12`).
+1. **All edits go through the real UI.** Geometry is drawn with real canvas clicks; non-geometry fields are written through the Toolbox bulk attribute dialog, Inspector forms, the metadata form, and the scenario properties form tree. Exact retrace does not import a target snapshot or paste a full JSON template.
+2. **Geometry and non-geometry are verified separately.** Mouse input is quantized to screen pixels, so geometry is measured as a deviation in meters; identity, attributes, topology, overlaps, and header are enforced field by field by the strict comparator.
+3. **The same UI serves manual editing and automated verification.** The testids, form controls, and store actions used by E2E are the user-facing features; there is no test-only bypass.
 
-Key design: **the real UI is responsible for "doing it once"** (mouse clicks, forms, menus, and dialogs can be recorded and verified), **the snapshot/Raw JSON editor is responsible for "restoring exact data"** (IDs, road grouping, topology, overlaps, properties, unmodeled fields), and strict comparators between them prove nothing was silently lost.
+## 2. Canonical 0.25 m Target Generation
 
-## 2. Canonical 0.25 m Target (Real Toolbox UI)
+Targets are generated by `tests/e2e/build-retrace-targets.spec.ts` through the real UI; outputs are `.tmp/retrace-targets/<map>/{base_map.txt, target-report.json}`.
 
-Target construction is performed by `tests/e2e/build-retrace-targets.spec.ts`; its only outputs are `.tmp/retrace-targets/<map>/{base_map.txt, target-report.json}`.
-
-- **Selection**: `BUILD_RETRACE_TARGET_ALL=1` selects all 16 fixture maps, or `BUILD_RETRACE_TARGET_MAP=map1,map2` selects a subset; with neither, the test is skipped (not an error). Fixture metadata comes from `tests/e2e/fixtures/draw-recipes/maps/*.json` (`loadFixtureMapMetas`).
-- **Import**: `setRealFilePicker(page, true)` + `page.waitForEvent('filechooser')` + `File → Import Apollo...`, so large `.bin`/`.txt` files are read from disk directly by the real picker without CDP byte transfer.
-- **Projection**: importing a headerless map opens the `Choose Coordinate System` dialog; choose per fixture `projection` (`chooseProjection`).
-- **Wait for import**: status bar filename equals the source filename and shows `lane=<n> road=<n>`.
-- **Toolbox**: open the panel via the View menu's `[data-action-id="view:toolbox"]`; ensure the tolerance input `input[type="number"][aria-label="Tolerance (m)"]` is the default `0.25`; wait for the `Points` metric > 0 and `Apply simplification` to become clickable, then click.
-- **Result check**: wait for result text matching `Updated [\d,]+ entities, points [\d,]+ → [\d,]+` (or `No road or lane points to simplify`); `Tool execution failed` / `Map changed` / `Editing temporarily unavailable` throw directly. Record before/after point counts and update time.
-- **Export**: `File → Export Apollo Map (.txt)`; imported maps carry cached projection/header, so no projection dialog appears. The download blob is streamed by `readBlobTextToFile` in 4 MiB chunks + base64 into `base_map.txt.tmp`, counting top-level `field {` blocks per line (`raw`, `counts`, `hasHeader`, `hasEditorMeta`), verifying written bytes equal blob size, then renaming to `base_map.txt`.
-- **Invalidation**: regenerating a target deletes old `draw.json` and `target-meta.json`, forcing `exact-map-cli build-recipes` to rerun so recipes and targets stay consistent.
-- **Report**: writes `target-report.json` (fields in [exact-map-cli reference](../reference/exact-map-cli.md)). The spec asserts the export contains a `header` block; logs compare source and target entity counts (historically 16/16 identical).
-- **Timeout**: per-test 2 h; import/simplify waits up to 10 min. This is a long-running operation and follows the progress/cancellation conventions in [Long-Running Operations Design Standard](./long-running-tasks.md) (Toolbox itself reports progress via `useTaskProgressStore`).
+- **Selection**: `BUILD_RETRACE_TARGET_ALL=1` selects all fixture maps; `BUILD_RETRACE_TARGET_MAP=map1,map2` selects a subset; with neither set the test is skipped. Fixture metadata comes from `tests/e2e/fixtures/draw-recipes/maps/*.json`.
+- **Import**: `setRealFilePicker(page, true)` + `page.waitForEvent('filechooser')` + `File → Import Apollo`; large `.bin`/`.txt` files are read from disk by the real picker without CDP byte transfer.
+- **Projection**: importing a headerless map opens `Choose Coordinate System`; choose per fixture `projection` (`chooseProjection`).
+- **Wait for import**: the status bar filename equals the source filename and shows `lane=<n> road=<n>` counts.
+- **Toolbox downsampling**: open the panel via `View → Toolbox`; the tolerance input `input[type="number"][aria-label="Tolerance (m)"]` is the default `0.25`; wait for the `Points` metric > 0 and `Apply simplification` to become clickable, then click. The result text must match `Updated [\d,]+ entities, points [\d,]+ → [\d,]+` or `No road or lane points to simplify`; `Tool execution failed` / `Map changed` / `Editing temporarily unavailable` count as failure.
+- **Export**: `File → Export Apollo Map (.txt)`. Imported maps with projection/header do not show the projection dialog again. The download blob is streamed by `readBlobTextToFile` in 4 MiB chunks into `base_map.txt.tmp`, counting top-level `field {` blocks (`raw`, `counts`, `hasHeader`, `hasEditorMeta`); written bytes are verified against blob size, then the file is atomically renamed to `base_map.txt`.
+- **Invalidation**: regenerating a target deletes old `draw.json`, `attributes.json`, and `target-meta.json`; re-run `exact-map-cli build-recipes`.
+- **Report**: writes `target-report.json` (fields in [exact-map-cli reference](../reference/exact-map-cli.md)). The spec asserts the target export contains a `header` block.
+- **Long-running conventions**: target generation follows [Long-Running Operations Design Standard](./long-running-tasks.md); Toolbox reports progress through `useTaskProgressStore`, per-test timeout is 2 h, and import/simplify waits are capped at 10 min.
 
 ### 2.1 preserveDerived: Downsampling Reduces Points Only, Never Re-derives
 
-This is the core invariant that makes exact retrace possible.
+This is the core invariant that makes the target represent the original map.
 
-**Problem**: under the old behavior, after RDP simplification of lane/road curves, Toolbox simplify triggered the normal batch writeback `applyMapMutationAsync`, which recomputed lane boundaries/samples, topology, overlaps, and road boundaries — derived fields could be recomputed from the new geometry even when the point set was otherwise unchanged, causing targets to drift from the original in map counts, IDs, road grouping, topology, and overlaps, breaking the "geometry-only downsampling" correspondence.
+If Toolbox simplify wrote back through the normal `applyMapMutationAsync` pipeline after RDP simplification of lane/road curves, it would recompute lane boundaries/samples, lane topology, overlaps, and road boundaries. Even when the point set is otherwise unchanged, these derived fields could be recomputed from the new geometry, causing the target to drift from the original in map counts, IDs, road grouping, topology, and overlaps.
 
-**Fix**:
+Implementation constraints:
 
-1. `simplifyLane` in `src/core/toolbox/geometryTools.ts` only simplifies `centralCurve`, `leftBoundary.curve`, and `rightBoundary.curve`, returning `leftSamples` / `rightSamples` / `topology` etc. untouched; `simplifyRoad` only simplifies points of section boundary outer rings/holes and does not rebuild road structure. `simplifyCurve` / `simplifySegment` update a changed segment's `startPosition`, `length`, `heading`, `s` (and cumulative `s` for later segments when earlier ones changed), but no longer derive lane boundaries or samples.
-2. `runSimplify` in `src/components/layout/panels/ToolboxPanel.tsx` calls `useMapStore.getState().applyEntitiesAsync(result.changes, { preserveDerived: true, onProgress })` after `simplifyRoadGeometryAsync`.
-3. `applyEntitiesAsync(..., { preserveDerived: true })` in `src/store/mapStore.ts`:
-   - first `prepareEntityBatch` computes upserts and dedupes;
-   - **directly** writes upserts into `new Map(current)` and `set({ entities })`;
-   - then calls `resetSharedSpatialIndex()`, `clearLaneArcLengthCache()`, `resetLaneTopologyCache()`;
-   - **skips** `applyMapMutationAsync`, so it does not run the derive pipeline (topology/overlap/road-boundary recomputation).
-   - Normal `applyEntitiesAsync` (without `preserveDerived`) still goes through the async mutation pipeline and checks `get().entities !== current` before commit, returning `'stale'`.
+1. `simplifyLane` in `src/core/toolbox/geometryTools.ts` only simplifies `centralCurve`, `leftBoundary.curve`, and `rightBoundary.curve`, returning `leftSamples` / `rightSamples` / `topology` etc. untouched; `simplifyRoad` only simplifies points of section boundary outer rings/holes and does not rebuild road structure. `simplifyCurve` / `simplifySegment` update a changed segment's `startPosition`, `length`, `heading`, `s` (and cumulative `s` for later segments when earlier ones changed), but do not derive lane boundaries or samples.
+2. `runSimplify` in `src/components/layout/panels/ToolboxPanel.tsx` calls `applyEntitiesAsync(result.changes, { preserveDerived: true, onProgress })` after `simplifyRoadGeometryAsync`.
+3. `applyEntitiesAsync(..., { preserveDerived: true })` in `src/store/mapStore.ts` computes upserts, writes them directly into a new `entities` Map, then resets only the shared spatial index, lane arc-length cache, and lane topology cache — skipping the derive pipeline. Normal `applyEntitiesAsync` still goes through the async mutation pipeline and checks `get().entities !== current` before commit, returning `'stale'`.
 
-Invariant: **Toolbox downsampling changes only lane/road curve point counts and necessary segment metadata; the entity set, IDs, topology, overlaps, sampled widths, properties, and road grouping stay unchanged**. Therefore downsampled targets match the original entity counts (historically 16/16 identical), making the later "export vs downsampled target" 0 diff comparison meaningful.
+Invariant: **Toolbox downsampling changes only lane/road curve point counts and necessary segment metadata; the entity set, IDs, topology, overlaps, sampled widths, properties, and road grouping stay unchanged.** Downsampled targets therefore keep the same entity counts as the original.
 
-> Other Toolbox operations calling `applyEntitiesAsync` (`runRederive` / `runOverlap`) do not pass `preserveDerived` and keep their recomputation semantics; do not treat `preserveDerived` as a global default.
+> `Recompute derived fields` (`runRederive`) and `Recompute Overlap` (`runOverlap`) do not pass `preserveDerived` and keep full recomputation semantics. Likewise, `RoadForm` boundary edits and section/laneIds edits explicitly pass `preserveDerived: true` so road-boundary reconcile does not overwrite the user's outer/hole edges.
 
-## 3. Target Recipe (`draw.json`) and Target Stats
+## 3. Target Derivation: `draw.json`, `attributes.json`, and `target-meta.json`
 
-`scripts/exact/recipes.ts` turns an already downsampled target into a tolerance=0 coarse drawing recipe used by `exactMapRetrace`'s real-UI drawing:
+`scripts/exact/recipes.ts` decodes the already downsampled target into three derived artifacts written by `exact-map-cli build-recipes`:
 
-- `buildTargetRecipe(name, targetFileAbs)` reads `base_map.txt`, decodes with `decodeMapText`, and calls `buildTargetRecipeFromDecoded`;
-- Projection: prefer the header's PROJ string (`readHeaderProjString` + `resolveImportProjection`); for headerless maps use `sampleMapPointCoordinates` + `suggestProjectionForHeaderlessMap`;
-- `apolloMapToLonLat(decoded, projection, { inPlace: true })` → `apolloMapToEntities`;
-- Lanes: take all points of `centralCurve`, **only removing consecutive duplicates** (matching tolerance=0 `extractMapRecipe`, no further simplification); width comes from averaging left/right samples snapped to 6 presets (visual drawing only; snapshot restores true width); estimated lane length < 0.55 m or fewer than 2 points marks `degenerate: true`;
-- Roads: map `section.laneIds` to `lanes` indices (via `oldToNewLaneIndex`), keep `junctionId`;
-- Polygons: `junction / pncJunction / parkingSpace / crosswalk / clearArea / area`, remove consecutive duplicates and closing last point; `parkingSpace` needs at least 4 points, others at least 3;
-- Lines: `signal / stopSign / yieldSign / speedBump / barrierGate`, take the first curve of `stopLines` or `position`, remove consecutive duplicates, need at least 2 points;
-- Writes `bounds` (lon/lat bbox), `counts` (by entity type), `stats` (source/recipe points), `toleranceMeters: 0`, `targetFile` relative path.
+| Artifact           | Contents                                                                                                                                           |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `draw.json`        | Tolerance-0 geometry recipe (lane/polygon/line/road grouping, lane width and direction, bounds, stats)                                             |
+| `attributes.json`  | Non-geometry attribute sheet (`header`, `lanes`, `roads`, `overlaps`, `signals`, `other`), consumed by the bulk attribute dialog and metadata form |
+| `target-meta.json` | Target stats (bytes, entity counts, drawable/degenerate lane counts, point stats)                                                                  |
 
-`loadExactTarget` in `exactMapRetrace.ts` reads `draw.json` and normalizes it to `MapDrawRecipe`: keeps `degenerate`, takes `roadCount` from `raw.roads.length`, derives missing `counts`/`bounds` from geometry, and `summarizeFastDrawable` computes drawable counts, degenerate lanes, and unsupported list. **The drawing recipe only gives the real UI something to do**: coordinates come from low-fidelity screen pixels, widths from presets, and roads/properties/topology are not reproduced during drawing; all of these are restored by the exact snapshot step.
+Build sequence:
 
-## 4. Fast Real-UI Drawing + Sticky Draw
+- `buildTargetRecipe(name, targetFileAbs)` reads `base_map.txt` and calls `decodeMapText`;
+- Projection prefers the header PROJ string (`readHeaderProjString` + `resolveImportProjection`); headerless maps use `sampleMapPointCoordinates` + `suggestProjectionForHeaderlessMap`;
+- Runs `apolloMapToLonLat` then `apolloMapToEntities`, producing both the geometry recipe and the attribute sheet from the decoded target and bridged entities;
+- `attributes.lanes[i]` aligns with `draw.json.lanes[i]` and `attributes.roads[i]` aligns with `draw.json.roads[i]`, so positional bulk-attribute rows correspond one-to-one with drawn entities.
 
-Implementation is `drawGeometryFast` in `tests/e2e/helpers/blankMapDraw.ts` (the old per-point `drawRecipeGeometry` path is retained for comparison/other tests).
+### 3.1 Geometry Recipe
 
-1. **Blank init**: `installBlankDrawInit` uses `addInitScript` to disable snap/grid and reset view center and lane defaults; `openBlankWorkspace` opens `/`, confirming `status-app-mode=Drawing`, `status-entity-count=0`, and MapLibre canvas size > 100 (reload once as a layout-race fallback). `fitRecipe` calls `map.fitBounds(..., { padding: 40, animate: false, maxZoom: 19 })` using `recipe.bounds`.
-2. **Sticky draw**: enable `draw-keep-tool-toggle` (`aria-pressed=true`) so the tool stays active after committing an entity instead of re-clicking the tool per entity.
-3. **Batch by element**:
-   - lane: click `element-lane` → set `direction=oneWay`, `count=1`, width to the first lane preset → click `draw-tool-lane-drawBezier` (status bar mode `Draw: Bezier`);
-   - polygons: group by `element`, switch `element-<el>` + `draw-tool-<el>-drawPolygon` once per group (`Draw: Polygon`);
-   - lines: group by `element`, switch `draw-tool-<el>-drawPolyline` (`Draw: Polyline`).
-4. **Per-entity draw** `drawFastEntity`:
-   - `projectFastEntity` uses `window.__amsE2E.map.project` to project lon/lat to screen; if any point falls outside canvas padding, or the entity's screen span is < 140 px / > 700 px, call `fitBounds(bbox + 15% padding, { padding: 70, animate: false, maxZoom: 22 })` then reproject (MapLibre `jumpTo` is synchronous; no extra frame wait by default);
-   - if the status bar mode is not the expected mode (DOM not yet refreshed after commit, or toolbar element cleared after Escape cancels the draft), wait one frame; if still mismatched, re-click element and tool;
-   - **real mouse** `page.mouse.click` clicks each anchor; Chrome marks clicks that are too close in distance/time as `detail>=2` and drawing input ignores them, so when adjacent points are < 5 px wait until 560 ms since the last click;
-   - press `Enter` to commit; poll `status-entity-count` growth with `waitForFunction` (`polling: 'raf'`, default 2 s timeout) to confirm commit; if not increased, try `Escape` to cancel the draft and record as `rejected` (with mode/count/point reason).
-5. **Stats**: returns `drawn { lanes, polygons, lines, total }`, `skipped { degenerateLanes, unsupported, rejected }`, `timings { totalMs, setupMs, drawMs, laneMs, polygonMs, lineMs, framedEntities, closePointWaits, entitiesAttempted, entitiesDrawn, msPerEntity, entitiesPerSecond }`.
+- **Lane**: takes all `centralCurve` points, removing only consecutive duplicates (no further simplification). Width comes from averaged left/right samples snapped to `[2.5, 2.75, 3.0, 3.25, 3.5, 3.75]` (visual drawing only; true width comes from the attribute sheet and sample fields). Estimated length < 0.55 m or fewer than 2 points marks `degenerate: true`.
+- **Road**: maps `sections` to `lanes` indices and keeps optional `junctionId`.
+- **Polygon**: `junction / pncJunction / parkingSpace / crosswalk / clearArea / area`; removes consecutive duplicates and the closing point; `parkingSpace` needs at least 4 points, others at least 3.
+- **Line**: `signal / stopSign / yieldSign / speedBump / barrierGate`; takes the first curve of `stopLines` or `position`, removes consecutive duplicates, needs at least 2 points.
+- Top-level fields also include `bounds`, `counts`, `stats`, `projection`, `toleranceMeters: 0`, `targetFile`.
 
-Design trade-off: exact geometry is restored by snapshot, so drawing does not retry and does not chase exact point coordinates/widths; un-drawable tiny lanes (< 0.55 m) and unsupported elements are recorded as skipped without blocking the flow; per-entity framing only happens when needed to reduce MapLibre camera churn; tool switching is merged per element.
+The geometry recipe only supplies an actionable geometry skeleton for the real UI; roads, overlaps, topology, and all attributes are restored by the UI attribute write in the next step.
 
-`runExactMapRetrace` makes two sanity assertions after drawing: initial entity count must be 0; post-draw status bar count must not be less than `drawn.total`. Then it proceeds to snapshot.
+### 3.2 Non-Geometry Attribute Sheet (`attributes.json`)
 
-## 5. Snapshot Exact Restore (`MapSnapshotDialog`)
+- `header`: `version / date / district / generation / rev_major / rev_minor / vendor` (bytes fields decoded as latin1 strings), `projection.proj`, `left / top / right / bottom`; only fields present on the target are emitted.
+- `lanes`: `id / type / turn / direction / speedLimit? / junctionId / predecessorIds / successorIds / leftNeighborForwardIds / rightNeighborForwardIds / leftNeighborReverseIds / rightNeighborReverseIds / selfReverseLaneIds / overlapIds / leftBoundaryTypes / rightBoundaryTypes / leftVirtual? / rightVirtual?`.
+- `roads`: `id / type? / junctionId / sections[]`; each section has `id`, `laneIds` filtered to the recipe lane set, and optional `boundaryEdgeTypes` (`outer` and `holes` per-edge `type` enum names).
+- `overlaps`: `id / objects[]` (lane objects carry `laneOverlapInfo`; crosswalk objects carry `regionOverlapId`) / `regionOverlapIds` / optional `regionOverlaps[]` (emitted only when non-empty polygons exist, with `id` and `polygons[].points`).
+- `signals`: `id / type / signInfo / subsignals[]` (`id / type / location?`) / `overlapIds`.
+- `other`: remaining entity types with `entityType / id / type? / heading? / junctionId? / name? / overlapIds`.
 
-`src/components/layout/panels/MapSnapshotDialog.tsx` is Toolbox's "Apply exact map snapshot…" dialog. It uses the existing `importFile` (`@/application/mapIO`) pipeline to replace the current map entirely, restoring everything lost by coarse drawing:
+Boundary-type entries have the shape `{ s?: number, types: string[] }`; `leftVirtual` / `rightVirtual` appear only when explicitly set on the proto.
 
-- Entry: `ToolboxPanel` snapshot section button `data-testid="toolbox-map-snapshot"` → `useMapSnapshotDialogStore.getState().openDialog()`; `MapSnapshotDialog` renders inside `ToolboxPanel`.
-- State: `useMapSnapshotDialogStore` (zustand) holds `open / selectedFile / error / busy`.
-- Open: `<dialog role="dialog" aria-modal="true" data-testid="map-snapshot-dialog">` calls `showModal()` in an effect; form has file input (`data-testid="map-snapshot-file"`, `accept=".txt,.pb.txt,.bin"`), selected filename, error box (`role="alert" data-testid="map-snapshot-error"`), cancel/apply buttons.
-- Apply `applySnapshotFile`:
-  - no file → error `panels.toolbox.snapshot.errorNoFile` ("Choose a map snapshot file first.");
-  - set `busy`, call `const info = await importFile(file)`;
-  - success (truthy `info`) → `closeDialog()`, status bar filename becomes the imported filename;
-  - empty `info` → show `useApolloMapStore.lastError` or generic error;
-  - throws → show exception message or generic error, keep dialog open and clear busy.
-- Semantics: snapshot replaces the entity set, IDs, road grouping, topology, overlaps, properties, header/projection, and presence/absence of `editor_meta`. The imported header carries projection, so `File → Export Apollo Map` afterward **should not** show `Choose Coordinate System`.
-- Concurrency/read-only guard: `busy` disables buttons and file input; the dialog itself does not bypass `importFile`'s edit-lock/license checks.
+## 4. Pure-UI Map Retrace
 
-E2E adaptation details (`exactMapRetrace.ts`):
+The entry point is `runExactMapRetrace` in `tests/e2e/helpers/exactMapRetrace.ts`, driven by `tests/e2e/exact-retrace-maps.spec.ts` through `EXACT_RETRACE_MAP` or `EXACT_RETRACE_ALL=1`. The target directory must contain `draw.json`, `attributes.json`, and `base_map.txt`.
 
-- `openToolboxSnapshotDialog`: if the button is not visible, click `menu-view` → `[data-action-id="view:toolbox"]`; if the view was previously active but the panel is in a lazy-loaded tab, the first click may turn the view off, so toggle at most once more and wait for `toolbox-map-snapshot` visible (15–30 s timeout).
-- `applyMapSnapshot`: `setInputFiles(base_map_path)` → wait for dialog echo of `path.basename(base_map_path)` (i.e. `base_map.txt`) → click apply → poll state every 100 ms:
-  - `map-snapshot-error` appears and not busy → throw `map snapshot apply failed: ...`;
-  - `Choose Coordinate System` appears (`dialog[open]` or `[role=dialog]`; **native dialogs have no explicit role attribute**) → call `chooseProjection` with recipe projection or click `Use this projection`;
-  - dialog gone or `open=false` → done;
-  - total timeout 300 s.
-- After completion wait for `status-apollo-filename` equal to `base_map.txt` (60 s), return `status-entity-count`; `runExactMapRetrace` asserts `afterSnapshot >= drawable.total` (target contains at least all entities that should be drawn; tiny lanes also appear after snapshot).
-- Screenshot (default saved to `.tmp/retrace-exports/screenshots/<map>.png`); `File → Export Apollo Map` is driven by `exportImportedMapText`: if a projection dialog appears, `waitForDownloadedText` throws (imported maps should not show it).
+### 4.1 Fast Real-UI Drawing
 
-Files written: `.tmp/retrace-exports/maps/<map>.txt`, screenshot (optional), per-map report `.tmp/retrace-reports/exact-maps/<map>.json` (fields: `map/passed/error/generatedAt/target/mapInfo/targetCounts/drawable/drawn/skippedDegenerate/skippedUnsupported/skippedRejected/draw/timings {drawMs,snapshotMs,exportMs,totalMs,msPerEntity,entitiesPerSecond}/entityCount{initial,afterDraw,afterSnapshot}/snapshot{applied,skipped,targetFilename}/export{path,filename,bytes}/exportBytes/exportPath/screenshot/statusText/statusFilename`). Debug switches:
+Implemented by `drawGeometryFast` in `tests/e2e/helpers/blankMapDraw.ts`:
 
-- `DRAW_MAP_SKIP_SNAPSHOT=1`: skip snapshot and export via projection dialog (`exportCreatedMapText`) for comparison/debugging, not exact export; report `snapshot.skipped=true`.
-- `EXACT_MAP_DRAW_ONLY=map1,map2`: matching maps only draw, skipping snapshot/screenshot/export (see §8 sharding).
+1. **Blank initialization**: `installBlankDrawInit` uses `addInitScript` to disable snap/grid and reset view center and lane defaults; `openBlankWorkspace` opens `/`, confirming `status-app-mode=Drawing`, `status-entity-count=0`, and a valid MapLibre canvas size. `fitRecipe` frames `recipe.bounds`.
+2. **Sticky draw**: enable `draw-keep-tool-toggle` (`aria-pressed=true`) so the tool stays active after committing an entity.
+3. **Batch by element**: lanes set `direction=oneWay`, `count=1`, and a width preset, then select `draw-tool-lane-drawBezier`; polygons and lines are grouped by `element` and switch element/tool once per group.
+4. **Per-entity draw**:
+   - `projectFastEntity` projects lon/lat to screen; if the entity is off-screen or its screen span is < 140 px / > 700 px, it calls `fitBounds(bbox + 15% padding, { padding: 70, animate: false, maxZoom: 22 })`;
+   - in recording mode the camera always frames the current entity (`padding: 120`, `maxZoom: 20`) so surrounding context stays visible;
+   - real `page.mouse.click` clicks each anchor; adjacent points < 5 px wait up to 560 ms so Chrome does not mark clicks `detail>=2` and drop them;
+   - `Enter` commits and `status-entity-count` growth is polled.
+5. **Degenerate and rejected fallbacks**: `fallbackDegenerateLanes` commits clickable dummy line/polygon geometry for non-drawable degenerate lanes; `fallbackOnReject` retries a failed commit once with slower clicks and tighter framing, then commits a dummy shape if still rejected. Results are recorded in `fallbacks` and `retried`.
+6. **Assertions**: initial entity count must be 0; `drawn.total` must equal the target drawable total `expectedEntities`; the status-bar entity count must be at least `drawn.total`.
 
-## 6. Strict Comparators
+The drawing phase does not chase pixel-level coordinate accuracy or per-point retries; geometry deviation is quantified later by the verifier.
 
-### 6.1 Maps: `compareProtoTrees`
+### 4.2 Toolbox Bulk Entity Attributes (`MapAttributesDialog`)
 
-`scripts/exact/compare.ts` performs full comparison on decoded object trees; rules (numeric tolerance, array order, bytes, missing/extra, `editor_meta`, diff kinds, `maxDiffs` truncation) are in [exact-map-cli reference](../reference/exact-map-cli.md). `verify` is driven by `scripts/exact/cli.ts` with default tolerance `abs 1e-5 / rel 1e-12`. Historical full run: 16/16 maps `exact=true`, `diffs=0`, 17,346,946 numeric comparisons, max `maxDelta=2.79e-9` (floating-point level).
+`MapAttributesDialog` is Toolbox's bulk non-geometry entry; the button is `data-testid="toolbox-map-attributes"` (`Entity attributes…`). The dialog is a native `<dialog data-testid="map-attributes-dialog">` with:
 
-> The map 0 diff is against the **0.25 m downsampled target**; relative to the undownsampled original map, geometry itself has ≤0.25 m RDP downsampling deviation, while non-geometry fields and entity counts match. If strict equality with original coordinates is required, the flow cannot downsample first.
+- entity type select `map-attributes-type`;
+- header hint (TSV column names for the selected type);
+- textarea `map-attributes-input`;
+- apply/cancel buttons `map-attributes-apply` / `map-attributes-cancel`;
+- line-level error `map-attributes-error` and success status `map-attributes-status`.
 
-### 6.2 Scenarios: Semantics + Raw Extras + Source JSON Deep Compare
+The bulk-attributes domain lives in `src/core/elements/attributes/{spec,types,parser,apply}.ts`. `spec.ts` declares the supported types, column sets, and per-type applicability (`OTHER_TYPE_SPECS`). `parser.ts` requires the first line to be a TSV header and subsequent non-empty lines to be data rows; header validation is per type, so columns outside the selected type's applicable set, unknown columns, and duplicate columns are rejected up front. Any header/column-count/enum/duplicate-ID error returns a line-numbered message, and **the map is completely unchanged on parse or validation failure**. Commit is performed by `mapStore.applyBulkAttributes(type, tsv)`: the whole batch is one atomic, undoable store write that skips the derive pipeline and only resets the spatial index, lane topology cache, and lane arc-length cache.
 
-Scenarios are covered by `tests/e2e/reproduce-scenarios-from-blank.spec.ts` (real-UI authoring) and `tests/e2e/verify-retrace-exports.spec.ts` (offline export re-check); comparators live in `tests/e2e/helpers/scenarioReplay.ts` and `scenarioJsonDiff.ts`:
+Supported entity types: `lane / road / overlap / signal / stopSign / yieldSign / speedBump / barrierGate / junction / parkingSpace / crosswalk / clearArea / pncJunction / area / parkingLot / rsu / polygon / polyline / bezier / arc / rect / catmullRom / speedControl`. Drawing primitives and `speedControl` are rename-only (`id` only); scalar columns for them are rejected by the parser.
 
-- `diffScenarioJson(expected, actual, { absEpsilon=1e-6, relEpsilon=1e-12 })`: recursive JSON deep compare, ignoring object key order and formatting, strict array order; returns all mismatched paths (type, missing/extra key, array length, numeric over tolerance); numeric check is `|expected - actual| <= max(absEpsilon, relEpsilon * max(|expected|, |actual|))`. NaN equals NaN; `Infinity` equals only itself; `-0` equals `0`.
-- `diffScenarioSemantics(recipe, exportedRaw, tolerance)`: parses export into `ScenarioDoc`, compares `format / meta / ego / obstacles / trafficLights` item by item (counts, order, point coordinates, dimensions, speeds, event triggers/actions, trajectory vertices, traffic-light state groups, etc., with numeric tolerance).
-- `diffScenarioRawExtras(recipe, exportedRaw)`: checks whether top-level and `scenario` raw-only extra fields recorded by the recipe are restored verbatim in the export (stable JSON comparison with sorted keys).
-- `jsonDiffs`: full deep compare between the source JSON template (trimmed/reordered per recipe) and the final exported JSON.
+Columns and encodings:
 
-## 7. Scenario Source-Template Merging and UI Authoring
+| Type      | Required columns                                                                                                                                                                                                    | Optional trailing columns                                          |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `lane`    | `id, type, turn, direction, speedLimit, junctionId, predecessorIds, successorIds, leftNeighborForwardIds, rightNeighborForwardIds, leftNeighborReverseIds, rightNeighborReverseIds, selfReverseLaneIds, overlapIds` | `leftBoundaryTypes, rightBoundaryTypes, leftVirtual, rightVirtual` |
+| `road`    | `id, type, junctionId, sections`                                                                                                                                                                                    | `boundaryEdgeTypes`                                                |
+| `overlap` | `id, objects, regionIds`                                                                                                                                                                                            | `regionPolygons`                                                   |
+| `signal`  | `id, type, signInfo, subsignals`                                                                                                                                                                                    | `overlapIds`                                                       |
+| Others    | `id` plus only the columns listed in `OTHER_TYPE_SPECS[type]` (for example `type`/`overlapIds`, `heading`/`overlapIds`, `junctionId`/`overlapIds`); rename-only types allow `id` only                               | —                                                                  |
 
-Scenario exactness does not rely on "the UI model can express every source JSON field"; instead it **uses the original source JSON as the structural template, merges real-UI authored modeled fields into it, then proves via full JSON deep comparison that the merged result matches the source exactly**.
+Encoding rules:
 
-1. **Recipe**: `tests/e2e/fixtures/draw-recipes/scenarios/<name>.json` (fallback `.tmp/draw-recipes/scenarios/` when missing) is extracted from `assets/scenario_sets/...` by `scripts/build-scenario-recipes.mjs`. `recipe.source.path` points at the original source JSON; `recipe` contains `format / map / projection / bounds / meta / ego / obstacles / trafficLights / rawExtras / counts`. Real-UI authoring (`authorScenarioFromRecipe`):
-   - `installScenarioInit` + `openBlankWorkspace` → `File → New Scenario` → choose format (`new-scenario-format-<format>`) → create; when `Choose Coordinate System` appears, fill Custom PROJ with `recipe.projection`;
-   - `fitScenarioBounds` (`maxZoom: 19`);
-   - `authorEgo` (start/end/waypoints/parking points/speed/acceleration, real canvas clicks + Inspector refinement);
-   - `authorObstacle` (placement tool + Inspector properties + trajectory vertex editor + event actions/trigger conditions);
-   - `authorTrafficLight` (position, initial color, blink/keepTime, phase groups, triggers);
-   - `patchScenarioViaRawEditor` (Raw JSON editor);
-   - `exportScenarioDocument` (`File → Export Scenario`, handles naming dialog, records download blob).
-2. **Source template construction** (`buildSourceTemplateForRecipe`):
-   - `loadScenarioSourceRaw(recipe)` tries `path.resolve(cwd, recipe.source.path)` and `path.resolve(import.meta.dirname, '../../..', recipe.source.path)` (fixture directory relative to repo root), parses and caches, then `structuredClone`;
-   - `parseScenario` validates format matches recipe;
-   - `resolveObstacleOrder` / `resolveTrafficLightOrder` reorder source obstacles/traffic lights per recipe order (`reorderSourceRawForRecipe`), verifying recipe and source `name`/`apolloId`/`signalId` alignment; yields `expectedRaw` and `expectedDoc`.
-3. **UI model normalization** (`normalizeUiDocAgainstSource`): only smooths known "model vs form" representation differences:
-   - placement tool defaults obstacle heading 0 while source JSON may omit `h` → remove default 0;
-   - blank OpenSCENARIO skeleton defaults `ego.startVelocity/startAcceleration = 0`, removed when source omits them;
-   - classic single trackedPoint parses as `moving=false` while source `moving=true` and trajectory vertices ≤1 → restore `moving=true`;
-   - when `triggerType === 'NA'` the form hides `triggerValue` while source carries a value → restore `triggerValue`.
-     Apart from these known items, any authored value difference is retained and reported by `authoredModelDiffs`.
-4. **Merge** (`buildScenarioRawPatch`):
-   - `authoredModelDiffs = diffScenarioJson(modeledScenarioView(expectedDoc), modeledScenarioView(uiDoc))`, where `modeledScenarioView` takes only `format/ego/obstacles/trafficLights` and omits `uid`/`ref` (preserved by the template);
-   - `buildMergedScenarioDoc`: uses `structuredClone(expectedRaw)` as the `raw` template, preserves `expectedDoc`'s `obstacles[].uid/ref`, `events[].uid/ref`, `trafficLights[].uid/ref`, fills other modeled fields with UI values, uses `recipe.meta` for `meta`;
-   - `serializeScenario(mergedDoc)` then `applyTopLevelMetaAndRawExtras` writes recipe `meta` top-level fields and `rawExtras.top` / `rawExtras.scenario` (excluding `TOP_LEVEL_META_KEYS` to avoid overwriting modeled fields);
-   - `mergeDiffs = diffScenarioJson(expectedRaw, patched)`;
-   - if any `authoredModelDiffs` / `mergeDiffs` is non-empty, throw immediately (failing before pasting JSON into the editor).
-5. **Write back to the Raw JSON editor**: prefer writing `JSON.stringify(patched, null, 2)` via clipboard (`grantPermissions(['clipboard-read','clipboard-write'])`, `Cmd/Ctrl+A` → `Cmd/Ctrl+V`; `fill` is too slow for large documents such as a 24-obstacle scenario), wait for `scenario-raw-apply` enabled then click, confirm no `scenario-raw-error` and button disabled again, then switch back to Form view. Reading current editor JSON first tries clipboard, falling back to CodeMirror `.cm-line` text without permission.
-6. **Export and assert**: export JSON written to `.tmp/draw-recipes/exported/scenarios/<name>.json` (default); assert `authoredModelDiffs / mergeDiffs / jsonDiffs / semanticDiffs / rawExtraDiffs` are all empty. Offline recheck `verify-retrace-exports.spec.ts` reads each manifest scenario's export JSON and source JSON, computes `diffScenarioSemantics` + `diffScenarioRawExtras` + `diffScenarioJson(sourceRaw, parsed)`, fails on any non-empty result, and asserts `verified === manifest.length`. Historical full run: `verified=380/380 failures=0`.
+- ID lists are comma-separated; an empty cell means an empty list.
+- Boundary-type entries are separated by `|`, each `s:type+type` or `type+type` without `s`; types are `UNKNOWN / DOTTED_YELLOW / DOTTED_WHITE / SOLID_YELLOW / SOLID_WHITE / DOUBLE_YELLOW / CURB`.
+- `leftVirtual` / `rightVirtual`: `true` / `false` / empty cell (clears the optional field); a missing column preserves the existing value.
+- Road `sections` look like `sectionId:lane1,lane2;sectionId2:lane3`.
+- Road `boundaryEdgeTypes` look like `sectionId:outer:TYPE,TYPE|hole0:TYPE;...`; edge types are `UNKNOWN / NORMAL / LEFT_BOUNDARY / RIGHT_BOUNDARY`, and the type count must match the derived boundary edge count or the whole batch fails.
+- Overlap `objects` are separated by `|`: `lane:id:startS:endS:isMerge:regionId`, `crosswalk:id:regionId`, or `type:id`; empty fields may be omitted.
+- `regionPolygons` aligns with `regionIds` (`;` separates regions, `^` separates polygons, `+` separates points, each point `x:y` or `x:y:z`); an empty cell preserves existing polygons.
+- Signal `subsignals` are comma-separated entries `id:type` or `id:type:x:y[:z]`; `signInfo` accepts only `NO_RIGHT_TURN_ON_RED`.
 
-## 8. `sunnyvale` Parallel Sharding
+Write-back semantics:
 
-After downsampling, `sunnyvale` still has 20,798 lanes (about 23,835 drawable entities); single-page real mouse clicking takes too long:
+- `lane` / `signal` and other types except `rsu` write positionally in existing entity insertion order and update attributes; all row-id renames in the batch are applied in one atomic `renameEntityIds` pass (swaps/chains valid, derived overlap/region ids planned once); more rows than existing entities is an error (draw first, then write attributes). Rename-only types only perform the positional id rename.
+- `rsu` can be created directly from an attribute row when no matching entity exists.
+- `road` creates or replaces by ID, preserves the existing boundary of sections with the same ID, calls `reconcileRoadBoundariesForRoadIds`, then applies optional edge-type overrides.
+- `overlap` rows describe the complete overlap set: existing overlaps not present in the batch are deleted and references are cleaned from participants' `overlapIds`; polygons for same-ID regions are preserved when no override is given. Derived overlap entities cannot be renamed through attribute rows.
 
-- **Target layout**: `.tmp/retrace-targets/sunnyvale-s0` … `sunnyvale-s7`. Each shard's `base_map.txt` and `counts`/`roads` keep the complete `sunnyvale` target (for snapshot restoration of the full map), while `draw.json`'s `lanes/polygons/lines` contain only one partition (historically 2,977–2,983 drawable entities per shard, 2–6 degenerate lanes).
-- **Drawing**: 8 operations run `runExactMapRetrace` in parallel; env `EXACT_MAP_DRAW_ONLY=sunnyvale-s1,...,sunnyvale-s7` makes shards 1–7 skip snapshot/screenshot/export and only do real-UI drawing. Shard 0 is not in draw-only, performs the full snapshot, and exports the complete map.
-- **Result**: historical run drew 23,834 / 23,835 entities in total; one 26-point `pncJunction` polygon failed to register on one submission and was restored by exact snapshot; shard 0 export vs complete `sunnyvale` target `diffs=0`, `maxDelta=2.79e-9`.
-- **Report**: in `map-exactness.json` shard rows' `targetFile`/`exportFile` point at the full `.tmp/retrace-targets/sunnyvale/base_map.txt` and `.tmp/retrace-exports/maps/sunnyvale.txt`, with `note` explaining "parallel shard of sunnyvale; full target export verified via sunnyvale"; the recording gallery lists the 8 shards separately as `map-sunnyvale-s0..s7`. Detailed constraints in [exact-map-cli reference](../reference/exact-map-cli.md).
+E2E orchestration (`exactMapRetrace.ts`):
 
-## 9. Scenario/Map Recording and Media Pipeline
+1. Drawing may auto-derive overlaps. If target `attributes.overlaps` is empty and derived overlaps exist, delete them one by one through the Layers panel; otherwise the overlap attribute batch replaces the whole set.
+2. **Temporary ID phase**: drawn IDs such as `lane_1` may collide with target `lane_0`. Positionally rename lanes/signals/other non-skipped entities that need renaming to collision-free temporary IDs, clearing reference fields.
+3. **Target phase**: apply lane, signal, other entity, road, and overlap TSV batches in order, verifying the `applied` row count against the status text each time.
+4. Verify entity count equals `drawn + roads + overlaps + createdRsu`; types that need geometry, were not drawn, and cannot be created from attributes (for example `junction` with no drawn entity; `rsu` excepted) are recorded in `skippedOther`.
 
-- `tests/e2e/record-exact.spec.ts` (enabled when `RECORD_EXACT=1`) records 960×600 WebM for each map/scenario operation: maps call `runExactMapRetrace` (`saveScreenshot:false`, asserting `report.passed`), scenarios call `authorScenarioFromRecipe` (`saveExported:true`, `saveScreenshot:false`) and assert semantic/rawExtra/json/authoredModel/merge diffs are all empty; results and steps are written to `<out>/<op>/<op>.json`.
-- `scripts/record-exact-videos.mjs` handles selection, preview server, parallel workers, `--resume`, and `manifest.json` aggregation. See [retrace scripts reference](../reference/retrace-scripts.md).
-- `scripts/convert-retrace-media.mjs` (`pnpm media:retrace`) converts WebM to animated WebP; long operations compress to about a 12 s 8 fps time-lapse (short ones keep duration, ≤10 fps), width 480, quality 45; supports ffmpeg `libwebp_anim` and `img2webp` fallback; sidecar writes dimensions/fps/duration/raw path and source metadata.
-- `scripts/build-retrace-gallery.mjs` (`pnpm gallery:retrace`) reads raw metadata, WebP sidecars, and verification reports, generating [operation video gallery](../../guide/retrace-gallery.md) (`docs/guide/retrace-gallery.md`, script-maintained).
-- Historical full run: 403 WebMs (380 scenarios + 15 non-sunnyvale maps + 8 sunnyvale shards), raw about 2.9 GB, duration about 13h35m; 403/403 WebP converted, about 35.45 MB; gallery stats maps 23/23, scenarios 380/380 all pass.
+### 4.3 Metadata Form and Export Options
 
-## 10. Failure Modes and Pitfalls
+The Outline panel's `MapMetadataForm` (opened through `view:outline`) provides:
 
-| Pitfall                                                        | Symptom / root cause                                                                                                                                                                                                       | Correct approach                                                                                                                                                                                                                        |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Toolbox simplify without preserveDerived                       | If `applyEntitiesAsync` runs normal mutation, lane boundaries/samples/topology/overlap/road boundary are recomputed, target entity counts/topology drift, later deep compare fails or target no longer represents original | Keep `simplifyLane` from re-deriving + pass `preserveDerived: true` in `ToolboxPanel`; do not spread `preserveDerived` to rederive/overlap                                                                                              |
-| Using stale recipe after target rebuild                        | `target-build` deletes `draw.json`/`target-meta.json` after re-exporting `base_map.txt`; if `build-recipes` is not rerun, drawing coordinates/counts mismatch target                                                       | Always run `node scripts/exact-map-cli.mjs build-recipes` after generating targets                                                                                                                                                      |
-| Projection dialog blocks snapshot/export                       | Headerless target snapshots open native `Choose Coordinate System` (`<dialog open>`, no explicit role); importing maps with headers should not show that dialog on export                                                  | E2E identifies via `dialog[open], [role=dialog]` and chooses recipe projection; `waitForDownloadedText` throws if a projection dialog appears on export                                                                                 |
-| Treating drawn pixels as exact geometry                        | Real mouse clicks are screen-pixel quantized; lane width only uses presets; tiny lanes (<0.55 m) cannot be clicked as distinct points                                                                                      | Drawing only supplies representative geometry; exact IDs/coordinates/properties/roads/topology/overlaps all go to Map snapshot; assert `afterDraw >= drawn.total`, `afterSnapshot >= drawable.total`, do not require `drawn === target` |
-| Adjacent anchors classified as double-click                    | Fast clicks on adjacent points < 5 px carry `detail>=2` and are ignored by drawing input, entity count does not grow                                                                                                       | `drawGeometryFast` waits 560 ms for < 5 px points; after commit polls `status-entity-count`, records `rejected` on failure instead of silently continuing                                                                               |
-| Sticky tool / mode drift                                       | DOM mode text lags after commit, or toolbar element is cleared after Escape cancels draft, next canvas click does nothing                                                                                                  | `drawFastEntity` waits one frame and rechecks `status-editor-mode`, re-clicks element and tool if still mismatched                                                                                                                      |
-| Toolbox panel hidden/lazy-loaded                               | `toolbox-map-snapshot` not visible directly; `view:toolbox` may first close an active view                                                                                                                                 | Helper opens via `menu-view` + `view:toolbox`, toggles up to twice if needed and waits for button visible                                                                                                                               |
-| Snapshot error misjudged as timeout                            | Dialog stays open after `map-snapshot-error`; polling only for close drags to 300 s                                                                                                                                        | Poll checks `error && !busy` and throws immediately; wait while `busy`                                                                                                                                                                  |
-| `editor_meta` appears/disappears unexpectedly                  | Comparator treats `editor_meta` as a normal top-level field; extra is `extra`, missing is `missing`, either makes `exact=false`                                                                                            | Target and export must have identical `editor_meta` presence; historical target export has `hasEditorMeta=false`                                                                                                                        |
-| Replacing object-tree compare with text equality               | Text formatting/key order/float serialization differences cause false positives; geometry-only compare misses fields                                                                                                       | Use `decodeMapText` + `compareProtoTrees`; numbers only use `abs 1e-5 / rel 1e-12`; historical `maxDelta` is ~1e-9                                                                                                                      |
-| Running `verify` on full target dir including sunnyvale shards | Shards 1–7 are draw-only with no own export; `verify` marks missing export failed                                                                                                                                          | Use `--map sunnyvale` to verify full export, or follow historical practice pointing shard rows at full sunnyvale target/export with `note`                                                                                              |
-| Scenario source JSON path missing                              | `loadScenarioSourceRaw` throws when `recipe.source.path` cannot be found                                                                                                                                                   | Ensure `assets/scenario_sets/**` source files exist; run `build-scenario-recipes.mjs` / check fixture source path first                                                                                                                 |
-| Scenario default-value normalization mistaken for real diff    | Placement tool default heading 0, blank scenario default velocity 0, classic single trackedPoint `moving`, `triggerType=NA` hiding `triggerValue`                                                                          | Only allow known propagations in `normalizeUiDocAgainstSource`; other authored value differences must fix real UI or recipe, not broaden the whitelist to hide bugs                                                                     |
-| Raw JSON large document `fill` slow                            | CodeMirror `fill` on 24-obstacle scenario is very slow and may time out                                                                                                                                                    | Paste via clipboard `Cmd/Ctrl+A` + `Cmd/Ctrl+V`; `fill` only as fallback; wait for `scenario-raw-apply` to disable again to confirm apply                                                                                               |
-| Wrong scenario API tolerance                                   | Scenario `diffScenarioJson` defaults `abs 1e-6 / rel 1e-12`, map comparator is `abs 1e-5 / rel 1e-12`                                                                                                                      | Reference each default; do not mix them or widen casually                                                                                                                                                                               |
-| ffmpeg missing `libwebp_anim`                                  | Without encoder the script errors out during detection and conversion never starts                                                                                                                                         | Self-check `ffmpeg -hide_banner -encoders \| grep -i webp`, or install WebP tools `img2webp` / pass `--ffmpeg`; encoder is only detected when there are items to convert                                                                |
-| Gallery reads stale/missing verification report                | Without `--verification`, auto-discovers `map-exactness.json` etc.; missing report may show entries as unverified                                                                                                          | Ensure the verification report is written before generating the gallery or pass `--verification`; gallery page is script-generated, do not hand-edit                                                                                    |
-| Committing raw WebM to git                                     | `.tmp/` is gitignored; raw WebM/metadata stay local; docs site only references `docs/public/retrace-media/*.webp`                                                                                                          | Commit WebP/sidecars and generated page; archive raw videos externally, do not commit                                                                                                                                                   |
+- editable header text fields `version / date / district / generation / rev_major / rev_minor / vendor` (`metadata-header-<field>`);
+- projection and bounds controls whose editability depends on `info.source`: blank maps (no `info`) and `source === 'created'` maps expose editable `metadata-header-projection` and `metadata-bounds-left|top|right|bottom`; imported and OpenDRIVE maps hide the projection field and show a read-only bounds summary, with `metadata-edit-projection` (`switchMapProjection`) for CRS switching;
+- `metadata-include-editor-meta` checkbox (`Include editor metadata`).
 
-## 11. File Map
+Export pipeline interaction with `apolloMapStore.includeEditorMeta` / `header`:
 
-| File / directory                                                        | Role                                                                                                                                |
-| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `tests/e2e/build-retrace-targets.spec.ts`                               | Real-UI generation of 0.25 m downsampled targets (import → Toolbox simplify → export).                                              |
-| `tests/e2e/helpers/exactMapTargets.ts`                                  | Fixture metadata selection, chunked blob writing and top-level block stats, formatted-number parsing.                               |
-| `scripts/exact-map-cli.mjs`                                             | CLI wrapper (esbuild + proto glob).                                                                                                 |
-| `scripts/exact/cli.ts`                                                  | `build-recipes` / `target-summary` / `verify`.                                                                                      |
-| `scripts/exact/recipes.ts`                                              | Target → tolerance=0 drawing recipe and metadata.                                                                                   |
-| `scripts/exact/compare.ts`                                              | Strict protobuf object-tree comparator.                                                                                             |
-| `scripts/__tests__/exact-map-compare.test.ts`                           | Comparator unit tests (tolerance, types, bytes, `editor_meta`, array order, truncation).                                            |
-| `src/core/toolbox/geometryTools.ts`                                     | `simplifyLane` (point-only, preserves derived), `simplifyRoad`, `rederiveEditableGeometry`, etc.                                    |
-| `src/store/mapStore.ts`                                                 | `applyEntitiesAsync` `preserveDerived` branch and cache resets.                                                                     |
-| `src/components/layout/panels/ToolboxPanel.tsx`                         | Toolbox simplify/rederive/overlap operations and snapshot entry.                                                                    |
-| `src/components/layout/panels/MapSnapshotDialog.tsx`                    | Exact map snapshot modal (`importFile` pipeline).                                                                                   |
-| `tests/e2e/helpers/blankMapDraw.ts`                                     | Blank init, projection selection, `drawGeometryFast` (real mouse/sticky/fitBounds).                                                 |
-| `tests/e2e/helpers/exactMapRetrace.ts`                                  | Per-map full retrace orchestration, target loading, snapshot/export, report writing, draw-only, `runExactMapRetrace`.               |
-| `tests/e2e/exact-retrace-maps.spec.ts`                                  | Map retrace E2E (`EXACT_RETRACE_MAP` / `EXACT_RETRACE_ALL`).                                                                        |
-| `tests/e2e/helpers/scenarioReplay.ts`                                   | Scenario real-UI authoring, source template build/merge/raw patch, semantic/raw compare, `authorScenarioFromRecipe`.                |
-| `tests/e2e/helpers/scenarioJsonDiff.ts`                                 | Strict JSON deep compare (tolerance `abs 1e-6 / rel 1e-12`).                                                                        |
-| `tests/e2e/reproduce-scenarios-from-blank.spec.ts`                      | Scenario retrace E2E and full sweep (`DRAW_ALL_SCENARIOS` / `DRAW_SCENARIO_ONLY` / `DRAW_SCENARIO_SHARD` / `DRAW_SCENARIO_RESUME`). |
-| `tests/e2e/verify-retrace-exports.spec.ts`                              | Offline check of exported scenario JSON against source JSON.                                                                        |
-| `tests/e2e/verify-retrace-map-exports.spec.ts`                          | Playwright offline wrapper for `exact-map-cli verify`.                                                                              |
-| `tests/e2e/record-exact.spec.ts`                                        | Per-operation recording (960×600 WebM) and metadata output.                                                                         |
-| `scripts/record-exact-videos.mjs`                                       | Full recording scheduling, server, workers, resume, manifest.                                                                       |
-| `scripts/convert-retrace-media.mjs`                                     | WebM → animated WebP + sidecar.                                                                                                     |
-| `scripts/build-retrace-gallery.mjs`                                     | Generate `docs/guide/retrace-gallery.md`.                                                                                           |
-| `tests/e2e/fixtures/draw-recipes/maps/*.json`                           | 16 map fixture metadata (source files, projection, counts).                                                                         |
-| `tests/e2e/fixtures/draw-recipes/scenarios/*.json` + `manifest.json`    | Scenario recipes and manifest (currently 380).                                                                                      |
-| `scripts/build-draw-recipes.mjs` / `scripts/build-scenario-recipes.mjs` | Extract/generate map and scenario recipes.                                                                                          |
+- `includeEditorMeta` defaults to `true`; retraced maps usually turn it off so the export does not add an `editor_meta` top-level block absent from the target.
+- For blank/created maps, export uses the declared `header.projection.proj` both for coordinate conversion and as the exported `Header.projection`, so they remain consistent; absent fields stay absent and no projection/bounds are fabricated. If no projection is declared, `Choose Coordinate System` only supplies the conversion projection. Blank-base export writes exactly the editable fields through `applyBlankHeaderPatch`.
+- Imported-map export uses `pickEditableHeaderPatch(..., { includeProjectionAndBounds: false })`: textual header fields are applied through `applyHeaderPatch`, while projection and geometric bounds are maintained by the import pipeline and reprojection logic (CRS changes go through `switchMapProjection`).
+- `pickEditableHeaderPatch`, `applyHeaderPatch`, and `applyBlankHeaderPatch` in `src/io/proto/headerPatch.ts` share one `editableHeaderFields` list; the padded duplicate field list is gone.
 
-## 12. Related Documents
+The retrace E2E writes every field of target `attributes.header` through `metadata-header-*` and `metadata-bounds-*`, confirms `metadata-include-editor-meta` is unchecked, then runs `File → Export Apollo Map (.txt)`. The download is read through `waitForDownloadedText` and written to `.tmp/retrace-exports/maps/<map>.txt`; if a projection dialog appears unexpectedly during export, the test fails.
 
-- [Exact retrace and verification](../guide/exact-retrace-and-verification.md) (operations guide)
-- [Map snapshot and downsampling](../guide/map-snapshot-and-downsampling.md) (user-facing snapshot/downsampling guide)
-- [MapSnapshotDialog API](../api/components/map-snapshot-dialog.md)
+`EXACT_MAP_DRAW_ONLY=map1,map2` runs only the drawing phase for matching maps, skipping attributes, header, screenshot, and export.
+
+Per-map report fields (`.tmp/retrace-reports/exact-maps/<map>.json`):
+
+- `map / passed / error / generatedAt`;
+- `target { dir, draw, attributes, baseMap }`, `mapInfo { projection, bounds, roads }`;
+- `targetCounts`, `drawable`, `expectedEntities`;
+- `drawn`, `skippedDegenerate`, `skippedUnsupported`, `skippedRejected`, `fallbacks`, `retried`;
+- `draw`, `attributesTarget`, `attributesApplied`, `removedDerived`, `skippedOther`;
+- `header { actions, includeEditorMeta }`;
+- `timings { drawMs, attributesMs, headerMs, exportMs, totalMs, msPerEntity, entitiesPerSecond }`;
+- `entityCount { initial, afterDraw, afterAttributes }`;
+- `export { path, filename, bytes }`, `exportBytes`, `exportPath`;
+- `screenshot`, `statusText`, `statusFilename`.
+
+### 4.4 Inspector Form Coverage
+
+Besides bulk attributes, Inspector forms cover the fields needed for manual editing and map/scenario refinement:
+
+- lane: basic attributes, `overlapIds`, `leftBoundary/rightBoundary` curves, `leftSamples / rightSamples / leftRoadSamples / rightRoadSamples`, boundary types, and virtual flags;
+- road: section add/remove, section ID, laneIds (drag/rename references), `junctionId`, per-point editing and add/remove of outer/hole boundary edges;
+- overlap: object list, object `regionOverlapId`, region ID add/remove, region polygon per-point editing and add/remove;
+- signal: signal type, stopLines curves, subsignals id/type/location, signInfo, and `overlapIds`; stopSign / yieldSign / speedBump / barrierGate provide stopLine/position curve editing;
+- header: metadata form header fields, projection, bounds, and `includeEditorMeta`.
+
+Shared geometry point editors (`geometryPointsEditor.tsx` / `geometryPointsModel.ts`) uniformly handle point add/remove, coordinate editing, multi-curve lists, and polygon ring editing.
+
+## 5. Strict Comparators
+
+### 5.1 Maps: Strict Non-Geometry + Geometry Deviation
+
+`verify` is driven by `scripts/exact/cli.ts` and calls `compareExactMapTrees` in `scripts/exact/compare.ts`; geometry measurement lives in `scripts/exact/geometry.ts`. The contract is explicitly layered:
+
+1. **Top-level non-entity fields** (`header`, `editor_meta`, other non-repeated fields) are compared strictly with `compareProtoTrees`; CLI numeric tolerance defaults to `abs 1e-6 / rel 1e-12`.
+2. **Entity set**: each entity bucket is indexed by `entityType + id` (array order does not affect matching). Missing, extra, duplicate-ID, or id-less entries count into `entitySetDiffs` and make `entitySetEqual=false`.
+3. **Entity non-geometry fields**: matched entities first go through `stripEntityGeometry` to remove geometry slots, then `compareProtoTrees` compares the remaining fields strictly; diffs count into `nonGeometryDiffs` and `pathDiffs`.
+4. **Geometry deviation**: `compareEntityGeometry` compares geometry slots separately, measuring Euclidean distance in projected coordinates (meters) and aggregating `geometryMaxDeltaMeters`, `geometryMeanDeltaMeters`, `geometryComparisons`, and `geometryPointComparisons`. Missing geometry counts into `geometryMissing` and writes `geometryDiffs` with `kind: 'missing'`.
+
+Geometry coverage:
+
+- lane: `central_curve`, `left_boundary.curve`, `right_boundary.curve` (bidirectional point-to-polyline distance), `length` / boundary `length`, `left_sample / right_sample / left_road_sample / right_road_sample` (width profile compared by `s`), and curve segment metadata `s / start_position / heading / length` (synthesized from geometry when absent);
+- road: outer/hole edge curves of section boundaries;
+- overlap: `region_overlap[].polygon`;
+- signal: `boundary` polygon, `stop_line` curves, `subsignal.location`;
+- polygon entities (junction / pncJunction / parkingSpace / crosswalk / clearArea / area / barrierGate): `polygon`; barrierGate / stopSign / yieldSign `stop_line`; speedBump `position`.
+
+Decision formula:
+
+```text
+exact = nonGeometryDiffs == 0 && entitySetEqual && geometryMissing == 0
+nonGeometryEqual = nonGeometryDiffs == 0 && entitySetEqual
+diffs = nonGeometryDiffs + entitySetDiffs
+```
+
+Numeric geometry deviation does not by itself set `exact=false`; it is reported as the measure of screen-pixel quantization. Only missing core geometry slots (a required curve/polygon/point/curve-array absent on either side) fail; width samples are compared as an `s` profile (missing samples participate with width 0), and absent optional scalar metadata is synthesized from geometry before comparison. The CLI prints `exact / nonGeometryDiffs / entitySetEqual / geometryMissing / geometryMaxDeltaMeters / geometryMeanDeltaMeters` and writes `.tmp/retrace-reports/map-exactness.json` (schema in [exact-map-cli reference](../reference/exact-map-cli.md)).
+
+The low-level rules of `compareProtoTrees` remain: object key-set comparison, order-sensitive arrays, byte-for-byte `Uint8Array` comparison, `editor_meta` as a normal top-level field, diff kinds `type / value / missing / extra / length / bytes`, `maxDiffs` truncation, and `NaN`/`±0` rules.
+
+### 5.2 Scenarios: Semantics + Raw Extras + Full JSON Deep Compare
+
+Scenarios are covered by `tests/e2e/reproduce-scenarios-from-blank.spec.ts` (real-UI authoring) and `tests/e2e/verify-retrace-exports.spec.ts` (offline re-check); comparators live in `tests/e2e/helpers/scenarioReplay.ts` and `scenarioJsonDiff.ts`:
+
+- `diffScenarioJson(expected, actual, { absEpsilon=1e-6, relEpsilon=1e-12 })`: recursive JSON deep compare ignoring object key order and formatting, with strict array order; returns all mismatched paths. Numeric check is `|expected - actual| <= max(absEpsilon, relEpsilon * max(|expected|, |actual|))`; NaN equals NaN, `-0` equals `0`.
+- `diffScenarioSemantics(recipe, exportedRaw, tolerance)`: parses the export into a `ScenarioDoc` and compares `format / meta / ego / obstacles / trafficLights` item by item (counts, order, point coordinates, dimensions, speeds, event triggers/actions, trajectory vertices, traffic-light state groups, etc.).
+- `diffScenarioRawExtras(recipe, exportedRaw)`: checks whether top-level and `scenario` raw-only extra fields recorded by the recipe are restored verbatim (stable JSON comparison with sorted keys).
+- `authoredModelDiffs`: `modeledScenarioView` keeps only `format / ego / obstacles / trafficLights` and omits `uid` / `ref`; the UI-authored values are compared with source values using full JSON diff.
+- `jsonDiffs`: full deep compare between the source JSON (reordered per recipe) and the final exported JSON; `ScenarioReplayReport` carries `semanticDiffs / rawExtraDiffs / jsonDiffs / authoredModelDiffs` and `formOps`.
+
+## 6. Pure-UI Scenario Authoring
+
+Scenario recipes live in `tests/e2e/fixtures/draw-recipes/scenarios/` (fallback `.tmp/draw-recipes/scenarios/`) and are extracted from `assets/scenario_sets/**` by `scripts/build-scenario-recipes.mjs`. A recipe contains `format / map / projection / bounds / meta / ego / obstacles / trafficLights / rawExtras / counts`; `source.path` points at the original source JSON.
+
+`authorScenarioFromRecipe` authors in this order:
+
+1. **Create scenario**: `openBlankScenarioWorkspace` → `File → New Scenario` → `new-scenario-format-<format>` → create; when `Choose Coordinate System` appears, fill custom PROJ with `recipe.projection`; `fitScenarioBounds` frames the view.
+2. **OpenSCENARIO structure skeleton**: if the source storyboard has stories, first initialize the story / act / maneuverGroup skeleton without `events` through the form tree; semantic event editors then append events into the same grouping.
+3. **Semantic entities**:
+   - `authorEgo`: start, end, waypoints, parking points, speed, acceleration; placed via canvas clicks and refined with Inspector numeric fields;
+   - `authorObstacle`: placement tool + Inspector properties + trajectory vertex editor + dynamic events/triggers/actions;
+   - `authorTrafficLight`: position, initial color, blink/keepTime, phase groups, triggers.
+     Each placement records `placementErrors` (raw click error and whether it was refined in the Inspector).
+4. **Remaining fields through the form tree**: `reconcileScenarioViaForm` drives `ScenarioPropertiesEditor` (`scenario-properties-form`):
+   - the pure planner `planNextScenarioFormOp` compares the expected subtree with the live raw document and returns one operation at a time: `setLeaf / setOneOfVariant / addField / deleteField / addArrayItem / removeArrayItem`;
+   - ordinary fields are written through typed controls in `ScenarioFieldList` / `ScenarioFieldRow`;
+   - oneOf fields switch variants through `scenario-oneof-select-*`;
+   - extension blocks are rendered by dedicated components: `intelligentObstacleConfig`, `realisticPerceptionConfig`, `dynamicTrafficFlowConfig` (with a `spawnPoints` editor), and OpenSCENARIO `gradingConfigInfo` (`baseGradeConfigFile`, `deselectDefaultMetric` list, and remaining fields);
+   - schema `any` nodes and schema-external unknown fields are edited through `ScenarioAnyEditor` per-field JSON text boxes (`scenario-any-*`); unknown fields can be added through the controlled `ScenarioUnknownFieldForm` (`scenario-unknown-form-*`, `scenario-unknown-key-*`, `scenario-unknown-add-*`), which validates/trims keys and rejects empty, existing, or prototype-shadowing keys (`normalizeUnknownFieldKey`) before writing a `null` placeholder;
+   - the planner loops until the live raw document deep-equals the source document; operation count is capped by `maxOps` (default 4000).
+5. **Export**: `File → Export Scenario`; confirm the filename in the naming dialog, read the downloaded JSON, and write it to `.tmp/draw-recipes/exported/scenarios/<recipeName>.json`.
+6. **Verification**: after parsing the exported JSON, `normalizeUiDocAgainstSource` smooths a small set of known model/form representation differences (placement-tool default heading 0, blank scenario default velocity/acceleration 0, classic single-point trajectory `moving=true`, hidden `triggerValue` when `triggerType=NA`); the spec then asserts `authoredModelDiffs / jsonDiffs / semanticDiffs / rawExtraDiffs` are all empty. Any UI value difference outside the whitelist must be fixed in the real UI or recipe; the normalization whitelist must not be widened.
+
+`patchScenarioViaForm` (exported by `scenarioReplay.ts`) finishes a hand-authored scenario by validating the UI-authored model and reconciling remaining fields through the form tree; `ScenarioRawJsonEditor` remains available as the panel's manual **Raw** mode, but the exact retrace flow does not paste a whole document through it. Recording uses `assertSummaryContains`, which skips sidebar summary assertions while the sidebar is intentionally collapsed (`RECORD_EXACT=1`); strict `jsonDiffs` remains the authoritative check.
+
+Offline re-check `verify-retrace-exports.spec.ts` walks the manifest, reads export JSON and source JSON, computes `diffScenarioSemantics + diffScenarioRawExtras + diffScenarioJson`, fails on any non-empty result, and asserts the verified count equals the manifest length.
+
+## 7. Parallel Runs
+
+- **Operation-level parallelism**: `record-exact-videos.mjs --workers N` runs map/scenario recording operations in parallel; each run uses an independent Playwright `--output` directory (`.tmp/playwright-exact-results/<runId>`), while the caller must isolate `--out` per run.
+- **Scenario sharding**: `DRAW_SCENARIO_SHARD=<i>/<total>` filters the manifest by `index % total === i - 1`; shards use separate processes and private preview ports, sharing the export directory (filenames are unique per recipe).
+- **Map draw-only runs**: `EXACT_MAP_DRAW_ONLY=map1,map2` performs real-UI drawing only for selected maps and records timing/fallback stats; `verify` still requires a complete `<map>.txt` export, so draw-only runs cannot replace a full export. To speed up large maps, assign different maps to independent processes; a single map's complete retrace runs in one session.
+- **Service reuse**: callers may start `vite preview` first and pass `PLAYWRIGHT_BASE_URL` or `--base-url`; concurrent tasks must not share a page/port whose state tests toggle unless each task has its own worker and browser context.
+
+## 8. Recording and Media Pipeline
+
+- `tests/e2e/record-exact.spec.ts` (enabled when `RECORD_EXACT=1`) records a 960×600 WebM per operation:
+  - maps: the spec calls `runExactMapRetrace({ saveScreenshot: false })` and asserts `report.passed`; `runExactMapRetrace` owns `installBlankDrawInit` → `openBlankWorkspace` → `prepareRecordingView` internally (no duplicate navigation in the spec);
+  - scenarios: the spec calls `installScenarioInit` then `authorScenarioFromRecipe`, which opens the blank workspace and collapses the sidebar once; the form-authoring phase reopens the sidebar as needed and collapses it again before export. Summary assertions are skipped while the recording sidebar is collapsed (`assertSummaryContains` gated by `RECORD_EXACT`), while exported JSON is still deep-compared.
+  - Map retracing always collapses the left sidebar through the View menu (`prepareRecordingView`, idempotent) and passes `recordingView: true`, so the drawing camera follows the current entity (`padding 120`, `maxZoom: 20`), recording or not. Scenario authoring collapses the sidebar when `RECORD_EXACT=1`, reopens it for form-tree work, and frames the whole scenario with `fitScenarioBounds` rather than following individual entities;
+  - Results and steps are written to `<out>/<op>/<op>.json` with status `completed` / `failed`, including `recipe`, `export`, `diff`, `result`, `error`, and `video` metadata.
+- `scripts/record-exact-videos.mjs`: selects maps/scenarios, prepares or reuses the preview server, injects `RECORD_EXACT*` environment variables, runs in parallel per `--workers`, skips existing WebMs with `--resume`, and writes the root `manifest.json`. See [retrace scripts reference](../reference/retrace-scripts.md).
+- `scripts/convert-retrace-media.mjs` (`pnpm media:retrace`): converts WebM to animated WebP; long operations compress to about a 12 s time-lapse (≤ 8 fps, at most `maxSeconds × 8` frames), short operations keep their duration (≤ 10 fps), max width 480, quality 45; prefers `libwebp_anim` when present in `ffmpeg -encoders`, otherwise falls back to `ffmpeg` frame extraction + `img2webp`; outputs `<op>.webp` and same-name sidecar JSON, writing to temporary files and atomically renaming.
+- `scripts/build-retrace-gallery.mjs` (`pnpm gallery:retrace`): reads raw metadata, WebP sidecars, and verification reports (auto-discovered or via `--verification`) and generates the [operation video gallery](/guide/retrace-gallery) (`docs/guide/retrace-gallery.md`, script-maintained).
+
+Raw WebM and raw metadata stay in `.tmp/` (gitignored); only `docs/public/retrace-media/*.webp`, same-name sidecars, and the generated gallery Markdown are committed.
+
+## 9. Failure Modes and Troubleshooting
+
+| Symptom / root cause                                          | Handling                                                                                                                                                                                       |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Toolbox simplify did not preserve derived fields              | Keep `simplifyLane` from re-deriving; pass `preserveDerived: true` in `ToolboxPanel`; do not spread it to rederive/overlap                                                                     |
+| Stale recipe after target rebuild                             | Target export deletes `draw.json` / `attributes.json` / `target-meta.json`; rerun `exact-map-cli build-recipes` after regeneration                                                             |
+| Blank-map export shows a projection dialog                    | Fill `metadata-header-projection` in the metadata form with the target PROJ, or confirm the imported map carries a header projection                                                           |
+| `editor_meta` appears or is missing unexpectedly              | Target and export must have identical `editor_meta` presence; uncheck `Include editor metadata` in the metadata form during retrace                                                            |
+| Drawn entity count is lower than the target                   | Degenerate-lane fallback and rejection retry still did not commit an entity; inspect `fallbacks` / `retried` / `skippedRejected` and the entity-count assertion                                |
+| Adjacent anchors classified as double-click                   | Wait 560 ms for adjacent points < 5 px; do not shorten the wait or bypass real mouse input with programmatic events                                                                            |
+| Sticky tool or mode drift                                     | Wait one frame and recheck `status-editor-mode` after commit; re-click element and tool if still mismatched                                                                                    |
+| Toolbox panel hidden or lazy-loaded                           | Open through the View menu `view:toolbox`; the panel may first toggle closed, so toggle again if needed and wait for `toolbox-map-attributes` to be visible                                    |
+| Attribute TSV parse failure                                   | The dialog shows a line-numbered error and the map is unchanged; fix header/enum/column-count/duplicate-ID rules and re-apply                                                                  |
+| Entity count mismatch after attribute write                   | Check lane/signal/other row counts against drawn entity counts and road/overlap/rsu creation counts; positional write-back requires drawing entities first                                     |
+| Auto-derived overlaps inflate the count                       | If the target has no overlaps, delete derived overlaps through the Layers panel first; if the target has overlaps, the overlap batch replaces the whole set and removes unlisted ones          |
+| Geometry-required entity cannot be created by attributes      | Except `rsu`, entities such as `junction` must be drawn on the canvas first; undrawn types are recorded in `skippedOther` and surface in final verification                                    |
+| Using text equality instead of object-tree compare            | Text formatting, key order, and float serialization cause false positives, and geometry-only compare misses fields; use `decodeMapText` + `compareExactMapTrees` and read both diff categories |
+| Treating geometry deviation as a pass/fail threshold          | Geometry deviation is a quantitative metric; only missing geometry fails the map. Inspect `geometryMaxDeltaMeters` / `geometryDiffs` to judge whether deviation is reasonable                  |
+| Scenario source JSON path missing                             | `loadScenarioSourceRaw` fails when `recipe.source.path` is not found; confirm `assets/scenario_sets/**` source files exist and regenerate recipes                                              |
+| Scenario form cannot cover a field                            | Use the per-field JSON control of `ScenarioAnyEditor` for schema `any` or schema-external unknown fields; do not paste the whole Raw JSON                                                      |
+| Scenario default-value normalization mistaken for a real diff | Only allow known differences in `normalizeUiDocAgainstSource`; other differences must be fixed in the real UI or recipe; do not widen the whitelist                                            |
+| Scenario placement click error too large                      | Recorded in `placementErrors` and refined through Inspector numeric fields; do not export placements that were not refined                                                                     |
+| ffmpeg lacks `libwebp_anim`                                   | Self-check `ffmpeg -hide_banner -encoders \| grep -i webp`; install WebP tools `img2webp` or pass `--ffmpeg` to a binary with the encoder                                                      |
+| Gallery shows unverified or failed entries                    | Run `exact-map-cli verify` and the scenario offline re-check first to generate reports, or pass `--verification` explicitly when generating the gallery                                        |
+| Committing raw WebM to git                                    | `.tmp/` is gitignored; commit only `docs/public/retrace-media/*.webp`, sidecars, and the generated gallery page                                                                                |
+
+## 10. File Map
+
+| File / directory                                                             | Role                                                                                                                                                         |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tests/e2e/build-retrace-targets.spec.ts`                                    | Real-UI generation of 0.25 m downsampled targets (import → Toolbox simplify → export).                                                                       |
+| `tests/e2e/helpers/exactMapTargets.ts`                                       | Fixture metadata selection, chunked blob writing and top-level block stats, formatted-number parsing.                                                        |
+| `scripts/exact-map-cli.mjs`                                                  | CLI wrapper (esbuild + proto glob).                                                                                                                          |
+| `scripts/exact/cli.ts`                                                       | `build-recipes` / `target-summary` / `verify`.                                                                                                               |
+| `scripts/exact/recipes.ts`                                                   | Target → tolerance-0 drawing recipe, attribute sheet, and metadata.                                                                                          |
+| `scripts/exact/compare.ts`                                                   | `compareExactMapTrees` and the strict protobuf object-tree comparator.                                                                                       |
+| `scripts/exact/geometry.ts`                                                  | Geometry-slot stripping and meter-based geometry deviation measurement.                                                                                      |
+| `scripts/__tests__/exact-map-compare.test.ts`                                | Comparator and attribute-builder unit tests.                                                                                                                 |
+| `src/core/toolbox/geometryTools.ts`                                          | `simplifyLane` (point-only, preserves derived), `simplifyRoad`, `rederiveEditableGeometry`, etc.                                                             |
+| `src/store/mapStore.ts`                                                      | `applyEntitiesAsync` `preserveDerived` branch, `applyBulkAttributes`, and cache resets.                                                                      |
+| `src/components/layout/panels/ToolboxPanel.tsx`                              | Toolbox simplify/rederive/overlap operations and Entity attributes entry.                                                                                    |
+| `src/components/layout/panels/MapAttributesDialog.tsx`                       | Bulk entity-attributes modal shell and Toolbox store.                                                                                                        |
+| `src/core/elements/attributes/{spec,types,parser,apply}.ts`                  | Attribute type/column specifications, parsed row types, pure TSV parser, atomic apply + batch rename.                                                        |
+| `src/core/elements/renameEntityId.ts`                                        | `renameEntityIds` atomic batch rename (swaps/chains, derived id planning) and single `renameEntityId` wrapper.                                               |
+| `src/components/layout/panels/MapMetadataForm.tsx`                           | Header text editing; projection/bounds editing on blank/created maps (read-only + switch projection on imported/OpenDRIVE); `includeEditorMeta` toggle.      |
+| `src/components/layout/panels/InspectorForms/*` + `geometryPointsEditor.tsx` | Inspector field/geometry editors for lanes, roads, overlaps, signals, and simple entities.                                                                   |
+| `src/components/layout/panels/scenarioDocumentEditor/*`                      | `ScenarioPropertiesEditor` form tree, extension/grading sections, per-field JSON editor, validation, and Raw JSON mode.                                      |
+| `src/io/proto/headerPatch.ts`                                                | Header patch extraction, imported-map header merge, and blank-map header replacement.                                                                        |
+| `tests/e2e/helpers/blankMapDraw.ts`                                          | Blank init, projection selection, `drawGeometryFast` (real mouse/sticky/fitBounds), recording view.                                                          |
+| `tests/e2e/helpers/exactMapRetrace.ts`                                       | Per-map full retrace orchestration, target/attribute loading, draw/attributes/header/export, report writing, draw-only.                                      |
+| `tests/e2e/exact-retrace-maps.spec.ts`                                       | Map retrace E2E (`EXACT_RETRACE_MAP` / `EXACT_RETRACE_ALL`).                                                                                                 |
+| `tests/e2e/helpers/scenarioReplay.ts`                                        | Scenario real-UI authoring, form-tree reconciliation (`patchScenarioViaForm`, `reconcileScenarioViaForm`), semantic/raw compare, `authorScenarioFromRecipe`. |
+| `tests/e2e/helpers/scenarioJsonDiff.ts`                                      | Strict JSON deep compare (tolerance `abs 1e-6 / rel 1e-12`).                                                                                                 |
+| `tests/e2e/reproduce-scenarios-from-blank.spec.ts`                           | Scenario retrace E2E and full sweep (`DRAW_ALL_SCENARIOS` / `DRAW_SCENARIO_ONLY` / `DRAW_SCENARIO_SHARD` / `DRAW_SCENARIO_RESUME`).                          |
+| `tests/e2e/verify-retrace-exports.spec.ts`                                   | Offline check of exported scenario JSON against source JSON.                                                                                                 |
+| `tests/e2e/verify-retrace-map-exports.spec.ts`                               | Playwright offline wrapper for `exact-map-cli verify`.                                                                                                       |
+| `tests/e2e/record-exact.spec.ts`                                             | Per-operation recording (960×600 WebM) and metadata output.                                                                                                  |
+| `scripts/record-exact-videos.mjs`                                            | Full recording scheduling (names from map recipe manifest, requires `draw.json` + `attributes.json` + `base_map.txt`), server, workers, resume, manifest.    |
+| `scripts/convert-retrace-media.mjs`                                          | WebM → animated WebP + sidecar.                                                                                                                              |
+| `scripts/build-retrace-gallery.mjs`                                          | Generate `docs/guide/retrace-gallery.md`.                                                                                                                    |
+| `tests/e2e/fixtures/draw-recipes/maps/*.json`                                | 16 map fixture metadata (source files, projection, counts).                                                                                                  |
+| `tests/e2e/fixtures/draw-recipes/scenarios/*.json` + `manifest.json`         | Scenario recipes and manifest.                                                                                                                               |
+| `scripts/build-draw-recipes.mjs` / `scripts/build-scenario-recipes.mjs`      | Extract/generate map and scenario recipes.                                                                                                                   |
+
+## 11. Related Documents
+
+- [Exact retrace and verification](../guide/exact-retrace-and-verification.md) (operations manual)
+- [Toolbox downsampling and bulk entity attributes](../guide/map-downsampling-and-attributes.md) (user guide)
+- [MapAttributesDialog API](../api/components/map-attributes-dialog.md)
+- [io/header-patch API](../api/io/header-patch.md)
+- [ScenarioPropertiesEditor API](../api/components/scenario-properties-editor.md)
 - [Toolbox geometry tools API](../api/core/toolbox-geometry-tools.md)
 - [exact-map-cli reference](../reference/exact-map-cli.md)
 - [retrace scripts reference](../reference/retrace-scripts.md)
-- [Exact retrace results (2026-12-25)](../../audits/2026-12-25-exact-retrace-results.md)
 - [Operation videos](../guide/operation-videos.md)
-- [Operation video gallery](../../guide/retrace-gallery.md)
+- [Operation video gallery](/guide/retrace-gallery)
 - [Testing](../contributing/testing.md)
 - [Long-running operations design standard](./long-running-tasks.md)

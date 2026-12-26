@@ -32,14 +32,14 @@ export type DrawTool =
 
 ## 工具一览 / Tool index
 
-| 工具            | 快捷键 | commit 事件       | 最少点数     | 适用元素                                                             |
-| --------------- | ------ | ----------------- | ------------ | -------------------------------------------------------------------- |
-| drawPolyline    | `P`    | DOUBLE_CLICK      | ≥ 2          | （基础几何，Apollo 元素未直接使用）                                  |
-| drawCatmullRom  | （无） | DOUBLE_CLICK      | ≥ 2          | （基础几何）                                                         |
-| drawBezier      | `B`    | DOUBLE_CLICK      | ≥ 2 anchors  | lane / signal / stopSign / yieldSign / speedBump / barrierGate       |
-| drawArc         | `A`    | 第三次 MOUSE_DOWN | exactly 3    | lane                                                                 |
-| drawRotatedRect | `R`    | 第三次 MOUSE_DOWN | exactly 3    | parkingSpace / crosswalk / clearArea                                 |
-| drawPolygon     | `G`    | DOUBLE_CLICK      | ≥ 3 + 不自交 | junction / pncJunction / parkingSpace / crosswalk / clearArea / area |
+| 工具            | 快捷键 | commit 事件       | 最少点数     | 适用元素                                                                   |
+| --------------- | ------ | ----------------- | ------------ | -------------------------------------------------------------------------- |
+| drawPolyline    | `P`    | DOUBLE_CLICK      | ≥ 2          | lane / signal / stopSign / yieldSign / speedBump / barrierGate（精确折线） |
+| drawCatmullRom  | （无） | DOUBLE_CLICK      | ≥ 2          | （基础几何）                                                               |
+| drawBezier      | `B`    | DOUBLE_CLICK      | ≥ 2 anchors  | lane / signal / stopSign / yieldSign / speedBump / barrierGate             |
+| drawArc         | `A`    | 第三次 MOUSE_DOWN | exactly 3    | lane                                                                       |
+| drawRotatedRect | `R`    | 第三次 MOUSE_DOWN | exactly 3    | parkingSpace / crosswalk / clearArea                                       |
+| drawPolygon     | `G`    | DOUBLE_CLICK      | ≥ 3 + 不自交 | junction / pncJunction / parkingSpace / crosswalk / clearArea / area       |
 
 （行动定义：`src/core/actions/registry/definitions.ts:164-221`；元素表：`src/core/elements.ts:49-158`）
 

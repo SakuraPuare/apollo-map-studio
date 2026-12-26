@@ -9,6 +9,7 @@ import { signInfoTypeOptions, type SignalFormValues } from '@/lib/schemas';
 import type { SignalEntity, SignInfoType, SubsignalType } from '@/types/apollo';
 import type { GeoPoint } from '@/types/entities';
 import { arraysShallowEqual } from './formSync';
+import { replaceCurvePoints } from './geometryPointsModel';
 
 export type SignInfoFlag = (typeof signInfoTypeOptions)[number];
 
@@ -65,6 +66,72 @@ export function applySignalSubsignalTypeToEntity(
   if (!current || current.type === type) return null;
   const subsignals = entity.subsignals.map((s, i) => (i === index ? { ...s, type } : s));
   return { ...entity, subsignals };
+}
+
+export function applySignalSubsignalIdToEntity(
+  entity: SignalEntity,
+  index: number,
+  id: string,
+): SignalEntity | null {
+  const current = entity.subsignals[index];
+  if (!current || current.id === id) return null;
+  const subsignals = entity.subsignals.map((s, i) => (i === index ? { ...s, id } : s));
+  return { ...entity, subsignals };
+}
+
+export type SubsignalLocationAxis = 'x' | 'y' | 'z';
+
+export function applySignalSubsignalLocationToEntity(
+  entity: SignalEntity,
+  index: number,
+  axis: SubsignalLocationAxis,
+  value: number | undefined,
+): SignalEntity | null {
+  const current = entity.subsignals[index];
+  if (!current) return null;
+  const location: { x?: number; y?: number; z?: number } = current.location
+    ? { ...current.location }
+    : {};
+  if (value === undefined) {
+    if (current.location === undefined) return null;
+    if (axis === 'z') {
+      if (location.z === undefined) return null;
+      delete location.z;
+    } else {
+      const next = { ...current };
+      delete next.location;
+      const subsignals = entity.subsignals.map((s, i) => (i === index ? next : s));
+      return { ...entity, subsignals };
+    }
+  } else {
+    if (current.location?.[axis] === value) return null;
+    location[axis] = value;
+  }
+  const nextLocation = {
+    x: location.x ?? 0,
+    y: location.y ?? 0,
+    ...(location.z !== undefined ? { z: location.z } : {}),
+  };
+  const subsignals = entity.subsignals.map((s, i) =>
+    i === index ? { ...s, location: nextLocation } : s,
+  );
+  return { ...entity, subsignals };
+}
+
+/**
+ * Rebuild one signal stop-line curve from numeric vertices. Derived boundary /
+ * subsignals follow the new geometry when they were template-derived; custom
+ * imported geometry stays untouched.
+ */
+export function updateSignalStopLinePoints(
+  entity: SignalEntity,
+  curveIndex: number,
+  points: readonly GeoPoint[],
+): SignalEntity | null {
+  const stopLines = replaceCurvePoints(entity.stopLines, curveIndex, points);
+  if (!stopLines) return null;
+  const next: SignalEntity = { ...withoutSignalSource(entity), stopLines };
+  return syncTemplateDerivedSignalGeometry(entity, next);
 }
 
 function signalStopLineSeed(entity: SignalEntity): { anchor: GeoPoint; heading: number } {

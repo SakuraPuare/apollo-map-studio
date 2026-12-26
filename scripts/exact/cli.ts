@@ -2,7 +2,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { decodeMapText } from '@/io/proto/textCodec';
-import { compareProtoTrees, type CompareDiff } from './compare';
+import { compareExactMapTrees, type CompareDiff } from './compare';
+import type { GeometryDiff } from './geometry';
 import { buildTargetRecipe, type TargetMeta } from './recipes';
 
 const DEFAULT_TARGET_DIR = '.tmp/retrace-targets';
@@ -55,14 +56,29 @@ interface VerifyMapReport {
   map: string;
   targetFile: string;
   exportFile: string;
+  /** nonGeometryDiffs === 0 && entitySetEqual && geometryMissing === 0. */
   exact: boolean;
+  /** nonGeometryDiffs === 0 && entitySetEqual. */
+  nonGeometryEqual: boolean;
+  nonGeometryDiffs: number;
+  entitySetEqual: boolean;
+  entitySetDiffs: number;
+  geometryMissing: number;
+  geometryMaxDeltaMeters: number;
+  geometryMeanDeltaMeters: number;
+  geometryComparisons: number;
+  geometryPointComparisons: number;
+  geometryDiffs: GeometryDiff[];
+  geometryTruncated: boolean;
   error?: string;
+  /** nonGeometryDiffs + entitySetDiffs. */
   diffs: number;
   maxDelta: number;
   truncated?: boolean;
   numericComparisons?: number;
   leafComparisons?: number;
   pathDiffs: CompareDiff[];
+  entityCounts?: { expected: number; actual: number; matched: number };
   target?: MapTreeSummary;
   export?: MapTreeSummary;
   timingsMs: number;
@@ -74,7 +90,7 @@ function parseArgs(argv: string[]): CliOptions {
   let targetDir = DEFAULT_TARGET_DIR;
   let exportDir = DEFAULT_EXPORT_DIR;
   let report = DEFAULT_REPORT;
-  let absEpsilon = 1e-5;
+  let absEpsilon = 1e-6;
   let relEpsilon = 1e-12;
   let maxDiffs = 50;
 
@@ -211,17 +227,20 @@ async function runBuildRecipes(options: CliOptions): Promise<number> {
   }
   for (const target of targets) {
     const started = Date.now();
-    const { recipe, meta } = await buildTargetRecipe(target.name, target.txtPath, {
+    const { recipe, meta, attributes } = await buildTargetRecipe(target.name, target.txtPath, {
       cwd: process.cwd(),
     });
     writeFileSync(path.join(target.dir, 'draw.json'), JSON.stringify(recipe));
+    writeFileSync(path.join(target.dir, 'attributes.json'), JSON.stringify(attributes));
     writeFileSync(path.join(target.dir, 'target-meta.json'), JSON.stringify(meta, null, 2));
     const elapsed = ((Date.now() - started) / 1000).toFixed(1);
     console.log(
       `[exact-recipe] ${target.name}: lanes=${meta.recipe.lanes} ` +
         `(drawable=${meta.recipe.drawableLanes}, degenerate=${meta.recipe.degenerateLanes}) ` +
         `roads=${meta.recipe.roads} polygons=${meta.recipe.polygons} lines=${meta.recipe.lines} ` +
-        `bytes=${meta.bytes} (${elapsed}s)`,
+        `attributes=(lanes=${attributes.lanes.length}, roads=${attributes.roads.length}, ` +
+        `overlaps=${attributes.overlaps.length}, signals=${attributes.signals.length}, ` +
+        `other=${attributes.other.length}) bytes=${meta.bytes} (${elapsed}s)`,
     );
   }
   console.log(`[exact-recipe] wrote ${targets.length} recipe(s) under ${options.targetDir}`);
@@ -253,6 +272,37 @@ async function runTargetSummary(options: CliOptions): Promise<number> {
   return 0;
 }
 
+function failedMapReport(
+  target: TargetEntry,
+  targetFile: string,
+  exportFile: string,
+  error: string,
+  started: number,
+): VerifyMapReport {
+  return {
+    map: target.name,
+    targetFile,
+    exportFile,
+    exact: false,
+    nonGeometryEqual: false,
+    nonGeometryDiffs: 0,
+    entitySetEqual: false,
+    entitySetDiffs: 0,
+    geometryMissing: 0,
+    geometryMaxDeltaMeters: 0,
+    geometryMeanDeltaMeters: 0,
+    geometryComparisons: 0,
+    geometryPointComparisons: 0,
+    geometryDiffs: [],
+    geometryTruncated: false,
+    error,
+    diffs: 1,
+    maxDelta: 0,
+    pathDiffs: [],
+    timingsMs: Date.now() - started,
+  };
+}
+
 async function runVerify(options: CliOptions): Promise<number> {
   const targets = selectTargets(options.targetDir, options.maps);
   if (targets.length === 0) {
@@ -269,47 +319,53 @@ async function runVerify(options: CliOptions): Promise<number> {
     const exportFile = displayPath(exportPath);
     if (!existsSync(exportPath)) {
       failed += 1;
-      reports.push({
-        map: target.name,
-        targetFile,
-        exportFile,
-        exact: false,
-        error: `missing export file: ${exportFile}`,
-        diffs: 1,
-        maxDelta: 0,
-        pathDiffs: [],
-        timingsMs: Date.now() - started,
-      });
-      console.log(`[map-verify] ${target.name}: exact=false diffs=1 maxDelta=0 (missing export)`);
+      const error = `missing export file: ${exportFile}`;
+      reports.push(failedMapReport(target, targetFile, exportFile, error, started));
+      console.log(`[map-verify] ${target.name}: exact=false (${error})`);
       continue;
     }
     try {
       const targetMap = await decodeMapText(readFileSync(target.txtPath, 'utf8'));
       const exportMap = await decodeMapText(readFileSync(exportPath, 'utf8'));
-      const comparison = compareProtoTrees(targetMap, exportMap, {
+      const comparison = compareExactMapTrees(targetMap, exportMap, {
         absEpsilon: options.absEpsilon,
         relEpsilon: options.relEpsilon,
         maxDiffs: options.maxDiffs,
       });
-      const exact = comparison.equal;
+      const exact = comparison.exact;
       if (!exact) failed += 1;
       reports.push({
         map: target.name,
         targetFile,
         exportFile,
         exact,
+        nonGeometryEqual: comparison.nonGeometryEqual,
+        nonGeometryDiffs: comparison.nonGeometryDiffs,
+        entitySetEqual: comparison.entitySetEqual,
+        entitySetDiffs: comparison.entitySetDiffs,
+        geometryMissing: comparison.geometryMissing,
+        geometryMaxDeltaMeters: comparison.geometryMaxDeltaMeters,
+        geometryMeanDeltaMeters: comparison.geometryMeanDeltaMeters,
+        geometryComparisons: comparison.geometryComparisons,
+        geometryPointComparisons: comparison.geometryPointComparisons,
+        geometryDiffs: comparison.geometryDiffs,
+        geometryTruncated: comparison.geometryTruncated,
         diffs: comparison.diffCount,
         maxDelta: comparison.maxDelta,
         truncated: comparison.truncated,
         numericComparisons: comparison.numericComparisons,
         leafComparisons: comparison.leafComparisons,
         pathDiffs: comparison.diffs,
+        entityCounts: comparison.entityCounts,
         target: summarizeDecodedMap(targetMap),
         export: summarizeDecodedMap(exportMap),
         timingsMs: Date.now() - started,
       });
       console.log(
-        `[map-verify] ${target.name}: exact=${exact} diffs=${comparison.diffCount} maxDelta=${comparison.maxDelta}`,
+        `[map-verify] ${target.name}: exact=${exact} nonGeometryDiffs=${comparison.nonGeometryDiffs} ` +
+          `entitySetEqual=${comparison.entitySetEqual} geometryMissing=${comparison.geometryMissing} ` +
+          `geometryMaxDeltaMeters=${comparison.geometryMaxDeltaMeters} ` +
+          `geometryMeanDeltaMeters=${comparison.geometryMeanDeltaMeters}`,
       );
       if (!exact) {
         for (const diff of comparison.diffs.slice(0, 5)) {
@@ -321,21 +377,22 @@ async function runVerify(options: CliOptions): Promise<number> {
         if (comparison.diffCount > 5) {
           console.log(`  … ${comparison.diffCount - 5} more diff(s) in report`);
         }
+        if (comparison.geometryMissing > 0) {
+          const missingDiffs = comparison.geometryDiffs.filter((diff) => diff.kind === 'missing');
+          for (const diff of missingDiffs.slice(0, 3)) {
+            console.log(
+              `  - [geometry-missing] ${diff.path}: expected=${diff.expected} actual=${diff.actual}`,
+            );
+          }
+          if (missingDiffs.length > 3) {
+            console.log(`  … ${missingDiffs.length - 3} more missing geometry diff(s) in report`);
+          }
+        }
       }
     } catch (error) {
       failed += 1;
       const message = error instanceof Error ? error.message : String(error);
-      reports.push({
-        map: target.name,
-        targetFile,
-        exportFile,
-        exact: false,
-        error: message,
-        diffs: 1,
-        maxDelta: 0,
-        pathDiffs: [],
-        timingsMs: Date.now() - started,
-      });
+      reports.push(failedMapReport(target, targetFile, exportFile, message, started));
       console.log(`[map-verify] ${target.name}: exact=false error=${message}`);
     }
   }
@@ -344,6 +401,13 @@ async function runVerify(options: CliOptions): Promise<number> {
     total: reports.length,
     exact: reports.filter((report) => report.exact).length,
     failed,
+    nonGeometryDiffs: reports.reduce((sum, report) => sum + report.nonGeometryDiffs, 0),
+    entitySetDiffs: reports.reduce((sum, report) => sum + report.entitySetDiffs, 0),
+    geometryMissing: reports.reduce((sum, report) => sum + report.geometryMissing, 0),
+    maxGeometryDeltaMeters: reports.reduce(
+      (max, report) => Math.max(max, report.geometryMaxDeltaMeters),
+      0,
+    ),
   };
   const reportPath = path.resolve(process.cwd(), options.report);
   mkdirSync(path.dirname(reportPath), { recursive: true });
@@ -355,6 +419,7 @@ async function runVerify(options: CliOptions): Promise<number> {
         targetDir: options.targetDir,
         exportDir: options.exportDir,
         tolerances: { absEpsilon: options.absEpsilon, relEpsilon: options.relEpsilon },
+        geometryUnits: 'meters',
         summary,
         maps: reports,
       },
@@ -364,6 +429,9 @@ async function runVerify(options: CliOptions): Promise<number> {
   );
   console.log(
     `[map-verify] summary: total=${summary.total} exact=${summary.exact} failed=${summary.failed} ` +
+      `nonGeometryDiffs=${summary.nonGeometryDiffs} entitySetDiffs=${summary.entitySetDiffs} ` +
+      `geometryMissing=${summary.geometryMissing} ` +
+      `maxGeometryDeltaMeters=${summary.maxGeometryDeltaMeters} ` +
       `report=${displayPath(reportPath)}`,
   );
   return failed > 0 ? 1 : 0;

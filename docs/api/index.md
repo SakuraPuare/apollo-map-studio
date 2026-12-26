@@ -38,48 +38,49 @@ description: Apollo Map Studio 模块级 API 索引：store / io / proto / geo /
 
 ## 顶层 API（必读）
 
-| 模块                                                       | 源文件                                               | 概览                                      |
-| ---------------------------------------------------------- | ---------------------------------------------------- | ----------------------------------------- |
-| [Store / Map](/api/store-map)                              | `src/store/mapStore.ts`                              | entities Map + zundo undo + 级联          |
-| [Store / UI](/api/store-ui)                                | `src/store/uiStore.ts`                               | grid / snap / layer / connect 模式        |
-| [Geo / Projection](/api/geo-projection)                    | `src/lib/geo.ts` + `src/io/proto/projection.ts`      | haversine + proj4 ENU↔WGS84               |
-| [Geo / Lane Geometry](/api/geo-lane-geometry)              | `src/core/geometry/*`                                | interpolate / topology / junctions        |
-| [Geo / Overlap Calc](/api/geo-overlap-calc)                | `src/core/elements/overlap/*`                        | reconcile / R-tree / pairTable            |
-| [Proto / Loader](/api/proto-loader)                        | `src/io/proto/loader.ts`                             | protobufjs.Root 缓存 + glob ?raw          |
-| [Proto / Codec](/api/proto-codec)                          | `src/io/proto/binCodec.ts` + `textCodec.ts`          | bin / txt 编解码统一入口                  |
-| [Proto / Schema](/api/proto-schema)                        | `src/proto/**/*.proto`                               | Apollo HD-map proto2 schema 索引          |
-| [Export / Base Map](/api/export-base-map)                  | `src/io/mapIO.ts` + worker                           | exportApolloBin / Text → 文件下载         |
-| [Export / Sim Map](/api/export-sim-map)                    | （计划中：未实现）                                   | sim_map 派生流水线占位                    |
-| [Export / Routing Map](/api/export-routing-map)            | （计划中：未实现）                                   | routing_map 派生流水线占位                |
-| [Import / Parse Base Map](/api/import-parse-base-map)      | `src/io/mapIO.ts` + worker                           | pickAndImportApollo 全流程                |
-| [MapSnapshotDialog](./components/map-snapshot-dialog.md)   | `src/components/layout/panels/MapSnapshotDialog.tsx` | Toolbox 精确快照模态 + 无 header 投影交互 |
-| [Toolbox geometry tools](./core/toolbox-geometry-tools.md) | `src/core/toolbox/geometryTools.ts`                  | 下采样 / 派生重算 / 几何统计              |
-| [Hooks index](/api/hooks)                                  | `src/hooks/*`                                        | 事件路由 / 层调度 hooks 列表              |
+| 模块                                                         | 源文件                                                                                   | 概览                                    |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------- | --------------------------------------- |
+| [Store / Map](/api/store-map)                                | `src/store/mapStore.ts`                                                                  | entities Map + zundo undo + 级联        |
+| [Store / UI](/api/store-ui)                                  | `src/store/uiStore.ts`                                                                   | grid / snap / layer / connect 模式      |
+| [Geo / Projection](/api/geo-projection)                      | `src/lib/geo.ts` + `src/io/proto/projection.ts`                                          | haversine + proj4 ENU↔WGS84             |
+| [Geo / Lane Geometry](/api/geo-lane-geometry)                | `src/core/geometry/*`                                                                    | interpolate / topology / junctions      |
+| [Geo / Overlap Calc](/api/geo-overlap-calc)                  | `src/core/elements/overlap/*`                                                            | reconcile / R-tree / pairTable          |
+| [Proto / Loader](/api/proto-loader)                          | `src/io/proto/loader.ts`                                                                 | protobufjs.Root 缓存 + glob ?raw        |
+| [Proto / Codec](/api/proto-codec)                            | `src/io/proto/binCodec.ts` + `textCodec.ts`                                              | bin / txt 编解码统一入口                |
+| [Proto / Schema](/api/proto-schema)                          | `src/proto/**/*.proto`                                                                   | Apollo HD-map proto2 schema 索引        |
+| [Export / Base Map](/api/export-base-map)                    | `src/application/mapIO.ts` + worker                                                      | exportApolloBin / Text → 文件下载       |
+| [Export / Sim Map](/api/export-sim-map)                      | `src/io/proto/simMap.ts` + worker                                                        | sim_map 下采样派生 + 导出               |
+| [Export / Routing Map](/api/export-routing-map)              | `src/io/proto/routingMap.ts` + worker                                                    | routing_map 拓扑图派生 + 导出           |
+| [Import / Parse Base Map](/api/import-parse-base-map)        | `src/application/mapIO.ts` + worker                                                      | pickAndImportApollo / importFile 全流程 |
+| [MapAttributesDialog](./components/map-attributes-dialog.md) | `src/components/layout/panels/MapAttributesDialog.tsx` + `src/core/elements/attributes/` | Toolbox 批量实体属性 TSV 对话框         |
+| [Toolbox geometry tools](./core/toolbox-geometry-tools.md)   | `src/core/toolbox/geometryTools.ts`                                                      | 下采样 / 派生重算 / 几何统计            |
+| [Hooks index](/api/hooks)                                    | `src/hooks/*`                                                                            | 事件路由 / 层调度 hooks 列表            |
 
-## 精确复刻相关页面
+## 下采样、批量属性与验证
 
-以下页面覆盖 0.25 m 地图/场景精确复刻的下采样、快照与验收链路：
+以下页面覆盖地图/场景精确复刻的下采样、批量属性编辑与验收链路：
 
-- [地图快照与下采样](../guide/map-snapshot-and-downsampling.md) — 用户操作指南：生成下采样目标、真实 UI 重绘、应用精确快照
-- [精确复刻与验收](../guide/exact-retrace-and-verification.md) — 全量 16 张地图 / 380 个场景的复刻结果与逐字段验证
-- [精确复刻管线](../architecture/exact-retrace-pipeline.md) — 数据流与模块分工（目标生成 → 快速绘制 → 快照恢复 → 导出深比较）
+- [下采样与批量属性](../guide/map-downsampling-and-attributes.md) — 用户操作指南：下采样目标、批量实体属性与纯 UI 重绘
+- [精确复刻与验收](../guide/exact-retrace-and-verification.md) — 全量地图 / 场景的复刻结果与逐字段验证
+- [精确复刻管线](../architecture/exact-retrace-pipeline.md) — 数据流与模块分工（目标生成 → 纯 UI 绘制与属性编辑 → 导出深比较）
 
 ## IO 子目录
 
-| 模块                                                    | 源文件                          | 一行概述                        |
-| ------------------------------------------------------- | ------------------------------- | ------------------------------- |
-| [io/map-io](/api/io/map-io)                             | `src/io/mapIO.ts`               | Apollo 文件路径粘合层           |
-| [io/apollo-io-bridge](/api/io/apollo-io-bridge)         | `src/io/apolloIOBridge.ts`      | 主线程到 worker 的 Promise 网关 |
-| [io/apollo-io-protocol](/api/io/apollo-io-protocol)     | `src/io/apolloIOProtocol.ts`    | worker IPC 消息契约             |
-| [io/file-io](/api/io/file-io)                           | `src/io/fileIO.ts`              | `<input>` 选择器 + Blob 下载    |
-| [io/proto-loader](/api/io/proto-loader)                 | `src/io/proto/loader.ts`        | `protobufjs.Root` 缓存          |
-| [io/proto-codec-bin](/api/io/proto-codec-bin)           | `src/io/proto/binCodec.ts`      | `decodeMapBin` / `encodeMapBin` |
-| [io/proto-codec-text](/api/io/proto-codec-text)         | `src/io/proto/textCodec*`       | 自研 protobuf text format 解析  |
-| [io/proto-adapter](/api/io/proto-adapter)               | `src/io/proto/adapter.ts`       | ENU↔WGS84 + header / counts     |
-| [io/proto-projection](/api/io/proto-projection)         | `src/io/proto/projection.ts`    | proj4 包装 + UTM presets        |
-| [io/proto-entity-bridge](/api/io/proto-entity-bridge)   | `src/io/proto/entityBridge*`    | proto ↔ MapEntity 双向桥        |
-| [io/proto-apollo-geojson](/api/io/proto-apollo-geojson) | `src/io/proto/apolloGeoJson.ts` | bounds 计算（导入预览用）       |
-| [io/proto-editor-meta](/api/io/proto-editor-meta)       | `src/io/proto/editorMeta.ts`    | 编辑器附加元数据透传            |
+| 模块                                                    | 源文件                                         | 一行概述                          |
+| ------------------------------------------------------- | ---------------------------------------------- | --------------------------------- |
+| [io/map-io](/api/io/map-io)                             | `src/application/mapIO.ts` + `src/io/mapIO.ts` | Apollo / OpenDRIVE 导入导出控制器 |
+| [io/apollo-io-bridge](/api/io/apollo-io-bridge)         | `src/io/apolloIOBridge.ts`                     | 主线程到 worker 的 Promise 网关   |
+| [io/apollo-io-protocol](/api/io/apollo-io-protocol)     | `src/io/apolloIOProtocol.ts`                   | worker IPC 消息契约               |
+| [io/file-io](/api/io/file-io)                           | `src/io/fileIO.ts`                             | `<input>` 选择器 + Blob 下载      |
+| [io/proto-loader](/api/io/proto-loader)                 | `src/io/proto/loader.ts`                       | `protobufjs.Root` 缓存            |
+| [io/proto-codec-bin](/api/io/proto-codec-bin)           | `src/io/proto/binCodec.ts`                     | `decodeMapBin` / `encodeMapBin`   |
+| [io/proto-codec-text](/api/io/proto-codec-text)         | `src/io/proto/textCodec*`                      | 自研 protobuf text format 解析    |
+| [io/proto-adapter](/api/io/proto-adapter)               | `src/io/proto/adapter.ts`                      | ENU↔WGS84 + header / counts       |
+| [io/proto-projection](/api/io/proto-projection)         | `src/io/proto/projection.ts`                   | proj4 包装 + UTM presets          |
+| [io/proto-entity-bridge](/api/io/proto-entity-bridge)   | `src/io/proto/entityBridge*`                   | proto ↔ MapEntity 双向桥          |
+| [io/proto-apollo-geojson](/api/io/proto-apollo-geojson) | `src/io/proto/apolloGeoJson.ts`                | bounds 计算（导入预览用）         |
+| [io/proto-editor-meta](/api/io/proto-editor-meta)       | `src/io/proto/editorMeta.ts`                   | 编辑器附加元数据透传              |
+| [io/header-patch](/api/io/header-patch)                 | `src/io/proto/headerPatch.ts`                  | Header 编辑补丁与空白图导出语义   |
 
 ## 命名约定
 
@@ -99,12 +100,12 @@ description: Apollo Map Studio 模块级 API 索引：store / io / proto / geo /
   `pairTable` 配对规则；
 - 加新画图工具 → 先读 [hooks index](/api/hooks) 与 `core/fsm/editorMachine`。
 
-## "计划中" 标记
+## 导出变体
 
-`export-sim-map` 与 `export-routing-map` 这两个页面描述的派生流水线在
-当前代码库中尚未实现。本节保留页面以便未来落地时不必再调侧边栏：
-当前的导出助手只产出 `base_map.bin` / `base_map.txt`，sim_map 与
-routing_map 的派生上游另有工具承担。
+`export-base-map`、`export-sim-map` 与 `export-routing-map` 分别描述
+`base_map`、`sim_map` 与 `routing_map` 三条导出路径；三者共享
+`src/application/mapIO.ts` 的导出上下文与 `apolloIO.worker` 的
+`BEGIN_EXPORT` / `FINISH_EXPORT` 协议，由 `BEGIN_EXPORT.variant` 选择。
 
 ## 全部 API 页面索引
 
@@ -122,8 +123,8 @@ routing_map 的派生上游另有工具承担。
 - [proto-codec](./proto-codec.md) — bin / txt codec
 - [proto-schema](./proto-schema.md) — proto schema 索引
 - [export-base-map](./export-base-map.md) — base_map 导出
-- [export-sim-map](./export-sim-map.md) — sim_map 占位（计划中）
-- [export-routing-map](./export-routing-map.md) — routing_map 占位（计划中）
+- [export-sim-map](./export-sim-map.md) — sim_map 派生导出
+- [export-routing-map](./export-routing-map.md) — routing_map 派生导出
 - [import-parse-base-map](./import-parse-base-map.md) — 导入解析总览
 - [electron](./electron.md) — Electron 集成总览
 - [hooks](./hooks.md) — hooks 总览
@@ -140,7 +141,8 @@ routing_map 的派生上游另有工具承担。
 - [components/license-banner](./components/license-banner.md)
 - [components/map-canvas](./components/map-canvas.md)
 - [components/map-outline](./components/map-outline.md)
-- [components/map-snapshot-dialog](./components/map-snapshot-dialog.md)
+- [components/map-attributes-dialog](./components/map-attributes-dialog.md)
+- [components/scenario-properties-editor](./components/scenario-properties-editor.md)
 - [components/menu-bar](./components/menu-bar.md)
 - [components/proj-picker-dialog](./components/proj-picker-dialog.md)
 - [components/search-panel](./components/search-panel.md)
@@ -170,6 +172,7 @@ routing_map 的派生上游另有工具承担。
 - [core/elements](./core/elements.md) — 元素目录
 - [core/elements-derive](./core/elements-derive.md) — 派生引擎
 - [core/elements-overlap](./core/elements-overlap.md) — Overlap 重算
+- [core/elements-attributes](./core/elements-attributes.md) — 批量属性 TSV 规格、解析与原子应用
 - [core/elements/overlap](./core/elements/overlap.md) — 兼容入口
 - [core/fsm-editor-machine](./core/fsm-editor-machine.md) — 编辑器状态机
 - [core/fsm/index](./core/fsm/index.md) — 兼容入口
@@ -236,6 +239,7 @@ routing_map 的派生上游另有工具承担。
 - [io/proto-codec-bin](./io/proto-codec-bin.md)
 - [io/proto-codec-text](./io/proto-codec-text.md)
 - [io/proto-editor-meta](./io/proto-editor-meta.md)
+- [io/header-patch](./io/header-patch.md)
 - [io/proto-entity-bridge](./io/proto-entity-bridge.md)
 - [io/proto-loader](./io/proto-loader.md)
 - [io/proto-projection](./io/proto-projection.md)

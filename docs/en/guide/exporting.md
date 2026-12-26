@@ -108,19 +108,20 @@ All `OverlapEntity`s go through reconcile:
 
 Details: see Overlap form in [Inspector#overlap-form](./inspector.md#overlap-form-overlap-ts).
 
-### 6. Header retention
+### 6. Header retention and header patch
 
 ::: tip Design goal
-**Exported base_map must preserve the imported `Header`** — `projection.proj`, `vendor`, `district`, `date`, `left/right/top/bottom` etc. must not be clobbered, otherwise downstream pipelines treat the map as a brand-new map.
+**Exported base_map must preserve Header semantics** — imported maps must keep `projection.proj`, `vendor`, `district`, `date`, `left/right/top/bottom`, and unknown extension fields; blank maps must write exactly the header fields the author set in the metadata form.
 :::
 
-Header retention comes from merging into the imported raw map rather than constructing a fresh map message from `apolloMapStore.header`:
+Header handling is split between two paths in `src/io/proto/headerPatch.ts` and `apolloIO.worker.ts`:
 
-```ts
-const merged = entitiesToApolloMap(cachedRawLonLatMap, processed.entities);
-```
+- **Header patch field list**: `pickEditableHeaderPatch`, `applyHeaderPatch`, and `applyBlankHeaderPatch` share one `editableHeaderFields` list (`version`, `date`, `district`, `generation`, `rev_major`, `rev_minor`, `vendor`, `projection`, `left`, `top`, `right`, `bottom`), so pick and apply selections cannot drift.
+- **Imported maps** merge into the cached raw map (`entitiesToApolloMap(cachedRawLonLatMap, processed.entities)`), then `applyHeaderPatch(merged, header)` applies the patch fields. The imported patch is built with `pickEditableHeaderPatch(..., { includeProjectionAndBounds: false })`, so in practice it carries only text fields (`version`, `date`, `district`, `generation`, `rev_major`, `rev_minor`, `vendor`); projection and geometric bounds stay owned by the import/projection pipeline and are changed through `switchMapProjection`. If the source header had no projection and export uses the same local-ENU default, the export stays headerless; when the projection changes, `writeExportedProjectionHeader` writes `projection.proj` and recomputes bounds.
+- **Blank-base maps** (`baseMapSource: 'blank'`, `shouldCacheBlankMap === true`: blank/created maps and OpenDRIVE-converted maps) use `applyBlankHeaderPatch(merged, header)` once: only fields explicitly set in the metadata form are written; absent projection/bounds are not fabricated and stale header keys are removed. After projection the worker does not modify the header again, does not write `projection.proj`, and does not recompute bounds (`projectionChanged` is only computed for non-blank base maps). For blank/created maps, the metadata form edits projection and bounds directly, and a declared `header.projection.proj` is used both for coordinate conversion and as exported `Header.projection`, so they stay consistent; without a declared projection, `Choose Coordinate System` only provides the conversion projection and does not add a header projection. For OpenDRIVE maps the stored import projection/bounds stay in the blank-base patch while the form keeps those controls read-only and `updateHeaderField` ignores projection/bounds writes.
+- **`editor_meta`**: `apolloMapStore.includeEditorMeta` (default `true`, toggled by `metadata-include-editor-meta`) controls whether the worker calls `writeEntitySourcesToEditorMeta(merged, entities)` or deletes `merged.editor_meta`.
 
-That preserves `header` and fields not bridged into `MapEntity`. A new map exports from a projection-only blank base_map, which is enough for user-drawn Apollo entities but cannot preserve unknown raw fields because there is no raw cache yet.
+See [io/header-patch](/en/api/io/header-patch) and [io/proto-editor-meta](/en/api/io/proto-editor-meta) for the full contract.
 
 ### 7. protobuf encoding (`proto/binCodec.ts` / `proto/textCodec.ts`)
 
@@ -210,7 +211,7 @@ sequenceDiagram
 
 ## Source
 
-- `src/io/mapIO.ts:95-141` — main entry
+- `src/application/mapIO.ts` — filename, export context, and main flow
 - `src/io/apolloIOBridge.ts:88-225` — bridge + chunking
 - `src/io/apolloIO.worker.ts` — worker reconcile + encode
 - `src/io/apolloIOProtocol.ts` — main↔worker message protocol
@@ -252,15 +253,16 @@ sequenceDiagram
 
 ## Header retention matrix
 
-| Header field            | Import                                      | Edit                                | Export writes                        |
-| ----------------------- | ------------------------------------------- | ----------------------------------- | ------------------------------------ |
-| `projection.proj`       | read into `info.projString`; raw map cached | only by changing `info.projString`  | preserved through raw-map merge      |
-| `vendor`                | raw map cached                              | editable fields need merge support  | determined by cached raw map / merge |
-| `district`              | raw map cached                              | same                                | same                                 |
-| `date`                  | raw map cached                              | same                                | same                                 |
-| `left/right/top/bottom` | raw map cached                              | not synthesized from a blank header | determined by cached raw map / merge |
-| `version`               | raw map cached                              | not editable                        | preserved                            |
-| `rev_major/rev_minor`   | raw map cached                              | not editable                        | preserved                            |
+| Header field            | Import                                      | Edit                                                                                                                                | Export writes                                                                                                                                          |
+| ----------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `projection.proj`       | read into `info.projString`; raw map cached | metadata form projection field (blank/created maps); **Edit** projection switch (`switchMapProjection`) for imported/OpenDRIVE maps | preserved through raw-map merge for imported maps; written as entered for blank/created maps; OpenDRIVE stored value retained                          |
+| `vendor`                | raw map cached                              | `metadata-header-vendor`                                                                                                            | `applyHeaderPatch` for imported maps; `applyBlankHeaderPatch` for blank maps                                                                           |
+| `district`              | raw map cached                              | `metadata-header-district`                                                                                                          | same                                                                                                                                                   |
+| `date`                  | raw map cached                              | `metadata-header-date`                                                                                                              | same                                                                                                                                                   |
+| `version`               | raw map cached                              | `metadata-header-version`                                                                                                           | same                                                                                                                                                   |
+| `rev_major/rev_minor`   | raw map cached                              | `metadata-header-rev_major` / `metadata-header-rev_minor`                                                                           | same                                                                                                                                                   |
+| `left/right/top/bottom` | raw map cached                              | `metadata-bounds-*` (blank/created maps); read-only summary on imported/OpenDRIVE maps                                              | imported maps keep projection-pipeline bounds; blank/created maps write values as entered, absent values stay absent; OpenDRIVE stored bounds retained |
+| `editor_meta`           | edited sources/overrides hydrated on import | `metadata-include-editor-meta` toggle                                                                                               | checked: entity sources/overrides written; unchecked: `editor_meta` deleted                                                                            |
 
 ## Debug tips
 

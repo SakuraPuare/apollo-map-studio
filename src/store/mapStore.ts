@@ -14,12 +14,27 @@ import { reconcileOverlaps, resetSharedSpatialIndex } from '@/core/elements/over
 import { OverlapWorkerBridge, type OverlapProgress } from '@/core/workers/overlapBridge';
 import { clearLaneArcLengthCache } from '@/core/elements/overlap/computeLaneS';
 import { renameEntityId, type RenameEntityResult } from '@/core/elements/renameEntityId';
+import { applyAttributeRows } from '@/core/elements/attributes/apply';
+import { parseAttributesTsv } from '@/core/elements/attributes/parser';
+import type { MapAttributesType } from '@/core/elements/attributes/spec';
 import { readHistoryLimit } from './settingsStore';
 import {
   applyMapMutation,
   applyMapMutationAsync,
   topologyAffectingType,
 } from './mapMutationPipeline';
+
+export interface BulkAttributesApplySuccess {
+  ok: true;
+  applied: number;
+}
+
+export interface BulkAttributesApplyFailure {
+  ok: false;
+  error: string;
+}
+
+export type BulkAttributesApplyResult = BulkAttributesApplySuccess | BulkAttributesApplyFailure;
 
 interface MapState {
   entities: Map<string, MapEntity>;
@@ -59,6 +74,14 @@ interface MapActions {
    * or empty changes) so callers can surface UX feedback.
    */
   reparentEntity(childId: string, target: ParentTarget): ReparentResult;
+  /**
+   * Apply a bulk non-geometry attribute TSV paste to the current map as one
+   * atomic, undoable mutation: updates attributes in place, cascades id
+   * renames/references, and creates/replaces roads and overlaps while
+   * preserving existing geometry. Parse or validation failures leave the map
+   * untouched.
+   */
+  applyBulkAttributes(type: MapAttributesType, tsv: string): BulkAttributesApplyResult;
   /**
    * 批量导入：一次性写入所有实体 → 一次拓扑重算 → 一次 full overlap reconcile，
    * 全部收口到单个 zundo 事务，避免逐实体 addEntity 把 history 打爆 + 每步
@@ -329,6 +352,30 @@ function createImportActions(
   };
 }
 
+function createAttributesActions(
+  set: MapSet,
+  get: MapGet,
+): Pick<MapActions, 'applyBulkAttributes'> {
+  return {
+    applyBulkAttributes(type, tsv) {
+      if (!assertEditable('applyBulkAttributes')) {
+        return { ok: false, error: 'editing is disabled in read-only mode' };
+      }
+      const parsed = parseAttributesTsv(type, tsv);
+      if (!parsed.ok) return parsed;
+      const result = applyAttributeRows(get().entities, parsed.rows);
+      if (!result.ok) return result;
+      // Attribute-only + identity/creation mutation: write directly (no derive),
+      // then drop id-keyed caches so they cannot poison later derives.
+      set({ entities: result.entities });
+      resetSharedSpatialIndex();
+      resetLaneTopologyCache();
+      clearLaneArcLengthCache();
+      return { ok: true, applied: result.applied };
+    },
+  };
+}
+
 function createReparentAction(set: MapSet, get: MapGet): Pick<MapActions, 'reparentEntity'> {
   return {
     reparentEntity(childId, target) {
@@ -386,6 +433,7 @@ function createMapActions(set: MapSet, get: MapGet): MapActions {
     ...createEntityActions(set, get),
     ...createImportActions(set, get),
     ...createReparentAction(set, get),
+    ...createAttributesActions(set, get),
     ...createWorkerActions(set, get),
   };
 }

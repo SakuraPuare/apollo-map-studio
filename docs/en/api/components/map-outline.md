@@ -22,9 +22,9 @@ before exporting. It does three things:
 4. **Health checks**:
    - **Unparented Lanes** — lane has no `junctionId` and isn't listed in any RoadSection
    - **Dangling junction_id** — `lane.junctionId` / `road.junctionId` / `rsu.junctionId` references a junction that doesn't exist
-5. **MapMetadataForm** (embedded at the bottom) — surfaces 12 fields from `apollo.hdmap.Map.header`: version / date / projection.proj / district / generation / rev_major / rev_minor / vendor / left / top / right / bottom.
+5. **MapMetadataForm** (embedded at the bottom) — displays and edits `apollo.hdmap.Map.header`: text fields (version / date / district / generation / rev_major / rev_minor / vendor), `projection.proj`, numeric bounds (left / top / right / bottom), and the `Include editor metadata` export toggle.
 
-The panel is **read-only**; every mutation flows through other panels (LayerTree, Inspector).
+The outline counts and health checks are **read-only**; entity mutations flow through other panels (LayerTree, Inspector), while header metadata is edited through the embedded `MapMetadataForm`.
 
 ## Props
 
@@ -79,11 +79,28 @@ None. This is a pure derived view.
 
 ## MapMetadataForm embed
 
-The embedded `<MapMetadataForm />` reads `useApolloMapStore(s.header, s.info)`. If no Apollo map has been imported, it shows a placeholder:
+The embedded `<MapMetadataForm />` reads `useApolloMapStore(s.header, s.info)` and exposes editable controls:
 
-> No Apollo map imported. Header metadata becomes available after import.
+| Control / section                       | Testid / selector              | Availability / effect                                                                                                                                                                                                                                                                   |
+| --------------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Source Info                             | —                              | Rendered only when `info` exists: filename, import time (`formatDateTime`), `info.projString`, and the **Edit** button (`metadata-edit-projection`) calling `switchMapProjection` to open [ProjPickerDialog](./proj-picker-dialog.md)                                                   |
+| Header text fields                      | `metadata-header-<field>`      | Always editable: `version`, `date`, `district`, `generation`, `rev_major`, `rev_minor`, `vendor`; empty input deletes the field                                                                                                                                                         |
+| Projection field                        | `metadata-header-projection`   | Rendered and editable only for blank maps (no `info`) and `source === 'created'`; hidden for `imported` / `opendrive`                                                                                                                                                                   |
+| Bounds fields                           | `metadata-bounds-<field>`      | Editable numeric `left`, `top`, `right`, `bottom` for blank / `created` maps (supports intermediate drafts such as `-`, `116.`; finite values write immediately, empty deletes, non-finite drafts revert on blur); read-only summary with 6 decimal places for `imported` / `opendrive` |
+| Editor Meta (`Include editor metadata`) | `metadata-include-editor-meta` | Inside Edit Header Info; bind `includeEditorMeta` / `setIncludeEditorMeta`; default checked, unchecking omits `editor_meta` on export                                                                                                                                                   |
 
-After import, three sections render (Source / Header / Bounds). The form is **read-only** — `apolloMapStore` does not currently expose a `setHeader` mutator (see the long comment at `MapMetadataForm.tsx:6-26`).
+Form layouts by `info` state:
+
+| State                                        | Rendered sections                                                                                                                                                   |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No `info` (blank workspace)                  | NoMetadataNotice + Edit Header Info (7 text fields + projection) + editable Map Bounds                                                                              |
+| `info.source === 'created'`                  | Source Info + Edit Header Info (8 fields incl. projection) + Edit Map Bounds + `editor_meta` toggle                                                                 |
+| `info.source === 'imported'` / `'opendrive'` | Source Info + Edit Header Info (7 text fields only; no projection input) + read-only Map Bounds + `editor_meta` toggle; CRS changes use the Source Info Edit button |
+
+- The form does not render duplicate read-only Header Info / Bounds display blocks; created-map fields show current values directly as editable inputs.
+- **Blank and `created` maps**: header text fields, projection, and bounds populate the exported `header` exactly as entered; absent fields stay absent. A declared projection is used both to convert coordinates and as exported `Header.projection`.
+- **Imported / OpenDRIVE maps**: the import/projection pipeline owns projection and bounds; the projection field is not rendered and bounds are read-only, and **Edit** (`switchMapProjection`) switches CRS. For these sources `updateHeaderField` ignores writes to `projection` and bounds at the store layer as well; text fields and `includeEditorMeta` still apply on export.
+- Edits write to `apolloMapStore.header` through `updateHeaderField` / `setIncludeEditorMeta`; export extracts the patch through `pickEditableHeaderPatch` (see [io/header-patch](../io/header-patch.md)).
 
 ## Performance notes
 
@@ -93,7 +110,6 @@ After import, three sections render (Source / Header / Bounds). The form is **re
 
 ## Known gaps
 
-- The header is not editable (see the comment block at the top of the source file);
 - Rows aren't clickable (a future PR could link a row to `SearchPanel`);
 - "Total" does not honor layer visibility — hidden layers still count.
 
@@ -112,5 +128,6 @@ After import, three sections render (Source / Header / Bounds). The form is **re
 
 - [WorkspaceLayout](./workspace-layout.md) → SidebarPanel → MapOutline (`activeTab='explorer'`)
 - [LayerTree](./layer-tree.md) — complementary, editable view
-- [`apolloMapStore`](/en/api/store/) — source of header / bounds / info
-- [`mapStore`](/en/api/store/store-map) — source of entities
+- [`apolloMapStore`](../store/apollo-map-store.md) — source of header / bounds / info and header edit actions
+- [`mapStore`](../store/map-store.md) — source of entities
+- [io/header-patch](../io/header-patch.md) — header patch extraction and blank/imported export semantics

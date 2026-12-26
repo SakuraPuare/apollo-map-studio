@@ -96,7 +96,7 @@ flowchart TD
 | 触发导入            | `⌘K → Import`          | 命令面板                           |
 | 拖拽导入            | 拖入窗口松手           | 与菜单共用 `mapIO.importFile` 管线 |
 | 打开 / 关闭 Outline | 左侧 Activity Bar 点击 | 用来核对导入结果                   |
-| 取消进度            | 进度浮层右上 ✕         | 撤销整次导入                       |
+| 取消进度            | 进度浮层右上角关闭按钮 | 撤销整次导入                       |
 
 ## Apollo 类型恢复表 / Restoration Table
 

@@ -9,8 +9,10 @@ import type {
   JunctionEntity,
   LaneEntity,
   OverlapEntity,
+  ParkingLotEntity,
   ParkingSpaceEntity,
   PNCJunctionEntity,
+  SpeedControlEntity,
   RoadEntity,
   RSUEntity,
   SignalEntity,
@@ -30,11 +32,13 @@ import {
   ClearAreaForm,
   CrosswalkForm,
   JunctionForm,
+  ParkingLotForm,
   ParkingSpaceForm,
   RoadForm,
   RSUForm,
   SignalForm,
   SpeedBumpForm,
+  SpeedControlForm,
   StopSignForm,
   YieldSignForm,
 } from './InspectorForms/simpleForms';
@@ -63,6 +67,8 @@ const FORM_RENDERERS: Partial<Record<MapEntity['entityType'], FormRenderer>> = {
   yieldSign: (entity) => <YieldSignForm entity={entity as YieldSignEntity} />,
   clearArea: (entity) => <ClearAreaForm entity={entity as ClearAreaEntity} />,
   rsu: (entity) => <RSUForm entity={entity as RSUEntity} />,
+  parkingLot: (entity) => <ParkingLotForm entity={entity as ParkingLotEntity} />,
+  speedControl: (entity) => <SpeedControlForm entity={entity as SpeedControlEntity} />,
 };
 
 export function EntityForm({ entity }: { entity: MapEntity }) {

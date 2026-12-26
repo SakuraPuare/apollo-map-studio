@@ -2,7 +2,8 @@
 /**
  * Record per-operation WebM videos of the exact retrace flows (real UI via Playwright).
  *
- * Maps: fast real-UI draw from a blank workspace → Toolbox map snapshot → exact export.
+ * Maps: fast real-UI draw from a blank workspace → bulk entity attributes via Toolbox
+ * (and header/projection/bounds via the metadata form) → exact export.
  * Scenarios: author from blank via real UI → export → semantic/raw/json diff checks.
  *
  * Outputs (default):
@@ -46,25 +47,20 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const DEFAULT_OUT = '.tmp/retrace-videos-raw';
 const SPEC_PATH = 'tests/e2e/record-exact.spec.ts';
 const TARGET_ROOT = path.join(REPO_ROOT, '.tmp/retrace-targets');
+const MAP_RECIPE_MANIFEST = path.join(
+  REPO_ROOT,
+  'tests/e2e/fixtures/draw-recipes/maps/manifest.json',
+);
+// Every artifact `checkExactTarget` requires for a recorded map operation.
+const REQUIRED_TARGET_FILES = ['draw.json', 'attributes.json', 'base_map.txt'];
 
-const ALL_MAP_NAMES = [
-  'demo',
-  'Straight_Road_V1.0',
-  'ParkingLot_V1.0',
-  'Curve_Road_V1.0',
-  'Junction_V1.0',
-  'borregas_ave',
-  'xh_2025_gs_contest',
-  'apollo_virtual_map',
-  'xh_2024_contest',
-  'xh_2025_contest',
-  'Xh_2026_contest',
-  'san_mateo',
-  'sunnyvale_loop',
-  'sunnyvale_big_loop',
-  'sunnyvale_with_two_offices',
-  'sunnyvale',
-];
+function loadMapNames() {
+  const entries = readJson(MAP_RECIPE_MANIFEST);
+  if (!Array.isArray(entries)) return [];
+  return entries.map((entry) => entry?.name).filter((name) => typeof name === 'string');
+}
+
+const ALL_MAP_NAMES = loadMapNames();
 
 function usage() {
   return [
@@ -205,9 +201,8 @@ function splitTokens(raw) {
 }
 
 function targetReady(mapName) {
-  return (
-    fs.existsSync(path.join(TARGET_ROOT, mapName, 'draw.json')) &&
-    fs.existsSync(path.join(TARGET_ROOT, mapName, 'base_map.txt'))
+  return REQUIRED_TARGET_FILES.every((file) =>
+    fs.existsSync(path.join(TARGET_ROOT, mapName, file)),
   );
 }
 

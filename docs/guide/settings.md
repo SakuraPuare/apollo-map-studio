@@ -27,7 +27,7 @@ description: SettingsPanel 模态的全部字段、范围、默认值、写入 s
 
 | 字段          | 范围      | 默认 | 立即生效? | localStorage 键                  |
 | ------------- | --------- | ---- | --------- | -------------------------------- |
-| History limit | 10 – 1000 | 100  | ⚠ 重启    | `apollo-map-studio:historyLimit` |
+| History limit | 10 – 1000 | 100  | 需重启    | `apollo-map-studio:historyLimit` |
 
 ::: warning 重启生效
 `historyLimit` 在 `settingsStore` 创建 zundo middleware 时使用一次。修改后**不会**重建当前会话的栈；下次启动后才生效。如要立即生效，需在改完后 `Reset Layout to Default`（会触发 `window.location.reload()`）。
@@ -47,10 +47,10 @@ description: SettingsPanel 模态的全部字段、范围、默认值、写入 s
 
 ### Lane（立即生效）
 
-| 字段               | 范围        | 默认                             | 立即生效?                           | localStorage        |
-| ------------------ | ----------- | -------------------------------- | ----------------------------------- | ------------------- |
-| Default half-width | 0.5 – 10 m  | `DEFAULT_LANE_HALF_WIDTH` (1.75) | ✅ 新建 lane 起立即用新默认         | `:laneHalfWidth`    |
-| Arrow spacing      | 40 – 500 px | `LANE_ARROW_SYMBOL_SPACING` (80) | ✅ MapLibre symbol layer 立即重渲染 | `:laneArrowSpacing` |
+| 字段               | 范围        | 默认                             | 立即生效?                          | localStorage        |
+| ------------------ | ----------- | -------------------------------- | ---------------------------------- | ------------------- |
+| Default half-width | 0.5 – 10 m  | `DEFAULT_LANE_HALF_WIDTH` (1.75) | 立即：新建 lane 使用新默认         | `:laneHalfWidth`    |
+| Arrow spacing      | 40 – 500 px | `LANE_ARROW_SYMBOL_SPACING` (80) | 立即：MapLibre symbol layer 重渲染 | `:laneArrowSpacing` |
 
 ### Layout
 
@@ -192,10 +192,10 @@ MapLibre `symbol` 图层的 `symbol-spacing`，单位 px（屏幕像素）。值
 
 | 面板             | 是否模态 | ESC 关闭? | 写入 localStorage?    | 进入 zundo? |
 | ---------------- | -------- | --------- | --------------------- | ----------- |
-| Settings         | ✅       | ✅        | ✅                    | ❌          |
-| Inspector        | ❌       | —         | ❌（间接进 mapStore） | ✅          |
-| ProjPickerDialog | ✅       | ✅        | ❌                    | ❌          |
-| ActivationDialog | ✅       | ✅        | ❌（写桌面文件）      | ❌          |
+| Settings         | 是       | 是        | 是                    | 否          |
+| Inspector        | 否       | —         | 否（间接进 mapStore） | 是          |
+| ProjPickerDialog | 是       | 是        | 否                    | 否          |
+| ActivationDialog | 是       | 是        | 否（写桌面文件）      | 否          |
 
 ## 相关文档 / See also
 

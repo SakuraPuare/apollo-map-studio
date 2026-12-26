@@ -60,6 +60,7 @@ export type ApolloIORequest =
       baseMapSource?: ApolloExportBaseMapSource;
       variant?: ApolloExportVariant;
       header?: ApolloMapHeader | null;
+      includeEditorMeta?: boolean;
     }
   | {
       type: 'EXPORT_ENTITIES_CHUNK';

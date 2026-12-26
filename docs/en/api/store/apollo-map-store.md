@@ -1,39 +1,47 @@
 ---
-title: apolloMapStore — Apollo import metadata cache
-description: Holds import metadata, a header copy, and bounds so the UI and round-trip export reuse the same context.
+title: apolloMapStore — Apollo Import Metadata and Header Editing
+description: Holds import metadata, a header copy, bounds, and the includeEditorMeta export toggle, and provides header field and projection editing actions for the metadata form, status bar, and round-trip export.
 ---
 
-# `apolloMapStore` — Apollo import metadata cache
+# `apolloMapStore` — Apollo Import Metadata and Header Editing
 
 > Source: `src/store/apolloMapStore.ts` · not undoable
 
 ## Purpose
 
-`apolloMapStore` is a small Zustand singleton (no zundo middleware) that owns two responsibilities:
+`apolloMapStore` is a Zustand singleton outside undo history. It owns:
 
-1. The most recent import's metadata — `filename`, `projString`, per-entity counts — surfaced to the status bar, toasts, and the re-export name suggestion.
-2. The WGS84 bounds and a shallow copy of `Map.header` so `WorkspaceLayout` can call `map.fitBounds` on first paint after a load.
+1. Metadata for the most recent imported or created Apollo HD map (`filename`, `projString`, entity counts, `source`), used by the status bar, toasts, export name suggestion, and export context.
+2. The WGS84 bounds and a shallow copy of `Map.header`, so `WorkspaceLayout` can call `map.fitBounds` after a load and `MapMetadataForm` can display and edit the header.
+3. User edits to `Map.header` text fields, numeric bounds, and `projection.proj`; export extracts them through `pickEditableHeaderPatch` and passes them to the worker as the `header` option.
+4. The `includeEditorMeta` export toggle (default `true`), controlling whether export writes `editor_meta` (entity source semantics and `_userOverrides`).
 
-It deliberately does **not** store editor `entities` or the raw proto tree. Entities live in `mapStore` and are tracked by zundo with a `partialize: { entities }` selector; the full proto tree stays inside the IO worker so React state never structurally clones a 50–200 MB object.
+It deliberately does **not** store `entities` or the raw proto tree: entities live in `mapStore`, and the full proto tree stays inside the IO worker so React state never structurally clones a large object.
 
 ## Public API
 
-| Symbol                | Kind      | Signature                                 | Summary                                           |
-| --------------------- | --------- | ----------------------------------------- | ------------------------------------------------- |
-| `useApolloMapStore`   | hook      | `() => ApolloMapState & ApolloMapActions` | Zustand store; component subscription entry point |
-| `ApolloMapImportInfo` | interface | see below                                 | Per-import diagnostic record                      |
-| `ApolloMapBounds`     | type      | `[[number, number], [number, number]]`    | WGS84 `[[minLng, minLat], [maxLng, maxLat]]`      |
-| `ApolloMapHeader`     | type      | `Record<string, unknown>`                 | Shallow copy of `Map.header`                      |
-| `setImported`         | action    | `(info, bounds, header?) => void`         | Writes import metadata, bounds, and a header copy |
-| `clear`               | action    | `() => void`                              | Resets every field to its initial value           |
-| `setError`            | action    | `(message: string \| null) => void`       | Surfaces last IO failure to the status bar        |
-
-## Detailed entries
+| Symbol                  | Kind      | Signature/form                            | Summary                                                                                                                                                                                                                       |
+| ----------------------- | --------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `useApolloMapStore`     | hook      | `() => ApolloMapState & ApolloMapActions` | Zustand store subscription entry                                                                                                                                                                                              |
+| `ApolloMapImportInfo`   | interface | see below                                 | Import/create context; `source` distinguishes `imported` / `created` / `opendrive`                                                                                                                                            |
+| `ApolloMapBounds`       | type      | `[[number, number], [number, number]]`    | WGS84 `[[minLng, minLat], [maxLng, maxLat]]`                                                                                                                                                                                  |
+| `ApolloMapHeader`       | type      | `Record<string, unknown>`                 | Shallow copy of `Map.header`                                                                                                                                                                                                  |
+| `ApolloMapHeaderField`  | type      | Union of 12 editable fields               | `version` / `date` / `district` / `generation` / `rev_major` / `rev_minor` / `vendor` / `projection` / `left` / `top` / `right` / `bottom` (`projection`/bounds only effective without `info` or when `source === 'created'`) |
+| `ApolloMapHeaderValue`  | type      | `string \| number \| null`                | Header field edit value; `null` or empty string deletes the field                                                                                                                                                             |
+| `ApolloMapHeaderBounds` | interface | `{ left; bottom; right; top }`            | Numeric bounds written back to the header on projection switch                                                                                                                                                                |
+| `setImported`           | action    | `(info, bounds, header?) => void`         | Writes import metadata, bounds, and header copy                                                                                                                                                                               |
+| `updateHeaderField`     | action    | `(field, value) => void`                  | Edits one header field by map source: text fields for any source, `projection`/bounds only for blank workspace and `created`                                                                                                  |
+| `updateProjection`      | action    | `(projString, bounds?) => void`           | Switches CRS and syncs `info.projString` and header                                                                                                                                                                           |
+| `setIncludeEditorMeta`  | action    | `(include: boolean) => void`              | Controls whether export writes `editor_meta`                                                                                                                                                                                  |
+| `clear`                 | action    | `() => void`                              | Resets every field to its initial value (including `includeEditorMeta: true`)                                                                                                                                                 |
+| `setError`              | action    | `(message: string \| null) => void`       | Records the latest IO failure                                                                                                                                                                                                 |
 
 ### `interface ApolloMapImportInfo`
 
 ```ts
 export interface ApolloMapImportInfo {
+  /** imported = Apollo map file, opendrive = .xodr conversion, created = drawn map. */
+  source?: 'imported' | 'created' | 'opendrive';
   /** Source filename, used as the suggested name for re-export. */
   filename: string;
   /** Per-entity counts surfaced for the status bar / toast. */
@@ -45,48 +53,31 @@ export interface ApolloMapImportInfo {
 }
 ```
 
-Built by `mapIO.importBaseMap` once decoding is complete. The same `projString` is fed back into `mapIO.exportBaseMap` on a round-trip so coordinates land back at their original UTM values.
+`source` determines export behavior and metadata-form editability:
 
-Source: `apolloMapStore.ts:14`.
+- `imported`: uses the worker-cached imported raw map as the base map (`baseMapSource: 'cached'`); header overrides are limited to text fields (`pickEditableHeaderPatch(..., { includeProjectionAndBounds: false })`), while projection and bounds are managed by the import/projection pipeline and changed through `switchMapProjection`; `updateHeaderField` ignores writes to these two field classes, and the metadata form hides the projection field and shows bounds read-only;
+- `created`: blank base map (`baseMapSource: 'blank'`); text fields, `projection`, and bounds are all editable in the metadata form; `updateHeaderField('projection', raw)` also syncs `info.projString`; the export patch includes projection and finite bounds;
+- `opendrive`: blank base map (`baseMapSource: 'blank'`); the metadata form treats projection and bounds as read-only (same as imported; CRS changes use `switchMapProjection`), while text fields are editable; the export patch can carry the `projection` and finite bounds written into the header by `info.projString` / `updateProjection`.
 
-### `type ApolloMapBounds`
+## State
 
-```ts
-export type ApolloMapBounds = [[number, number], [number, number]];
-```
+| Field               | Type                          | Initial | Purpose                                                                   |
+| ------------------- | ----------------------------- | ------- | ------------------------------------------------------------------------- |
+| `header`            | `ApolloMapHeader \| null`     | `null`  | Shallow copy of `Map.header` for the metadata form display and editing    |
+| `bounds`            | `ApolloMapBounds \| null`     | `null`  | Pre-computed WGS84 bounds from import, used for viewport fit              |
+| `info`              | `ApolloMapImportInfo \| null` | `null`  | Metadata for the most recent import/create                                |
+| `lastError`         | `string \| null`              | `null`  | Latest human-readable IO failure                                          |
+| `includeEditorMeta` | `boolean`                     | `true`  | Whether export writes `editor_meta`; `false` deletes that field on export |
 
-Layout: `[[minLng, minLat], [maxLng, maxLat]]`. Directly compatible with maplibre-gl's `LngLatBoundsLike`.
-
-### `type ApolloMapHeader`
-
-```ts
-export type ApolloMapHeader = Record<string, unknown>;
-```
-
-Intentionally open-typed — proto schema growth must not force store changes; the Header panel narrows fields with a zod schema at render time.
-
-### `interface ApolloMapState`
-
-| Field       | Type                          | Purpose                                           |
-| ----------- | ----------------------------- | ------------------------------------------------- |
-| `header`    | `ApolloMapHeader \| null`     | Shallow copy of `Map.header` for the Header panel |
-| `bounds`    | `ApolloMapBounds \| null`     | Pre-computed WGS84 bounding box                   |
-| `info`      | `ApolloMapImportInfo \| null` | Last-import metadata                              |
-| `lastError` | `string \| null`              | Human-readable last IO failure                    |
-
-Source: `apolloMapStore.ts`.
+## Actions
 
 ### `setImported(info, bounds, header?)`
 
-Import path entry. The proto tree stays inside the IO worker; only metadata, bounds, and a header copy round-trip the `postMessage` boundary, so the main thread never structurally clones the megabyte tree.
-
-Signature: `(info: ApolloMapImportInfo, bounds: ApolloMapBounds | null, header?: ApolloMapHeader | null) => void`
-
-Side effects: clears `lastError`.
+Import/create path entry. `mapIO` writes entities through `mapStore.replaceImportedEntities`; this store receives only metadata, bounds, and the header copy. Clears `lastError`. `header` defaults to `null`.
 
 ```ts
 useApolloMapStore.getState().setImported(
-  { filename, counts, projString, importedAt: Date.now() },
+  { source: 'imported', filename, counts, projString, importedAt: Date.now() },
   [
     [bbox.minLng, bbox.minLat],
     [bbox.maxLng, bbox.maxLat],
@@ -95,126 +86,47 @@ useApolloMapStore.getState().setImported(
 );
 ```
 
-Source: `apolloMapStore.ts:74-76`.
+### `updateHeaderField(field, value)`
 
-### `clear()`
+Edit callback used by `MapMetadataForm`. Behavior by field type:
 
-Wipes every field. Called on `File → New Map` / file switching. Does **not** clear `mapStore` — the caller orchestrates that.
+Source gate: projection and bounds edits are only accepted when `state.info === null || state.info.source === 'created'`; for `imported` / `opendrive` maps, calls targeting `projection` or bounds return the current state unchanged, and `MapMetadataForm` does not render those inputs.
 
-Source: `apolloMapStore.ts:78-80`.
+- `projection`: trims the value and writes it to `header.projection.proj`; an empty value deletes only `proj`, keeping other keys in `projection` if present, otherwise deleting `projection` entirely; when `info` exists (`created`), it also updates `info.projString` to the trimmed value;
+- Numeric bounds (`left` / `top` / `right` / `bottom`): non-finite numbers are ignored; `null` deletes; finite numbers write;
+- Text fields (`version` / `date` / `district` / `generation` / `rev_major` / `rev_minor` / `vendor`): `null` or a trimmed empty string deletes the field, otherwise writes the original string.
 
-### `setError(message)`
+Changing only the projection string does not reproject geometry; use `switchMapProjection` (below) for a full CRS switch.
 
-Sets `lastError` for status-bar display. The string sticks until the next import or a `clear()` call.
+### `updateProjection(projString, bounds?)`
 
-```ts
-useApolloMapStore.getState().setError('Failed to decode header: invalid varint at offset 17');
-```
+Called by `application/mapProjection.ts` (`applyMapProjection`) after a full CRS switch:
 
-Source: `apolloMapStore.ts:82-84`.
+- Takes effect only when `info` exists, for any source (`imported` / `created` / `opendrive`);
+- Writes `header.projection.proj = projString`;
+- If `bounds` is provided, writes `header.left` / `bottom` / `right` / `top`;
+- Updates `info.projString` so later exports use the new CRS.
 
-## Internal state
+### `setIncludeEditorMeta(include)`
 
-- No `subscribe` / `selector` optimisation — write rate is low (only at import/export boundaries), so `useShallow` is unnecessary.
-- Because the store sits outside zundo, import context does not enter undo history; the full proto tree stays in the worker.
-- Defensive `header && typeof header === 'object'` narrow protects against malformed proto decode results.
+Sets whether export keeps `editor_meta`. `MapMetadataForm`'s checkbox `metadata-include-editor-meta` binds directly to this action; `mapIO.currentExportContext` reads the value and passes `includeEditorMeta: false` to the worker when off, and the worker deletes `merged.editor_meta` without writing entity sources.
 
-## Side effects
+### `clear()` / `setError(message)`
 
-- No IPC, no localStorage, no timers — pure in-memory.
-- No `console.*` writes; failures surface only through `setError`.
-- Wiped on app restart; the product decision is "import state is not persisted".
+- `clear()`: called on `File → New Map` / file switching; clears `header` / `bounds` / `info` / `lastError` and restores `includeEditorMeta: true`. It does not trigger `mapStore.clear`; the caller coordinates that.
+- `setError(message)`: writes the IO failure summary to `lastError`; the status bar shows it until the next successful import or `clear()`.
 
-## Test coverage
+## Collaboration with export and projection
 
-No dedicated test file. The contract is exercised end-to-end by `src/io/__tests__/mapIO.test.ts`, which asserts `info.counts` and `bounds` after a round-trip.
+- `src/application/mapIO.ts` is the main writer of `setImported` / `setError`; `currentExportContext` reads `header`, `info`, and `includeEditorMeta`.
+- `switchMapProjection` / `applyMapProjection` in `src/application/mapProjection.ts` handle cross-CRS switching: updates scenario coordinates, OpenDRIVE resolver, bounds, and `apolloMapStore`'s `info.projString` / `header`.
+- `pickEditableHeaderPatch` in `src/io/proto/headerPatch.ts` extracts exportable fields from `header` through a single `editableHeaderFields` + `writeHeaderField` field table shared by pick and apply: text fields plus (for non-imported maps) projection and numeric bounds; imported-map export excludes projection/bounds. See [io/header-patch](../io/header-patch.md).
+- On export, `src/io/apolloIO.worker.ts` calls `applyBlankHeaderPatch` for blank-base maps (`shouldCacheBlankMap`; writes only fields explicitly set in the form, without fabricating projection or recomputing bounds or modifying the header again after projection) and `applyHeaderPatch` for cached imported maps, preserving headerless import semantics; if the cached import projection changes, the worker writes projection + bounds. `rememberCreatedExport` preserves the existing header instead of fabricating one.
 
-## Consumers
+## Callers
 
-- `src/io/mapIO.ts` — sole writer (`setImported` / `setError`)
+- `src/application/mapIO.ts` — import/export context and `setImported` / `setError`
+- `src/application/mapProjection.ts` — `updateProjection`
 - `src/components/layout/StatusBar.tsx` — reads `info.filename`, `lastError`, `info.counts`
 - `src/components/layout/WorkspaceLayout.tsx` — reads `bounds` to trigger `map.fitBounds`
-- `src/components/menu/FileMenu.tsx` — reuses `info.filename` / `projString` as defaults for export
-
-## Source map
-
-| Lines | Content                                            |
-| ----- | -------------------------------------------------- |
-| 13–23 | `ApolloMapImportInfo` interface                    |
-| 25–26 | `ApolloMapBounds` / `ApolloMapHeader` type aliases |
-| 28–43 | Internal `ApolloMapState`                          |
-| 45–54 | Internal `ApolloMapActions`                        |
-| 56–85 | `useApolloMapStore` factory                        |
-
-## Coordination with `mapStore`
-
-End-to-end import flow:
-
-```ts
-// mapIO.ts (sketch)
-async function importBaseMap(file: File) {
-  const apolloStore = useApolloMapStore.getState();
-  const mapStore = useMapStore.getState();
-  const taskStore = useTaskProgressStore.getState();
-
-  const id = `import:${file.name}`;
-  taskStore.beginTask({ id, label: `Importing ${file.name}` });
-  try {
-    const result = await runImportWorker(file, projString);
-    mapStore.replaceAll(result.entities);
-    apolloStore.setImported(
-      { filename: file.name, counts: result.counts, projString, importedAt: Date.now() },
-      result.bounds,
-      result.header,
-    );
-  } catch (e) {
-    apolloStore.setError(String(e));
-    throw e;
-  } finally {
-    taskStore.endTask(id);
-  }
-}
-```
-
-Notes:
-
-- `mapStore` and `apolloMapStore` are two separate stores — the caller orchestrates.
-- `mapStore` is zundo-tracked, so `replaceAll` enters the undo stack; `apolloMapStore` does not.
-- Failure paths still call `endTask` (use `finally`).
-
-## Camera-fit strategy
-
-Once `bounds` is written, `WorkspaceLayout` triggers `map.fitBounds`:
-
-```tsx
-useEffect(() => {
-  const bounds = useApolloMapStore.getState().bounds;
-  if (bounds && map) {
-    map.fitBounds(bounds, { padding: 60, duration: 800 });
-  }
-}, [bounds]);
-```
-
-After the camera animates, `bounds` does not need to be cleared — the next import overwrites it via `setImported`. Subsequent zoom / pan goes through `settingsStore.setMapCenter`, unrelated to this store.
-
-## Error display model
-
-`lastError` is "sticky until next import" — the status bar reads:
-
-```tsx
-function StatusBarError() {
-  const err = useApolloMapStore((s) => s.lastError);
-  if (!err) return null;
-  return <span className="text-destructive">{err}</span>;
-}
-```
-
-`setError(null)` may be called explicitly to clear (rarely used).
-
-## See also
-
-- `mapStore` — the entity-level zundo store
-- [`projDialogStore`](./proj-dialog-store.md) — modal that resolves missing PROJ strings
-- [`taskProgressStore`](./task-progress-store.md) — long-import progress
-- `mapIO` (`src/io/mapIO.ts`) — actual writer
-- `ARCHITECTURE.md` — global cold/hot layer + worker boundary diagram
+- `src/components/layout/panels/MapMetadataForm.tsx` — reads `header`/`info`/`includeEditorMeta`, calls `updateHeaderField` and `setIncludeEditorMeta`

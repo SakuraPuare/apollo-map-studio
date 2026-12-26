@@ -113,7 +113,7 @@ pnpm electron:dev
 | ESLint (dbaeumer)                      | flat config 已配，开就用 |
 | Prettier (esbenp)                      | 保存自动格式化           |
 | Tailwind CSS IntelliSense              | utility class 补全       |
-| TypeScript Vue Plugin (Volar) — 不需要 | 我们没用 Vue             |
+| TypeScript Vue Plugin (Volar) — 不需要 | 项目未使用 Vue           |
 | Stylelint                              | tokens.css 守卫          |
 | GitLens                                | blame / history 浏览     |
 | Vitest                                 | 测试快捷面板             |
@@ -159,46 +159,52 @@ git 配置 `core.autocrlf=input` 也行。
 ### Windows
 
 - **强烈推荐 WSL2** 做日常开发（CI 就是 ubuntu-latest）。
-- 原生 PowerShell 也行，但路径分隔符 / 行尾 / 权限可能踩坑。
+- 原生 PowerShell 也可用，但需注意路径分隔符、行尾与权限差异。
 - Windows Defender 实时扫描会让 `pnpm install` 慢 3-5 倍。把项目目录
   加排除列表。
 
 ## 常用脚本速查
 
-| 脚本                  | 作用                                |
-| --------------------- | ----------------------------------- |
-| `pnpm dev`            | Web 开发服务器                      |
-| `pnpm build`          | Web 生产构建                        |
-| `pnpm electron:dev`   | Electron 开发模式                   |
-| `pnpm electron:start` | Electron 生产模式（已 build）       |
-| `pnpm package`        | 当前 OS 打包                        |
-| `pnpm package:linux`  | 打 Linux 包                         |
-| `pnpm package:mac`    | 打 macOS 包                         |
-| `pnpm package:win`    | 打 Windows 包                       |
-| `pnpm typecheck`      | tsc + tsc -p tsconfig.electron.json |
-| `pnpm lint`           | ESLint                              |
-| `pnpm lint:fix`       | ESLint --fix                        |
-| `pnpm format`         | Prettier --write                    |
-| `pnpm format:check`   | Prettier --check                    |
-| `pnpm test`           | Vitest run                          |
-| `pnpm bench`          | Vitest bench                        |
-| `pnpm docs:dev`       | VitePress 文档站                    |
-| `pnpm docs:build`     | VitePress build                     |
+| 脚本                   | 作用                                |
+| ---------------------- | ----------------------------------- |
+| `pnpm dev`             | Web 开发服务器                      |
+| `pnpm build:web`       | Web 生产构建                        |
+| `pnpm build`           | Web 生产构建 + 桌面文档构建         |
+| `pnpm electron:dev`    | Electron 开发模式                   |
+| `pnpm electron:start`  | Electron 生产模式（已 build）       |
+| `pnpm package`         | 当前 OS 打包                        |
+| `pnpm package:linux`   | 打 Linux 包                         |
+| `pnpm package:mac`     | 打 macOS 包                         |
+| `pnpm package:win`     | 打 Windows 包                       |
+| `pnpm typecheck`       | tsc + tsc -p tsconfig.electron.json |
+| `pnpm lint`            | ESLint                              |
+| `pnpm lint:fix`        | ESLint --fix                        |
+| `pnpm format`          | Prettier --write                    |
+| `pnpm format:check`    | Prettier --check                    |
+| `pnpm test`            | Vitest run                          |
+| `pnpm bench`           | Vitest bench                        |
+| `pnpm docs:dev`        | VitePress 文档站                    |
+| `pnpm docs:build`      | VitePress build                     |
+| `pnpm media:retrace`   | WebM → 动画 WebP + sidecar          |
+| `pnpm gallery:retrace` | 生成复刻画廊页                      |
+| `pnpm retrace:docs`    | 生成逐地图/场景复刻步骤文档         |
 
 ## 可选工具：精确复刻录屏与 WebP
 
-日常开发不需要额外系统工具；只有运行精确复刻录屏/媒体转换时才需要：
+日常开发不需要额外系统工具；运行精确复刻录制、媒体转换与画廊生成时需要：
 
-- **Playwright Chromium**：`pnpm test:e2e:ci`（或 `pnpm exec playwright install chromium`）；
-  `record-exact-videos.mjs` 自动启动预览前要求 `dist/index.html` 存在，或传 `--build` 先构建。
+- **Playwright Chromium**：`pnpm test:e2e:ci`（或 `pnpm exec playwright install chromium`）。
+  `node scripts/record-exact-videos.mjs` 自动启动预览前要求 `dist/index.html` 存在，或传
+  `--build` 先执行 `pnpm build:web`。
 - **ffmpeg + ffprobe**（推荐带 `libwebp_anim` 编码器）或 **WebP tools `img2webp`**：用于
-  `pnpm media:retrace` 把原始 WebM 转成文档站用的动画 WebP。自检：
-  `ffmpeg -hide_banner -encoders | grep -i webp`；没有 `libwebp_anim` 时脚本会回退到
-  ffmpeg 抽帧 + `img2webp`，两者都缺会报错退出，可用 `--ffmpeg <path>` 指定二进制。
+  `pnpm media:retrace` 把原始 WebM 转成文档站引用的动画 WebP。自检：
+  `ffmpeg -hide_banner -encoders | grep -i webp`。缺少 `libwebp_anim` 时脚本会回退到
+  ffmpeg 抽帧 + `img2webp`；两者都不可用时报错退出，可用 `--ffmpeg <path>` 指定二进制。
+- 录制与转换产物：原始 WebM 位于 `.tmp/retrace-videos-raw/`（不提交），WebP 与 sidecar 位于
+  `docs/public/retrace-media/`，画廊页由 `pnpm gallery:retrace` 生成。
 - 完整参数、时间压缩规则与 sidecar 字段见 [retrace 脚本参考](../reference/retrace-scripts.md)；
   端到端流程见 [操作录屏（每个操作一段视频）](../guide/operation-videos.md)。
-- 精确复刻测试命令、预期结果与只在 develop 构建机上执行的规定见
-  [测试](./testing.md)。
+- 精确复刻测试命令、预期结果与运行约定见 [测试](./testing.md)。
 
 ## 故障排查 (Troubleshooting)
 

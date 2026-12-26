@@ -69,7 +69,7 @@ import {
   fitScenarioBounds,
   installScenarioInit,
   loadScenarioRecipe,
-  patchScenarioViaRawEditor,
+  patchScenarioViaForm,
   type ScenarioRecipeObstacle,
 } from './helpers/scenarioReplay';
 
@@ -1721,8 +1721,8 @@ test('scenario OpenSCENARIO: injects and recovers from ego, obstacle, trajectory
       'Traffic-light creation is a single click with no confirmation; an accidental light joins the scenario until Undo.',
   });
 
-  // Metadata / raw patch (normal finalization step).
-  await patchScenarioViaRawEditor(page, recipe);
+  // Metadata / raw-only field form reconciliation (normal finalization step).
+  await patchScenarioViaForm(page, recipe);
   const verification = await verifyScenarioExportAgainstRecipe(page, recipe);
 
   const result: ErrorSuiteResult = {
@@ -1888,7 +1888,7 @@ test('scenario classic: injects and recovers from ego, obstacle and export mista
     uxGap: 'Dimension inputs accept arbitrary values without validation.',
   });
 
-  await patchScenarioViaRawEditor(page, recipe);
+  await patchScenarioViaForm(page, recipe);
   const verification = await verifyScenarioExportAgainstRecipe(page, recipe);
 
   const result: ErrorSuiteResult = {

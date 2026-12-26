@@ -4,7 +4,7 @@ layout: home
 hero:
   name: Apollo Map Studio
   text: HD Map Editor for Apollo
-  tagline: Import, visualise, edit, derive topology, recompute overlaps, and export Apollo base_map data — across Web and Electron desktop, in binary and text protobuf round-trip.
+  tagline: Import, visualise, edit, derive topology, recompute overlaps, and round-trip Apollo base_map data in binary and text protobuf — across Web and Electron desktop.
   image:
     src: /logo.svg
     alt: Apollo Map Studio
@@ -23,90 +23,66 @@ hero:
       link: https://github.com/SakuraPuare/apollo-map-studio
 
 features:
-  - icon: 🗺️
-    title: Full Apollo Element Coverage
-    details: Edit every base_map entity — Lane, Junction, PNC Junction, ParkingSpace, Crosswalk, Signal, StopSign, SpeedBump, YieldSign, ClearArea, Boundary, Region — with first-class visual tooling.
+  - title: Full Apollo Element Coverage
+    details: Edit every base_map entity — Lane, Junction, PNC Junction, ParkingSpace, Crosswalk, Signal, StopSign, SpeedBump, YieldSign, ClearArea, Boundary, Region — with first-class visual tooling; Inspector forms cover boundary types, samples, topology references, overlaps, and map metadata.
 
-  - icon: ✏️
-    title: Powerful Drawing Toolbox
-    details: Polyline, Catmull-Rom, Bezier, Arc, Rotated Rect, and Polygon tools — plus click-to-draw, double-click / Enter to commit, control point dragging, Alt smooth-toggle, centre dragging, multi-target alignment and snapping.
+  - title: Drawing & Geometry Editing
+    details: Polyline, Catmull-Rom, Bezier, Arc, Rotated Rect, and Polygon tools with click-to-draw, Enter-to-commit, control point dragging, snapping, and multi-selection moves; numeric geometry editors support point coordinates, add/remove, and closed-ring handling.
 
-  - icon: 🔗
-    title: Automatic Topology Derivation
-    details: Predecessor / successor / neighbor / self_reverse / junction_id are recomputed from lane endpoint coincidence, geometric adjacency, reverse twins, and junction polygon intersection — incrementally on edit.
+  - title: Topology & Overlap Derivation
+    details: Predecessor, successor, neighbor, self_reverse, junction_id, and overlap_id are recomputed from lane endpoints, geometric adjacency, reverse twins, and junction polygon intersection; the incremental pipeline only recomputes affected subsets while preserving user overrides, official IDs, and existing intervals.
 
-  - icon: 🧬
-    title: Overlap Recomputation
-    details: overlap_id values are maintained from geometric truth across import / edit / export. Lane × crosswalk region overlaps can be pinned in the Inspector to survive recomputation.
+  - title: Apollo Round-Trip IO
+    details: Import and export .bin, .txt, and .pb.txt protobuf encodings, preserving header, projection, bounds, and untouched fields; the export option controls whether editor_meta is written.
 
-  - icon: 📦
-    title: Apollo Round-Trip IO
-    details: Imports and exports .bin, .txt, and .pb.txt protobuf encodings; preserves header, projection metadata, and untouched fields so a third-party Apollo tool can re-consume the result.
+  - title: Workbench & Inspector
+    details: Menubar, ToolStrip, Activity Bar, resettable Dockview workspace, Outline, Layer Tree, Search, Inspector, Timeline, and StatusBar — every panel can be docked, floated, or rearranged, with forms for lanes, roads, junctions, overlaps, signals, parking spaces, and more.
 
-  - icon: 🪟
-    title: Photoshop-Style Workbench
-    details: Menubar, ToolStrip, Activity Bar, resettable Dockview workspace, Outline, Layer Tree, Search, Inspector, Timeline, and StatusBar — every panel can be docked, floated, or rearranged.
+  - title: Cold / Hot Layered Rendering
+    details: The Cold Layer maintains a spatial index, decoration cache, and RBush in a Web Worker; the Hot Layer redraws live previews per frame on the main thread; incremental decoration only re-renders affected lanes.
 
-  - icon: ⚡
-    title: Cold / Hot Layered Rendering
-    details: The Cold Layer maintains a spatial index, decoration cache, and RBush in a Web Worker; the Hot Layer redraws live previews per frame on the main thread. Phase E incremental decoration only re-renders affected lanes.
+  - title: Web & Desktop, One Codebase
+    details: Vite-powered web editor for development and an Electron desktop shell with Linux AppImage, macOS DMG, and Windows NSIS packaging, offline machine-bound licensing, and read-only degradation.
 
-  - icon: 🖥️
-    title: Web & Desktop, One Codebase
-    details: Vite-powered web editor for development; Electron shell for desktop, with cross-platform packaging into Linux AppImage, macOS DMG, and Windows NSIS installers.
+  - title: Scenario Authoring & Replay
+    details: Scenario mode provides semantic forms, the ScenarioPropertiesEditor form tree (including extension blocks and grading configuration), and per-field JSON editing for unknown fields; replay covers lane following, static-obstacle avoidance, and triggered actions.
 
-  - icon: 🔑
-    title: Offline Machine-Bound Licensing
-    details: The desktop build ships an offline activation flow bound to machine fingerprint; edit actions are uniformly intercepted by editableGuard until activated.
+  - title: 0.25 m Downsampling & Bulk Attributes
+    details: Toolbox road-point downsampling reduces curve points while preserving topology, attributes, and overlaps; the bulk entity-attributes sheet edits lane, road, overlap, signal, and line fields as TSV with atomic row application and undo.
 
-  - icon: 🧠
-    title: XState 5 Finite State Machine
-    details: editorMachine is the single source of truth for editor interaction, covering idle / drawing / editing states, working hand in hand with useDrawCommit and useActionDispatcher to keep undo / redo and mid-draw cancel coherent.
+  - title: UI-Only Retrace & Strict Verification
+    details: Maps are drawn from a blank workspace through the real UI, with non-geometry fields written through Inspector forms and the bulk attributes sheet; scenarios are authored through semantic UI and the form tree. The verifier compares non-geometry fields strictly and reports numeric geometry deviation.
 
-  - icon: 🧱
-    title: Strict Layering & Anti-Corruption
-    details: components → hooks → store → lib → core, one-way imports. The entityOps anti-corruption layer shields the UI from Apollo proto v2 upgrade risk — UI code sees only the abstract MapEntity model.
+  - title: Operation Recording & Gallery
+    details: Every map and scenario operation is recorded through the real UI with Playwright, collapsing the left sidebar and following the active entity with the camera; raw WebMs are converted to animated WebP and published in the operation video gallery.
 
-  - icon: 🧪
-    title: Complete CI Pipeline
-    details: typecheck, ESLint, Prettier, and Vitest run on every change; benchmarks with regression budgets run every 20 commits. husky + lint-staged enforce pre-commit checks.
-
-  - icon: 🎯
-    title: Exact 0.25 m Retrace & Verification
-    details: Toolbox downsampling produces a 0.25 m canonical target; every map and scenario is redrawn from a blank workspace through the real UI, then an exact map snapshot restores pixel-quantized coordinates, IDs, attributes, topology, and overlaps. Exported maps are deep-compared against the target (floating-point tolerance only) — 16/16 maps and 380/380 scenarios pass.
-
-  - icon: 📐
-    title: Map Snapshots & Downsampling
-    details: Toolbox road-point downsampling only removes curve points while preserving topology, attributes, and overlaps (preserveDerived). The "Apply exact map snapshot…" dialog loads an exact target snapshot into the workspace to recover precision a mouse cannot express.
-
-  - icon: 🎬
-    title: Full Operation Videos & Gallery
-    details: Every map and scenario retrace operation is recorded through the real UI; 403 raw WebM recordings stay local and the docs site serves compressed animated WebP thumbnails with exactness verification status.
+  - title: Complete CI Pipeline
+    details: typecheck, ESLint, Prettier, and Vitest run on every change; benchmarks with regression budgets run periodically; the docs build checks dead links and homepage reachability.
 ---
 
 <div class="vp-doc" style="max-width: 1152px; margin: 4rem auto 0; padding: 0 2rem;">
 
-## Where to start
+## Documentation map
 
-Use the table below as a full docs map; the [User Guide Index](/en/guide/) lists every guide page.
+Use the table below to find the right entry point; the [User Guide Index](/en/guide/) lists every guide page.
 
-| If you want to…                       | Start here                                                                                                                                                                      |
+| Goal                                  | Start here                                                                                                                                                                      |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Try AMS for the first time / full map | [User Guide Index](/en/guide/) · [Quick Start](/en/guide/getting-started)                                                                                                       |
+| Try AMS for the first time / site map | [User Guide Index](/en/guide/) · [Quick Start](/en/guide/getting-started)                                                                                                       |
 | Import, inspect, and export base_map  | [Import](/en/guide/import) → [Import Deep Dive](/en/guide/importing) · [Inspector](/en/guide/inspector) · [Export](/en/guide/export) → [Export Deep Dive](/en/guide/exporting)  |
 | Draw lanes and connect them           | [Drawing Tools](/en/guide/drawing-tools) → [Drawing Lanes](/en/guide/drawing-lanes) · [Editing & Snapping](/en/guide/editing-and-snapping)                                      |
 | Coordinates, topology, shortcuts      | [Coordinate System](/en/guide/coordinate-system) · [Topology](/en/guide/topology) · [Topology & Junctions](/en/guide/topology-and-junctions) · [Shortcuts](/en/guide/shortcuts) |
-| 0.25 m downsampling & map snapshots   | [Map Snapshot & Downsampling](/en/guide/map-snapshot-and-downsampling)                                                                                                          |
-| Draw official maps from blank         | [Draw Maps from Blank](/guide/draw-map-from-blank)（Chinese）                                                                                                                   |
-| Reproduce scenarios from blank        | [Reproduce Scenarios from Blank](/guide/reproduce-scenarios-from-blank)（Chinese）                                                                                              |
-| Exact retrace & field-level verify    | [Exact Retrace & Verification](/en/guide/exact-retrace-and-verification) · [Exact Retrace Results](/audits/2026-12-25-exact-retrace-results)                                    |
-| Operation videos & gallery            | [Operation Videos](/en/guide/operation-videos) · [Operation Video Gallery](/guide/retrace-gallery)（Chinese）                                                                   |
+| 0.25 m downsampling & bulk attributes | [Map Downsampling & Bulk Attributes](/en/guide/map-downsampling-and-attributes)                                                                                                 |
+| Draw official maps from blank         | [Draw Maps from Blank](/guide/draw-map-from-blank) (Chinese) · [Per-entity steps](/guide/draw-map-from-blank-steps) (Chinese)                                                   |
+| Reproduce scenarios from blank        | [Reproduce Scenarios from Blank](/guide/reproduce-scenarios-from-blank) (Chinese)                                                                                               |
+| Exact retrace & strict verification   | [Exact Retrace & Verification](/en/guide/exact-retrace-and-verification) · [Verification Reports](/en/audits/)                                                                  |
+| Operation videos & gallery            | [Operation Videos](/en/guide/operation-videos) · [Operation Video Gallery](/guide/retrace-gallery) (Chinese)                                                                    |
 | Hack on internals                     | [Architecture Entry](/en/architecture/) · [Architecture Overview](/en/architecture/overview) · [Exact Retrace Pipeline](/en/architecture/exact-retrace-pipeline)                |
-| API & module contracts                | [API Overview](/en/api/) · [MapSnapshotDialog](/en/api/components/map-snapshot-dialog) · [Toolbox Geometry Tools](/en/api/core/toolbox-geometry-tools)                          |
+| API & module contracts                | [API Overview](/en/api/) · [MapAttributesDialog](/en/api/components/map-attributes-dialog) · [Toolbox Geometry Tools](/en/api/core/toolbox-geometry-tools)                      |
 | Reference tables & retrace tools      | [Reference Overview](/en/reference/) · [exact-map-cli](/en/reference/exact-map-cli) · [Retrace Scripts](/en/reference/retrace-scripts)                                          |
 | Add a new action / tool / element     | [Recipes](/en/recipes/) · [Adding a New Action](/en/recipes/adding-a-new-action)                                                                                                |
 | Contribute code, tests, and PRs       | [Contributing](/en/contributing/) · [Development Setup](/en/contributing/development-setup) · [Testing](/en/contributing/testing)                                               |
-| Audits & full retrace results         | [Audits Index](/en/audits/)                                                                                                                                                     |
+| Capability & retrace verification     | [Verification Reports](/en/audits/)                                                                                                                                             |
 | Visual spec & design tokens           | [Design Entry](/en/design/)                                                                                                                                                     |
 | Focused design specs                  | [Design Specs](/en/superpowers/)                                                                                                                                                |
 | Activate a desktop license            | [License Activation](/en/guide/license-activation)                                                                                                                              |
@@ -115,15 +91,17 @@ Use the table below as a full docs map; the [User Guide Index](/en/guide/) lists
 
 - **base_map** — the source HD map format from Apollo; the editor's input and output reference.
 - **MapEntity** — internal entity abstraction, kept proto-agnostic by `entityOps`.
-- **Cold / Hot Layer** — committed geometry (cold) and in-flight drawing / editing geometry (hot) flow through different render pipelines.
-- **FSM** — XState 5 `editorMachine`, the single truth source for interaction.
+- **Cold / Hot Layer** — committed geometry (cold) and in-flight drawing or editing geometry (hot) flow through different render pipelines.
+- **FSM** — XState 5 `editorMachine`, the single source of truth for interaction state.
 - **Junction Graph** — endpoint-dependency graph used for incremental decoration.
 - **Overlap** — N : N references between geometrically overlapping elements (e.g. lane × signal, lane × crosswalk).
+- **Batch Attributes** — the Toolbox bulk entity-attributes sheet that edits non-geometry fields as TSV and applies rows atomically.
 
 ## Status
 
-- **Current version**: `v1.0.0` — released.
-- **License**: [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
-- **Changelog**: [Changelog](/en/changelog).
+- **Current version**: `v1.0.0`
+- **License**: [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)
+- **Chinese Documentation**: [简体中文](/)
+- **Changelog**: [Changelog](/en/changelog)
 
 </div>

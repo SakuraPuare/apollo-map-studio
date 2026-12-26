@@ -320,6 +320,6 @@ For new draw tools, additionally:
 ## See also
 
 - [FSM / editorMachine](./fsm-editor-machine) — `DrawTool` type and draw state list
-- [elements](./elements) — `MAP_ELEMENTS` per-element allowed tools
+- [elements](./elements.md) — `MAP_ELEMENTS` per-element allowed tools
 - [hooks/useActionDispatcher](/en/api/hooks/use-action-dispatcher) — action id → effect bridge
 - [components/MenuBar](/en/api/components/menu-bar) — primary consumer

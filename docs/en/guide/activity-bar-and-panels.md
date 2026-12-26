@@ -61,7 +61,7 @@ Shows imported-map metadata:
 | Per-type entity counts          | `apolloMapStore.info.counts`     |
 | Header vendor / district / date | `apolloMapStore.header.*`        |
 
-The `MapMetadataForm` also lets you edit header fields: vendor / district / date / left / right / top / bottom.
+The embedded `MapMetadataForm` also lets you edit header text fields (`version`, `date`, `district`, `generation`, `rev_major`, `rev_minor`, `vendor`) and the `Include editor metadata` export toggle. Projection and bounds are editable for blank/created maps and read-only (with **Edit** projection switching) for imported/OpenDRIVE maps; see [Toolbox Downsampling and Bulk Entity Attributes](./map-downsampling-and-attributes.md) for the header and export semantics.
 
 ### LayerTree — Layers {#layers}
 

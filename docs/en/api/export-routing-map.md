@@ -1,108 +1,94 @@
 ---
 title: Export / Routing Map
-description: Placeholder doc for the planned routing_map derivation pipeline
+description: exportApolloRoutingBin / exportApolloRoutingText and src/io/proto/routingMap.ts — build an Apollo routing Graph (topo_creator semantics) and output routing_map.bin / routing_map.txt.
 ---
 
 # Export / Routing Map
 
-::: warning Not implemented
-The codebase has no `buildRoutingMap()`, `encodeGraph()`,
-`TopoGraph`, or `routing_map.bin` export entry. This page is a
-placeholder so the URL and sidebar position remain stable when the
-feature lands.
-:::
+The `routing_map` export entries are `exportApolloRoutingBin()` and `exportApolloRoutingText()` in `src/application/mapIO.ts` (re-exported by `src/io/mapIO.ts`; menu action `exportApolloRoutingMap`). They reuse the `base_map` export flow for entity merging, header patch, `editor_meta`, and coordinate projection, then build an Apollo routing Graph inside the worker with `variant: 'routing'`.
 
-## What exists today
-
-- [Export / Base Map](/en/api/export-base-map) — current Apollo
-  HD-map exporter; emits `base_map.bin` / `base_map.txt`.
-- [io/apollo-io-bridge](/en/api/io/apollo-io-bridge) — worker
-  bridge.
-- Apollo upstream's routing_map is normally produced offline by
-  `map_tool/routing_map_generator` from base_map. Apollo Map Studio
-  does not yet replicate that pipeline.
-
-## Planned API (draft)
+## Public symbols
 
 ```ts
-// Draft. Not implemented.
-export function exportApolloRoutingMap(): Promise<void>;
-
-interface RoutingMapDeriveOptions {
-  includeRoadGraph?: boolean; // default true
-  emitVirtualLanes?: boolean; // default false
-}
+// src/application/mapIO.ts
+export function exportApolloRoutingBin(): Promise<void>;
+export function exportApolloRoutingText(): Promise<void>;
 ```
 
-Implementation outline:
+```ts
+// src/io/proto/routingMap.ts
+export interface RoutingConfig {
+  baseSpeed: number;
+  leftTurnPenalty: number;
+  rightTurnPenalty: number;
+  uturnPenalty: number;
+  changePenalty: number;
+  baseChangingLength: number;
+  minLengthForLaneChange: number;
+  minTurnRadius: number;
+}
 
-1. Extend
-   `apolloIOProtocol.ApolloIORequest.BEGIN_EXPORT.format` to
-   `'bin' | 'txt' | 'sim' | 'routing'`.
-2. Reuse the existing topology derivation under
-   `core/elements/derive` (currently fronts pred/succ) to emit
-   RouteSegment / RouteEdge structures.
-3. If a fully Apollo-compatible `routing_map.bin` is a goal, add
-   `routing.proto` schema files under `src/proto/routing/` and let
-   `loader.ts`'s glob pull them in.
-4. Decide on virtual-lane emission policy: production routing_map
-   files include synthetic lane nodes for junction internals so the
-   planner can model lane-change costs through intersections;
-   editor users will likely want this as a per-export option.
-5. Add `exportApolloRoutingMap()` to `mapIO.ts`, mirroring the
-   existing `exportApolloBin` / `exportApolloText` shape.
+export const DEFAULT_ROUTING_CONFIG: RoutingConfig;
 
-## Why a worker?
+export function buildRoutingGraph(
+  enuMap: Record<string, unknown>,
+  config?: RoutingConfig,
+): RoutingGraph;
 
-A routing_map derivation visits every lane in the network and emits
-a graph with lane-cardinality node count plus pred/succ-cardinality
-edge count. On a 50k-lane map this is ~50k nodes and ~150k edges,
-which is fine off-thread but blocks the UI for 2–4 s if run on the
-main thread. The pipeline already lives in the worker for base_map
-exports — adding a routing branch reuses the same dispatch.
+export async function encodeRoutingGraphBin(graph: RoutingGraph): Promise<Uint8Array>;
+export async function decodeRoutingGraphBin(bytes: Uint8Array): Promise<RoutingGraph>;
+```
 
-## Module relationships
+`encodeRoutingGraphText` lives in `src/io/proto/textCodec.ts` for text protobuf output.
 
-- [Geo / Lane Geometry](/en/api/geo-lane-geometry) — endpoint
-  alignment + pred/succ derivation feed the routing graph.
-- [Geo / Overlap Calc](/en/api/geo-overlap-calc) — overlap itself
-  is not in the routing graph, but `pncJunction.passages` constrain
-  routing decisions and need to round-trip cleanly.
-- [Store / Map](/en/api/store-map) — ground-truth state before
-  derivation.
-- `src/core/elements/derive/` — existing topology derivation hook
-  point.
-- [Proto / Schema](/en/api/proto-schema) — `routing.proto` will
-  need to live here once added.
+## Export flow
 
-## Open questions
+1. `currentExportContext()` builds the export context;
+2. `exportApolloRoutingBin` calls `bridge.exportBin(..., { baseMapSource, variant: 'routing', header?, includeEditorMeta? })`; `exportApolloRoutingText` calls `bridge.exportText(..., variant: 'routing', ...)`;
+3. Worker `runExport` performs merging, header patch, `editor_meta` handling, and ENU projection;
+4. `variant === 'routing'` → `exportDerivedVariant`:
+   - Progress `Exporting routing_map` / `Building topology graph` (0.75);
+   - `buildRoutingGraph(enuMap)` builds the graph;
+   - Binary goes through `encodeRoutingGraphBin(graph)`; text goes through `encodeRoutingGraphText(graph)`;
+5. `mapIO` downloads with the fixed filename `routing_map.bin` or `routing_map.txt`.
 
-- Does the editor consume routing_map output, or is this strictly
-  for downstream Apollo? If editor-only, the format can be JSON;
-  if Apollo-compatible, we need the upstream `routing.proto` schema
-  in-tree.
-- Should `_userOverrides` flow into routing? Today they only affect
-  overlap rendering — but a future user wanting to pin "this lane
-  must be virtual in routing_map" would need a new override path.
-- Versioning: routing_map files are typically tied to a base_map
-  build id. We should put that into header metadata or sidecar.
+## `buildRoutingGraph` semantics
 
-## Timeline
+Corresponds to Apollo `modules/routing/topo_creator/{graph_creator,node_creator,edge_creator}.cc`:
 
-No SLA. Apollo 9.0's upstream generator already covers this; the
-cost-benefit of replicating it in-editor is an open question. Open
-an RFC issue if you need it for a concrete deployment.
+- **Nodes**: `CITY_DRIVING` lanes; invalid U-turn lanes are skipped (per `minTurnRadius`); node fields include `lane_id`, `length`, `left_out` / `right_out` (boundary-crossable sections), `cost`, `central_curve`, `is_virtual`, `road_id`;
+- **Edges**:
+  - Successor (FORWARD) edges;
+  - Left/right neighboring lane edges (`left_neighbor_forward_lane_id` / `right_neighbor_forward_lane_id`), added only when the corresponding boundary type allows crossing (dashed);
+  - `direction_type` values: `EDGE_FORWARD = 0`, `EDGE_LEFT = 1`, `EDGE_RIGHT = 2`;
+- **Graph header**: `hdmap_version` / `hdmap_district` come from `header.version` / `header.district`;
+- **Default costs** (`DEFAULT_ROUTING_CONFIG`):
 
-## See also
+| Field                    | Default |
+| ------------------------ | ------- |
+| `baseSpeed`              | `4.167` |
+| `leftTurnPenalty`        | `50`    |
+| `rightTurnPenalty`       | `20`    |
+| `uturnPenalty`           | `100`   |
+| `changePenalty`          | `500`   |
+| `baseChangingLength`     | `50`    |
+| `minLengthForLaneChange` | `1`     |
+| `minTurnRadius`          | `4.8`   |
 
-- [Export / Sim Map](/en/api/export-sim-map) — same status
-  (planned).
-- [Export / Base Map](/en/api/export-base-map) — what to use today.
-- [io/apollo-io-protocol](/en/api/io/apollo-io-protocol) — the
-  message that needs to grow when routing_map ships.
-- [io/apollo-io-bridge](/en/api/io/apollo-io-bridge) — worker
-  promise gateway that will gain the routing branch.
-- `src/core/elements/derive/` — derivation utilities to reuse.
-- `src/io/apolloIO.worker.ts` — where the new branch will run.
-- Apollo upstream `modules/map/tools/map_routing_generator.cc` —
-  the canonical implementation we'd be matching.
+`encodeRoutingGraphBin` loads the `apollo.routing.Graph` proto type through `getGraphType()` to encode; `decodeRoutingGraphBin` is the matching decoder (used by tests and verification).
+
+## Boundaries and notes
+
+- Input is a projected ENU Apollo Map; the input object is not mutated;
+- With no lanes, the output Graph has empty `node` / `edge` arrays;
+- `editor_meta` retention/removal is controlled by `includeEditorMeta` (see [io/header-patch](./io/header-patch.md) and [io/proto-editor-meta](./io/proto-editor-meta.md));
+- The routing graph uses `header.version` / `header.district`, which can be edited through [MapOutline / MapMetadataForm](./components/map-outline.md) before export.
+
+## Related pages
+
+- [Export / Base Map](./export-base-map.md)
+- [Export / Sim Map](./export-sim-map.md)
+- [io/map-io](./io/map-io.md)
+- [io/apollo-io-bridge](./io/apollo-io-bridge.md)
+- [io/apollo-io-protocol](./io/apollo-io-protocol.md)
+- [proto-schema](./proto-schema.md)

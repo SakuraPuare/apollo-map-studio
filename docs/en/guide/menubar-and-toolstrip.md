@@ -26,19 +26,22 @@ Every visible "executable operation" (draw, undo, import/export, toggle grid, �
 
 ### Menu → item map
 
-| Menu     | Item label               | id                 | Shortcut | menuOrder | Behavior                            |
-| -------- | ------------------------ | ------------------ | -------- | --------- | ----------------------------------- |
-| **File** | Import Apollo Map...     | `importApollo`     | —        | 1         | `pickAndImportApollo()`             |
-|          | Export Apollo Map (.bin) | `exportApolloBin`  | `⌘S`     | 11        | `exportApolloBin()`                 |
-|          | Export Apollo Map (.txt) | `exportApolloText` | `⇧⌘S`    | 12        | `exportApolloText()`                |
-|          | Settings                 | `settings`         | `⌘,`     | 90        | Open SettingsPanel                  |
-| **Edit** | Undo                     | `undo`             | `⌘Z`     | 10        | `temporal.undo()` (with R1 CANCEL)  |
-|          | Redo                     | `redo`             | `⇧⌘Z`    | 20        | `temporal.redo()`                   |
-|          | Delete Selection         | `delete`           | `⌫`      | 40        | `mapStore.deleteEntity(selectedId)` |
-|          | Connect Lanes            | `connectLanes`     | `C`      | 50        | Toggle `connectLanesMode`           |
-| **View** | Reset Layout             | `resetLayout`      | —        | 10        | Clear dockview snapshot, recreate   |
-|          | Toggle Grid              | `toggleGrid`       | `⌘G`     | 20        | `uiStore.gridEnabled`               |
-|          | Toggle Snap              | `toggleSnap`       | —        | 30        | `uiStore.snapEnabled`               |
+| Menu     | Item label               | id                       | Shortcut | menuOrder | Behavior                                                                                   |
+| -------- | ------------------------ | ------------------------ | -------- | --------- | ------------------------------------------------------------------------------------------ |
+| **File** | Import Apollo Map...     | `importApollo`           | —        | 1         | `pickAndImportApollo()`                                                                    |
+|          | Export Apollo Map (.bin) | `exportApolloBin`        | `⌘S`     | 11        | `exportApolloBin()`                                                                        |
+|          | Export Apollo Map (.txt) | `exportApolloText`       | `⇧⌘S`    | 12        | `exportApolloText()`                                                                       |
+|          | Export Sim Map (.bin)    | `exportApolloSimMap`     | —        | 13        | `exportApolloSimBin()`                                                                     |
+|          | Export Routing Map       | `exportApolloRoutingMap` | —        | 14        | `exportApolloRoutingBin/Text()`                                                            |
+|          | Settings                 | `settings`               | `⌘,`     | 90        | Open SettingsPanel                                                                         |
+| **Edit** | Undo                     | `undo`                   | `⌘Z`     | 10        | `temporal.undo()` (FSM CANCEL first)                                                       |
+|          | Redo                     | `redo`                   | `⇧⌘Z`    | 20        | `temporal.redo()`                                                                          |
+|          | Delete Selection         | `delete`                 | `⌫`      | 40        | `mapStore.deleteEntity(selectedId)`                                                        |
+|          | Connect Lanes            | `connectLanes`           | `C`      | 50        | Toggle `connectLanesMode`                                                                  |
+| **View** | Reset Layout             | `resetLayout`            | —        | 10        | Clear dockview snapshot, recreate                                                          |
+|          | Workspace panel toggles  | `view:*`                 | —        | 11–27     | Toggle Map Editor / Outline / Layers / Search / Inspector / Toolbox / Timeline / Scenarios |
+|          | Toggle Grid              | `toggleGrid`             | `⌘G`     | 20        | `uiStore.gridEnabled`                                                                      |
+|          | Toggle Snap              | `toggleSnap`             | —        | 30        | `uiStore.snapEnabled`                                                                      |
 
 ::: tip Divider rule
 `MenuBar.tsx:46-53` auto-buckets by `floor(menuOrder / 10)` and inserts dividers between buckets. So `1` and `11` end up in different buckets — handy for inserting separators without renumbering.

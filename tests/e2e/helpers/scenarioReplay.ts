@@ -5,8 +5,6 @@ import path from 'node:path';
 // eslint-disable-next-line no-restricted-imports
 import { parseScenario } from '../../../src/io/scenario/parse';
 // eslint-disable-next-line no-restricted-imports
-import { serializeScenario } from '../../../src/io/scenario/serialize';
-// eslint-disable-next-line no-restricted-imports
 import type {
   Dimensions,
   ObstacleKind,
@@ -27,6 +25,7 @@ import type {
 import {
   installBlankDrawInit,
   openBlankWorkspace,
+  prepareRecordingView,
   projectRecipePoint,
   type LngLatTuple,
 } from './blankMapDraw';
@@ -283,6 +282,16 @@ async function ensureScenariosPanel(page: Page): Promise<Locator> {
   return summary;
 }
 
+/** Summary assertions are skipped only while the sidebar is collapsed for clean recordings. */
+async function assertSummaryContains(page: Page, text: string | RegExp): Promise<void> {
+  const summary = page.getByTestId('scenario-summary');
+  if (process.env.RECORD_EXACT === '1' && !(await summary.isVisible().catch(() => false))) {
+    return;
+  }
+  await expect(summary).toBeVisible();
+  await expect(summary).toContainText(text);
+}
+
 async function selectSceneTool(page: Page, tool: string): Promise<void> {
   const button = page.getByTestId(`scene-tool-${tool}`);
   await expect(button).toBeVisible();
@@ -346,17 +355,32 @@ export async function openBlankScenarioWorkspace(
   await expect(dialog).toBeHidden();
 
   const projDialog = page.getByRole('dialog', { name: /Choose Coordinate System/ });
-  const summary = page.getByTestId('scenario-summary');
   const first = await Promise.race([
     projDialog.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'dialog' as const),
-    summary.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'summary' as const),
+    page
+      .waitForFunction(
+        () => document.querySelector('[data-testid="status-app-mode"]')?.textContent === 'Scene',
+        undefined,
+        { timeout: 15_000 },
+      )
+      .then(() => 'scene' as const),
   ]);
   if (first === 'dialog') {
     await chooseCustomProjection(page, recipe.projection);
   }
   await expect(page.getByTestId('status-app-mode')).toHaveText('Scene');
+  if (process.env.RECORD_EXACT === '1') {
+    // Recording keeps the sidebar collapsed; verify only if it happens to be mounted.
+    const title = page.getByTestId('scenario-title');
+    if (await title.isVisible().catch(() => false)) {
+      await expect(title).toHaveText(`untitled-${recipe.format}.json`);
+    }
+    await assertSummaryContains(page, obstacleSummaryPattern(0));
+    await assertSummaryContains(page, trafficLightSummaryPattern(0));
+    return;
+  }
   await expect(page.getByTestId('scenario-title')).toHaveText(`untitled-${recipe.format}.json`);
-  await ensureScenariosPanel(page);
+  const summary = await ensureScenariosPanel(page);
   await expect(summary).toContainText(obstacleSummaryPattern(0));
   await expect(summary).toContainText(trafficLightSummaryPattern(0));
 }
@@ -906,13 +930,12 @@ async function authorObstacle(
   placementErrors: PlacementErrorRecord[],
 ): Promise<void> {
   const panel = inspector(page);
-  const summary = page.getByTestId('scenario-summary');
   await fitScenarioBounds(page, recipe.bounds);
   await selectSceneTool(page, OBSTACLE_TOOL_BY_KIND[obstacle.kind]);
   await clickScenarioPoint(page, obstacle.position.lonLat);
-  await expect(summary).toContainText(obstacleSummaryPattern(index + 1));
   const idInput = panel.getByLabel('Apollo ID', { exact: true });
   await expect(idInput).toBeVisible();
+  await assertSummaryContains(page, obstacleSummaryPattern(index + 1));
 
   const placedX = Number(await panel.getByLabel('X', { exact: true }).inputValue());
   const placedY = Number(await panel.getByLabel('Y', { exact: true }).inputValue());
@@ -1002,13 +1025,12 @@ async function authorTrafficLight(
   placementErrors: PlacementErrorRecord[],
 ): Promise<void> {
   const panel = inspector(page);
-  const summary = page.getByTestId('scenario-summary');
   await fitScenarioBounds(page, recipe.bounds);
   await selectSceneTool(page, 'placeTrafficLight');
   await clickScenarioPoint(page, light.location.lonLat);
-  await expect(summary).toContainText(trafficLightSummaryPattern(index + 1));
   const signalInput = panel.getByLabel('Signal ID', { exact: true });
   await expect(signalInput).toBeVisible();
+  await assertSummaryContains(page, trafficLightSummaryPattern(index + 1));
 
   const placedX = Number(await panel.getByLabel('X', { exact: true }).inputValue());
   const placedY = Number(await panel.getByLabel('Y', { exact: true }).inputValue());
@@ -1085,16 +1107,7 @@ async function authorTrafficLight(
   }
 }
 
-// ─── raw JSON editor: exact source-template merge ──────────────────────────
-
-const TOP_LEVEL_META_KEYS: Record<string, true> = {
-  id: true,
-  mapId: true,
-  type: true,
-  tags: true,
-  descriptionEn: true,
-  authorName: true,
-};
+// ─── form-tree metadata/extra authoring (strict UI-only) ──────────────────
 
 type RawRecord = Record<string, unknown>;
 
@@ -1388,7 +1401,7 @@ function buildSourceTemplateForRecipe(recipe: ScenarioDrawRecipe): {
 
 const MODELED_OMIT_KEYS: Record<string, true> = { uid: true, ref: true };
 
-/** UI-authored modeled fields only; metadata is applied by the raw patch step from recipe.meta. */
+/** UI-authored modeled fields only; metadata and raw-only extras are reconciled through the form tree. */
 function modeledScenarioView(doc: ScenarioDoc): unknown {
   const modeled = {
     format: doc.format,
@@ -1467,218 +1480,699 @@ function normalizeUiDocAgainstSource(uiDoc: ScenarioDoc, expectedDoc: ScenarioDo
   });
 }
 
-function buildMergedScenarioDoc(
-  uiDoc: ScenarioDoc,
-  expectedDoc: ScenarioDoc,
-  templateRaw: RawRecord,
-  recipe: ScenarioDrawRecipe,
-): ScenarioDoc {
-  const obstacles = uiDoc.obstacles.map((obstacle, index) => {
-    const expected = expectedDoc.obstacles[index];
-    const events = obstacle.events.map((event, eventIndex) => {
-      const expectedEvent = expected?.events[eventIndex];
-      return {
-        ...event,
-        uid: expectedEvent?.uid ?? event.uid,
-        ref: expectedEvent?.ref ?? null,
-      };
-    });
-    return {
-      ...obstacle,
-      uid: expected?.uid ?? obstacle.uid,
-      ref: expected?.ref ?? null,
-      events,
-    };
-  });
-  const trafficLights = uiDoc.trafficLights.map((light, index) => {
-    const expected = expectedDoc.trafficLights[index];
-    return {
-      ...light,
-      uid: expected?.uid ?? light.uid,
-      ref: expected?.ref ?? null,
-    };
-  });
-  return {
-    format: expectedDoc.format,
-    raw: templateRaw,
-    meta: recipe.meta,
-    ego: uiDoc.ego,
-    obstacles,
-    trafficLights,
-  };
-}
+type ScenarioPathSegment = string | number;
 
-function applyTopLevelMetaAndRawExtras(next: RawRecord, recipe: ScenarioDrawRecipe): void {
-  const meta = recipe.meta;
-  if ('id' in next || meta.id) next.id = meta.id;
-  if ('mapId' in next) next.mapId = meta.mapId ?? '';
-  else if (meta.mapId !== undefined) next.mapId = meta.mapId;
-  if ('type' in next) next.type = meta.type ?? 'worldsim';
-  else if (meta.type !== undefined) next.type = meta.type;
-  if ('tags' in next) next.tags = [...meta.tags];
-  else if (meta.tags.length > 0) next.tags = [...meta.tags];
-  if (meta.descriptionEn !== undefined) next.descriptionEn = meta.descriptionEn;
-  if (meta.authorName !== undefined) next.authorName = meta.authorName;
-
-  for (const [key, value] of Object.entries(recipe.rawExtras.top)) {
-    if (Object.hasOwn(TOP_LEVEL_META_KEYS, key)) continue;
-    next[key] = structuredClone(value);
+/** Same formatting as the form tree's `formatPath` (used in `data-testid` selectors). */
+export function scenarioPathKey(path: readonly ScenarioPathSegment[]): string {
+  if (path.length === 0) return '$';
+  let out = '';
+  for (const segment of path) {
+    if (typeof segment === 'number') out += `[${segment}]`;
+    else out += out === '' ? segment : `.${segment}`;
   }
-  const scenario = asRecord(next.scenario);
-  if (!scenario) throw new Error('Scenario raw document has no scenario object');
-  for (const [key, value] of Object.entries(recipe.rawExtras.scenario)) {
-    scenario[key] = structuredClone(value);
-  }
+  return out;
 }
 
-export interface ExactRawPatch {
-  patched: RawRecord;
-  expectedRaw: RawRecord;
-  authoredModelDiffs: string[];
-  mergeDiffs: string[];
+function isRecordValue(value: unknown): value is RawRecord {
+  return asRecord(value) !== null;
 }
 
-export function buildScenarioRawPatch(raw: RawRecord, recipe: ScenarioDrawRecipe): ExactRawPatch {
-  const { expectedRaw, expectedDoc } = buildSourceTemplateForRecipe(recipe);
-  const uiDoc = parseScenario(raw);
-  if (uiDoc.format !== expectedDoc.format) {
-    throw new Error(
-      `Authored scenario format ${uiDoc.format} does not match source format ${expectedDoc.format}`,
-    );
-  }
-  normalizeUiDocAgainstSource(uiDoc, expectedDoc);
-
-  const authoredModelDiffs = diffScenarioJson(
-    modeledScenarioView(expectedDoc),
-    modeledScenarioView(uiDoc),
-  );
-
-  const templateRaw = structuredClone(expectedRaw);
-  const mergedDoc = buildMergedScenarioDoc(uiDoc, expectedDoc, templateRaw, recipe);
-  const patched = serializeScenario(mergedDoc);
-  applyTopLevelMetaAndRawExtras(patched, recipe);
-  const mergeDiffs = diffScenarioJson(expectedRaw, patched);
-  return { patched, expectedRaw, authoredModelDiffs, mergeDiffs };
-}
-
-async function readRawEditorJson(page: Page): Promise<RawRecord> {
-  const rawInput = page.getByTestId('scenario-raw-input').locator('.cm-content');
-  await expect(rawInput).toBeVisible();
-  await rawInput.click();
-  await page.keyboard.press('Control+A');
-  await page.keyboard.press('Control+C');
-  await page.waitForTimeout(50);
-  const clipboardText = await page.evaluate(async () => {
-    try {
-      return await navigator.clipboard.readText();
-    } catch {
-      return '';
+function scenarioValueAt(root: unknown, path: readonly ScenarioPathSegment[]): unknown {
+  let cursor: unknown = root;
+  for (const segment of path) {
+    if (typeof segment === 'number') {
+      if (!Array.isArray(cursor) || segment < 0 || segment >= cursor.length) return undefined;
+      cursor = cursor[segment];
+    } else {
+      const record = asRecord(cursor);
+      if (!record || !Object.hasOwn(record, segment)) return undefined;
+      cursor = record[segment];
     }
-  });
-  if (clipboardText.trim().startsWith('{')) {
-    return JSON.parse(clipboardText) as RawRecord;
   }
-  // Fallback for environments without clipboard access: CodeMirror renders the whole
-  // document in `.cm-line` elements when it fits the viewport.
-  const domText = await rawInput.evaluate((el) =>
-    Array.from(el.querySelectorAll('.cm-line'))
-      .map((line) => line.textContent ?? '')
-      .join('\n'),
+  return cursor;
+}
+
+function scenarioHasValueAt(root: unknown, path: readonly ScenarioPathSegment[]): boolean {
+  const last = path[path.length - 1];
+  if (last === undefined) return root !== undefined;
+  const parent = scenarioValueAt(root, path.slice(0, -1));
+  if (typeof last === 'number') {
+    return Array.isArray(parent) && last >= 0 && last < parent.length;
+  }
+  const record = asRecord(parent);
+  return record !== null && Object.hasOwn(record, last);
+}
+
+const JSON_DIFF_ABS_EPSILON = 1e-6;
+const JSON_DIFF_REL_EPSILON = 1e-12;
+
+function jsonNumbersClose(expected: number, actual: number): boolean {
+  if (Number.isNaN(expected) || Number.isNaN(actual)) {
+    return Number.isNaN(expected) && Number.isNaN(actual);
+  }
+  if (expected === actual) return true;
+  if (!Number.isFinite(expected) || !Number.isFinite(actual)) return false;
+  const tolerance = Math.max(
+    JSON_DIFF_ABS_EPSILON,
+    JSON_DIFF_REL_EPSILON * Math.max(Math.abs(expected), Math.abs(actual)),
   );
-  try {
-    return JSON.parse(domText) as RawRecord;
-  } catch (error) {
-    throw new Error(
-      `Could not read the current raw JSON document (clipboard unavailable, DOM text not parseable): ${String(error)}`,
-      { cause: error },
-    );
+  return Math.abs(expected - actual) <= tolerance;
+}
+
+/**
+ * Early-exit twin of `diffScenarioJson` with the same tolerance and JSON semantics;
+ * used by the planner so every recursion does not allocate a diff path array.
+ */
+export function scenarioJsonEqual(expected: unknown, actual: unknown): boolean {
+  if (typeof expected === 'number' && typeof actual === 'number') {
+    return jsonNumbersClose(expected, actual);
   }
+  if (typeof expected !== typeof actual) return false;
+  if (expected === null || actual === null) return expected === actual;
+  if (typeof expected !== 'object') return Object.is(expected, actual) || expected === actual;
+  if (Array.isArray(expected) || Array.isArray(actual)) {
+    if (!Array.isArray(expected) || !Array.isArray(actual)) return false;
+    if (expected.length !== actual.length) return false;
+    for (let index = 0; index < expected.length; index += 1) {
+      if (!scenarioJsonEqual(expected[index], actual[index])) return false;
+    }
+    return true;
+  }
+  const expectedRecord = expected as RawRecord;
+  const actualRecord = actual as RawRecord;
+  const expectedKeys = Object.keys(expectedRecord);
+  for (const key of expectedKeys) {
+    if (!Object.hasOwn(actualRecord, key)) return false;
+    if (!scenarioJsonEqual(expectedRecord[key], actualRecord[key])) return false;
+  }
+  return Object.keys(actualRecord).length === expectedKeys.length;
 }
 
-export interface ScenarioRawPatchReport {
-  expectedRaw: Record<string, unknown>;
-  authoredModelDiffs: string[];
-  mergeDiffs: string[];
+export type ScenarioFormOp =
+  | { kind: 'setLeaf'; path: ScenarioPathSegment[]; value: unknown }
+  | { kind: 'setOneOfVariant'; path: ScenarioPathSegment[]; variant: string }
+  | { kind: 'addField'; path: ScenarioPathSegment[] }
+  | { kind: 'deleteField'; path: ScenarioPathSegment[] }
+  | { kind: 'addArrayItem'; path: ScenarioPathSegment[]; value: unknown }
+  | { kind: 'removeArrayItem'; path: ScenarioPathSegment[]; index: number };
+
+export interface ScenarioFormProbe {
+  /** True when the field at pathKey renders a JSON textarea (schema `any` or unknown key). */
+  hasAnyEditor(pathKey: string): Promise<boolean>;
+  /** True when a leaf input/select/checkbox is already mounted at pathKey. */
+  hasLeafControl(pathKey: string): Promise<boolean>;
+  /**
+   * When a oneOf selector exists at pathKey, offers the variant expected by `expected`,
+   * and `current` is not already that variant, returns the variant key.
+   */
+  missingOneOfVariant(
+    pathKey: string,
+    expected: Record<string, unknown>,
+    current: unknown,
+  ): Promise<string | null>;
 }
 
-export async function patchScenarioViaRawEditor(
-  page: Page,
-  recipe: ScenarioDrawRecipe,
-): Promise<ScenarioRawPatchReport> {
+const GRADING_DESELECT_PATH: readonly ScenarioPathSegment[] = [
+  'scenario',
+  'gradingConfigInfo',
+  'deselectDefaultMetric',
+];
+const EXTENSION_BLOCK_KEYS: Record<string, true> = {
+  intelligentObstacleConfig: true,
+  realisticPerceptionConfig: true,
+  dynamicTrafficFlowConfig: true,
+};
+const SPAWN_POINTS_PATH: readonly ScenarioPathSegment[] = [
+  'scenario',
+  'dynamicTrafficFlowConfig',
+  'spawnPoints',
+];
+
+function samePath(a: readonly ScenarioPathSegment[], b: readonly ScenarioPathSegment[]): boolean {
+  return a.length === b.length && a.every((segment, index) => segment === b[index]);
+}
+
+/**
+ * Pure next-step planner: given the expected raw subtree and the live authored subtree,
+ * returns the single form-tree operation that moves the UI closer to the source JSON.
+ */
+async function planMissingFieldOp(
+  expected: unknown,
+  probe: ScenarioFormProbe,
+  path: ScenarioPathSegment[],
+): Promise<ScenarioFormOp> {
+  if (expected !== undefined) {
+    const pathKey = scenarioPathKey(path);
+    if ((await probe.hasAnyEditor(pathKey)) || (await probe.hasLeafControl(pathKey))) {
+      return { kind: 'setLeaf', path, value: expected };
+    }
+  }
+  return { kind: 'addField', path };
+}
+
+export async function planNextScenarioFormOp(
+  expected: unknown,
+  current: unknown,
+  probe: ScenarioFormProbe,
+  path: ScenarioPathSegment[] = [],
+): Promise<ScenarioFormOp | null> {
+  if (scenarioJsonEqual(expected, current)) return null;
+
+  if (path.length > 0) {
+    const pathKey = scenarioPathKey(path);
+    if (await probe.hasAnyEditor(pathKey)) {
+      return { kind: 'setLeaf', path, value: expected };
+    }
+    if (isRecordValue(expected) && (current === undefined || isRecordValue(current))) {
+      const variant = await probe.missingOneOfVariant(pathKey, expected, current);
+      if (variant) return { kind: 'setOneOfVariant', path, variant };
+    }
+  }
+
+  if (expected === undefined) {
+    return path.length === 0 ? null : { kind: 'deleteField', path };
+  }
+  if (current === undefined) {
+    return planMissingFieldOp(expected, probe, path);
+  }
+  if (Array.isArray(expected) || Array.isArray(current)) {
+    if (!Array.isArray(expected) || !Array.isArray(current)) {
+      return path.length === 0 ? null : { kind: 'deleteField', path };
+    }
+    if (current.length < expected.length) {
+      return { kind: 'addArrayItem', path, value: expected[current.length] };
+    }
+    if (current.length > expected.length) {
+      return { kind: 'removeArrayItem', path, index: current.length - 1 };
+    }
+    for (let index = 0; index < expected.length; index += 1) {
+      const op = await planNextScenarioFormOp(expected[index], current[index], probe, [
+        ...path,
+        index,
+      ]);
+      if (op) return op;
+    }
+    return null;
+  }
+  if (isRecordValue(expected) && isRecordValue(current)) {
+    for (const key of Object.keys(expected)) {
+      const childPath = [...path, key];
+      if (!Object.hasOwn(current, key)) {
+        return planMissingFieldOp(expected[key], probe, childPath);
+      }
+      const op = await planNextScenarioFormOp(expected[key], current[key], probe, childPath);
+      if (op) return op;
+    }
+    for (const key of Object.keys(current)) {
+      if (!Object.hasOwn(expected, key)) return { kind: 'deleteField', path: [...path, key] };
+    }
+    return null;
+  }
+  if (isRecordValue(expected) || isRecordValue(current)) {
+    return path.length === 0 ? null : { kind: 'deleteField', path };
+  }
+  return { kind: 'setLeaf', path, value: expected };
+}
+
+interface ScenarioRawBridgeWindow {
+  __amsE2E?: { getScenarioRaw?: () => unknown };
+}
+
+async function ensureScenarioRawBridge(page: Page): Promise<void> {
+  await ensureScenariosPanel(page);
+  await page.waitForFunction(
+    () => {
+      const e2eWindow = window as unknown as ScenarioRawBridgeWindow;
+      return typeof e2eWindow.__amsE2E?.getScenarioRaw === 'function';
+    },
+    undefined,
+    { timeout: 15_000 },
+  );
+}
+
+async function tryReadScenarioRawFromPage(page: Page): Promise<RawRecord | null> {
+  const raw = await page.evaluate(() => {
+    const e2eWindow = window as unknown as ScenarioRawBridgeWindow;
+    return typeof e2eWindow.__amsE2E?.getScenarioRaw === 'function'
+      ? e2eWindow.__amsE2E.getScenarioRaw()
+      : null;
+  });
+  return asRecord(raw);
+}
+
+async function readScenarioRawFromPage(page: Page): Promise<RawRecord> {
+  let raw = await tryReadScenarioRawFromPage(page);
+  if (raw === null) {
+    await ensureScenarioRawBridge(page);
+    raw = await tryReadScenarioRawFromPage(page);
+  }
+  if (!raw) throw new Error('Scenario raw bridge did not return a scenario object');
+  return raw;
+}
+
+async function ensureFormAuthoringView(page: Page): Promise<Locator> {
   await ensureScenariosPanel(page);
   const properties = page.getByTestId('scenario-properties');
   await expect(properties).toBeVisible();
-  if (
-    !(await properties
-      .getByTestId('scenario-raw-editor')
-      .isVisible()
-      .catch(() => false))
-  ) {
-    await properties.getByRole('button', { name: 'JSON', exact: true }).click();
+  const form = properties.getByTestId('scenario-properties-form');
+  if (!(await form.isVisible().catch(() => false))) {
+    await properties.getByRole('button', { name: 'Form', exact: true }).click();
+    await expect(form).toBeVisible();
   }
-  await expect(properties.getByTestId('scenario-raw-editor')).toBeVisible();
-  await page
-    .context()
-    .grantPermissions(['clipboard-read', 'clipboard-write'])
-    .catch(() => {});
+  const search = properties.getByTestId('scenario-properties-search');
+  if ((await search.inputValue().catch(() => '')) !== '') await search.fill('');
+  const expandAll = properties.getByTestId('scenario-properties-expand-all');
+  if (await expandAll.isVisible().catch(() => false)) await expandAll.click();
+  await expect(form).toBeVisible();
+  return properties;
+}
 
-  const raw = await readRawEditorJson(page);
-  const patch = buildScenarioRawPatch(raw, recipe);
-  if (patch.authoredModelDiffs.length > 0) {
-    throw new Error(
-      `UI-authored modeled values differ from source for "${recipe.name}":\n${patch.authoredModelDiffs.slice(0, 30).join('\n')}`,
-    );
-  }
-  if (patch.mergeDiffs.length > 0) {
-    throw new Error(
-      `Merging authored values into the source template differs from source for "${recipe.name}":\n${patch.mergeDiffs.slice(0, 30).join('\n')}`,
-    );
-  }
-  const text = JSON.stringify(patch.patched, null, 2);
-  const rawInput = properties.getByTestId('scenario-raw-input').locator('.cm-content');
-  const apply = properties.getByTestId('scenario-raw-apply');
-  // Large documents (e.g. 24-obstacle scenarios) make CodeMirror's locator.fill slow;
-  // paste via clipboard is both human-like and near-instant, with fill as fallback.
-  const pasted = await page.evaluate(async (value) => {
-    try {
-      await navigator.clipboard.writeText(value);
-      return true;
-    } catch {
-      return false;
+function createFormProbe(properties: Locator): ScenarioFormProbe {
+  const anyEditorCache = new Map<string, Promise<boolean>>();
+  const leafControlCache = new Map<string, Promise<boolean>>();
+  const oneOfOptionsCache = new Map<string, Promise<string[] | null>>();
+
+  const hasAnyEditor = (pathKey: string): Promise<boolean> => {
+    let cached = anyEditorCache.get(pathKey);
+    if (!cached) {
+      cached = properties
+        .getByTestId(`scenario-any-${pathKey}`)
+        .count()
+        .then((count) => count > 0);
+      anyEditorCache.set(pathKey, cached);
     }
-  }, text);
-  if (pasted) {
-    const modifier = process.platform === 'darwin' ? 'Meta' : 'Control';
-    await rawInput.click();
-    await page.keyboard.press(`${modifier}+A`);
-    await page.keyboard.press(`${modifier}+V`);
-    await page
-      .waitForFunction(
-        () => {
-          const button = document.querySelector<HTMLButtonElement>(
-            '[data-testid="scenario-raw-apply"]',
-          );
-          return Boolean(button && !button.disabled);
-        },
-        undefined,
-        { timeout: 5_000 },
-      )
-      .catch(() => undefined);
-  }
-  if (!(await apply.isEnabled().catch(() => false))) {
-    await rawInput.fill(text);
-  }
-  await expect(apply).toBeEnabled();
-  await apply.click();
-  await expect(properties.getByTestId('scenario-raw-error')).toHaveCount(0);
-  await expect(apply).toBeDisabled();
-  await properties.getByRole('button', { name: 'Form', exact: true }).click();
-  await expect(properties.getByTestId('scenario-properties-form')).toBeVisible();
-  return {
-    expectedRaw: patch.expectedRaw,
-    authoredModelDiffs: patch.authoredModelDiffs,
-    mergeDiffs: patch.mergeDiffs,
+    return cached;
   };
+
+  const oneOfOptions = (pathKey: string): Promise<string[] | null> => {
+    let cached = oneOfOptionsCache.get(pathKey);
+    if (!cached) {
+      cached = (async () => {
+        const select = properties.getByTestId(`scenario-oneof-select-${pathKey}`);
+        if ((await select.count()) === 0) return null;
+        const options = await select.evaluate((el) =>
+          el instanceof HTMLSelectElement
+            ? Array.from(el.options)
+                .map((option) => option.value)
+                .filter((value) => value !== '')
+            : null,
+        );
+        return Array.isArray(options) ? options : null;
+      })();
+      oneOfOptionsCache.set(pathKey, cached);
+    }
+    return cached;
+  };
+
+  const hasRecordValue = (record: unknown, option: string): boolean => {
+    if (typeof record !== 'object' || record === null || Array.isArray(record)) return false;
+    const descriptor = Object.getOwnPropertyDescriptor(record, option);
+    return descriptor !== undefined && descriptor.value !== undefined;
+  };
+
+  return {
+    hasAnyEditor,
+    hasLeafControl(pathKey) {
+      let cached = leafControlCache.get(pathKey);
+      if (!cached) {
+        cached = properties
+          .evaluate((root, targetPathKey) => {
+            const prefixes = [
+              'scenario-input-',
+              'scenario-checkbox-',
+              'scenario-select-',
+              'scenario-any-',
+            ];
+            for (const element of Array.from(root.querySelectorAll('input,select,textarea'))) {
+              const testId = element.getAttribute('data-testid');
+              if (
+                testId !== null &&
+                prefixes.some((prefix) => testId === `${prefix}${targetPathKey}`)
+              ) {
+                return true;
+              }
+            }
+            return false;
+          }, pathKey)
+          .catch(() => false);
+        leafControlCache.set(pathKey, cached);
+      }
+      return cached;
+    },
+    async missingOneOfVariant(pathKey, expected, current) {
+      const options = await oneOfOptions(pathKey);
+      if (!options) return null;
+      const expectedVariant = options.find((option) => hasRecordValue(expected, option));
+      if (!expectedVariant) return null;
+      const currentVariant = options.find((option) => hasRecordValue(current, option));
+      return expectedVariant === currentVariant ? null : expectedVariant;
+    },
+  };
+}
+
+async function setLeafViaUi(
+  properties: Locator,
+  path: readonly ScenarioPathSegment[],
+  expected: unknown,
+): Promise<void> {
+  const pathKey = scenarioPathKey(path);
+  const anyEditor = properties.getByTestId(`scenario-any-${pathKey}`);
+  if ((await anyEditor.count()) > 0) {
+    await anyEditor.fill(JSON.stringify(expected));
+    return;
+  }
+  const checkbox = properties.getByTestId(`scenario-checkbox-${pathKey}`);
+  if ((await checkbox.count()) > 0) {
+    await checkbox.setChecked(expected === true);
+    return;
+  }
+  const select = properties.getByTestId(`scenario-select-${pathKey}`);
+  if ((await select.count()) > 0) {
+    const text = String(expected);
+    const hasOption = await select.evaluate(
+      (el, value) =>
+        el instanceof HTMLSelectElement &&
+        Array.from(el.options).some((option) => option.value === value),
+      text,
+    );
+    if (!hasOption) throw new Error(`Form select ${pathKey} has no option ${JSON.stringify(text)}`);
+    await select.selectOption(text);
+    return;
+  }
+  const input = properties.getByTestId(`scenario-input-${pathKey}`);
+  if ((await input.count()) > 0) {
+    await input.fill(String(expected));
+    return;
+  }
+  throw new Error(`No form control found for ${pathKey}`);
+}
+
+async function addGradingMetricViaUi(properties: Locator, desired: string): Promise<void> {
+  const checkpoint = properties.getByTestId('scenario-grading-add-checkpoint');
+  if (desired === 'Checkpoint' && (await checkpoint.count()) > 0) {
+    await checkpoint.click();
+    return;
+  }
+  const addSelect = properties.getByTestId('scenario-grading-deselect-add');
+  if ((await addSelect.count()) > 0) {
+    if (desired !== '') {
+      const hasDesired = await addSelect.evaluate(
+        (el, value) =>
+          el instanceof HTMLSelectElement &&
+          Array.from(el.options).some((option) => option.value === value),
+        desired,
+      );
+      if (hasDesired) {
+        await addSelect.selectOption(desired);
+        return;
+      }
+    }
+    const first = await addSelect.evaluate((el) => {
+      if (!(el instanceof HTMLSelectElement)) return '';
+      return Array.from(el.options).find((option) => option.value !== '')?.value ?? '';
+    });
+    if (first !== '') {
+      await addSelect.selectOption(first);
+      return;
+    }
+  }
+  if ((await checkpoint.count()) > 0) {
+    await checkpoint.click();
+    return;
+  }
+  throw new Error('No grading deselect metric add control is available');
+}
+
+async function addFieldViaUi(
+  properties: Locator,
+  path: readonly ScenarioPathSegment[],
+): Promise<void> {
+  const key = path[path.length - 1];
+  if (typeof key !== 'string') {
+    throw new Error(`Cannot add non-string field at ${scenarioPathKey(path)}`);
+  }
+  const pathKey = scenarioPathKey(path);
+  const parentKey = scenarioPathKey(path.slice(0, -1));
+  if (samePath(path, GRADING_DESELECT_PATH)) {
+    await addGradingMetricViaUi(properties, '');
+    return;
+  }
+  if (
+    path.length === 2 &&
+    path[0] === 'scenario' &&
+    (EXTENSION_BLOCK_KEYS[key] === true || key === 'gradingConfigInfo')
+  ) {
+    const blockAdd = properties.getByTestId(`scenario-block-add-${pathKey}`);
+    if ((await blockAdd.count()) > 0) {
+      await blockAdd.click();
+      return;
+    }
+  }
+  if (samePath(path, SPAWN_POINTS_PATH)) {
+    const spawnAdd = properties.getByTestId(`scenario-array-add-${pathKey}`);
+    if ((await spawnAdd.count()) > 0) {
+      await spawnAdd.click();
+      return;
+    }
+  }
+  const initButton = properties.getByTestId(`scenario-init-${pathKey}`);
+  if ((await initButton.count()) > 0) {
+    await initButton.click();
+    return;
+  }
+  const addSelect = properties.getByTestId(`scenario-add-field-${parentKey}`);
+  if ((await addSelect.count()) > 0) {
+    const hasOption = await addSelect.evaluate(
+      (el, optionKey) =>
+        el instanceof HTMLSelectElement &&
+        Array.from(el.options).some((option) => option.value === optionKey),
+      key,
+    );
+    if (hasOption) {
+      await addSelect.selectOption(key);
+      return;
+    }
+  }
+  const unknownKeyInput = properties.getByTestId(`scenario-unknown-key-${parentKey}`);
+  const unknownAddButton = properties.getByTestId(`scenario-unknown-add-${parentKey}`);
+  if ((await unknownKeyInput.count()) > 0 && (await unknownAddButton.count()) > 0) {
+    await unknownKeyInput.fill(key);
+    await unknownAddButton.click();
+    return;
+  }
+  throw new Error(`No form add control found for field ${pathKey}`);
+}
+
+/** Apply an op whose UI effect is deterministic to the local raw mirror; false means re-read live. */
+function applyScenarioFormOpToMirror(raw: RawRecord, op: ScenarioFormOp): boolean {
+  if (op.kind === 'addField' || op.kind === 'addArrayItem' || op.kind === 'setOneOfVariant') {
+    return false;
+  }
+  const last = op.path[op.path.length - 1];
+  if (last === undefined) return false;
+  const parent = scenarioValueAt(raw, op.path.slice(0, -1));
+  if (op.kind === 'setLeaf') {
+    if (typeof last === 'number') {
+      if (!Array.isArray(parent) || last < 0 || last >= parent.length) return false;
+      parent[last] = op.value;
+      return true;
+    }
+    const record = asRecord(parent);
+    if (!record) return false;
+    record[last] = op.value;
+    return true;
+  }
+  if (op.kind === 'deleteField') {
+    if (typeof last === 'number') {
+      if (!Array.isArray(parent) || last < 0 || last >= parent.length) return false;
+      parent.splice(last, 1);
+      return true;
+    }
+    const record = asRecord(parent);
+    if (!record || !Object.hasOwn(record, last)) return false;
+    delete record[last];
+    return true;
+  }
+  if (op.kind === 'removeArrayItem') {
+    if (!Array.isArray(parent) || op.index < 0 || op.index >= parent.length) return false;
+    parent.splice(op.index, 1);
+    return true;
+  }
+  return false;
+}
+
+async function applyScenarioFormOp(properties: Locator, op: ScenarioFormOp): Promise<void> {
+  switch (op.kind) {
+    case 'setLeaf':
+      await setLeafViaUi(properties, op.path, op.value);
+      break;
+    case 'setOneOfVariant': {
+      const select = properties.getByTestId(`scenario-oneof-select-${scenarioPathKey(op.path)}`);
+      await expect(select).toBeVisible();
+      await select.selectOption(op.variant);
+      break;
+    }
+    case 'addField':
+      await addFieldViaUi(properties, op.path);
+      break;
+    case 'deleteField': {
+      const remove = properties.getByTestId(`scenario-remove-${scenarioPathKey(op.path)}`);
+      await expect(remove, `remove ${scenarioPathKey(op.path)}`).toBeVisible();
+      await remove.click();
+      break;
+    }
+    case 'addArrayItem': {
+      if (samePath(op.path, GRADING_DESELECT_PATH)) {
+        await addGradingMetricViaUi(properties, typeof op.value === 'string' ? op.value : '');
+        break;
+      }
+      const add = properties.getByTestId(`scenario-array-add-${scenarioPathKey(op.path)}`);
+      await expect(add, `add array item ${scenarioPathKey(op.path)}`).toBeVisible();
+      await add.click();
+      break;
+    }
+    case 'removeArrayItem': {
+      const remove = properties.getByTestId(
+        `scenario-array-remove-${scenarioPathKey(op.path)}-${op.index}`,
+      );
+      await expect(remove, `remove ${scenarioPathKey(op.path)}[${op.index}]`).toBeVisible();
+      await remove.click();
+      break;
+    }
+  }
+}
+
+export interface ScenarioFormReconcileOptions {
+  /** Subtree (from the document root) to reconcile; defaults to the whole document. */
+  rootPath?: ScenarioPathSegment[];
+  /** Safety cap on the number of UI operations. */
+  maxOps?: number;
+}
+
+/**
+ * Author every remaining source field through `ScenarioPropertiesEditor` form controls
+ * (plus the dedicated extension/grading sections and per-field JSON editors for schema-external
+ * keys) until the live raw document deep-equals `expectedRaw`. Returns the operation count.
+ */
+export async function reconcileScenarioViaForm(
+  page: Page,
+  expectedRaw: Record<string, unknown>,
+  options: ScenarioFormReconcileOptions = {},
+): Promise<number> {
+  const properties = await ensureFormAuthoringView(page);
+  const rootPath = options.rootPath ?? [];
+  const expectedRoot = rootPath.length === 0 ? expectedRaw : scenarioValueAt(expectedRaw, rootPath);
+  const maxOps = options.maxOps ?? 4000;
+  let currentRaw = await readScenarioRawFromPage(page);
+  let probe = createFormProbe(properties);
+  let verifiedLive = true;
+  let ops = 0;
+  for (;;) {
+    const currentRoot = rootPath.length === 0 ? currentRaw : scenarioValueAt(currentRaw, rootPath);
+    const op = await planNextScenarioFormOp(expectedRoot, currentRoot, probe, [...rootPath]);
+    if (!op) {
+      if (verifiedLive) return ops;
+      const liveRaw = await readScenarioRawFromPage(page);
+      const liveRoot = rootPath.length === 0 ? liveRaw : scenarioValueAt(liveRaw, rootPath);
+      currentRaw = liveRaw;
+      probe = createFormProbe(properties);
+      verifiedLive = true;
+      if (scenarioJsonEqual(expectedRoot, liveRoot)) return ops;
+      continue;
+    }
+    if (ops >= maxOps) {
+      throw new Error(
+        `Form reconciliation exceeded ${maxOps} operations (last op: ${JSON.stringify(op)})`,
+      );
+    }
+    await applyScenarioFormOp(properties, op);
+    ops += 1;
+    if (applyScenarioFormOpToMirror(currentRaw, op)) {
+      verifiedLive = false;
+      if (op.kind !== 'setLeaf') probe = createFormProbe(properties);
+      continue;
+    }
+    const liveRaw = await readScenarioRawFromPage(page);
+    if (op.kind === 'addField' && !scenarioHasValueAt(liveRaw, op.path)) {
+      throw new Error(
+        `Form add control did not create field ${scenarioPathKey(op.path)}; refusing to retry the same add.`,
+      );
+    }
+    currentRaw = liveRaw;
+    probe = createFormProbe(properties);
+    verifiedLive = true;
+  }
+}
+
+/** Source storyboard stories with maneuver `events` stripped, for pre-authoring the skeleton. */
+function scenarioStoryboardSkeleton(expectedRaw: RawRecord): unknown {
+  const scenario = asRecord(expectedRaw.scenario);
+  const storyboard = scenario ? asRecord(scenario.storyboard) : null;
+  const stories = storyboard?.stories;
+  if (!Array.isArray(stories)) return undefined;
+  return stories.map((story) => {
+    const storyRecord = asRecord(story);
+    if (!storyRecord) return story;
+    const acts = Array.isArray(storyRecord.acts) ? storyRecord.acts : null;
+    if (!acts) return { ...storyRecord };
+    return {
+      ...storyRecord,
+      acts: acts.map((act) => {
+        const actRecord = asRecord(act);
+        if (!actRecord) return act;
+        const groups = Array.isArray(actRecord.maneuverGroups) ? actRecord.maneuverGroups : null;
+        if (!groups) return { ...actRecord };
+        return {
+          ...actRecord,
+          maneuverGroups: groups.map((group) => {
+            const groupRecord = asRecord(group);
+            if (!groupRecord) return group;
+            const maneuvers = Array.isArray(groupRecord.maneuvers) ? groupRecord.maneuvers : null;
+            if (!maneuvers) return { ...groupRecord };
+            return {
+              ...groupRecord,
+              maneuvers: maneuvers.map((maneuver) => {
+                const maneuverRecord = asRecord(maneuver);
+                if (!maneuverRecord || !Object.hasOwn(maneuverRecord, 'events')) return maneuver;
+                const skeleton: RawRecord = {};
+                for (const [key, value] of Object.entries(maneuverRecord)) {
+                  if (key !== 'events') skeleton[key] = value;
+                }
+                return skeleton;
+              }),
+            };
+          }),
+        };
+      }),
+    };
+  });
+}
+
+/**
+ * Finish a hand-authored scenario by reconciling remaining source fields (metadata,
+ * raw-only extras, extension/grading blocks, structural gaps) through
+ * `ScenarioPropertiesEditor` form controls.
+ */
+export async function patchScenarioViaForm(page: Page, recipe: ScenarioDrawRecipe): Promise<void> {
+  const { expectedRaw, expectedDoc } = buildSourceTemplateForRecipe(recipe);
+  const currentRaw = await readScenarioRawFromPage(page);
+  const currentDoc = parseScenario(currentRaw);
+  if (currentDoc.format !== expectedDoc.format) {
+    throw new Error(
+      `Authored scenario format ${currentDoc.format} does not match source format ${expectedDoc.format}`,
+    );
+  }
+  normalizeUiDocAgainstSource(currentDoc, expectedDoc);
+  const authoredModelDiffs = diffScenarioJson(
+    modeledScenarioView(expectedDoc),
+    modeledScenarioView(currentDoc),
+  );
+  if (authoredModelDiffs.length > 0) {
+    throw new Error(
+      `UI-authored modeled values differ from source for "${recipe.name}":\n${authoredModelDiffs.slice(0, 30).join('\n')}`,
+    );
+  }
+  await reconcileScenarioViaForm(page, expectedRaw);
 }
 
 // ─── export ───────────────────────────────────────────────────────────────
@@ -2250,16 +2744,17 @@ export interface ScenarioReplayReport {
   rawExtraDiffs: string[];
   /** Exact JSON deep-diff paths between the source template (pruned/reordered to the recipe) and the export. */
   jsonDiffs: string[];
-  /** UI-authored modeled value diffs against the source before merging (tight tolerance). */
+  /** UI-authored modeled value diffs against the source (tight tolerance). */
   authoredModelDiffs: string[];
-  /** Diffs between the source template + authored merge and the expected source template. */
-  mergeDiffs: string[];
+  /** Number of form-tree operations used to author metadata/raw-only fields. */
+  formOps: number;
   placementErrors: PlacementErrorRecord[];
   timings: {
     createMs: number;
     egoMs: number;
     obstaclesMs: number;
     lightsMs: number;
+    /** Form-tree reconciliation duration for metadata/raw-only fields. */
     rawMs: number;
     exportMs: number;
     totalMs: number;
@@ -2278,8 +2773,9 @@ export interface AuthorScenarioOptions {
 
 /**
  * Author a full scenario from a blank workspace using only real UI interactions
- * (File → New Scenario, scene tools on the map, Inspector forms, raw JSON editor,
- * File → Export Scenario), then verify normalized semantics against the recipe.
+ * (File → New Scenario, scene tools on the map, Inspector forms, `ScenarioPropertiesEditor`
+ * form tree + dedicated sections, File → Export Scenario), then verify normalized
+ * semantics and strict JSON equality against the recipe's source document.
  */
 export async function authorScenarioFromRecipe(
   page: Page,
@@ -2289,10 +2785,26 @@ export async function authorScenarioFromRecipe(
   const started = Date.now();
   const placementErrors: PlacementErrorRecord[] = [];
   const exportName = options.exportName ?? recipe.name;
+  const { expectedRaw, expectedDoc } = buildSourceTemplateForRecipe(recipe);
 
   const createStarted = Date.now();
   await openBlankScenarioWorkspace(page, recipe);
   await fitScenarioBounds(page, recipe.bounds);
+  if (recipe.format === 'openscenario') {
+    const skeleton = scenarioStoryboardSkeleton(expectedRaw);
+    if (Array.isArray(skeleton) && skeleton.length > 0) {
+      // Pre-build the source story/act/maneuver-group skeleton through form controls so the
+      // semantic event editors append events into the same grouping as the source document.
+      await reconcileScenarioViaForm(
+        page,
+        { scenario: { storyboard: { stories: skeleton } } },
+        { rootPath: ['scenario', 'storyboard', 'stories'] },
+      );
+    }
+  }
+  // Keep RECORD_EXACT videos clean during the map/Inspector phases; the form phase reopens the
+  // sidebar on demand and collapses it again before export.
+  if (process.env.RECORD_EXACT === '1') await prepareRecordingView(page);
   const createMs = Date.now() - createStarted;
 
   const egoStarted = Date.now();
@@ -2311,13 +2823,32 @@ export async function authorScenarioFromRecipe(
   }
   const lightsMs = Date.now() - lightsStarted;
 
-  const summary = await ensureScenariosPanel(page);
-  await expect(summary).toContainText(obstacleSummaryPattern(recipe.obstacles.length));
-  await expect(summary).toContainText(trafficLightSummaryPattern(recipe.trafficLights.length));
+  await assertSummaryContains(page, obstacleSummaryPattern(recipe.obstacles.length));
+  await assertSummaryContains(page, trafficLightSummaryPattern(recipe.trafficLights.length));
 
   const rawStarted = Date.now();
-  const rawPatch = await patchScenarioViaRawEditor(page, recipe);
+  const formOps = await reconcileScenarioViaForm(page, expectedRaw);
   const rawMs = Date.now() - rawStarted;
+  if (process.env.RECORD_EXACT === '1') await prepareRecordingView(page);
+  if (
+    !(await page
+      .getByTestId('scenario-summary')
+      .isVisible()
+      .catch(() => false))
+  ) {
+    // Sidebar collapsed (recording): verify placement counts from the live raw bridge without
+    // reopening the sidebar; strict jsonDiffs below remain the authoritative check.
+    const liveRaw = await tryReadScenarioRawFromPage(page);
+    if (liveRaw) {
+      const liveDoc = parseScenario(liveRaw);
+      expect(liveDoc.obstacles.length, `${recipe.name} obstacle count`).toBe(
+        recipe.obstacles.length,
+      );
+      expect(liveDoc.trafficLights.length, `${recipe.name} traffic light count`).toBe(
+        recipe.trafficLights.length,
+      );
+    }
+  }
 
   if (options.saveScreenshot !== false) {
     fs.mkdirSync(SCENARIO_SCREENSHOT_DIR, { recursive: true });
@@ -2334,9 +2865,15 @@ export async function authorScenarioFromRecipe(
   }
 
   const exportedRaw: unknown = JSON.parse(exported.text);
+  const exportedDoc = parseScenario(exportedRaw);
+  normalizeUiDocAgainstSource(exportedDoc, expectedDoc);
+  const authoredModelDiffs = diffScenarioJson(
+    modeledScenarioView(expectedDoc),
+    modeledScenarioView(exportedDoc),
+  );
   const semanticDiffs = diffScenarioSemantics(recipe, exportedRaw);
   const rawExtraDiffs = diffScenarioRawExtras(recipe, exportedRaw);
-  const jsonDiffs = diffScenarioJson(rawPatch.expectedRaw, exportedRaw);
+  const jsonDiffs = diffScenarioJson(expectedRaw, exportedRaw);
   const totalMs = Date.now() - started;
   const report: ScenarioReplayReport = {
     recipe,
@@ -2344,8 +2881,8 @@ export async function authorScenarioFromRecipe(
     semanticDiffs,
     rawExtraDiffs,
     jsonDiffs,
-    authoredModelDiffs: rawPatch.authoredModelDiffs,
-    mergeDiffs: rawPatch.mergeDiffs,
+    authoredModelDiffs,
+    formOps,
     placementErrors,
     timings: { createMs, egoMs, obstaclesMs, lightsMs, rawMs, exportMs, totalMs },
     counts: {
@@ -2354,15 +2891,11 @@ export async function authorScenarioFromRecipe(
     },
   };
   console.log(
-    `[scenario-replay] ${recipe.name}: total=${totalMs}ms create=${createMs} ego=${egoMs} obstacles=${obstaclesMs} lights=${lightsMs} raw=${rawMs} export=${exportMs} diffs=${semanticDiffs.length} rawExtraDiffs=${rawExtraDiffs.length} jsonDiffs=${jsonDiffs.length} authoredModelDiffs=${rawPatch.authoredModelDiffs.length} mergeDiffs=${rawPatch.mergeDiffs.length} maxPlacementErr=${Math.max(0, ...placementErrors.map((e) => e.errorMeters)).toFixed(3)}m`,
+    `[scenario-replay] ${recipe.name}: total=${totalMs}ms create=${createMs} ego=${egoMs} obstacles=${obstaclesMs} lights=${lightsMs} raw=${rawMs} export=${exportMs} formOps=${formOps} diffs=${semanticDiffs.length} rawExtraDiffs=${rawExtraDiffs.length} jsonDiffs=${jsonDiffs.length} authoredModelDiffs=${authoredModelDiffs.length} maxPlacementErr=${Math.max(0, ...placementErrors.map((e) => e.errorMeters)).toFixed(3)}m`,
   );
   expect(
     report.authoredModelDiffs,
     `UI-authored modeled values differ from source for ${recipe.name}:\n${report.authoredModelDiffs.slice(0, 30).join('\n')}`,
-  ).toEqual([]);
-  expect(
-    report.mergeDiffs,
-    `Source-template merge differs from source for ${recipe.name}:\n${report.mergeDiffs.slice(0, 30).join('\n')}`,
   ).toEqual([]);
   expect(
     report.jsonDiffs,

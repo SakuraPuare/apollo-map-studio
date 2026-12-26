@@ -97,7 +97,7 @@ export interface IndexNode extends BBox {
 1. 取 `idx = index ?? getSharedSpatialIndex()`，按 mode 同步：
    - `'full'` → `idx.syncFromEntities(entities)`（O(N) 全表 bbox 签名比对）
    - `'incremental'` → `idx.syncDirty(entities, dirtyIds)`（O(|dirtyIds|)）
-2. `collectDirtyLanes` 拿到本轮要 rescan 的 lane 集合。
+2. `collectDirtyLanes` 收集本次增量调用需要 rescan 的 lane 集合。
 3. for each lane：bbox 索引查邻居 → 对每个邻居：
    - 邻居也是 lane → `detectLaneLanePair`
    - 否则 → `findPairRule(other.entityType)` + `detectPair`
@@ -239,7 +239,7 @@ reconcile 仍重新计算所有 derived objects，但在 `mergeOneObject` 里：
 | `detectLaneLanePair` | O(M·M) | M=segment 数；典型 < 100 |
 | `polylineIntersectsPolygon` | O(M·V) | V=polygon 边 |
 
-5w 实体规模实测：
+5 万实体规模参考：
 
 - 编辑期 incremental（dirty=1）< 6ms
 - 全量 reconcile ~450ms（走 worker，主线程不阻塞）

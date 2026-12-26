@@ -195,6 +195,7 @@ async function buildTarget(page: Page, meta: FixtureMapMeta, ams: AppLike): Prom
   // A regenerated target invalidates derived recipe/meta files; build-recipes
   // must be rerun so draw.json always matches the new base_map.txt.
   fs.rmSync(path.join(targetDir, 'draw.json'), { force: true });
+  fs.rmSync(path.join(targetDir, 'attributes.json'), { force: true });
   fs.rmSync(path.join(targetDir, 'target-meta.json'), { force: true });
   const exportMs = Date.now() - exportStart;
 

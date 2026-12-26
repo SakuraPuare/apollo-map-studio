@@ -36,47 +36,50 @@ flowchart TB
   Root --> TaskProgressOverlay
   Root --> ActivationDialog
   Dockview --> ToolboxPanel[Toolbox Panel<br/>= ToolboxPanelView]
-  ToolboxPanel --> MapSnapshotDialog[MapSnapshotDialog]
-  MapSnapshotDialog -.headerless import.-> ProjPickerDialog
+  ToolboxPanel --> MapAttributesDialog[MapAttributesDialog]
+  Dockview --> ScenarioBrowserPanel[Scenario Browser Panel]
+  ScenarioBrowserPanel --> ScenarioProps[ScenarioPropertiesEditor]
 ```
 
 依据 [`ARCHITECTURE.md`](/architecture/) 的层级约束，`components/` 是最顶层；它**可以**自由消费 `hooks/`、`store/`、`lib/`、`core/`、`types/`，但反向引用是**禁止的**。每个组件页都标记了它直接消费的下层模块。
 
 ## 组件总表
 
-| 组件                                              | 类型             | 主要用途                                                                                                                                       | 源码                                                                                     |
-| ------------------------------------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| [WorkspaceLayout](./workspace-layout.md)          | Shell（根）      | 全屏 grid：MenuBar / LicenseBanner / ToolStrip / Dockview / StatusBar，注入 `EditorProvider` + `SidebarProvider`                               | `src/components/layout/WorkspaceLayout.tsx`                                              |
-| [MapCanvas](./map-canvas.md)                      | Map（核心）      | MapLibre GL 容器；冷热图层、网格、Apollo 图层、事件路由器的宿主                                                                                | `src/components/map/MapCanvas.tsx`                                                       |
-| [MenuBar](./menu-bar.md)                          | Shell            | 顶部菜单（File / Edit / View / Tools / Help）+ 模式切换                                                                                        | `src/components/layout/MenuBar.tsx`                                                      |
-| [ToolStrip](./tool-strip.md)                      | Shell            | 工具条：默认/连接 + 11 元素图标 + 工具变体 + 视图切换                                                                                          | `src/components/layout/ToolStrip.tsx`                                                    |
-| [ActivityBar](./activity-bar.md)                  | Shell            | VS Code 风格左侧活动栏：Explorer / Layers / Search / Timeline / Settings                                                                       | `src/components/layout/ActivityBar.tsx`                                                  |
-| [MapOutline](./map-outline.md)                    | Sidebar Panel    | 只读结构概要：实体计数、健康检查、Apollo 头部元数据                                                                                            | `src/components/layout/panels/MapOutline.tsx`                                            |
-| [LayerTree](./layer-tree.md)                      | Sidebar Panel    | `react-arborist` 拖放树：Road / Junction / Lane 父子关系                                                                                       | `src/components/layout/panels/LayerTree.tsx` + `LayerTree/`                              |
-| [SearchPanel](./search-panel.md)                  | Sidebar Panel    | id / type 子串扁平搜索（200 项上限）                                                                                                           | `src/components/layout/panels/SearchPanel.tsx`                                           |
-| [InspectorForms](./inspector-forms.md)            | Inspector Panel  | 实体详情表单分发器（Lane / Road / Signal / PNCJunction / Overlap / 17 种 Apollo 实体）                                                         | `src/components/layout/panels/InspectorForms.tsx` + `InspectorForms/` + `SchemaForm.tsx` |
-| [LaneRefList](./lane-ref-list.md)                 | Inspector Helper | 可点击的 lane id 药丸列表，路由 `SELECT_ENTITY` FSM 事件                                                                                       | `src/components/layout/panels/LaneRefList.tsx`                                           |
-| [SettingsPanel](./settings-panel.md)              | Modal            | undo limit / 视口中心 / lane 半宽 / 箭头间距等用户偏好设置                                                                                     | `src/components/layout/panels/SettingsPanel.tsx` + `MapMetadataForm.tsx`                 |
-| [StatusBar](./status-bar.md)                      | Shell            | 底部状态条：模式 / 实体计数 / 光标坐标 / Zoom / Apollo 信息                                                                                    | `src/components/layout/StatusBar.tsx`                                                    |
-| [TimelinePanel](./timeline-panel.md)              | Bottom Panel     | 场景模式时间轴：tracks + keyframes + 播放头，当前使用组件内状态                                                                                | `src/components/layout/panels/TimelinePanel.tsx`                                         |
-| [CommandPalette](./command-palette.md)            | Overlay          | `cmdk` 命令面板，按 ⌘K 打开，绑定 Action Registry                                                                                              | `src/components/layout/panels/CommandPalette.tsx`                                        |
-| [TaskProgressOverlay](./task-progress-overlay.md) | Overlay          | 全屏长任务进度条（导入/导出 spatial worker 任务）                                                                                              | `src/components/layout/TaskProgressOverlay.tsx`                                          |
-| [ProjPickerDialog](./proj-picker-dialog.md)       | Modal            | 导入无 PROJ 字符串的 Apollo 地图时弹出，三种模式选择投影                                                                                       | `src/components/dialogs/ProjPickerDialog.tsx`                                            |
-| [MapSnapshotDialog](./map-snapshot-dialog.md)     | Modal（Toolbox） | Toolbox「Apply exact map snapshot…」：选择 `.txt/.pb.txt/.bin` 快照，经共享 `importFile` 精确替换当前地图；无 header 时联动 `ProjPickerDialog` | `src/components/layout/panels/MapSnapshotDialog.tsx` + `ToolboxPanel.tsx`                |
-| [LicenseBanner](./license-banner.md)              | Shell            | 试用倒计时 / 过期警示横幅，开放激活弹窗                                                                                                        | `src/components/license/LicenseBanner.tsx`                                               |
-| [ActivationDialog](./activation-dialog.md)        | Modal            | 显示机器码 + 粘贴激活码 → Ed25519 验证                                                                                                         | `src/components/license/ActivationDialog.tsx`                                            |
+| 组件                                                        | 类型             | 主要用途                                                                                                                        | 源码                                                                                     |
+| ----------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [WorkspaceLayout](./workspace-layout.md)                    | Shell（根）      | 全屏 grid：MenuBar / LicenseBanner / ToolStrip / Dockview / StatusBar，注入 `EditorProvider` + `SidebarProvider`                | `src/components/layout/WorkspaceLayout.tsx`                                              |
+| [MapCanvas](./map-canvas.md)                                | Map（核心）      | MapLibre GL 容器；冷热图层、网格、Apollo 图层、事件路由器的宿主                                                                 | `src/components/map/MapCanvas.tsx`                                                       |
+| [MenuBar](./menu-bar.md)                                    | Shell            | 顶部菜单（File / Edit / View / Tools / Help）+ 模式切换                                                                         | `src/components/layout/MenuBar.tsx`                                                      |
+| [ToolStrip](./tool-strip.md)                                | Shell            | 工具条：默认/连接 + 11 元素图标 + 工具变体 + 视图切换                                                                           | `src/components/layout/ToolStrip.tsx`                                                    |
+| [ActivityBar](./activity-bar.md)                            | Shell            | VS Code 风格左侧活动栏：Explorer / Layers / Search / Timeline / Settings                                                        | `src/components/layout/ActivityBar.tsx`                                                  |
+| [MapOutline](./map-outline.md)                              | Sidebar Panel    | 结构概要：实体计数、健康检查，以及内嵌的 Apollo 头部元数据表单（按地图来源切换可编辑范围）                                      | `src/components/layout/panels/MapOutline.tsx` + `MapMetadataForm.tsx`                    |
+| [LayerTree](./layer-tree.md)                                | Sidebar Panel    | `react-arborist` 拖放树：Road / Junction / Lane 父子关系                                                                        | `src/components/layout/panels/LayerTree.tsx` + `LayerTree/`                              |
+| [SearchPanel](./search-panel.md)                            | Sidebar Panel    | id / type 子串扁平搜索（200 项上限）                                                                                            | `src/components/layout/panels/SearchPanel.tsx`                                           |
+| [InspectorForms](./inspector-forms.md)                      | Inspector Panel  | 实体详情表单分发器（Lane / Road / Signal / PNCJunction / Overlap / 17 种 Apollo 实体）                                          | `src/components/layout/panels/InspectorForms.tsx` + `InspectorForms/` + `SchemaForm.tsx` |
+| [LaneRefList](./lane-ref-list.md)                           | Inspector Helper | 可点击的 lane id 药丸列表，路由 `SELECT_ENTITY` FSM 事件                                                                        | `src/components/layout/panels/LaneRefList.tsx`                                           |
+| [SettingsPanel](./settings-panel.md)                        | Modal            | 基于 settingsRegistry 的标签页设置面板（General / Map / Editing / Rendering；兼容入口：[SettingsDialog](./settings-dialog.md)） | `SettingsPanel.tsx` + `settingsRegistry.ts` + `builtinSettingsTabs.ts`                   |
+| [StatusBar](./status-bar.md)                                | Shell            | 底部状态条：模式 / 实体计数 / 光标坐标 / Zoom / Apollo 信息                                                                     | `src/components/layout/StatusBar.tsx`                                                    |
+| [TimelinePanel](./timeline-panel.md)                        | Bottom Panel     | 场景模式时间轴：tracks + keyframes + 播放头，当前使用组件内状态                                                                 | `src/components/layout/panels/TimelinePanel.tsx`                                         |
+| [CommandPalette](./command-palette.md)                      | Overlay          | `cmdk` 命令面板，按 ⌘K 打开，绑定 Action Registry                                                                               | `src/components/layout/panels/CommandPalette.tsx`                                        |
+| [TaskProgressOverlay](./task-progress-overlay.md)           | Overlay          | 全屏长任务进度条（导入/导出 spatial worker 任务）                                                                               | `src/components/layout/TaskProgressOverlay.tsx`                                          |
+| [ProjPickerDialog](./proj-picker-dialog.md)                 | Modal            | 导入无 PROJ 字符串的 Apollo 地图时弹出，三种模式选择投影                                                                        | `src/components/dialogs/ProjPickerDialog.tsx`                                            |
+| [MapAttributesDialog](./map-attributes-dialog.md)           | Modal（Toolbox） | Toolbox 批量实体属性：按类型粘贴 TSV，原子更新非几何属性、ID 与引用                                                             | `src/components/layout/panels/MapAttributesDialog.tsx` + `src/core/elements/attributes/` |
+| [ScenarioPropertiesEditor](./scenario-properties-editor.md) | Scene Panel      | 场景文档属性表单树：schema 字段控件、扩展/评分配置区块、未知字段 JSON 编辑、校验与 Raw JSON 模式                                | `src/components/layout/panels/scenarioDocumentEditor/`                                   |
+| [LicenseBanner](./license-banner.md)                        | Shell            | 试用倒计时 / 过期警示横幅，开放激活弹窗                                                                                         | `src/components/license/LicenseBanner.tsx`                                               |
+| [ActivationDialog](./activation-dialog.md)                  | Modal            | 显示机器码 + 粘贴激活码 → Ed25519 验证                                                                                          | `src/components/license/ActivationDialog.tsx`                                            |
 
-## Toolbox 与精确快照
+## Toolbox 与批量属性
 
-Toolbox 面板（`src/components/layout/panels/ToolboxPanel.tsx`）承载几何下采样、派生字段重算、Overlap 重算与精确快照入口。快照入口由 [MapSnapshotDialog](./map-snapshot-dialog.md) 提供：
+Toolbox 面板（`src/components/layout/panels/ToolboxPanel.tsx`）承载几何下采样、派生字段重算、Overlap 重算与批量实体属性入口：
 
-- Toolbox 按钮 `toolbox-map-snapshot`（`Apply exact map snapshot…`）调用 `useMapSnapshotDialogStore.getState().openDialog()`；对话框默认不渲染，`ToolboxPanel` 中常驻挂载 `<MapSnapshotDialog />`。
-- 快照经共享 `importFile` 管线导入；无 `header.projection.proj` 的文件会在导入中触发 [ProjPickerDialog](./proj-picker-dialog.md)（`Choose Coordinate System`），导入成功后快照对话框关闭。
-- 下采样 / 派生重算 / 统计的纯函数契约与 `preserveDerived` 语义见 [toolbox/geometryTools](../core/toolbox-geometry-tools.md)；store 批量写回见 [`mapStore`](../store/map-store.md)。
+- 下采样、派生重算与统计的纯函数契约及 `preserveDerived` 语义见 [toolbox/geometryTools](../core/toolbox-geometry-tools.md)；store 批量写回见 [`mapStore`](../store/map-store.md)。
+- 实体属性入口由 [MapAttributesDialog](./map-attributes-dialog.md) 提供：Toolbox 按钮 `toolbox-map-attributes` 调用 `useMapAttributesDialogStore.getState().openDialog()`；对话框默认不渲染，`ToolboxPanel` 中常驻挂载 `<MapAttributesDialog />`。
+- 对话框按类型解析 TSV（核心后端位于 `src/core/elements/attributes/`，按实体类型校验列适用性）并调用 `mapStore.applyBulkAttributes(type, tsv)` 原子提交；解析/应用错误不修改地图，成功写入为单个撤销事务。
+- 地图 Header 的编辑入口位于 [MapOutline](./map-outline.md) 内嵌的 `MapMetadataForm`；投影切换联动 [ProjPickerDialog](./proj-picker-dialog.md)。
 
 相关用户与架构文档：
 
-- [地图快照与下采样](../../guide/map-snapshot-and-downsampling.md)
+- [下采样与批量属性](../../guide/map-downsampling-and-attributes.md)
 - [精确复刻与验收](../../guide/exact-retrace-and-verification.md)
 - [精确复刻管线](../../architecture/exact-retrace-pipeline.md)
 
@@ -97,7 +100,7 @@ Toolbox 面板（`src/components/layout/panels/ToolboxPanel.tsx`）承载几何�
 
 ::: tip 阅读约定
 
-- 所有 `file:line` 引用基于 v1 分支的 HEAD，迁移到 v2 时请重新核对。
+- 组件页中的源码位置以当前仓库路径为准；若列出具体行号，仅作定位提示，重构后请以源码为准。
   :::
 
 ## 英文版本
@@ -198,18 +201,19 @@ flowchart LR
 
 各组件的测试文件位置（参考开发指南 [`/contributing`](/contributing/)）：
 
-| 组件                  | 测试位置                                                                                    |
-| --------------------- | ------------------------------------------------------------------------------------------- |
-| WorkspaceLayout       | （集成层面，通过 `e2e/` Playwright 覆盖）                                                   |
-| MapCanvas             | `src/components/map/__tests__/MapCanvas.test.tsx`                                           |
-| InspectorForms.lane   | `src/components/layout/panels/__tests__/lane-form.test.tsx`                                 |
-| LayerTree.treeBuilder | `src/components/layout/panels/__tests__/treeBuilder.test.ts`                                |
-| SearchPanel           | `src/components/layout/panels/__tests__/search.test.tsx`                                    |
-| SchemaForm            | `src/components/layout/panels/__tests__/SchemaForm.test.tsx`                                |
-| Overlap inspector     | `src/components/layout/panels/__tests__/overlap-form.test.tsx`                              |
-| MapSnapshotDialog     | `src/components/layout/panels/__tests__/mapSnapshotDialog.ssr.test.tsx`                     |
-| ToolboxPanel          | `src/components/layout/panels/__tests__/toolboxSearch.ssr.test.tsx`、`toolbox.e2e.spec.tsx` |
-| Action Registry       | `src/core/actions/__tests__/registry.test.ts`                                               |
+| 组件                     | 测试位置                                                                                                              |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| WorkspaceLayout          | （集成层面，通过 `e2e/` Playwright 覆盖）                                                                             |
+| MapCanvas                | `src/components/map/__tests__/MapCanvas.test.tsx`                                                                     |
+| InspectorForms.lane      | `src/components/layout/panels/__tests__/lane-form.test.tsx`                                                           |
+| LayerTree.treeBuilder    | `src/components/layout/panels/__tests__/treeBuilder.test.ts`                                                          |
+| SearchPanel              | `src/components/layout/panels/__tests__/search.test.tsx`                                                              |
+| SchemaForm               | `src/components/layout/panels/__tests__/SchemaForm.test.tsx`                                                          |
+| Overlap inspector        | `src/components/layout/panels/__tests__/overlap-form.test.tsx`                                                        |
+| MapAttributesDialog      | `src/components/layout/panels/__tests__/mapAttributesDialog.ssr.test.tsx`、`mapAttributesDialog.model.test.tsx`       |
+| ScenarioPropertiesEditor | `src/components/layout/panels/__tests__/scenarioPropertiesEditor.ssr.test.tsx`、`scenarioDocumentEditor.ssr.test.tsx` |
+| ToolboxPanel             | `src/components/layout/panels/__tests__/toolboxSearch.ssr.test.tsx`、`toolbox.e2e.spec.tsx`                           |
+| Action Registry          | `src/core/actions/__tests__/registry.test.ts`                                                                         |
 
 ## 维护规约
 

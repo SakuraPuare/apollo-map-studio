@@ -109,6 +109,12 @@ function changeInput(input: { props: Record<string, unknown> }, value: string) {
   onChange({ target: { value } });
 }
 
+function pressKey(input: { props: Record<string, unknown> }, key: string) {
+  const onKeyDown = input.props.onKeyDown;
+  if (typeof onKeyDown !== 'function') throw new Error('expected input keydown handler');
+  onKeyDown({ key, preventDefault: vi.fn(), stopPropagation: vi.fn() });
+}
+
 function clickButton(button: { props: Record<string, unknown> }) {
   const onClick = button.props.onClick;
   if (typeof onClick !== 'function') throw new Error('expected button click handler');
@@ -546,22 +552,96 @@ describe('lane numeric centerline editing', () => {
     });
   });
 
-  it('exposes derived left/right boundary points read-only', () => {
+  it('edits derived left/right boundary points numerically and pins the overrides', () => {
     const entity = makeLane();
     seed(entity);
     renderForCapture(<EntityForm entity={entity} />);
-    expect(maybeCapturedByTestId('map-geometry-boundary-points')).toBeDefined();
     changeInput(capturedByTestId('map-geometry-point-0-x'), '0.00001');
-    const stored = live(entity.id) as LaneEntity;
-    renderForCapture(<EntityForm entity={stored} />);
-    const leftX = capturedByTestId('map-geometry-boundary-left-point-0-x');
-    const rightX = capturedByTestId('map-geometry-boundary-right-point-0-x');
-    expect(leftX.props.readOnly).toBe(true);
-    expect(rightX.props.readOnly).toBe(true);
+    const derived = live(entity.id) as LaneEntity;
+    renderForCapture(<EntityForm entity={derived} />);
+
+    const leftX = capturedByTestId('lane-boundary-left-point-0-x');
+    const rightX = capturedByTestId('lane-boundary-right-point-0-x');
+    expect(leftX.props.readOnly).toBe(false);
+    expect(rightX.props.readOnly).toBe(false);
     expect(typeof leftX.props.value).toBe('number');
     expect(typeof rightX.props.value).toBe('number');
+
+    const originalRight = derived.rightBoundary.curve;
+    changeInput(capturedByTestId('lane-boundary-left-point-1-x'), '0.00042');
+    const stored = live(entity.id) as LaneEntity;
+    expect(stored.leftBoundary.curve.segments[0]!.lineSegment.points[1]!.x).toBe(0.00042);
+    expect(stored.leftBoundary.length).toBeGreaterThan(0);
+    expect(stored.rightBoundary.curve).toBe(originalRight);
+    expect(stored._userOverrides).toEqual(
+      expect.arrayContaining(['leftBoundary.curve', 'leftBoundary.length']),
+    );
+
+    // A later centerline edit must not clobber the authored boundary curve.
+    const authoredLeft = stored.leftBoundary.curve;
+    renderForCapture(<EntityForm entity={stored} />);
+    changeInput(capturedByTestId('map-geometry-point-0-y'), '0.00002');
+    const afterCenterline = live(entity.id) as LaneEntity;
+    expect(afterCenterline.leftBoundary.curve).toBe(authoredLeft);
+  });
+
+  it('edits the lane overlapIds list through the shared field', () => {
+    const entity = makeLane();
+    seed(entity);
+    renderForCapture(<EntityForm entity={entity} />);
+    const input = capturedByTestId('map-overlap-ids');
+    expect(input.props.value).toBe('');
+    changeInput(input, 'overlap_a, overlap_b');
+    expect((live(entity.id) as LaneEntity).overlapIds).toEqual([]);
+    pressKey(input, 'Escape');
+    expect((live(entity.id) as LaneEntity).overlapIds).toEqual([]);
+    changeInput(input, 'overlap_a, overlap_b');
+    pressKey(input, 'Enter');
+    expect((live(entity.id) as LaneEntity).overlapIds).toEqual(['overlap_a', 'overlap_b']);
+  });
+
+  it('adds and removes lane boundary vertices and edits width samples', () => {
+    const entity = makeLane();
+    seed(entity);
+    renderForCapture(<EntityForm entity={entity} />);
+    changeInput(capturedByTestId('map-geometry-point-0-x'), '0.00001');
+    const derived = live(entity.id) as LaneEntity;
+    renderForCapture(<EntityForm entity={derived} />);
+
+    const beforeBoundaryCount = curvePointCount(derived.leftBoundary.curve);
+    clickButton(capturedByTestId('lane-boundary-left-add-point'));
+    const grown = live(entity.id) as LaneEntity;
+    expect(curvePointCount(grown.leftBoundary.curve)).toBe(beforeBoundaryCount + 1);
+
+    renderForCapture(<EntityForm entity={grown} />);
+    clickButton(capturedByTestId('lane-boundary-left-remove-point-1'));
+    const shrunk = live(entity.id) as LaneEntity;
+    expect(curvePointCount(shrunk.leftBoundary.curve)).toBe(beforeBoundaryCount);
+
+    renderForCapture(<EntityForm entity={shrunk} />);
+    expect(capturedByTestId('lane-samples-left-width-0').props.value).toBe(1.5);
+    changeInput(capturedByTestId('lane-samples-left-width-1'), '2.4');
+    const resampled = live(entity.id) as LaneEntity;
+    expect(resampled.leftSamples.map((sample) => sample.width)).toEqual([1.5, 2.4, 1.5]);
+    expect(resampled._userOverrides).toContain('leftSamples');
+    expect(resampled.rightSamples).toEqual(shrunk.rightSamples);
+
+    renderForCapture(<EntityForm entity={resampled} />);
+    clickButton(capturedByTestId('lane-samples-right-add'));
+    const withRightSample = live(entity.id) as LaneEntity;
+    expect(withRightSample.rightSamples).toHaveLength(resampled.rightSamples.length + 1);
+    expect(withRightSample._userOverrides).toContain('rightSamples');
+
+    renderForCapture(<EntityForm entity={withRightSample} />);
+    clickButton(capturedByTestId('lane-samples-left-remove-0'));
+    const withoutFirst = live(entity.id) as LaneEntity;
+    expect(withoutFirst.leftSamples).toHaveLength(resampled.leftSamples.length - 1);
   });
 });
+
+function curvePointCount(curve: Curve): number {
+  return curve.segments.reduce((sum, segment) => sum + segment.lineSegment.points.length, 0);
+}
 
 // ─── Polygons ────────────────────────────────────────────────────────────────
 

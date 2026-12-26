@@ -11,7 +11,7 @@ description: 用贝塞尔/圆弧工具绘制 Apollo Lane 实体 —— 中心线
 
 ```mermaid
 flowchart LR
-  Tool[ToolStrip lane → drawBezier/drawArc] --> FSM
+  Tool[ToolStrip lane → drawPolyline/drawBezier/drawArc] --> FSM
   FSM --> DrawCommit[useDrawCommit]
   DrawCommit -->|生成 LaneEntity| Adapter[entityOps.adapter]
   Adapter --> Store[mapStore.addEntity]
@@ -31,15 +31,15 @@ flowchart LR
 
 ### 1. 选 lane → 选工具
 
-ToolStrip 选 `车道` 后，工具列出 `drawBezier` / `drawArc` 两个（`elements.ts:50-58`）。默认 `drawBezier`。
+ToolStrip 选 `车道` 后，工具列出 `drawPolyline` / `drawBezier` / `drawArc` 三个。默认 `drawBezier`；`drawPolyline` 直接保留点击顶点作为线段折线（不做曲线重采样）。
 
 ### 2. 落锚
 
-drawBezier 适合大多数车道：起点单击落锚，按住拖动设置切线方向（handleOut），松手；继续单击落下一锚。drawArc 适合简单弯道：三点确定一段弧。
+`drawPolyline` 逐点单击落顶点，双击提交；`drawBezier` 单击落锚、按住拖动设置切线方向（handleOut）、松手，继续单击落下一锚；`drawArc` 三点确定一段弧。
 
 ### 3. commit
 
-drawBezier 双击；drawArc 第三次点击。`useDrawCommit` 读取 post-snapshot 的 `bezierAnchors` 或 `drawPoints`，生成 lane。
+drawBezier 双击；drawArc 第三次点击。`useDrawCommit` 读取提交时的状态快照中的 `bezierAnchors` 或 `drawPoints`，生成 lane。
 
 ### 4. 半宽与边界
 
@@ -106,7 +106,7 @@ flowchart LR
 
 | 选项 / Option  | 默认 / Default           | 说明                                                                        |
 | -------------- | ------------------------ | --------------------------------------------------------------------------- |
-| 工具           | drawBezier               | `MAP_ELEMENTS[lane].defaultTool`                                            |
+| 工具           | drawBezier               | `MAP_ELEMENTS[lane].defaultTool`；可选 `drawPolyline` / `drawArc`           |
 | 半宽 halfWidth | 1.5 m                    | `settingsStore.laneHalfWidth`，commit 时用于偏移生成边界                    |
 | LaneType       | `CITY_DRIVING`           | 7 类：NONE / CITY_DRIVING / BIKING / SIDEWALK / PARKING / SHOULDER / SHARED |
 | LaneTurn       | `NO_TURN`                | NO_TURN / LEFT_TURN / RIGHT_TURN / U_TURN                                   |
@@ -116,17 +116,18 @@ flowchart LR
 
 ## 键盘鼠标速查表 / Shortcut Cheatsheet
 
-| 操作            | 快捷键               | 说明                                          |
-| --------------- | -------------------- | --------------------------------------------- |
-| 选 lane 元素    | ToolStrip 点车道图标 | `MAP_ELEMENTS[lane]`                          |
-| 切到 drawBezier | `B`                  | 切回贝塞尔                                    |
-| 切到 drawArc    | `A`                  | 弧线                                          |
-| 落锚            | 单击                 | `MOUSE_DOWN`                                  |
-| 拖切线          | 按住拖               | `MOUSE_MOVE [isDraggingHandle]`               |
-| commit          | 双击 / 第三次点击    | `DOUBLE_CLICK` / `MOUSE_DOWN [twoPointsLaid]` |
-| 取消            | `Esc`                | `CANCEL`                                      |
-| 选中后调整      | 单击 lane → 拖控制点 | `selected → editingPoint`                     |
-| Connect Lanes   | `C`                  | 切到连接模式（前驱/后继）                     |
+| 操作              | 快捷键               | 说明                                          |
+| ----------------- | -------------------- | --------------------------------------------- |
+| 选 lane 元素      | ToolStrip 点车道图标 | `MAP_ELEMENTS[lane]`                          |
+| 切到 drawPolyline | `P`                  | 精确折线（保留顶点）                          |
+| 切到 drawBezier   | `B`                  | 切回贝塞尔                                    |
+| 切到 drawArc      | `A`                  | 弧线                                          |
+| 落锚              | 单击                 | `MOUSE_DOWN`                                  |
+| 拖切线            | 按住拖               | `MOUSE_MOVE [isDraggingHandle]`               |
+| commit            | 双击 / 第三次点击    | `DOUBLE_CLICK` / `MOUSE_DOWN [twoPointsLaid]` |
+| 取消              | `Esc`                | `CANCEL`                                      |
+| 选中后调整        | 单击 lane → 拖控制点 | `selected → editingPoint`                     |
+| Connect Lanes     | `C`                  | 切到连接模式（前驱/后继）                     |
 
 ## 常见问题 / Troubleshooting
 

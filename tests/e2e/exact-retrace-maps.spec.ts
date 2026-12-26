@@ -7,10 +7,13 @@ import {
 } from './helpers/exactMapRetrace';
 
 /**
- * Exact-map retrace from a blank workspace (real UI):
- *   1. fast real-UI drawing of the downsampled recipe (draw.json)
- *   2. Toolbox → Map snapshot upload of base_map.txt (exact target restore)
- *   3. File → Export Apollo Map (.txt) with no projection dialog → saved to
+ * Exact-map retrace from a blank workspace through real UI only:
+ *   1. fast real-UI drawing of the target recipe (draw.json), including
+ *      clickable dummy fallbacks for degenerate lanes and rejected commits
+ *   2. Toolbox → Entity attributes: bulk TSV for lanes, roads, overlaps,
+ *      signals and other entity types (attributes.json)
+ *   3. metadata form header/projection/bounds + editor metadata toggle
+ *   4. File → Export Apollo Map (.txt) → saved to
  *      .tmp/retrace-exports/maps/<map>.txt, report in
  *      .tmp/retrace-reports/exact-maps/<map>.json
  *
@@ -18,7 +21,7 @@ import {
  *   EXACT_RETRACE_MAP=map1,map2        comma-separated map names
  *   EXACT_RETRACE_ALL=1                all canonical maps + discovered target dirs
  * Optional:
- *   DRAW_MAP_SKIP_SNAPSHOT=1           skip snapshot/import + export via projection dialog (debug)
+ *   EXACT_MAP_DRAW_ONLY=map1,map2      draw only, skip attributes/header/export
  *
  * Example:
  *   EXACT_RETRACE_MAP=demo PLAYWRIGHT_BASE_URL=http://127.0.0.1:4400 \
@@ -41,7 +44,7 @@ if (selectedMaps.length === 0) {
   });
 } else {
   for (const mapName of selectedMaps) {
-    test(`${mapName}: exact retrace from blank (fast draw + snapshot + export)`, async ({
+    test(`${mapName}: exact retrace from blank (pure UI draw + attributes + header + export)`, async ({
       ams,
       page,
     }) => {
@@ -55,9 +58,21 @@ if (selectedMaps.length === 0) {
       const paths = exactTargetPaths(mapName);
       console.log(`[exact-map] ${mapName} target dir ${paths.dir}`);
       const report = await runExactMapRetrace(page, mapName);
+      const applied =
+        report.attributesApplied.lanes +
+        report.attributesApplied.signals +
+        report.attributesApplied.roads +
+        report.attributesApplied.overlaps +
+        Object.values(report.attributesApplied.other).reduce((sum, n) => sum + n, 0);
       console.log(
-        `[exact-map] ${mapName} completed: drawn=${report.drawn.total}/${report.drawable.total} ` +
-          `export=${report.exportBytes}B total=${(report.timings.totalMs / 1000).toFixed(1)}s ` +
+        `[exact-map] ${mapName} completed: drawn=${report.drawn.total}/${report.expectedEntities} ` +
+          `fallbacks=${report.fallbacks.length} retried=${report.retried.length} ` +
+          `rejected=${report.skippedRejected.length} applied=${applied} ` +
+          `export=${report.exportBytes}B ` +
+          `(draw ${(report.timings.drawMs / 1000).toFixed(1)}s, ` +
+          `attributes ${(report.timings.attributesMs / 1000).toFixed(1)}s, ` +
+          `header ${(report.timings.headerMs / 1000).toFixed(1)}s, ` +
+          `export ${(report.timings.exportMs / 1000).toFixed(1)}s) ` +
           `report=${paths.reportPath}`,
       );
     });

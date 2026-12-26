@@ -15,6 +15,7 @@ import {
 import {
   apolloIOBridge,
   setDefaultProjectionPrompt,
+  type ApolloExportOptions,
   type ApolloIOBridge,
   type ApolloImportWorkerResult,
 } from '@/io/apolloIOBridge';
@@ -23,15 +24,19 @@ import type {
   ApolloExportVariant,
   ApolloIOProgress,
 } from '@/io/apolloIOProtocol';
-import { createBlankApolloMap } from '@/io/proto/blankApolloMap';
+import { readHeaderProjString } from '@/io/proto/adapter';
 import { isApolloMapEntity } from '@/io/proto/entityBridge';
 import { pickEditableHeaderPatch } from '@/io/proto/headerPatch';
+import { assertEditable } from '@/lib/editable-guard';
+import { resetLaneTopologyCache } from '@/core/geometry/laneTopology';
+import { clearLaneArcLengthCache } from '@/core/elements/overlap/computeLaneS';
 import { suggestProjectionForExport } from '@/components/dialogs/projPickerModel';
 import type { ApolloMapHeader, ApolloMapImportInfo } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
 
 const TASK_IMPORT = 'apollo-import';
 const TASK_EXPORT = 'apollo-export';
+const TASK_MERGE = 'apollo-merge';
 const NEW_MAP_FILENAME = 'apollo-map';
 const IMPORT_FILE_ACCEPT =
   '.bin,.txt,.pb.txt,.xodr,application/octet-stream,text/plain,application/xml,text/xml';
@@ -64,9 +69,21 @@ export interface MapIODeps {
 
 export type { OpenDriveImportPort };
 
+export interface MergeMapFilesResult {
+  /** Entities newly added to the current map store by this merge. */
+  merged: number;
+  /** Total entities in the map store after the merge. */
+  entities: number;
+  /** Number of input files processed. */
+  files: number;
+  /** Identical duplicate entities skipped without touching the store. */
+  skipped: number;
+}
+
 export interface MapIO {
   pickAndImportApollo(): Promise<ApolloMapImportInfo | null>;
   importFile(file: File): Promise<ApolloMapImportInfo | null>;
+  mergeMapFiles(files: File[]): Promise<MergeMapFilesResult>;
   exportApolloBin(): Promise<void>;
   exportApolloText(): Promise<void>;
   exportApolloRoutingText(): Promise<void>;
@@ -85,6 +102,7 @@ export function createMapIO(deps: MapIODeps = {}): MapIO {
   return {
     pickAndImportApollo: () => pickAndImportApolloWith(bridge, openDriveImport),
     importFile: (file) => importFileWith(bridge, openDriveImport, file),
+    mergeMapFiles: (files) => mergeMapFilesWith(bridge, files),
     exportApolloBin: () => exportApolloBinWith(bridge),
     exportApolloText: () => exportApolloTextWith(bridge),
     exportApolloRoutingText: () => exportApolloTextWith(bridge, 'routing'),
@@ -159,6 +177,103 @@ async function importApolloFileWith(
     return null;
   } finally {
     endTask(TASK_IMPORT);
+  }
+}
+
+async function importApolloMergeFile(
+  bridge: ApolloIOBridgeLike,
+  file: File,
+): Promise<ApolloImportWorkerResult> {
+  const bytes = await readFileAsBytes(file);
+  const isText = /\.(pb\.txt|txt)$/i.test(file.name);
+  const progress = (update: ApolloIOProgress) => reportProgress(TASK_MERGE, update);
+  return isText
+    ? bridge.importText(file.name, bytes, progress)
+    : bridge.importBin(file.name, bytes, progress);
+}
+
+/**
+ * Merge Apollo map files into the current map store: each file is decoded by
+ * the worker bridge exactly like an import, then its entities are appended
+ * (ids/geometry preserved) without touching the map header, bounds or the
+ * current import context. Headers/bounds/editor metadata of merged files are
+ * ignored; conflicting duplicate ids abort the merge before any store write.
+ */
+async function mergeMapFilesWith(
+  bridge: ApolloIOBridgeLike,
+  files: File[],
+): Promise<MergeMapFilesResult> {
+  beginTask(TASK_MERGE, t('editor.mapIO.task.importApollo'), `${files.length} file(s)`);
+  try {
+    if (files.length === 0) throw new Error('No map files provided to merge.');
+    const incoming = new Map<string, MapEntity>();
+    const ordered: MapEntity[] = [];
+    let skipped = 0;
+
+    for (let index = 0; index < files.length; index += 1) {
+      const file = files[index]!;
+      if (!/\.(?:bin|pb\.txt|txt)$/i.test(file.name)) {
+        throw new Error(t('editor.mapIO.error.unsupportedFile', { filename: file.name }));
+      }
+      reportProgress(TASK_MERGE, {
+        label: t('editor.mapIO.task.importApollo'),
+        detail: file.name,
+        progress: index / files.length,
+      });
+      const result = await importApolloMergeFile(bridge, file);
+      for (const entity of result.entities) {
+        const previous = incoming.get(entity.id);
+        if (previous) {
+          if (JSON.stringify(previous) === JSON.stringify(entity)) {
+            skipped += 1;
+            continue;
+          }
+          throw new Error(`Duplicate entity id "${entity.id}" in ${file.name}.`);
+        }
+        incoming.set(entity.id, entity);
+        ordered.push(entity);
+      }
+    }
+
+    if (!assertEditable('mergeMapFiles')) {
+      throw new Error('Editing is disabled in read-only mode.');
+    }
+    const current = useMapStore.getState().entities;
+    const next = new Map(current);
+    let merged = 0;
+    for (const entity of ordered) {
+      const existing = current.get(entity.id);
+      if (existing) {
+        if (JSON.stringify(existing) === JSON.stringify(entity)) {
+          skipped += 1;
+          continue;
+        }
+        throw new Error(`Duplicate entity id "${entity.id}" already exists in the current map.`);
+      }
+      next.set(entity.id, entity);
+      merged += 1;
+    }
+
+    if (merged > 0) {
+      useMapStore.getState().replaceImportedEntityMap(next);
+      resetLaneTopologyCache();
+      clearLaneArcLengthCache();
+    }
+    const total = useMapStore.getState().entities.size;
+    reportProgress(TASK_MERGE, {
+      label: t('editor.mapIO.task.importApollo'),
+      detail: `${files.length} file(s)`,
+      progress: 1,
+      processed: total,
+      total,
+      unit: 'entities',
+    });
+    return { merged, entities: total, files: files.length, skipped };
+  } catch (error) {
+    console.error('[mapIO] merge failed', error);
+    throw error instanceof Error ? error : new Error(String(error));
+  } finally {
+    endTask(TASK_MERGE);
   }
 }
 
@@ -277,6 +392,18 @@ interface ExportContext {
   baseMapSource: ApolloExportBaseMapSource;
   isCreatedMap: boolean;
   header: ApolloMapHeader | null;
+  includeEditorMeta: boolean;
+}
+
+function exportOptionsFor(
+  ctx: ExportContext,
+  variant: 'base' | 'sim' | 'routing',
+): ApolloExportOptions {
+  const options: ApolloExportOptions = { baseMapSource: ctx.baseMapSource };
+  if (variant !== 'base') options.variant = variant;
+  if (ctx.header) options.header = ctx.header;
+  if (!ctx.includeEditorMeta) options.includeEditorMeta = false;
+  return options;
 }
 
 function countEntitiesByType(entities: MapEntity[]): Record<string, number> {
@@ -286,17 +413,27 @@ function countEntitiesByType(entities: MapEntity[]): Record<string, number> {
 }
 
 async function currentExportContext(): Promise<ExportContext | null> {
-  const { info, header } = useApolloMapStore.getState();
+  const { info, header, includeEditorMeta } = useApolloMapStore.getState();
   const entities = Array.from(useMapStore.getState().entities.values());
   const exportableEntities = entities.filter(isApolloMapEntity);
+  const declaredProjection = readHeaderProjString({ header: header ?? undefined })?.trim() || null;
 
   if (info) {
+    const imported = info.source === 'imported';
+    // Imported maps keep projection/bounds owned by the import pipeline.
+    // Created/OpenDRIVE maps export from a blank base and honor the metadata
+    // form's header projection, so coordinate projection and Header.projection
+    // must come from the same edited header value.
+    const projString = !imported && declaredProjection ? declaredProjection : info.projString;
     return {
-      info,
+      info: projString === info.projString ? info : { ...info, projString },
       entities: exportableEntities,
-      baseMapSource: info.source === 'imported' ? 'cached' : 'blank',
-      isCreatedMap: info.source !== 'imported',
-      header: pickEditableHeaderPatch(header),
+      baseMapSource: imported ? 'cached' : 'blank',
+      isCreatedMap: !imported,
+      header: pickEditableHeaderPatch(header, {
+        includeProjectionAndBounds: !imported,
+      }),
+      includeEditorMeta,
     };
   }
 
@@ -305,12 +442,18 @@ async function currentExportContext(): Promise<ExportContext | null> {
     return null;
   }
 
-  const suggestion = suggestProjectionForExport(exportableEntities);
-  const projString = await useProjDialogStore.getState().request({
-    initialValue: suggestion.projString,
-    suggestionReason: suggestion.reason,
-  });
-  if (!projString) return null;
+  // A blank map whose metadata form already declares a projection exports with
+  // that CRS directly; otherwise prompt for one (used only to convert
+  // coordinates — the blank export must not invent a header projection).
+  let projString = declaredProjection;
+  if (!projString) {
+    const suggestion = suggestProjectionForExport(exportableEntities);
+    projString = await useProjDialogStore.getState().request({
+      initialValue: suggestion.projString,
+      suggestionReason: suggestion.reason,
+    });
+    if (!projString) return null;
+  }
 
   return {
     info: {
@@ -324,12 +467,16 @@ async function currentExportContext(): Promise<ExportContext | null> {
     baseMapSource: 'blank',
     isCreatedMap: true,
     header: pickEditableHeaderPatch(header),
+    includeEditorMeta,
   };
 }
 
 function rememberCreatedExport(info: ApolloMapImportInfo): void {
-  const header = createBlankApolloMap(info.projString).header as Record<string, unknown>;
-  useApolloMapStore.getState().setImported(info, null, header);
+  // Persist the created-map context without fabricating a header: a headerless
+  // blank export deliberately omitted projection/bounds, so remembering must
+  // not invent them after the fact.
+  const existingHeader = useApolloMapStore.getState().header;
+  useApolloMapStore.getState().setImported(info, null, existingHeader);
 }
 
 function bytesToBlob(bytes: Uint8Array, type: string): Blob {
@@ -363,11 +510,7 @@ async function exportApolloVariantBinWith(
         : 'editor.mapIO.task.exportApollo';
   beginTask(TASK_EXPORT, t(labelKey), ctx.info.filename, true);
   try {
-    const baseOptions =
-      variant === 'base'
-        ? { baseMapSource: ctx.baseMapSource }
-        : { baseMapSource: ctx.baseMapSource, variant };
-    const options = ctx.header ? { ...baseOptions, header: ctx.header } : baseOptions;
+    const options = exportOptionsFor(ctx, variant);
     const bytes = await bridge.exportBin(
       ctx.entities,
       ctx.info.projString,
@@ -412,14 +555,11 @@ async function exportApolloTextWith(
     true,
   );
   try {
-    const baseOptions = isRouting
-      ? { baseMapSource: ctx.baseMapSource, variant }
-      : { baseMapSource: ctx.baseMapSource };
     const bytes = await bridge.exportText(
       ctx.entities,
       ctx.info.projString,
       (progress) => reportProgress(TASK_EXPORT, progress),
-      ctx.header ? { ...baseOptions, header: ctx.header } : baseOptions,
+      exportOptionsFor(ctx, isRouting ? 'routing' : 'base'),
     );
     const blob = bytesToBlob(bytes, 'text/plain');
     downloadBlob(blob, isRouting ? 'routing_map.txt' : suggestedFilename(ctx.info.filename, 'txt'));
@@ -441,6 +581,10 @@ export function pickAndImportApollo(): Promise<ApolloMapImportInfo | null> {
 
 export function importFile(file: File): Promise<ApolloMapImportInfo | null> {
   return defaultMapIO.importFile(file);
+}
+
+export function mergeMapFiles(files: File[]): Promise<MergeMapFilesResult> {
+  return defaultMapIO.mergeMapFiles(files);
 }
 
 export function exportApolloBin(): Promise<void> {

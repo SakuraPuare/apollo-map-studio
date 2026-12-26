@@ -1090,20 +1090,25 @@ describe('Drawing inspector SSR rendering', () => {
     }
   });
 
-  it('renders Apollo entities without dedicated forms through the geometry fallback', () => {
-    const cases: Array<[MapEntity, string]> = [
-      [parkingLot(), '3'],
-      [speedControl(), '3'],
-    ];
+  it('renders dedicated parking lot and speed control forms with editable attributes', () => {
+    const lotHtml = render(<EntityForm entity={parkingLot()} />);
+    expect(lotHtml).toContain('Attributes');
+    expect(lotHtml).toContain('parking_lot_0000000001');
+    expect(lotHtml).toContain('Vertices');
+    expect(lotHtml).toContain('Overlaps');
+    expect(lotHtml).toContain('map-overlap-ids');
+    expect(lotHtml).toContain('map-geometry-points');
 
-    for (const [entity, vertices] of cases) {
-      const html = render(<EntityForm entity={entity} />);
-
-      expect(html).toContain('Geometry');
-      expect(html).toContain(entity.id);
-      expect(html).toContain('Vertices');
-      expect(html).toContain(vertices);
-    }
+    const speedHtml = render(<EntityForm entity={speedControl()} />);
+    expect(speedHtml).toContain('Attributes');
+    expect(speedHtml).toContain('speed_control_0000000001');
+    expect(speedHtml).toContain('Name');
+    expect(speedHtml).toContain('Speed Limit (m/s)');
+    expect(speedHtml).toContain('Vertices');
+    expect(speedHtml).toContain('speed-control-name');
+    expect(speedHtml).toContain('speed-control-speed-limit');
+    expect(speedHtml).toContain('school_zone');
+    expect(speedHtml).toContain('map-geometry-points');
   });
 });
 

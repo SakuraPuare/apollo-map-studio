@@ -24,14 +24,11 @@ description: XState 5 编辑器状态机：state、event、guard、action 全图
    `useDrawCommit` 读 post-snapshot。然后由 `useDrawCommit` 在 idle 收到 commit 之后
    发 `RESET` 事件做收尾，否则 `activeElement` 残留导致 ToolStrip 元素高亮不会清。
 3. **Input 层 dedup 是 dblclick 单一事实源**：`useMapEventRouter` 的 `isDuplicateInput`
-   已经把 dblclick 的第二次 click 吞掉。FSM **不再**在 DOUBLE_CLICK 路径里 `slice(-1)`
-   补偿——这是早期版本的 R1 bug，现已修复（参见 `editorMachine.ts:84-87` 注释）。
-4. **`// @ts-nocheck` 是临时妥协**：XState 5 的 `assign(...)` 签名要求 5 个泛型，
-   提到 module 顶层会让 `_out_TEvent` 推宽到 `EventObject`，破坏与
-   `setup({ types }).actions` 映射的结构匹配。inline assign 即可绕过。文件顶部
-   `// @ts-nocheck` 留给历史的 typed-machine 实验态，新代码沿用 inline assign 模式。
-   （注：当前文件没有 `// @ts-nocheck`，注释 `editorMachine.ts:120-128` 解释了为何
-   把 assign inline。）
+   已经把 dblclick 的第二次 click 吞掉；FSM 在 DOUBLE_CLICK 路径里不再 `slice(-1)`
+   补偿（参见 `editorMachine.ts` 注释）。
+4. **inline assign 模式**：XState 5 的 `assign(...)` 签名要求 5 个泛型，提到 module
+   顶层会让 `_out_TEvent` 推宽到 `EventObject`，破坏与 `setup({ types }).actions`
+   映射的结构匹配。因此 assign 保持 inline 书写，不在顶层声明类型化 action 表。
 5. **selectToolTransitions 单一事实源**：6 条 `SELECT_TOOL` transition 由
    `DRAW_STATES.map(...)` 生成，避免手抄漂移。
 

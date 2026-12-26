@@ -74,10 +74,10 @@ sequenceDiagram
 
 ### 槽位 1: 模式开关
 
-| 按钮             | id             | 快捷键 | 含义                                                 |
-| ---------------- | -------------- | ------ | ---------------------------------------------------- |
-| ✋ Default (Pan) | `defaultMode`  | `H`    | 退出绘制 / 选择 / 编辑，回到平移视图                 |
-| 🔗 Connect Lanes | `connectLanes` | `C`    | 启用车道连线模式（依次点两条 lane → 形成 succ/pred） |
+| 按钮          | id             | 快捷键 | 含义                                                 |
+| ------------- | -------------- | ------ | ---------------------------------------------------- |
+| Default (Pan) | `defaultMode`  | `H`    | 退出绘制 / 选择 / 编辑，回到平移视图                 |
+| Connect Lanes | `connectLanes` | `C`    | 启用车道连线模式（依次点两条 lane → 形成 succ/pred） |
 
 ### 槽位 2: 11 类元素
 
@@ -120,10 +120,10 @@ sequenceDiagram
 
 由 `getToolStripSlotActions('view')` 列出所有 `uiSlot: 'view'` 的 ActionDef：
 
-| 按钮           | id           | 快捷键 | 状态来源              |
-| -------------- | ------------ | ------ | --------------------- |
-| ▦ Toggle Grid  | `toggleGrid` | `⌘G`   | `uiStore.gridEnabled` |
-| 🧲 Toggle Snap | `toggleSnap` | —      | `uiStore.snapEnabled` |
+| 按钮          | id           | 快捷键 | 状态来源              |
+| ------------- | ------------ | ------ | --------------------- |
+| ▦ Toggle Grid | `toggleGrid` | `⌘G`   | `uiStore.gridEnabled` |
+| Toggle Snap   | `toggleSnap` | —      | `uiStore.snapEnabled` |
 
 `active` 状态通过 `getToggleState(action.id)` 读取，由 `useActionDispatcher` 集中管理。
 
@@ -225,16 +225,16 @@ MenuBar / ToolStrip 本身不持久化；toggle 状态来自 `uiStore`（运行�
 
 | 字段               | 类型                       | 必填 | 含义                                                                         |
 | ------------------ | -------------------------- | ---- | ---------------------------------------------------------------------------- |
-| `id`               | `ActionId` (literal union) | ✅   | 唯一标识，全项目静态校验                                                     |
-| `label`            | string                     | ✅   | 显示给用户                                                                   |
-| `category`         | `ActionCategory`           | ✅   | `'file' / 'edit' / 'view' / 'tool' / 'selection'` — 决定 CommandPalette 分组 |
+| `id`               | `ActionId` (literal union) | 是   | 唯一标识，全项目静态校验                                                     |
+| `label`            | string                     | 是   | 显示给用户                                                                   |
+| `category`         | `ActionCategory`           | 是   | `'file' / 'edit' / 'view' / 'tool' / 'selection'` — 决定 CommandPalette 分组 |
 | `icon`             | `IconType`                 | 推荐 | react-icons/fa6 组件                                                         |
 | `shortcut`         | string                     | 可选 | 显示用，如 `'⌘S'`，由 `formatShortcut` 渲染                                  |
 | `keybinding`       | `KeyBinding`               | 可选 | 实际匹配规则                                                                 |
-| `inCommandPalette` | boolean                    | ✅   | 是否在 `⌘K` 面板出现                                                         |
+| `inCommandPalette` | boolean                    | 是   | 是否在 `⌘K` 面板出现                                                         |
 | `menu`             | string                     | 可选 | 出现在哪个菜单（'File'、'Edit'、'View'…）                                    |
 | `menuOrder`        | number                     | 可选 | 菜单内排序，整数除 10 决定分隔线                                             |
-| `isToggle`         | boolean                    | 可选 | 是否切换型；为 true 时面板显示 ✓                                             |
+| `isToggle`         | boolean                    | 可选 | 是否切换型；为 true 时面板显示标记                                           |
 | `uiSlot`           | `'view'` 等                | 可选 | ToolStrip 槽                                                                 |
 | `uiOrder`          | number                     | 可选 | 同槽内排序                                                                   |
 | `drawTool`         | `DrawTool`                 | 可选 | tool 类 ActionDef 专用，与 FSM `SELECT_TOOL` 对齐                            |

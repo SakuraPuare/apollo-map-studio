@@ -1,3 +1,8 @@
+---
+title: Store / mapStore
+description: mapStore 的实体表、zundo 撤销、派生流水线、applyEntitiesAsync 与 applyBulkAttributes 细节参考。
+---
+
 # Store / mapStore
 
 Source: `src/store/mapStore.ts`.
@@ -44,6 +49,7 @@ interface MapActions {
   batchImport(entities: MapEntity[]): void;
   replaceImportedEntities(entities: MapEntity[]): void;
   replaceImportedEntityMap(entities: Map<string, MapEntity>): void;
+  applyBulkAttributes(type: MapAttributesType, tsv: string): BulkAttributesApplyResult;
   recomputeOverlapsAsync(options?: {
     timeoutMs?: number;
     onProgress?: (progress: OverlapProgress) => void;
@@ -148,7 +154,7 @@ Return value / guards:
   4. async road-boundary reconcile (0.78 → 0.96) → `onProgress(0.96)` then yield;
   5. `finishMutation` invalidates lane caches for changed lanes, `onProgress(1)`, returns `changedCount`; the caller writes `mutation.entities` only if the map stayed on `current`.
      On the `'stale'` branch the store resets the shared spatial index, lane arc-length cache, and lane topology cache before returning `'stale'`.
-- **`preserveDerived: true` path** (used by Toolbox **simplify**) copies `current`, writes every upsert directly with `set({ entities: next })`, calls `onProgress(1)`, resets the three global caches (`resetSharedSpatialIndex()`, `clearLaneArcLengthCache()`, `resetLaneTopologyCache()`), and returns `changedCount`. It does **not** run topology/overlap/road-boundary reconcile, which is what 0.25 m downsampling needs: RDP simplification only drops lane/road curve points and preserves authored samples, boundaries, topology, and overlap entities. Without `preserveDerived`, simplify would re-derive boundaries/topology and could alter entity counts/IDs/overlaps versus the exact target. See [toolbox geometry tools](../core/toolbox-geometry-tools.md) for the caller wiring.
+- **`preserveDerived: true` path** (used by Toolbox **simplify**) copies `current`, writes every upsert directly with `set({ entities: next })`, calls `onProgress(1)`, resets the three global caches (`resetSharedSpatialIndex()`, `clearLaneArcLengthCache()`, `resetLaneTopologyCache()`), and returns `changedCount`. It does **not** run topology/overlap/road-boundary reconcile: RDP simplification only drops lane/road curve points and preserves authored samples, boundaries, topology, and overlap entities. Without `preserveDerived`, simplify would re-derive boundaries/topology and could alter entity counts/IDs/overlaps versus the downsampled reference. See [toolbox geometry tools](../core/toolbox-geometry-tools.md) for the caller wiring.
 - **Where used**: `ToolboxPanel.runSimplify` calls `applyEntitiesAsync(result.changes, { preserveDerived: true, onProgress })`. `ToolboxPanel.runRederive` also uses `applyEntitiesAsync` but **without** `preserveDerived`, because recomputing derived fields should go through the normal pipeline. `renameEntity` is a separate identity-only action (no derive) and resets the same three caches directly.
 
 ```ts
@@ -168,6 +174,50 @@ if (changed === 'stale') {
   // read-only license; mutator already triggered activation prompt
 }
 ```
+
+### `applyBulkAttributes(type, tsv)`
+
+Bulk non-geometry attribute write driven by the Toolbox
+[MapAttributesDialog](../components/map-attributes-dialog.md). Signature:
+
+```ts
+applyBulkAttributes(type: MapAttributesType, tsv: string): BulkAttributesApplyResult;
+// BulkAttributesApplyResult = { ok: true; applied: number } | { ok: false; error: string }
+```
+
+Flow:
+
+1. `assertEditable('applyBulkAttributes')` — read-only licenses return
+   `{ ok: false, error: 'editing is disabled in read-only mode' }`.
+2. `parseAttributesTsv(type, tsv)`（`@/core/elements/attributes/parser`）— pure TSV
+   validation including per-type column applicability; malformed input returns
+   `{ ok: false, error }` with line-numbered messages and touches no state.
+3. `applyAttributeRows(get().entities, parsed.rows)`（`@/core/elements/attributes/apply`）—
+   pure atomic application on a cloned Map; any failure leaves the input map untouched
+   and returns the error.
+4. On success: `set({ entities: result.entities })`, then reset
+   `resetSharedSpatialIndex()`, `resetLaneTopologyCache()`, and
+   `clearLaneArcLengthCache()`.
+
+Semantics:
+
+- `lane`, `signal`, and other entity types apply positionally to existing entities of
+  that type in store insertion order, preserving geometry. `other` column applicability
+  is declared by `OTHER_TYPE_SPECS`; drawing primitives / `catmullRom` / `speedControl`
+  are rename-only (`id` column only).
+- All row id changes are collected and applied in one batch via `renameEntityIds`
+  (supports swap / chain renames, validates the final mapping, cascades references);
+  a rejected rename aborts the whole batch with the initiating row's line number.
+- `road` and `overlap` rows create or replace by id. Road rows reconcile section
+  boundaries for touched roads via `reconcileRoadBoundariesForRoadIds` and then apply
+  optional `boundaryEdgeTypes` overrides. Overlap rows describe the complete overlap
+  set: unlisted overlaps are removed and stripped from participant `overlapIds`.
+- No topology / overlap / road-boundary pipeline runs for the batch beyond the explicit
+  road-boundary step above. `AttributeMutationSuccess` returns `{ ok, applied, entities }`.
+- The write is one zundo transaction and can be undone as a single step.
+- See [MapAttributesDialog](../components/map-attributes-dialog.md) for the complete TSV
+  formats and validation rules, and [core/elements-attributes](../core/elements-attributes.md)
+  for the parser/apply module contract.
 
 ### `recomputeOverlapsAsync(options?)`
 
@@ -193,6 +243,7 @@ read-only guard blocks the action.
 | `renameEntity`                                                                                      | Resets all three caches (id-keyed caches must not stay on the old id)                                                                               |
 | `replaceImportedEntityMap` / `replaceImportedEntities`                                              | `resetSharedSpatialIndex()`; `replaceImportedEntities` also pins lane topology via `LANE_TOPOLOGY_OVERRIDE_PATH` to keep imported authored topology |
 | `recomputeOverlapsAsync`                                                                            | `resetSharedSpatialIndex()` after applying the worker patch                                                                                         |
+| `applyBulkAttributes`                                                                               | Resets all three caches (`resetSharedSpatialIndex()`, `resetLaneTopologyCache()`, `clearLaneArcLengthCache()`)                                      |
 | `temporal.undo()` / `temporal.redo()`                                                               | Wrapper resets the shared spatial index when the `entities` reference changes                                                                       |
 
 ## zundo Middleware
@@ -245,5 +296,7 @@ newer edit.
 - [/api/store/settings-store](/api/store/settings-store) — `historyLimit` source.
 - [/api/store/ui-store](/api/store/ui-store) — non-undoable UX state.
 - [toolbox/geometryTools](../core/toolbox-geometry-tools.md) — `simplifyRoadGeometry*` / `rederiveEditableGeometry*` and the `preserveDerived` caller contract.
-- [MapSnapshotDialog](../components/map-snapshot-dialog.md) — snapshot import path that uses `replaceImportedEntities`.
+- [MapAttributesDialog](../components/map-attributes-dialog.md) — bulk non-geometry attribute path that uses `applyBulkAttributes`.
+- [core/elements-attributes](../core/elements-attributes.md) — `parseAttributesTsv` / `applyAttributeRows` / `OTHER_TYPE_SPECS` 后端契约。
+- [MapOutline](../components/map-outline.md) — embedded `MapMetadataForm` header editing and projection switch entry.
 - [mapStore (top-level zh reference)](/api/store-map) — overview in Chinese.

@@ -91,12 +91,12 @@ description: AMS 全部快捷键完整对照表，包括文件、编辑、视图
 ::: tip 场景快捷键的两个边界
 
 - 这些键都不是 `global: true`：焦点在 input/textarea/CodeMirror 等输入控件时让浏览器/编辑器原生处理；`Space` 在聚焦按钮/复选框时激活该控件而不是播放/暂停（`useActionDispatcher` 显式跳过）。
-- 场景 Raw JSON 编辑器里的 `⌘A` / `⌘C` / `⌘V` 由编辑器自身处理（Action Registry 的 `selectAll`/`copySelection`/`pasteSelection` 不是 global）。
+- 场景文档编辑器（表单树中的逐字段 JSON 输入与文本区域）里的 `⌘A` / `⌘C` / `⌘V` 由编辑器自身处理（Action Registry 的 `selectAll`/`copySelection`/`pasteSelection` 不是 global）。
 
 :::
 
-::: warning 没有快捷键的精确流水线操作
-Toolbox 面板（`View → Toolbox`，Action id `view:toolbox`）、**Apply simplification**、**Apply exact map snapshot…**（`toolbox-map-snapshot`）、快照对话框内的选文件/应用/取消，以及图层树中的 **lane → road section 拖拽** 都没有注册快捷键，只能通过菜单/面板/鼠标完成。精确复刻的完整操作见 [精确复刻与验证](./exact-retrace-and-verification.md) 与 [Toolbox 下采样与精确地图快照](./map-snapshot-and-downsampling.md)。
+::: warning 没有快捷键的面板操作
+Toolbox 面板（`View → Toolbox`，Action id `view:toolbox`）、**Apply simplification**、**Entity attributes…**（`toolbox-map-attributes`）对话框内的类型选择/粘贴/应用/取消、Map Metadata 表单字段，以及图层树中的 **lane → road section 拖拽** 都没有注册快捷键，只能通过菜单/面板/鼠标完成。相关操作见 [精确复刻与验证](./exact-retrace-and-verification.md) 与 [Toolbox 下采样与实体属性](./map-downsampling-and-attributes.md)。
 :::
 
 ## 格式化规则 / Format Rule {#格式化规则}
@@ -118,11 +118,11 @@ Toolbox 面板（`View → Toolbox`，Action id `view:toolbox`）、**Apply simp
 
 KeyBinding 上的 `global: true` 决定快捷键是否在 input/textarea/contentEditable 内仍然生效。
 
-| 行为         | global=true                         | global=false        |
-| ------------ | ----------------------------------- | ------------------- |
-| 输入框聚焦时 | ✅ 触发                             | ❌ 让浏览器原生处理 |
-| 不在输入框   | ✅ 触发                             | ✅ 触发             |
-| 典型用例     | Undo / Redo / Save / CommandPalette | 单字母切换工具      |
+| 行为         | global=true                         | global=false     |
+| ------------ | ----------------------------------- | ---------------- |
+| 输入框聚焦时 | 触发                                | 让浏览器原生处理 |
+| 不在输入框   | 触发                                | 触发             |
+| 典型用例     | Undo / Redo / Save / CommandPalette | 单字母切换工具   |
 
 ::: tip 为什么 Undo 是 global
 即便光标停在 Inspector 的速度限制输入框，用户期望 `Ctrl+Z` 撤销的是地图状态而不是输入框值——所以 `undo` / `redo` 都标 `global: true`。这是显式权衡。
@@ -224,7 +224,7 @@ flowchart TD
 :::
 
 ::: info `Space` 的归属
-`Space` 不是绘制上下文键：它只作为 Scene 模式的 `togglePlayback` ActionDef 注册（`{ key: ' ' }`，`modes: ['scene']`，非 global）。旧版文档曾写过「绘制中 Space 快速跳细分」，当前源码中没有该处理，已移除。
+`Space` 不是绘制上下文键：它只作为 Scene 模式的 `togglePlayback` ActionDef 注册（`{ key: ' ' }`，`modes: ['scene']`，非 global）。绘制过程中没有 Space 细分快捷键。
 :::
 
 ## 调试工具 / Debug Helpers
@@ -245,41 +245,41 @@ dev build 在 console 暴露：
 - [Settings](./settings.md) — `⌘,` 弹出
 - [Editing & Snapping](./editing-and-snapping.md) — 鼠标 + 修饰键组合
 - [Drawing Lanes](./drawing-lanes.md) — Esc / Enter 在绘制中的语义
-- [精确复刻与验证](./exact-retrace-and-verification.md) — 真实 UI 操作与无快捷键步骤（Toolbox / 快照 / 道路拖拽）
-- [Toolbox 下采样与精确地图快照](./map-snapshot-and-downsampling.md) — Toolbox 面板与快照对话框操作
+- [精确复刻与验证](./exact-retrace-and-verification.md) — 真实 UI 操作与无快捷键步骤（Toolbox / Entity attributes / 道路拖拽）
+- [Toolbox 下采样与实体属性](./map-downsampling-and-attributes.md) — Toolbox 面板、下采样与批量属性操作
 
 ## 快捷键审计清单 / Audit Checklist
 
 如果你在做发版前快捷键审计，按下表逐项验证：
 
-| ✓   | 检查项                                                                    |
-| --- | ------------------------------------------------------------------------- |
-| ☐   | `⌘K` 打开命令面板                                                         |
-| ☐   | `⌘S` 触发 export bin                                                      |
-| ☐   | `⇧⌘S` 触发 export txt                                                     |
-| ☐   | `⌘Z` 在画布、Inspector 输入框内都能撤销                                   |
-| ☐   | `⇧⌘Z` 重做                                                                |
-| ☐   | `⌫` 删除选中实体                                                          |
-| ☐   | `H` 退到 default mode（Drawing）                                          |
-| ☐   | `C` 切换 connect lanes（Drawing）                                         |
-| ☐   | `P / B / A / R / G` 在已选 lane 时切换绘制工具                            |
-| ☐   | `V` 在 Drawing 切 Boundary Brush；在 Scene 切 Select                      |
-| ☐   | Scene 模式 `1–5` 切放置工具、`T` 画轨迹、`S/E` 设 Ego 起终点、`W` 加航点  |
-| ☐   | Scene 模式 `Space` 播放/暂停、`←/→` 步进、`⇧←/⇧→` 精步、`Home/End` 跳首尾 |
-| ☐   | `⌘G` 切栅格                                                               |
-| ☐   | `⌘,` 打开 Settings                                                        |
-| ☐   | `Esc` 在绘制中 cancel；在 dialog 中 close                                 |
-| ☐   | mac 与 Win/Linux 显示符号对齐                                             |
+| 状态 | 检查项                                                                    |
+| ---- | ------------------------------------------------------------------------- |
+| [ ]  | `⌘K` 打开命令面板                                                         |
+| [ ]  | `⌘S` 触发 export bin                                                      |
+| [ ]  | `⇧⌘S` 触发 export txt                                                     |
+| [ ]  | `⌘Z` 在画布、Inspector 输入框内都能撤销                                   |
+| [ ]  | `⇧⌘Z` 重做                                                                |
+| [ ]  | `⌫` 删除选中实体                                                          |
+| [ ]  | `H` 退到 default mode（Drawing）                                          |
+| [ ]  | `C` 切换 connect lanes（Drawing）                                         |
+| [ ]  | `P / B / A / R / G` 在已选 lane 时切换绘制工具                            |
+| [ ]  | `V` 在 Drawing 切 Boundary Brush；在 Scene 切 Select                      |
+| [ ]  | Scene 模式 `1–5` 切放置工具、`T` 画轨迹、`S/E` 设 Ego 起终点、`W` 加航点  |
+| [ ]  | Scene 模式 `Space` 播放/暂停、`←/→` 步进、`⇧←/⇧→` 精步、`Home/End` 跳首尾 |
+| [ ]  | `⌘G` 切栅格                                                               |
+| [ ]  | `⌘,` 打开 Settings                                                        |
+| [ ]  | `Esc` 在绘制中 cancel；在 dialog 中 close                                 |
+| [ ]  | mac 与 Win/Linux 显示符号对齐                                             |
 
 ## 平台兼容矩阵 / Platform Compatibility
 
-| 浏览器 / 桌面端 | 状态                                                  |
-| --------------- | ----------------------------------------------------- |
-| Chrome 130+     | ✅ 全功能                                             |
-| Edge 130+       | ✅ 全功能                                             |
-| Firefox 130+    | ⚠ Cmd+S 触发浏览器保存对话需用 preventDefault；已修复 |
-| Safari 18+      | ⚠ ⌥ 修饰键有 IME 副作用；建议英文输入法               |
-| Electron 41     | ✅ 全功能且默认禁用浏览器原生 zoom                    |
+| 浏览器 / 桌面端 | 状态                                                      |
+| --------------- | --------------------------------------------------------- |
+| Chrome 130+     | 全功能                                                    |
+| Edge 130+       | 全功能                                                    |
+| Firefox 130+    | 注意：Cmd+S 触发浏览器保存对话需用 preventDefault；已修复 |
+| Safari 18+      | 注意：⌥ 修饰键有 IME 副作用；建议英文输入法               |
+| Electron 41     | 全功能且默认禁用浏览器原生 zoom                           |
 
 ## 已知冲突 / Known conflicts
 
@@ -305,13 +305,13 @@ dev build 在 console 暴露：
 
 | Surface             | 用 ActionDef?                            | 显示快捷键?   |
 | ------------------- | ---------------------------------------- | ------------- |
-| MenuBar             | ✅                                       | ✅            |
-| ToolStrip View slot | ✅                                       | ✅（tooltip） |
-| ToolStrip 元素图标  | ❌（直接用 elements 表）                 | ❌            |
-| ToolStrip 绘制工具  | ✅（间接 via `getToolAction`）           | ✅            |
-| CommandPalette      | ✅                                       | ✅            |
-| Inspector           | ❌                                       | ❌            |
-| Settings 面板       | ❌（自身是个 ActionDef，但内部表单不是） | ❌            |
+| MenuBar             | 是                                       | 是            |
+| ToolStrip View slot | 是                                       | 是（tooltip） |
+| ToolStrip 元素图标  | 否（直接用 elements 表）                 | 否            |
+| ToolStrip 绘制工具  | 是（间接 via `getToolAction`）           | 是            |
+| CommandPalette      | 是                                       | 是            |
+| Inspector           | 否                                       | 否            |
+| Settings 面板       | 否（自身是个 ActionDef，但内部表单不是） | 否            |
 
 ## 快捷键来源映射 / Shortcut Origin
 
@@ -330,8 +330,8 @@ dev build 在 console 暴露：
 
 | 来源            | 例子                               | 是否走 ActionDef         |
 | --------------- | ---------------------------------- | ------------------------ |
-| Action Registry | `⌘S` / `⌘Z` 等                     | ✅                       |
-| FSM 上下文事件  | `Esc` / `Enter` / `Space` 在绘制中 | ❌（直接 send to actor） |
-| MapLibre 内置   | 滚轮缩放 / 中键拖拽                | ❌                       |
-| dockview 内置   | 双击 panel 标题                    | ❌                       |
+| Action Registry | `⌘S` / `⌘Z` 等                     | 是                       |
+| FSM 上下文事件  | `Esc` / `Enter` / `Space` 在绘制中 | 否（直接 send to actor） |
+| MapLibre 内置   | 滚轮缩放 / 中键拖拽                | 否                       |
+| dockview 内置   | 双击 panel 标题                    | 否                       |
 | 浏览器原生      | `⌘+/-` 缩放                        | 桌面端禁用               |

@@ -23,14 +23,14 @@ flowchart LR
 
 ## Tool inventory
 
-| Tool            | Key | Commit               | Min points           | Used by elements                                                |
-| --------------- | --- | -------------------- | -------------------- | --------------------------------------------------------------- |
-| drawPolyline    | `P` | DOUBLE_CLICK         | ≥ 2                  | primitive only                                                  |
-| drawCatmullRom  | —   | DOUBLE_CLICK         | ≥ 2                  | primitive only                                                  |
-| drawBezier      | `B` | DOUBLE_CLICK         | ≥ 2 anchors          | lane, signal, stopSign, yieldSign, speedBump, barrierGate       |
-| drawArc         | `A` | 3rd MOUSE_DOWN       | exactly 3            | lane                                                            |
-| drawRotatedRect | `R` | 3rd MOUSE_DOWN       | exactly 3            | parkingSpace, crosswalk, clearArea                              |
-| drawPolygon     | `G` | DOUBLE_CLICK / Enter | ≥ 3 non-intersecting | junction, pncJunction, parkingSpace, crosswalk, clearArea, area |
+| Tool            | Key | Commit               | Min points           | Used by elements                                                           |
+| --------------- | --- | -------------------- | -------------------- | -------------------------------------------------------------------------- |
+| drawPolyline    | `P` | DOUBLE_CLICK         | ≥ 2                  | lane, signal, stopSign, yieldSign, speedBump, barrierGate (exact vertices) |
+| drawCatmullRom  | —   | DOUBLE_CLICK         | ≥ 2                  | primitive only                                                             |
+| drawBezier      | `B` | DOUBLE_CLICK         | ≥ 2 anchors          | lane, signal, stopSign, yieldSign, speedBump, barrierGate                  |
+| drawArc         | `A` | 3rd MOUSE_DOWN       | exactly 3            | lane                                                                       |
+| drawRotatedRect | `R` | 3rd MOUSE_DOWN       | exactly 3            | parkingSpace, crosswalk, clearArea                                         |
+| drawPolygon     | `G` | DOUBLE_CLICK / Enter | ≥ 3 non-intersecting | junction, pncJunction, parkingSpace, crosswalk, clearArea, area            |
 
 The full enum lives at `editorMachine.ts:10-16`. Action keybindings come from `src/core/actions/registry/definitions.ts:164-221`. Element → tool restrictions come from `src/core/elements.ts:49-158`.
 

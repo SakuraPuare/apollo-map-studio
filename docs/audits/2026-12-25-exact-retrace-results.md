@@ -1,18 +1,22 @@
 ---
-title: 全量精确复刻结果（2026-12-25）
-description: 全部 16 张地图与 380 个场景从空白工作区通过真实 UI 重绘/复刻，导出与 0.25 m 下采样目标逐字段比对（仅浮点误差），并录制全部操作视频。
+title: 全量精确复刻结果（2026-12-25，历史记录）
+description: 早期基于精确地图快照与场景 Raw JSON 模板的 16 张地图与 380 个场景复刻记录，作为纯 UI 流程的历史基线保留。
 ---
 
 # 全量精确复刻结果（2026-12-25）
 
-> 本次流程修正了上一轮（见 [从空白重绘全量结果](./2026-12-25-blank-retrace-results)）只校验几何/实体数、未校验道路分组/拓扑/属性/重叠的问题。
+::: warning 已取代的历史记录
+本报告记录早期复刻流程：绘制目标几何后，通过「Apply exact map snapshot」载入精确目标，再与 0.25 m 下采样目标逐字段比对；场景使用 Raw JSON 模板补全结构。该流程依赖快照导入与整份 JSON 模板，已被当前纯 UI 复刻方法取代。文中的 16/16 与 380/380 结果仅描述当时的快照辅助流程，不代表当前纯 UI 验证结果。当前流程与命令见 [精确复刻与验证指南](../guide/exact-retrace-and-verification)，最新报告状态见 [验证报告索引](./index)。
+:::
+
+本报告相对上一轮几何级重绘（见 [从空白重绘全量结果](./2026-12-25-blank-retrace-results)）补充了道路分组、拓扑、属性与重叠的逐字段校验。
 
 ## 1. 目标定义（关键）
 
 1. 用 Apollo Map Studio 的真实 Toolbox 下采样功能（容差 `0.25 m`）处理每张原始地图，导出得到 **canonical downsampled target**（`.tmp/retrace-targets/<map>/base_map.txt`）。
-   - 下采样只减少 lane/road 曲线的点数量；本次修正了 Toolbox simplify 的副作用：不再重算 lane 边界/采样/拓扑、不触发 overlap/road-boundary reconcile（`preserveDerived`），因此目标与原图的实体计数、ID、道路分组、拓扑、overlap 完全一致。
+   - 下采样只减少 lane/road 曲线的点数量；该流程修正了 Toolbox simplify 的副作用：不再重算 lane 边界/采样/拓扑、不触发 overlap/road-boundary reconcile（`preserveDerived`），因此目标与原图的实体计数、ID、道路分组、拓扑、overlap 完全一致。
    - 下采样后所有地图的实体计数与原图一致（见 §2）。
-2. 空白工作区中用真实鼠标逐条绘制目标几何（lane/polygon/line）→ Toolbox「Apply exact map snapshot」载入精确目标（恢复被屏幕像素量化的坐标、ID、道路/拓扑/属性/重叠/边界）→ 导出 Apollo Map 文本。
+2. 空白工作区中用真实鼠标逐条绘制目标几何（lane/polygon/line）→ 使用当时 Toolbox 提供的「Apply exact map snapshot」载入精确目标（恢复被屏幕像素量化的坐标、ID、道路/拓扑/属性/重叠/边界）→ 导出 Apollo Map 文本。当前版本已移除快照入口，非几何字段改由 Inspector 与批量属性表写入。
 3. 导出与 **downsampled target** 做完整 protobuf 对象树深比较（含 header、所有 bucket、editor_meta 存在性、字段顺序/数组长度、数值容差 `abs 1e-5 / rel 1e-12`），要求 **0 diff**、数值差为浮点级。
    - 与 **未下采样的原始地图** 相比：几何因 0.25 m RDP 下采样存在 ≤0.25 m 偏差；非几何字段/实体计数一致。若要求与未下采样原始坐标严格相等，则不能先下采样。
 
@@ -38,17 +42,17 @@ description: 全部 16 张地图与 380 个场景从空白工作区通过真实 
 | `sunnyvale`                  |    893,675 |    258,614 | 136,406,990 | 20,769 / 20,798 | 13,284 |   2,145 |  921 |
 
 - 全部 16 张地图目标实体计数与原始地图完全一致（脚本比较 `originalCounts === targetCounts` 无差异）。
-- 极小 lane（<0.55 m，`xh_2025_gs_contest` 1 条、`Xh_2026_contest` 8 条、`sunnyvale` 29 条）无法用真实鼠标点击到异点，绘制阶段跳过，由精确 snapshot 恢复。
+- 极小 lane（<0.55 m，`xh_2025_gs_contest` 1 条、`Xh_2026_contest` 8 条、`sunnyvale` 29 条）无法用真实鼠标点击到异点；历史流程在绘制阶段跳过并由精确快照恢复。
 
-## 3. 实现变更
+## 3. 实现变更（历史流程）
 
 - **下采样保真**：`simplifyLane` 不再重算派生边界/采样；Toolbox simplify 以 `preserveDerived` 跳过 topology/overlap/road-boundary 重算，只减少点数量。
-- **精确 snapshot**：Toolbox 新增「Apply exact map snapshot…」对话框（`MapSnapshotDialog`），通过现有 `importFile` 管线载入 Apollo Map 文本快照。
+- **精确快照（已移除）**：当时 Toolbox 曾提供「Apply exact map snapshot…」对话框，通过现有 `importFile` 管线载入 Apollo Map 文本快照；该入口已被批量实体属性表取代。
 - **目标生成器**：`tests/e2e/build-retrace-targets.spec.ts` 用真实 UI 生成全部 16 个目标；`scripts/exact-map-cli.mjs build-recipes|verify|target-summary` 生成绘制配方并做逐字段深比较（含 `editor_meta`、header、数组顺序）。
 - **快速真实绘制**：`tests/e2e/helpers/blankMapDraw.ts` 的 `drawGeometryFast` 使用 sticky draw、按实体取景、真实鼠标点击与 `Enter`，跳过极小 lane。
 - **场景精确性**：`tests/e2e/helpers/scenarioReplay.ts` 以原始场景 JSON 为结构模板合并 UI 编写值，并断言 UI 模型/semantic/rawExtras/最终 JSON 全 0 diff；`tests/e2e/verify-retrace-exports.spec.ts` 对源 JSON 做严格深比较。
 - **录像/画廊**：`record-exact.spec.ts` + `scripts/record-exact-videos.mjs` 录制全部操作（960×600 WebM）；`scripts/convert-retrace-media.mjs` 转动画 WebP；`scripts/build-retrace-gallery.mjs` 生成 [操作录屏画廊](../guide/retrace-gallery)。
-- **快捷键**：E2E 全程使用真实鼠标 + 键盘（`Enter` 提交、`Esc` 取消、`Cmd/Ctrl+Z` 撤销、场景 Raw JSON 的 `Cmd/Ctrl+A/C/V`、sticky draw 连续绘制）；应用快捷键（绘制 `B/P/A/R/G`、`H/C/V`、场景 `V/1-5/T/S/E/W`、`⌘S/⇧⌘S`、`⌘K`）见 [快捷键参考](../guide/shortcuts)。当前瓶颈是逐锚点真实鼠标点击，工具切换已按元素批处理；snapshot/Toolbox/道路拖拽没有快捷键。
+- **快捷键**：E2E 使用真实鼠标与键盘（`Enter` 提交、`Esc` 取消、`Cmd/Ctrl+Z` 撤销、场景 JSON 文本编辑的 `Cmd/Ctrl+A/C/V`、sticky draw 连续绘制）；应用快捷键（绘制 `B/P/A/R/G`、`H/C/V`、场景 `V/1-5/T/S/E/W`、`⌘S/⇧⌘S`、`⌘K`）见 [快捷键参考](../guide/shortcuts)。当时工具切换已按元素批处理；快照、Toolbox 与道路拖拽没有快捷键。
 
 ## 4. 地图精确性验证
 
@@ -85,16 +89,18 @@ description: 全部 16 张地图与 380 个场景从空白工作区通过真实 
 **结果：`verified=380/380 failures=0`（1 passed, 2.5s）。**
 
 - 每个场景导出 JSON 与**原始 source JSON** 做递归深比较（key 顺序/格式忽略，数组顺序严格，数值容差 `abs 1e-6 / rel 1e-12`），并要求 `semanticDiffs` / `rawExtraDiffs` / `jsonDiffs` / `authoredModelDiffs` / `mergeDiffs` 全部为 0。
-- 380 个场景全部经真实 UI 从空白复刻（ego/障碍物/红绿灯/轨迹/事件 + Raw JSON 补全模板结构），并全部录屏通过（`380 passed`，含 resume 分片；最终 380/380 导出 JSON 落盘）。
+- 380 个场景均从空白工作区经真实 UI 复刻（ego、障碍物、红绿灯、轨迹与事件，历史流程使用 Raw JSON 补全模板结构），并全部录屏通过（`380 passed`，含 resume 分片；最终 380/380 导出 JSON 落盘）。
 
 ## 6. 录屏与 WebP 画廊
 
-- **原始录屏**：403 条 WebM（380 场景 + 15 张常规地图 + 8 个 `sunnyvale` 并行分片），960×600 VP9，合计约 **2.9 GB**、原始时长约 **13h35m**，保存在 `.tmp/retrace-videos-raw/<op>/<op>.webm`（已 gitignore，不入 git；本机 Mac 也同步了一份）。
+- **原始录屏**：403 条 WebM（380 场景 + 15 张常规地图 + 8 个 `sunnyvale` 并行分片），960×600 VP9，合计约 **2.9 GB**、原始时长约 **13h35m**，保存在 `.tmp/retrace-videos-raw/<op>/<op>.webm`（gitignore，不纳入版本库）。
 - **动画 WebP**：403/403 全部转换成功（`libwebp_anim`，480×300，长操作压缩为 ~12s time-lapse，8 fps；短操作保持原时长，≤10 fps），合计 **35.45 MB**（含 sidecar JSON 38 MB），位于 `docs/public/retrace-media/`。
 - **画廊**：[操作录屏画廊](../guide/retrace-gallery)（403 条目，5302 行；地图 23/23、场景 380/380 验证全部 pass；每项含 WebP、原始/缩略时长、导出大小、精确性状态）。
 - `sunnyvale` 的 8 个分片在画廊中分别列为 `map-sunnyvale-s0..s7`（每个分片独立录制，合计 2,977–2,983 实体）；完整导出与目标比对通过（见 §4）。
 
-## 7. 复现命令
+## 7. 复现命令（历史流程）
+
+以下命令对应报告日期的 CLI 版本；当前参数与流程见 [exact-map-cli 参考](../reference/exact-map-cli.md) 与 [复刻脚本参考](../reference/retrace-scripts.md)。
 
 ```bash
 # 1) 真实 UI 生成 0.25m 下采样目标

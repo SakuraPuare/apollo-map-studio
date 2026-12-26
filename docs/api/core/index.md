@@ -30,18 +30,23 @@ src/core/
 │   │   └── rules/
 │   │       ├── lane.ts          lengthRule / turnRule / boundarySeedRule
 │   │       └── parkingSpace.ts  headingFromRectRule
-│   └── overlap/         ← Overlap 重算管线（lane × neighbors）
-│       ├── reconcile.ts         主入口 reconcileOverlaps
-│       ├── spatialIndex.ts      RBush 包装 + bbox 签名增量同步
-│       ├── intersect.ts         几何相交基元
-│       ├── pairTable.ts         lane × {junction,crosswalk,signal,...} 配对规则
-│       ├── overlapId.ts / regionId.ts  语义化派生 id
-│       ├── overridePaths.ts     _userOverrides 路径解析
-│       ├── computeLaneS.ts      lane 弧长缓存 + projectSegmentParam
-│       ├── geometryAdapters.ts  proto → 几何适配器
-│       ├── laneCorridor.ts      lane corridor 多边形（lane × crosswalk 区域相交）
-│       ├── polyClip.ts          martinez-polygon-clipping 包装
-│       └── types.ts             ReconcileMode / ReconcilePatch / BBox / IndexNode
+│   ├── overlap/         ← Overlap 重算管线（lane × neighbors）
+│   │   ├── reconcile.ts         主入口 reconcileOverlaps
+│   │   ├── spatialIndex.ts      RBush 包装 + bbox 签名增量同步
+│   │   ├── intersect.ts         几何相交基元
+│   │   ├── pairTable.ts         lane × {junction,crosswalk,signal,...} 配对规则
+│   │   ├── overlapId.ts / regionId.ts  语义化派生 id
+│   │   ├── overridePaths.ts     _userOverrides 路径解析
+│   │   ├── computeLaneS.ts      lane 弧长缓存 + projectSegmentParam
+│   │   ├── geometryAdapters.ts  proto → 几何适配器
+│   │   ├── laneCorridor.ts      lane corridor 多边形（lane × crosswalk 区域相交）
+│   │   ├── polyClip.ts          martinez-polygon-clipping 包装
+│   │   └── types.ts             ReconcileMode / ReconcilePatch / BBox / IndexNode
+│   └── attributes/      ← 批量非几何属性 TSV（无 barrel；spec / types / parser / apply）
+│       ├── spec.ts             MAP_ATTRIBUTES_TYPES / 列常量 / OTHER_TYPE_SPECS / headerHintForType
+│       ├── types.ts            解析行结构（Lane/Road/Overlap/Signal/OtherAttributeRow）
+│       ├── parser.ts           parseAttributesTsv（纯解析与列适用性校验）
+│       └── apply.ts            applyAttributeRows（原子应用 + 批量重命名）
 ├── fsm/
 │   └── editorMachine.ts ← XState 5 编辑器状态机（idle/selected/editingPoint/draw*）
 ├── geometry/
@@ -91,6 +96,7 @@ src/core/
 | 元素目录        | [elements](./elements)                              | `MAP_ELEMENTS`、`ELEMENT_MAP`、`elementColor`、`laneTypeColor`                                                 |
 | 派生引擎        | [elements/derive](./elements-derive)                | `applyDerive`、`markUserOverride`、`clearUserOverride`、`DeriveRule`                                           |
 | Overlap 重算    | [elements/overlap](./elements-overlap)              | `reconcileOverlaps`、`SpatialIndex`、`makeOverlapId`                                                           |
+| 批量属性后端    | [elements/attributes](./elements-attributes)        | `parseAttributesTsv`、`applyAttributeRows`、`OTHER_TYPE_SPECS`、`MAP_ATTRIBUTES_TYPES`                         |
 | Apollo 几何编译 | [geometry/apolloCompile](./geometry-apollo-compile) | `createApolloEntity`、`compileApolloFeatures`、`inferLaneTurn`、`getApolloEditPoints`                          |
 | 车道连接        | [geometry/connectLanes](./geometry-connect-lanes)   | `planConnection`、`applyLaneConnection`、`ConnectionMode`                                                      |
 | 车道拓扑        | [geometry/laneTopology](./geometry-lane-topology)   | `reconcileLaneTopology(Incremental)`                                                                           |
@@ -164,9 +170,10 @@ flowchart TD
 - [架构总览](/architecture/)
 - [English version](/en/api/core/)
 - [toolbox/geometryTools](./toolbox-geometry-tools.md) — 下采样、派生重算与 `preserveDerived` 调用约定
-- [MapSnapshotDialog](../components/map-snapshot-dialog.md) — Toolbox 精确快照模态
-- [精确复刻管线](../../architecture/exact-retrace-pipeline.md) — 0.25 m 地图/场景精确复刻架构
-- [地图快照与下采样](../../guide/map-snapshot-and-downsampling.md) — 用户操作指南
+- [elements/attributes](./elements-attributes.md) — 批量属性 TSV 规格、解析与原子应用
+- [MapAttributesDialog](../components/map-attributes-dialog.md) — Toolbox 批量实体属性对话框
+- [精确复刻管线](../../architecture/exact-retrace-pipeline.md) — 地图/场景精确复刻架构
+- [下采样与批量属性](../../guide/map-downsampling-and-attributes.md) — 用户操作指南
 - [lib/entityOps](/api/lib/entity-ops) — proto 反腐层（R2 anti-corruption），
   UI 与 `core/` 之间的唯一桥梁。
 - [hooks/useColdLayer](/api/hooks/use-cold-layer) — 主线程 cold-layer scheduler，

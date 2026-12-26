@@ -11,7 +11,7 @@ import { createMapIO } from '../mapIO';
 import { decodeMapBin } from '../proto/binCodec';
 import { decodeMapText } from '../proto/textCodec';
 import { entityCounts, readHeaderProjString } from '../proto/adapter';
-import { LOCAL_ENU_PROJ, UTM_PRESETS } from '../proto/projection';
+import { LOCAL_ENU_PROJ, UTM_PRESETS, makeProjection } from '../proto/projection';
 import type { ApolloIORequest, ApolloIOResponse } from '../apolloIOProtocol';
 import type { MapEntity } from '@/types/entities';
 
@@ -414,11 +414,128 @@ describe('mapIO live worker integration', () => {
     const exported = new Uint8Array(await downloaded[0]!.arrayBuffer());
     const decoded = await decodeMapBin(exported);
     expect(entityCounts(decoded).lane).toBe(1);
-    expect(readHeaderProjString(decoded)).toBe(UTM_PRESETS.beijing);
+    // Blank exports must not fabricate header projection or bounds the author
+    // never set in the metadata form.
+    expect(decoded.header).toBeUndefined();
+    expect(useApolloMapStore.getState().header).toBeNull();
     expect(useApolloMapStore.getState().info).toMatchObject({
       source: 'created',
       filename: 'apollo-map',
       projString: UTM_PRESETS.beijing,
     });
+  });
+
+  it('uses the edited header projection and matching coordinates on later created-map exports', async () => {
+    const { mapIO } = await createLiveMapIO();
+    const lane = createApolloEntity(
+      'lane',
+      'drawCatmullRom',
+      [
+        [116.4, 39.9],
+        [116.401, 39.9004],
+        [116.402, 39.9001],
+      ],
+      [],
+    );
+    useMapStore.getState().addEntity(lane);
+
+    const downloaded: Blob[] = [];
+    fileIOMock.downloadBlob.mockImplementation((blob: Blob) => {
+      downloaded.push(blob);
+    });
+
+    await mapIO.exportApolloBin();
+    const first = await decodeMapBin(new Uint8Array(await downloaded[0]!.arrayBuffer()));
+    expect(first.header).toBeUndefined();
+    expect(useApolloMapStore.getState().header).toBeNull();
+    expect(useApolloMapStore.getState().info).toMatchObject({
+      source: 'created',
+      projString: UTM_PRESETS.beijing,
+    });
+
+    useApolloMapStore.getState().updateHeaderField('projection', UTM_PRESETS.sunnyvale);
+    await mapIO.exportApolloBin();
+
+    expect(useProjDialogStore.getState().request).toHaveBeenCalledTimes(1);
+    expect(downloaded).toHaveLength(2);
+    const second = await decodeMapBin(new Uint8Array(await downloaded[1]!.arrayBuffer()));
+    expect(second.header).toEqual({ projection: { proj: UTM_PRESETS.sunnyvale } });
+    const exportedProjection = readHeaderProjString(second);
+    expect(exportedProjection).toBe(UTM_PRESETS.sunnyvale);
+    const lanes = second.lane as Array<{
+      central_curve?: {
+        segment?: Array<{ line_segment?: { point?: Array<{ x: number; y: number }> } }>;
+      };
+    }>;
+    const point = lanes[0]?.central_curve?.segment?.[0]?.line_segment?.point?.[0];
+    expect(point).toBeTruthy();
+    const lonLat = makeProjection(exportedProjection!).toLonLat({ x: point!.x, y: point!.y });
+    expect(lonLat.x).toBeCloseTo(116.4, 5);
+    expect(lonLat.y).toBeCloseTo(39.9, 5);
+    expect(useApolloMapStore.getState().info).toMatchObject({
+      source: 'created',
+      projString: UTM_PRESETS.sunnyvale,
+    });
+  });
+
+  it('exports explicit blank-map header fields without recomputing bounds or adding editor_meta', async () => {
+    const { mapIO } = await createLiveMapIO();
+    const lane = createApolloEntity(
+      'lane',
+      'drawBezier',
+      [],
+      [
+        { point: [116.4, 39.9], handleIn: null, handleOut: null },
+        { point: [116.401, 39.9], handleIn: null, handleOut: null },
+      ],
+    );
+    useMapStore.getState().addEntity(lane);
+    const store = useApolloMapStore.getState();
+    store.updateHeaderField('version', 'blank-v1');
+    store.updateHeaderField('projection', UTM_PRESETS.beijing);
+    store.updateHeaderField('left', 100.25);
+    store.updateHeaderField('top', 200.5);
+    store.updateHeaderField('right', 300.75);
+    store.updateHeaderField('bottom', 400.125);
+    store.setIncludeEditorMeta(false);
+
+    const downloaded: Blob[] = [];
+    fileIOMock.downloadBlob.mockImplementation((blob: Blob) => {
+      downloaded.push(blob);
+    });
+
+    await mapIO.exportApolloBin();
+
+    // Explicit projection skips the projection prompt.
+    expect(useProjDialogStore.getState().request).not.toHaveBeenCalled();
+    expect(downloaded).toHaveLength(1);
+    const decoded = await decodeMapBin(new Uint8Array(await downloaded[0]!.arrayBuffer()));
+    const header = decoded.header as Record<string, unknown>;
+    expect(new TextDecoder().decode(header.version as Uint8Array)).toBe('blank-v1');
+    expect(header.projection).toEqual({ proj: UTM_PRESETS.beijing });
+    expect(header.left).toBe(100.25);
+    expect(header.top).toBe(200.5);
+    expect(header.right).toBe(300.75);
+    expect(header.bottom).toBe(400.125);
+    expect(decoded.editor_meta).toBeUndefined();
+  });
+
+  it('omits editor_meta when includeEditorMeta is false for an imported map', async () => {
+    const { mapIO } = await createLiveMapIO();
+    const bytes = readFixture(BIN_FIXTURE);
+    fileIOMock.pickFile.mockResolvedValue(fixtureFile('base_map.bin', bytes));
+    fileIOMock.readFileAsBytes.mockResolvedValue(bytes);
+    await mapIO.pickAndImportApollo();
+    useApolloMapStore.getState().setIncludeEditorMeta(false);
+
+    const downloaded: Blob[] = [];
+    fileIOMock.downloadBlob.mockImplementation((blob: Blob) => {
+      downloaded.push(blob);
+    });
+    await mapIO.exportApolloBin();
+
+    const exported = await decodeMapBin(new Uint8Array(await downloaded[0]!.arrayBuffer()));
+    const exportedRecord = exported as Record<string, unknown>;
+    expect(exportedRecord.editor_meta).toBeUndefined();
   });
 });

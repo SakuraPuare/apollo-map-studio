@@ -8,7 +8,7 @@ import {
   parkingSpaceFormValuesFromEntity,
 } from './parkingSpaceFormModel';
 import { EntityIdField } from './entityIdField';
-import { MapGeometryPointsEditor } from './geometryPointsEditor';
+import { MapGeometryPointsEditor, OverlapIdsField } from './geometryPointsEditor';
 import { useTranslation } from '@/i18n';
 
 export function ParkingSpaceForm({ entity }: { entity: ParkingSpaceEntity }) {
@@ -34,6 +34,7 @@ export function ParkingSpaceForm({ entity }: { entity: ParkingSpaceEntity }) {
             step={1}
           />
           <Value label={t('common.overlaps')} value={entity.overlapIds.length || '—'} />
+          <OverlapIdsField entity={entity} />
         </Section>
         <MapGeometryPointsEditor entity={entity} />
       </form>

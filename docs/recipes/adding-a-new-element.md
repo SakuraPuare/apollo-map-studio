@@ -11,14 +11,15 @@ BarrierGate、PNCJunction…… 它和[绘制工具](./adding-a-new-drawing-tool
 的概念：绘制工具是 **怎么画**，元素是 **画出来的是什么**。
 
 ::: tip 何时新增元素
-当你需要：
+在以下情况应新增元素：
 
 - 协议层（Apollo proto）有对应字段
-- 在 inspector 里需要一组特定属性
-- 在 cold layer 里有独立的样式
+- 在 inspector 中需要一组特定属性
+- 在 cold layer 中有独立的样式
 - 在 export 时需要序列化为单独的 message
-  满足任一条都建议建为元素。否则用通用几何（Polyline/Polygon）即可。
-  :::
+
+满足任意一条即可建为元素；否则使用通用几何（Polyline/Polygon）即可。
+:::
 
 ## 目标 (Goal)
 
@@ -31,11 +32,10 @@ BarrierGate、PNCJunction…… 它和[绘制工具](./adding-a-new-drawing-tool
 
 ## 前置条件 (Prerequisites)
 
-- 已读 [Anti-corruption Layer](../architecture/anti-corruption)，理解
-  `entityOps` 适配层为什么存在。
-- 知道 cold layer / hot layer 的差异。
-- 你要新增的元素已经在 `src/proto/*.proto` 里有对应 message（或你愿意先
-  扩 proto）。
+- 已阅读 [Anti-corruption Layer](../architecture/anti-corruption)，理解
+  `entityOps` 适配层的作用。
+- 了解 cold layer / hot layer 的差异。
+- 新增元素已在 `src/proto/*.proto` 中有对应 message（或先扩展 proto）。
 
 ## 元素链路全景
 
@@ -45,7 +45,7 @@ flowchart LR
     Factory --> Guard["isTollStation() 类型守卫"]
     Guard --> Compile["src/core/geometry/apolloCompile.ts<br/>编译为 GeoJSON"]
     Compile --> ColdFeatures["src/core/workers/spatialFeatures.ts<br/>cold layer features"]
-    Type --> Inspector["src/types/inspectorSchema.ts<br/>tollStationSchema"]
+    Type --> Inspector["src/components/layout/panels/inspectorSchema.ts<br/>tollStationSchema"]
     Inspector --> Form["SchemaForm UI"]
     Compile --> Export["src/io/proto/entityBridge.ts<br/>encodeTollStation"]
     Export --> Proto["src/proto/map_msgs/map.proto"]
@@ -77,8 +77,8 @@ export type MapEntity =
 ```
 
 ::: warning 顺序敏感
-TS 联合的成员顺序会影响 `entityType` 自动补全的展示。把新成员放在末尾，
-不要在中间插入，避免 git diff 大爆炸。
+TS 联合的成员顺序会影响 `entityType` 自动补全的展示。请将新成员放在末尾，
+避免在中间插入产生无关 diff。
 :::
 
 ### 2. 写 type guard
@@ -130,15 +130,15 @@ export function getEntityCenter(e: MapEntity): LngLat {
 ```
 
 ::: danger 不要绕过 entityOps
-任何要触碰 Apollo proto 字段的 UI 代码必须走 `entityOps`。直接 import
-`@/core/geometry/apolloCompile` 是协议泄漏，proto v2 升级时会全场翻车。
-检查命令：
+任何访问 Apollo proto 字段的 UI 代码都必须经过 `entityOps`。直接 import
+`@/core/geometry/apolloCompile` 会造成协议泄漏，在 proto v2 升级时导致大范围
+返工。检查命令：
 
 ```bash
 git grep "from '@/core/geometry/apolloCompile'" -- 'src/components/**' 'src/hooks/**'
 ```
 
-非空结果 = 新泄漏。
+非空结果表示存在新的泄漏。
 :::
 
 ### 5. 写 cold layer feature 编译
@@ -175,7 +175,7 @@ case 'tollStation':
 ### 6. 注册 inspector schema
 
 ```ts
-// src/types/inspectorSchema.ts
+// src/components/layout/panels/inspectorSchema.ts
 export const tollStationSchema: EntitySchema<TollStationEntity, TollStationFormValues> = {
   entityType: 'tollStation',
   label: '收费站',
@@ -295,10 +295,9 @@ it('TollStation survives import-export round trip', () => {
 | `src/core/elements/tollStation.ts`                | 工厂 + guard     |
 | `src/lib/entityOps.ts`                            | 适配层分支       |
 | `src/core/workers/spatialFeatures.ts`             | cold layer 编译  |
-| `src/types/inspectorSchema.ts`                    | inspector schema |
+| `src/components/layout/panels/inspectorSchema.ts` | inspector schema |
 | `src/lib/schemas.ts`                              | zod form schema  |
-| `src/io/proto/entityBridge.ts`                    | 解码             |
-| `src/io/proto/entityBridge.ts`                    | 编码             |
+| `src/io/proto/entityBridge.ts`                    | 解码 / 编码      |
 | `src/proto/map_msgs/map.proto` （如不存在）       | 新 message       |
 | `src/core/elements/__tests__/tollStation.test.ts` | 单测             |
 | `src/io/__tests__/roundTrip.test.ts`              | round-trip       |
@@ -307,8 +306,8 @@ it('TollStation survives import-export round trip', () => {
 
 - [ ] 工厂参数缺失会抛错，不会落盘半成品。
 - [ ] type guard 在所有现有元素上返回 false。
-- [ ] cold layer 渲染：实际看到收费站填充色。
-- [ ] inspector 字段双向：读 -> 改 -> 写回，FormState 与 mapStore 一致。
+- [ ] cold layer 渲染：地图上可见收费站填充色。
+- [ ] inspector 字段双向：读取 → 修改 → 写回，FormState 与 mapStore 一致。
 - [ ] import/export round-trip 数值精确（包括 proto2 optional 字段）。
 - [ ] 与 lane / junction overlap 时，`overlapIds` 自动维护。
 
@@ -316,13 +315,13 @@ it('TollStation survives import-export round trip', () => {
 
 ### overlap 不更新
 
-`overlapIds` 由 `overlap.worker.ts` 派生，不要手填。如果 worker 没识别新
-元素，去 `src/core/workers/overlapBridge.ts` 加分支。
+`overlapIds` 由 `overlap.worker.ts` 派生，不要手动填写。如果 worker 未识别
+新元素，在 `src/core/workers/overlapBridge.ts` 中增加分支。
 
 ### 渲染层缺样式
 
-`maplibre` style 里没有该 `properties.kind`，cold layer 编译出来了但是
-不可见。在 `src/components/map/style.ts` 加 layer：
+`maplibre` style 中没有该 `properties.kind` 对应的 layer，cold layer 已编译
+但不可见。在 `src/components/map/coldLayerConfig.ts` 中添加 layer：
 
 ```ts
 {
@@ -336,12 +335,12 @@ it('TollStation survives import-export round trip', () => {
 
 ### inspector 编辑后地图不变
 
-读写 adapter 不对称。`read(write(e, v))` 必须等于 `v`。写一条单测验证。
+读写 adapter 不对称。`read(write(e, v))` 必须等于 `v`，应编写单元测试验证。
 
 ### 导出 proto 字段为 0/空
 
-proto2 optional 字段需要显式 set。检查 `src/types/apollo.ts` 的字段是否
-为 optional，并在 encode 里用 `!== undefined` 判断而不是 truthy。
+proto2 optional 字段需要显式 set。检查 `src/types/apollo.ts` 中的字段是否为
+optional，并在 encode 中使用 `!== undefined` 判断而不是 truthy 判断。
 
 ## 相关源码 (Source links)
 
@@ -349,8 +348,7 @@ proto2 optional 字段需要显式 set。检查 `src/types/apollo.ts` 的字段�
 - [`src/core/elements/`](https://github.com/SakuraPuare/apollo-map-studio/tree/main/src/core/elements)
 - [`src/lib/entityOps.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/lib/entityOps.ts)
 - [`src/core/workers/spatialFeatures.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/core/workers/spatialFeatures.ts)
-- [`src/types/inspectorSchema.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/types/inspectorSchema.ts)
-- [`src/io/proto/entityBridge.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/io/proto/entityBridge.ts)
+- [`src/components/layout/panels/inspectorSchema.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/components/layout/panels/inspectorSchema.ts)
 - [`src/io/proto/entityBridge.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/io/proto/entityBridge.ts)
 - [`src/proto/map_msgs/map.proto`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/proto/map_msgs/map.proto)
 
@@ -358,9 +356,9 @@ proto2 optional 字段需要显式 set。检查 `src/types/apollo.ts` 的字段�
 
 ### 衍生字段
 
-如果元素有 derivable 字段（例如 lane 的 `length` 由 centralCurve 推算），
-在 `src/core/elements/derive.ts` 写派生函数，并用 `markUserOverride` 跟踪
-用户覆盖：
+如果元素有可派生字段（例如 lane 的 `length` 由 centralCurve 推算），
+在 `src/core/elements/derive.ts` 中编写派生函数，并用 `markUserOverride`
+跟踪用户覆盖：
 
 ```ts
 import { markUserOverride } from '@/core/elements/derive';
@@ -368,12 +366,12 @@ import { markUserOverride } from '@/core/elements/derive';
 write: (e, v) => markUserOverride({ ...e, laneCount: v }, 'laneCount'),
 ```
 
-这让 import 时不会用 proto 默认值覆盖用户手动改过的字段。
+这样 import 时不会用 proto 默认值覆盖用户手动修改过的字段。
 
 ### 与 lane 拓扑联动
 
 如果新元素需要参与拓扑图（如 PNCJunction），在
-`src/core/workers/laneJunctionGraph.ts` 加端点贡献逻辑。否则 graph
+`src/core/workers/laneJunctionGraph.ts` 中添加端点贡献逻辑；否则 graph
 recompute 会忽略它。
 
 ::: tip 上线节奏
@@ -381,6 +379,6 @@ recompute 会忽略它。
 
 1. types + factory + guard + 单测
 2. import/export + round-trip 单测
-3. inspector schema + cold layer 样式 + UI 手测
+3. inspector schema + cold layer 样式 + UI 手动验证
    每段独立 review，互不阻塞。
    :::

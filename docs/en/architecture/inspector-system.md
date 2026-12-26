@@ -5,8 +5,8 @@ description: Architecture of the right-hand property panel — type dispatch, sc
 
 # Inspector System
 
-> Scope: Apollo Map Studio v1, post-2026-04 builds.
-> Closed risks: R1 (`onChange` validation gate + same-id sync), R2 (entityOps anti-corruption layer).
+> Scope: Apollo Map Studio v1.
+> Key invariants: the `onChange` validation gate with same-id sync, and the entityOps anti-corruption layer.
 
 ## 1. Purpose
 
@@ -157,12 +157,12 @@ The hook handles id-swap reset and silent same-id drift sync. Each entity
 file keeps only its `formValuesFrom<Entity>()` projection and the
 `methods.watch(...)` store-write rule.
 
-## 5. The R1 closure for two-way sync
+## 5. Two-way sync guard
 
-R1 is documented at `SchemaForm.tsx:18-23`:
+`SchemaForm.tsx:18-23` states the behavior contract:
 
 > **Behavior contract**: this component MUST preserve the validation
-> gate fix from commit 6a83d9d — `mode: 'onChange'` is the gate that
+> gate fix — `mode: 'onChange'` is the gate that
 > makes `formState.isValid` reflect the live keystroke status, which
 > the Lane regression test pins.
 
@@ -298,12 +298,12 @@ const methods = useForm<LaneFormValues>({
 
 ## 12. Test coverage
 
-| Test                                                              | Asserts                                                        |
-| ----------------------------------------------------------------- | -------------------------------------------------------------- |
-| `src/components/layout/panels/__tests__/InspectorForms.test.ts`   | Lane R1: `shouldPersistLaneForm` / `diffLaneFormAgainstEntity` |
-| `src/components/layout/panels/__tests__/overlapInspector.test.ts` | Overlap selector + object pair editor                          |
-| `src/hooks/__tests__/undoCancel.test.ts`                          | FSM `CANCEL` ordered before `temporal.undo()` (R1 protector)   |
-| `src/lib/__tests__/entityOps.test.ts`                             | entityOps anti-corruption layer (R2)                           |
+| Test                                                              | Asserts                                                          |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `src/components/layout/panels/__tests__/InspectorForms.test.ts`   | Lane form: `shouldPersistLaneForm` / `diffLaneFormAgainstEntity` |
+| `src/components/layout/panels/__tests__/overlapInspector.test.ts` | Overlap selector + object pair editor                            |
+| `src/hooks/__tests__/undoCancel.test.ts`                          | FSM `CANCEL` ordered before `temporal.undo()` (undo invariant)   |
+| `src/lib/__tests__/entityOps.test.ts`                             | entityOps anti-corruption layer                                  |
 
 ## 13. Source map
 

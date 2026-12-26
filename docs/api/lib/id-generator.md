@@ -9,7 +9,7 @@ description: 与 Apollo 官方样例对齐的实体 ID 前缀注册表 + 自增�
 
 ## 用途
 
-每个 Apollo 实体需要一个稳定的字符串 id。Apollo 官方样例数据（`borregas_ave/base_map.bin`）的实测命名约定：
+每个 Apollo 实体需要一个稳定的字符串 id。Apollo 官方样例数据（`borregas_ave/base_map.bin`）中的命名约定：
 
 ```
 lane_N        / road_N       / signal_N    / stopsign_N      （小写 + 下划线）
@@ -158,7 +158,7 @@ const fallbackCounter: Record<string, number> = {};
 
 ### 大小写不一致
 
-注册表里既有 `lane`（小写）又有 `J`（大写）—— **完全是 Apollo 样例数据的实测**。Apollo 自己的命名不一致（参考 `borregas_ave`），保持兼容比强行统一更安全（Apollo 工具链可能依赖这些前缀）。
+注册表里既有 `lane`（小写）又有 `J`（大写）—— 这是 Apollo 样例数据（`borregas_ave`）中的既有约定。Apollo 自身的命名并不统一，保持兼容比强行统一更安全（Apollo 工具链可能依赖这些前缀）。
 
 ## 副作用
 
@@ -179,7 +179,7 @@ const fallbackCounter: Record<string, number> = {};
 - `src/store/mapStore.ts` — `addEntity` 时如果 entity 没有 id 则 `nextEntityId(entityType, currentMap)`
 - `src/lib/entityOps/edit.ts` — `createEntity` 内部
 - `src/components/menu/EditMenu.tsx` — 复制粘贴时给新实体生成 id
-- `src/io/mapIO.ts` — 导入时不调用（用 proto 自带 id），但导出时用 `entityIdPrefix` 验证
+- `src/application/mapIO.ts` — 导入时不调用（用 proto 自带 id），但导出时用 `entityIdPrefix` 验证
 
 ## 源码索引
 

@@ -33,7 +33,7 @@ import type {
   RoadEntity,
   RSUEntity,
 } from '@/types/apollo';
-import { planDerivedIdRenames } from './renameDerivedIds';
+import { planDerivedIdRenamesBatch } from './renameDerivedIds';
 
 export interface EntityIdRewriteMaps {
   /** Entity id → replacement id (entity's own id + cross-entity references). */
@@ -67,6 +67,30 @@ export type RenameEntityIdOutcome =
       readonly oldId: string;
       readonly newId: string;
       readonly changed: false;
+      readonly rejected: string;
+      readonly entities: Map<string, MapEntity>;
+      readonly changedIds: Set<string>;
+      readonly idMap: Map<string, string>;
+    };
+
+/**
+ * Batch outcome: either the fully rewritten map or the first rejected rename
+ * (input map untouched). `changed` is false when every mapping is a no-op.
+ */
+export type RenameEntityIdsOutcome =
+  | {
+      readonly ok: true;
+      readonly changed: boolean;
+      readonly entities: Map<string, MapEntity>;
+      readonly changedIds: Set<string>;
+      /** Every id rewritten: primary entities + derived overlap/region ids. */
+      readonly idMap: Map<string, string>;
+    }
+  | {
+      readonly ok: false;
+      readonly changed: false;
+      readonly oldId: string;
+      readonly newId: string;
       readonly rejected: string;
       readonly entities: Map<string, MapEntity>;
       readonly changedIds: Set<string>;
@@ -360,35 +384,93 @@ export function validateEntityRename(
   return { ok: true, oldId, newId };
 }
 
-export function renameEntityId(
+/**
+ * Batch atomic entity-id rename.
+ *
+ * Every mapping entry is validated up front against the FINAL id set: targets
+ * vacated by another rename in the same batch are valid, so swaps (`a↔b`) and
+ * chains (`a→b, b→c`) succeed regardless of mapping order. Derived overlap and
+ * region ids are planned once from the combined mapping, and the whole map is
+ * rewritten in a single pass (O(entities + renames) instead of one full map
+ * rebuild per rename). On any rejection the input map is returned untouched.
+ */
+export function renameEntityIds(
   entities: Map<string, MapEntity>,
-  oldId: string,
-  rawNewId: string,
-): RenameEntityIdOutcome {
-  const validation = validateEntityRename(entities, oldId, rawNewId);
-  const { newId } = validation;
-  const base = {
-    oldId,
-    newId,
-    entities,
-    changedIds: new Set<string>(),
-    idMap: new Map<string, string>(),
-  };
-  if (!validation.ok) {
+  mapping: ReadonlyMap<string, string>,
+): RenameEntityIdsOutcome {
+  const changedEntityIds = new Map<string, string>();
+  for (const [oldId, rawNewId] of mapping) {
+    const newId = rawNewId.trim();
+    const entity = entities.get(oldId);
+    if (!entity) {
+      return {
+        ok: false,
+        changed: false,
+        oldId,
+        newId,
+        rejected: `entity '${oldId}' not found`,
+        entities,
+        changedIds: new Set<string>(),
+        idMap: new Map<string, string>(),
+      };
+    }
+    if (entity.entityType === 'overlap') {
+      return {
+        ok: false,
+        changed: false,
+        oldId,
+        newId,
+        rejected: `cannot rename derived entity type '${entity.entityType}'`,
+        entities,
+        changedIds: new Set<string>(),
+        idMap: new Map<string, string>(),
+      };
+    }
+    if (newId.length === 0) {
+      return {
+        ok: false,
+        changed: false,
+        oldId,
+        newId,
+        rejected: 'new id must not be empty',
+        entities,
+        changedIds: new Set<string>(),
+        idMap: new Map<string, string>(),
+      };
+    }
+    if (newId !== oldId) changedEntityIds.set(oldId, newId);
+  }
+  if (changedEntityIds.size === 0) {
     return {
-      ok: false,
+      ok: true,
       changed: false,
-      rejected: validation.rejected ?? 'rename rejected',
-      ...base,
+      entities,
+      changedIds: new Set<string>(),
+      idMap: new Map<string, string>(),
     };
   }
-  if (newId === oldId) {
-    return { ok: true, changed: false, ...base };
+
+  const finalKeys = new Set<string>();
+  for (const id of entities.keys()) finalKeys.add(id);
+  for (const oldId of changedEntityIds.keys()) finalKeys.delete(oldId);
+  for (const [oldId, newId] of changedEntityIds) {
+    if (finalKeys.has(newId)) {
+      return {
+        ok: false,
+        changed: false,
+        oldId,
+        newId,
+        rejected: `id '${newId}' already exists`,
+        entities,
+        changedIds: new Set<string>(),
+        idMap: new Map<string, string>(),
+      };
+    }
+    finalKeys.add(newId);
   }
 
-  const entityIds = new Map<string, string>([[oldId, newId]]);
-  const { overlapIds, regionIds } = planDerivedIdRenames(entities, oldId, newId);
-  const maps: EntityIdRewriteMaps = { entityIds, overlapIds, regionIds };
+  const { overlapIds, regionIds } = planDerivedIdRenamesBatch(entities, changedEntityIds);
+  const maps: EntityIdRewriteMaps = { entityIds: changedEntityIds, overlapIds, regionIds };
   const nextEntities = new Map<string, MapEntity>();
   const changedIds = new Set<string>();
   for (const entity of entities.values()) {
@@ -396,15 +478,47 @@ export function renameEntityId(
     nextEntities.set(rewritten.id, rewritten);
     if (rewritten !== entity || rewritten.id !== entity.id) changedIds.add(rewritten.id);
   }
+  const idMap = new Map<string, string>([...changedEntityIds, ...overlapIds, ...regionIds]);
+  return { ok: true, changed: true, entities: nextEntities, changedIds, idMap };
+}
 
-  const idMap = new Map<string, string>([...entityIds, ...overlapIds, ...regionIds]);
+export function renameEntityId(
+  entities: Map<string, MapEntity>,
+  oldId: string,
+  rawNewId: string,
+): RenameEntityIdOutcome {
+  const newId = rawNewId.trim();
+  const batch = renameEntityIds(entities, new Map([[oldId, rawNewId]]));
+  if (!batch.ok) {
+    return {
+      ok: false,
+      changed: false,
+      oldId: batch.oldId,
+      newId: batch.newId,
+      rejected: batch.rejected,
+      entities,
+      changedIds: batch.changedIds,
+      idMap: batch.idMap,
+    };
+  }
+  if (!batch.changed) {
+    return {
+      ok: true,
+      changed: false,
+      oldId,
+      newId,
+      entities,
+      changedIds: batch.changedIds,
+      idMap: batch.idMap,
+    };
+  }
   return {
     ok: true,
+    changed: true,
     oldId,
     newId,
-    changed: true,
-    entities: nextEntities,
-    changedIds,
-    idMap,
+    entities: batch.entities,
+    changedIds: batch.changedIds,
+    idMap: batch.idMap,
   };
 }

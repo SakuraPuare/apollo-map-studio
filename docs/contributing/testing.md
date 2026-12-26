@@ -5,8 +5,8 @@ description: Vitest 模式、fixture、回归测试（undoCancel、clickDedup）
 
 # 测试
 
-测试 = Vitest 4。我们追求 **测确定的、不测随机的**：哪里出过 bug 就
-哪里加回归；哪里覆盖率为 0 就要么删要么测。
+测试使用 Vitest 5。原则是 **测确定的、不测随机的**：出现过的缺陷补回归测试；
+覆盖率为 0 的导出要么删除，要么补充测试。
 
 ::: tip 现状
 
@@ -61,50 +61,52 @@ src/
 
 ## 精确复刻（exact retrace）测试与校验
 
-精确复刻覆盖两套证明：**地图**导出与 0.25 m 下采样目标解码后对象树 0 diff；**场景**导出与原始
-source JSON 全量深比较 0 diff。架构与不变量见
-[精确复刻流水线](../architecture/exact-retrace-pipeline.md)，脚本参数见
+精确复刻覆盖两套契约：
+
+- **地图**：实体按 `entityType + id` 匹配（顺序无关）；所有非几何字段（`header`、
+  `editor_meta` 存在性、属性、拓扑、道路分组、Overlap 成员等）严格相等；几何以米为单位报告
+  数值偏差，几何缺失计为失败。
+- **场景**：导出 JSON 与原始 source JSON 完整深比较（`abs 1e-6 / rel 1e-12`，数组顺序敏感），
+  并校验语义字段与 raw-only 扩展字段。
+
+架构与不变量见 [精确复刻流水线](../architecture/exact-retrace-pipeline.md)，工具参数见
 [exact-map-cli 参考](../reference/exact-map-cli.md) 与
 [retrace 脚本参考](../reference/retrace-scripts.md)。
 
-::: warning 只在 develop 构建机上跑
-按仓库约定，一切编译/构建/测试（含 Playwright E2E、录屏、转码）都在 develop 构建机执行，本机
-（Mac）只负责编辑、git 与运维操作。ssh 过去时必须包 `bash -lc`（非交互 shell 没有 `go`/`node`
-的 PATH）：
+::: tip 运行环境
 
-```bash
-ssh -i ~/.ssh/id_ed25519 sakurapuare@192.168.100.162 \
-  'bash -lc "cd ~/<checkout> && <command>"'
-```
-
-并发运行时用隔离 checkout 与私有预览端口（如 4401/4460），不要抢占其他会话的预览实例；
-`record-exact-videos.mjs` 每次运行会生成独立 Playwright `--output` 目录，但 `--out` 仍需各自隔离。
-:::
+- 需要 Node 22.22.1+、pnpm 11.5.2 与 Playwright Chromium
+  （`pnpm test:e2e:ci` 或 `pnpm exec playwright install chromium`）。
+- 长耗时 E2E 与录屏应在独立工作目录中运行，并分配私有预览端口；并发运行不要共用同一预览
+  实例。`record-exact-videos.mjs` 每次运行会生成独立 Playwright `--output` 目录，但 `--out`
+  仍需由调用方隔离。
+- 大规模全量复刻建议在专用构建机或 CI runner 上执行，命令保持一致。
+  :::
 
 ### 命令速查
 
 ```bash
-# 1) 预览服务（长跑 E2E 推荐显式起一个，然后传 PLAYWRIGHT_BASE_URL）
+# 1) 预览服务（长跑 E2E 推荐显式启动，然后传 PLAYWRIGHT_BASE_URL）
 pnpm build:web
 pnpm exec vite preview --host 127.0.0.1 --port 4460 --strictPort
 
-# 2) 真实 UI 生成 0.25 m 下采样目标（16 张地图；或 BUILD_RETRACE_TARGET_MAP=demo,borregas_ave）
+# 2) 真实 UI 生成 0.25 m 下采样目标（全部 fixture；或 BUILD_RETRACE_TARGET_MAP=demo,borregas_ave）
 BUILD_RETRACE_TARGET_ALL=1 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
   pnpm exec playwright test tests/e2e/build-retrace-targets.spec.ts --project=chromium
 
-# 3) 目标 → tolerance=0 绘制配方（生成 draw.json / target-meta.json）
+# 3) 目标 → 绘制配方、属性表与元数据（draw.json / attributes.json / target-meta.json）
 node scripts/exact-map-cli.mjs build-recipes
 
-# 4) 地图精确复刻（单图 / 全量）
+# 4) 地图纯 UI 精确复刻（单图 / 全量）
 EXACT_RETRACE_MAP=demo,borregas_ave PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
   pnpm exec playwright test tests/e2e/exact-retrace-maps.spec.ts --project=chromium
 EXACT_RETRACE_ALL=1 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
   pnpm exec playwright test tests/e2e/exact-retrace-maps.spec.ts --project=chromium
 
-# 5) 离线严格比对（导出 vs 下采样目标；写 .tmp/retrace-reports/map-exactness.json）
+# 5) 离线严格校验（严格非几何 + 几何偏差；写 .tmp/retrace-reports/map-exactness.json）
 node scripts/exact-map-cli.mjs verify
 
-# 6) 场景：代表 3 个 / 全量 380 个真实 UI 复刻
+# 6) 场景：代表 3 个 / 全量真实 UI 编写
 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
   pnpm exec playwright test tests/e2e/reproduce-scenarios-from-blank.spec.ts --project=chromium
 DRAW_ALL_SCENARIOS=1 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
@@ -115,60 +117,71 @@ RETRACE_EXPORT_DIR=.tmp/draw-recipes/exported/scenarios \
 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
   pnpm exec playwright test tests/e2e/verify-retrace-exports.spec.ts --project=chromium
 
-# 8) 纯单元测试（比较器与 JSON diff）
+# 8) 相关单元测试
 pnpm test scripts/__tests__/exact-map-compare.test.ts
 pnpm exec vitest run --config tests/e2e/helpers/__tests__/vitest.config.ts
-pnpm test src/components/layout/panels/__tests__/mapSnapshotDialog.ssr.test.tsx
+pnpm test src/components/layout/panels/__tests__/mapAttributesDialog.ssr.test.tsx
+pnpm test src/components/layout/panels/__tests__/mapAttributesDialog.model.test.tsx
+pnpm test src/components/layout/panels/__tests__/inspectorEditing.ssr.test.tsx
+pnpm test src/core/elements/__tests__/renameEntityIds.test.ts
 ```
 
 ### 地图精确复刻
 
-- **目标生成前置**：`tests/e2e/build-retrace-targets.spec.ts` 默认跳过（没有 `BUILD_RETRACE_TARGET_*`
-  就 skip）；每张图单测超时 2 h，超大图（sunnyvale 系列）在 develop 上跑。产物：
-  `.tmp/retrace-targets/<map>/{base_map.txt,target-report.json}`；重新生成目标后会删除旧
-  `draw.json`/`target-meta.json`，必须重跑 `build-recipes`。
-- **复刻测例**：`tests/e2e/exact-retrace-maps.spec.ts` 用 `EXACT_RETRACE_MAP=a,b` 或
-  `EXACT_RETRACE_ALL=1` 选择（`EXACT_RETRACE_ALL` = 16 张标准地图 + 发现的额外目标目录）；目标缺
-  `draw.json`/`base_map.txt` 时该地图被 skip；每张图单测超时 24 h。产物：
+- **目标生成前置**：`tests/e2e/build-retrace-targets.spec.ts` 默认跳过（未设置
+  `BUILD_RETRACE_TARGET_*` 时 skip）；每张地图单测超时 2 小时。产物：
+  `.tmp/retrace-targets/<map>/{base_map.txt, target-report.json}`。重新生成目标会删除旧
+  `draw.json`、`attributes.json` 与 `target-meta.json`，必须重跑 `build-recipes`。
+- **复刻测例**：`tests/e2e/exact-retrace-maps.spec.ts` 使用 `EXACT_RETRACE_MAP=a,b` 或
+  `EXACT_RETRACE_ALL=1` 选择（后者包含标准地图与发现到的额外目标目录）；目标目录缺少
+  `draw.json`、`attributes.json` 或 `base_map.txt` 时该地图被 skip；每张地图单测超时 24 小时。
+  流程为纯 UI：真实鼠标绘制几何（退化 lane 与拒绝提交有哑元兜底）→ Toolbox「Entity
+  attributes…」批量 TSV 写入非几何属性（解析/应用在 `src/core/elements/attributes/`）→
+  Metadata 表单写入 header/projection/bounds（空白/created 地图可编辑；imported/OpenDRIVE 地图
+  投影与 bounds 只读，由导入/投影管线维护）并关闭 `Include editor metadata` →
+  `File → Export Apollo Map (.txt)`。产物：
   `.tmp/retrace-exports/maps/<map>.txt`、
   `.tmp/retrace-exports/screenshots/<map>.png`、
   `.tmp/retrace-reports/exact-maps/<map>.json`。
-- **调试开关**：`DRAW_MAP_SKIP_SNAPSHOT=1` 会跳过 snapshot、走投影对话框导出（仅调试，不精确）；
-  `EXACT_MAP_DRAW_ONLY=map1,map2` 只绘制、跳过 snapshot/截图/导出（用于 sunnyvale 分片）。
-- **严格比对**：`node scripts/exact-map-cli.mjs verify` 对 `<targetDir>/<map>/base_map.txt` 与
-  `<exportDir>/<map>.txt` 做完整 protobuf 对象树深比较（容差 `abs 1e-5 / rel 1e-12`，含 header、
-  所有 repeated bucket、`editor_meta` 存在性、数组顺序与 bytes）。也可走包装器：
+- **绘制专用开关**：`EXACT_MAP_DRAW_ONLY=map1,map2` 只执行真实 UI 绘制，跳过属性、header、
+  截图与导出；该模式不产生完整导出，不能通过 `verify`。
+- **严格校验**：`node scripts/exact-map-cli.mjs verify` 对
+  `<targetDir>/<map>/base_map.txt` 与 `<exportDir>/<map>.txt` 执行 `compareExactMapTrees`：
+  实体按 `entityType + id` 匹配（顺序无关），非几何字段严格相等（CLI 默认
+  `abs 1e-6 / rel 1e-12`，含 header 与 `editor_meta` 存在性），几何以米为单位报告最大/平均
+  偏差，几何缺失使地图失败。也可走 Playwright 包装器：
+
   ```bash
   RETRACE_TARGET_DIR=.tmp/retrace-targets \
   RETRACE_MAP_EXPORT_DIR=.tmp/retrace-exports/maps \
     pnpm exec playwright test tests/e2e/verify-retrace-map-exports.spec.ts --project=chromium
   ```
-- **预期结果**：16/16 地图 `exact=true`、`diffs=0`，`maxDelta` 为浮点级（历史最大 `2.79e-9`，
-  约 1,734 万次数值比较）。`.tmp/retrace-reports/map-exactness.json` 的历史完整报告为 24 条记录
-  （16 张地图 + `sunnyvale-s0..s7` 分片行，分片行指向完整 `sunnyvale` 目标/导出并带 `note`）。
-  若直接 `verify` 未做该后处理且目标目录含分片，`sunnyvale-s1..s7` 会因无自己的导出而报
-  `missing export file`；验证完整 sunnyvale 请用 `--map sunnyvale`。
-- **sunnyvale 分片**：8 个分片 `sunnyvale-s0..s7` 并行绘制（每片约 2,977–2,983 个可绘实体），
-  环境变量 `EXACT_MAP_DRAW_ONLY=sunnyvale-s1,...,sunnyvale-s7` 让 1–7 号分片跳过 snapshot/导出，
-  0 号分片载入完整目标并导出。历史合计绘制 23,834/23,835（1 个 `pncJunction` 由 snapshot 恢复），
-  完整导出与目标 `diffs=0`。
+
+- **预期结果**：所有被校验地图 `exact=true`、`nonGeometryDiffs=0`、`entitySetDiffs=0`、
+  `geometryMissing=0`；`maxDelta` 为浮点误差量级，`geometryMaxDeltaMeters` /
+  `geometryMeanDeltaMeters` 为有限的米制数值。若目标目录包含只有绘制配方、没有导出的分区
+  目录，直接全量 `verify` 会将其判为 `missing export file`；请使用 `--map` 指定完整地图或为
+  每个目标目录准备对应导出。
 
 ### 场景精确复刻与离线验证
 
-- `tests/e2e/reproduce-scenarios-from-blank.spec.ts` 默认会跑 3 个代表场景（classic / simple
-  OpenSCENARIO / complex OpenSCENARIO）；全量 sweep 需 `DRAW_ALL_SCENARIOS=1`（单测超时 6 h）。
+- `tests/e2e/reproduce-scenarios-from-blank.spec.ts` 默认运行 3 个代表场景（classic / simple
+  OpenSCENARIO / complex OpenSCENARIO）；全量 sweep 需 `DRAW_ALL_SCENARIOS=1`（单测超时 6 小时）。
   可选环境变量：`DRAW_SCENARIO_ONLY=<子串列表>`、`DRAW_SCENARIO_SHARD=<i>/<total>`（按
   `index % total === i - 1` 分片）、`DRAW_SCENARIO_RESUME=1`（已存在导出 JSON 则跳过）、
   `DRAW_SCENARIO_SCREENSHOTS=1`。导出 JSON 落在
   `.tmp/draw-recipes/exported/scenarios/<recipeName>.json`。
-- 每个场景在真实 UI 编组后，以原始 source JSON 为模板合并 UI 编写值并断言
-  `authoredModelDiffs / mergeDiffs / jsonDiffs / semanticDiffs / rawExtraDiffs` 全为 0；
-  source JSON 路径来自 recipe，`assets/scenario_sets/**` 源文件必须存在。
+- 每个场景从空白工作区通过 `File → New Scenario` 创建，使用画布工具与 Inspector 编写
+  ego/障碍物/信号灯，再通过 `ScenarioPropertiesEditor` 表单树（含扩展区块、grading 区块与
+  schema 外部字段的逐字段 JSON 控件）补齐其余字段；不使用整份 Raw JSON 模板粘贴。导出后断言
+  `authoredModelDiffs / jsonDiffs / semanticDiffs / rawExtraDiffs` 全为空。
+  `patchScenarioViaForm` 是错误恢复测试共用的表单补齐入口；表单规划器使用
+  `scenarioJsonEqual` 早退比较与 leaf 控件缓存。source JSON 路径来自 recipe，
+  `assets/scenario_sets/**` 源文件必须存在。
 - 离线复核 `verify-retrace-exports.spec.ts` 读取 `RETRACE_EXPORT_DIR`（默认
   `.tmp/draw-recipes/exported/scenarios`），对每个 manifest 场景比较导出与 source JSON
-  （`diffScenarioJson` 容差 `abs 1e-6 / rel 1e-12`）并断言全量数量。
-- **预期结果**：代表 3/3 通过；全量复核 `verified=380/380 failures=0`（日志
-  `[verify-exports] ... verified=380/380 failures=0`）。
+  （`diffScenarioJson` 容差 `abs 1e-6 / rel 1e-12`），并断言通过数量等于 manifest 总数。
+- **预期结果**：代表 3/3 通过；全量复核日志 `[verify-exports] ... verified=N/N failures=0`。
 
 ### 录屏、WebP 与画廊
 
@@ -177,29 +190,29 @@ pnpm test src/components/layout/panels/__tests__/mapSnapshotDialog.ssr.test.tsx
 node scripts/record-exact-videos.mjs --maps all --scenarios none --workers 8
 node scripts/record-exact-videos.mjs --maps none --scenarios all --workers 10 --resume
 
-# sunnyvale 8 分片（1–7 只绘制，0 导出）
-EXACT_MAP_DRAW_ONLY=sunnyvale-s1,sunnyvale-s2,sunnyvale-s3,sunnyvale-s4,sunnyvale-s5,sunnyvale-s6,sunnyvale-s7 \
-  node scripts/record-exact-videos.mjs --maps sunnyvale-s0,sunnyvale-s1,sunnyvale-s2,sunnyvale-s3,sunnyvale-s4,sunnyvale-s5,sunnyvale-s6,sunnyvale-s7 --scenarios none --workers 8
+# 仅绘制分片（跳过属性/header/导出）
+EXACT_MAP_DRAW_ONLY=sunnyvale_loop,sunnyvale_big_loop \
+  node scripts/record-exact-videos.mjs --maps sunnyvale_loop,sunnyvale_big_loop --scenarios none --workers 2
 
 # WebM → 动画 WebP → 画廊页
 pnpm media:retrace
 pnpm gallery:retrace
 ```
 
-- 预期全量：403 条原始 WebM（15 张非 sunnyvale 地图 + 8 个 sunnyvale 分片 + 380 个场景），
-  403/403 转 WebP 成功，画廊地图 23/23、场景 380/380 全部 pass；原始 WebM 只留本机
-  `.tmp/retrace-videos-raw/`（不入 git），WebP/sidecar 与 `docs/guide/retrace-gallery.md` 提交。
+- 录制时 `prepareRecordingView` 折叠左侧栏，`recordingView` 相机跟随当前实体；录制 spec 将
+  导航初始化交给 retrace helpers，避免重复导航；`RECORD_EXACT=1` 下场景标题/汇总断言通过
+  `assertSummaryContains` 做侧栏可见性门控，必要时从 live raw bridge 复核数量。原始 WebM 与
+  元数据保留在本机 `.tmp/retrace-videos-raw/`（不入 git），提交
+  `docs/public/retrace-media/*.webp`、同名 sidecar 与生成的 `docs/guide/retrace-gallery.md`。
+- `record-exact-videos.mjs` 从地图 recipe manifest 读取地图列表，目标就绪要求
+  `draw.json`、`attributes.json` 与 `base_map.txt` 三者齐全。完整矩阵由 manifest 中列出的地图
+  （或发现到的额外目标）与场景 manifest 中全部场景组成；画廊从原始元数据、WebP sidecar 与
+  验证报告（自动发现或 `--verification`）解析精确性状态。
 - 转码需要 `ffmpeg`（带 `libwebp_anim` 编码器）与 `ffprobe`，或 ffmpeg + WebP tools
-  `img2webp`；可用 `ffmpeg -hide_banner -encoders | grep -i webp` 自检，详细参数/回退见
+  `img2webp`；可用 `ffmpeg -hide_banner -encoders | grep -i webp` 自检，详细参数与回退见
   [retrace 脚本参考](../reference/retrace-scripts.md)。
 - 预览 E2E 需要 Chromium：`pnpm test:e2e:ci`（或 `pnpm exec playwright install chromium`）；
   `record-exact-videos.mjs` 自动启动预览前要求 `dist/index.html` 存在或传 `--build`。
-
-### 已知基线失败（与精确复刻无关）
-
-在干净基线 commit `5c249b0` 上，`tests/e2e/scene-authoring.spec.ts` 的 `expectTimelineTracks`
-预期失败：`buildTimelineTracks` 跳过 `!ob.moving` 的轨迹，而放置的静态障碍物默认 `moving=false`。
-若在完整 E2E 中看到该失败，先在干净 HEAD 快照上复核再判定是否由本次改动引入。
 
 ## 测试三件套 (Arrange-Act-Assert)
 
@@ -384,7 +397,7 @@ it.fails('this assumption holds', () => {
 });
 ```
 
-`it.fails` 用于明确"这事我们目前不支持但记录在案"。慎用。
+`it.fails` 用于记录当前明确不支持、但需要留档的行为；应谨慎使用。
 
 ## Mocking
 
@@ -456,9 +469,9 @@ pnpm test --coverage
 6. `pnpm test src/.../foo` 通过。
 7. 提交：`test(<scope>): cover ...` conventional commit。
 
-## 常见坑 (Common pitfalls)
+## 常见问题
 
-### "在我机器上跑过"
+### 本地通过但 CI 失败
 
 跑 `pnpm test` 全量。某些测试相互污染（共享 store 没重置），全量才暴露。
 
@@ -488,7 +501,7 @@ beforeEach(() => mapStore.setState({ entities: new Map() }));
 
 - [`src/hooks/__tests__/undoCancel.test.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/hooks/__tests__/undoCancel.test.ts)
 - [`src/hooks/__tests__/clickDedup.test.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/hooks/__tests__/clickDedup.test.ts)
-- [Vitest 4 docs](https://vitest.dev/)
+- [Vitest 文档](https://vitest.dev/)
 - [`vite.config.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/vite.config.ts) — vitest 配置
 
 ## 进阶 (Advanced)

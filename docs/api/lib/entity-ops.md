@@ -13,13 +13,13 @@ description: UI 与 Apollo proto 域之间的唯一适配层；包含编辑、�
 
 `entityOps` 把所有 proto-aware 操作收敛到一个模块，UI 只 import `@/lib/entityOps`，永远不直接 import `@/core/geometry/apolloCompile`。
 
-审计入口：
+边界检查：
 
 ```bash
 git grep "from '@/core/geometry/apolloCompile'" -- 'src/components/**' 'src/hooks/**'
 ```
 
-非空结果 = 新泄漏，PR 阻塞修复。
+非空结果表示存在绕过 `entityOps` 的直接引用，应在提交前修复。
 
 ## 模块拆分
 

@@ -27,24 +27,24 @@ description: ⌘K 命令面板的使用、与 Action Registry 的关系、cmdk �
 
 ```
                 ┌────────────────────────────────────────────┐
-                │ 🔍  Type a command or search...     [ESC]  │
+                │     Type a command or search...     [ESC]  │
                 ├────────────────────────────────────────────┤
                 │ FILE                                       │
                 │   ⬆  Import Apollo Map...                  │
                 │   ⬇  Export Apollo Map (.bin)        ⌘ S   │
                 │   ⬇  Export Apollo Map (.txt)       ⇧⌘ S   │
-                │   ⚙  Settings                        ⌘ ,   │
+                │      Settings                        ⌘ ,   │
                 │ EDIT                                       │
                 │   ↶  Undo                            ⌘ Z   │
                 │   ↷  Redo                           ⇧⌘ Z   │
-                │   🗑  Delete Selection                ⌫     │
-                │   🔗  Connect Lanes                   C    │
+                │      Delete Selection                ⌫     │
+                │      Connect Lanes                   C    │
                 │ VIEW                                       │
                 │   ⊞  Toggle Grid                     ⌘ G   │
-                │   🧲  Toggle Snap                          │
-                │   🪟  Reset Layout                          │
+                │      Toggle Snap                          │
+                │      Reset Layout                          │
                 │ TOOL                                       │
-                │   ✏  Draw Polyline                    P    │
+                │      Draw Polyline                    P    │
                 │   ⌒  Draw Bezier                      B    │
                 │   ◯  Draw Arc                         A    │
                 │   ▭  Draw Rectangle                   R    │
@@ -138,11 +138,11 @@ value={`${action.label} ${group}`}
 
 ## 显示 toggle 状态 / Toggle Indicator
 
-切换型 ActionDef（`isToggle: true`）会在条目右侧显示 ✓ 标记，前提 `getToggleState(id)` 返回 true。例如：
+切换型 ActionDef（`isToggle: true`）会在条目右侧显示 `*` 标记，前提 `getToggleState(id)` 返回 true。例如：
 
 | 当前状态                | UI                          |
 | ----------------------- | --------------------------- |
-| `gridEnabled === true`  | `Toggle Grid     ✓     ⌘ G` |
+| `gridEnabled === true`  | `Toggle Grid     *     ⌘ G` |
 | `gridEnabled === false` | `Toggle Grid           ⌘ G` |
 
 代码：`CommandPalette.tsx:107-118`。

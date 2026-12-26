@@ -12,8 +12,9 @@ import {
 } from './helpers/scenarioReplay';
 
 /**
- * Exact retrace recording: one WebM per map (fast draw + snapshot + exact export)
- * and per scenario (author from blank via real UI + exact diff checks).
+ * Exact retrace recording: one WebM per map (real-UI draw + bulk entity
+ * attributes + metadata form + exact export) and per scenario (author from
+ * blank via real UI + exact diff checks).
  *
  * Opt-in (so regular E2E runs never record):
  *   RECORD_EXACT=1
@@ -299,6 +300,7 @@ if (selectedOperations.length === 0) {
             recordedTest.skip(true, availability.message);
             return;
           }
+          rec.step('prepare recording view (collapse sidebar)');
           const report = await runExactMapRetrace(page, mapName, {
             saveScreenshot: false,
             onProgress: (message) => rec.step(message),
@@ -306,7 +308,7 @@ if (selectedOperations.length === 0) {
           rec.recipeSummary = {
             lanes: report.targetCounts.lane ?? report.drawable.lanes,
             drawableLanes: report.drawable.lanes,
-            degenerateLanes: report.skippedDegenerate,
+            degenerateLanes: report.drawable.degenerateLanes,
             roads: report.mapInfo.roads,
             polygons: report.drawable.polygons,
             lines: report.drawable.lines,
@@ -320,12 +322,14 @@ if (selectedOperations.length === 0) {
             drawn: report.drawn,
             drawable: report.drawable,
             targetCounts: report.targetCounts,
+            degenerateLanes: report.drawable.degenerateLanes,
             skippedDegenerate: report.skippedDegenerate,
+            fallbacks: report.fallbacks.length,
+            retried: report.retried.length,
             skippedUnsupported: report.skippedUnsupported.length,
             skippedRejected: report.skippedRejected,
             timings: report.timings,
             entityCount: report.entityCount,
-            snapshot: report.snapshot,
             statusText: report.statusText,
             statusFilename: report.statusFilename,
             screenshot: report.screenshot,
@@ -336,8 +340,8 @@ if (selectedOperations.length === 0) {
             `exact export saved: ${report.exportPath ?? 'none'} (${report.exportBytes} bytes)`,
           );
           rec.step(
-            `verified: drawn=${report.drawn.total}/${report.drawable.total}, ` +
-              `entities after snapshot=${report.entityCount.afterSnapshot ?? 'n/a'}`,
+            `verified: drawn=${report.drawn.total}/${report.expectedEntities}, ` +
+              `entities=${report.entityCount.afterDraw}, fallbacks=${report.fallbacks.length}`,
           );
           expect(report.passed).toBe(true);
         } else {
@@ -345,6 +349,7 @@ if (selectedOperations.length === 0) {
           const recipe = loadScenarioRecipe(scenarioName);
           rec.step('install blank scenario init');
           await installScenarioInit(page);
+          rec.step('prepare recording view (collapse sidebar)');
           rec.step(
             `author scenario from blank via real UI (${recipe.format}, custom PROJ ${recipe.projection})`,
           );

@@ -153,7 +153,7 @@ pred/succ 的关键。
 | `collectCandidates` | O(N · V_avg)；N = entities，V_avg = 平均顶点数 |
 | `findSnapTarget`    | O(\|vertices\|) + O(\|edges\|) per call        |
 
-实测：1000 entity 平均 30 顶点 / 30 edge，单次 < 1ms。
+参考量级：1000 entity 平均 30 顶点 / 30 edge，单次 < 1ms。
 
 ## 测试覆盖
 

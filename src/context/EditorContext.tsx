@@ -16,8 +16,13 @@ export function EditorProvider({
   return <EditorContext.Provider value={actorRef}>{children}</EditorContext.Provider>;
 }
 
+/** Reads the editor actor when rendered under EditorProvider; `null` otherwise. */
+export function useOptionalEditorActor(): EditorActorRef | null {
+  return use(EditorContext);
+}
+
 export function useEditorActor(): EditorActorRef {
-  const actorRef = use(EditorContext);
+  const actorRef = useOptionalEditorActor();
   if (!actorRef) {
     throw new Error('useEditorActor must be used within EditorProvider');
   }

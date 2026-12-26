@@ -172,13 +172,38 @@ export function oneOfValueForVariant(
   return next;
 }
 
+const RESERVED_FIELD_KEYS: Record<string, boolean> = {
+  ['__proto__']: true,
+  constructor: true,
+  prototype: true,
+  toString: true,
+  hasOwnProperty: true,
+};
+
+/** Keys that shadow prototype members cannot be safely created as raw JSON fields. */
+export function isReservedFieldKey(key: string): boolean {
+  return Object.hasOwn(RESERVED_FIELD_KEYS, key) || key in Object.prototype;
+}
+
+/** Validate a raw unknown-field key and return the trimmed key, or null when it must be rejected. */
+export function normalizeUnknownFieldKey(
+  fields: Readonly<Record<string, SchemaNode>>,
+  record: Record<string, unknown>,
+  rawKey: string,
+): string | null {
+  const key = rawKey.trim();
+  if (key === '' || isReservedFieldKey(key)) return null;
+  if (Object.hasOwn(fields, key) || Object.hasOwn(record, key)) return null;
+  return key;
+}
+
 export function unknownKeysFor(
   fields: Readonly<Record<string, SchemaNode>>,
   record: Record<string, unknown>,
 ): string[] {
   const out: string[] = [];
   for (const key of Object.keys(record)) {
-    if (!(key in fields)) out.push(key);
+    if (!Object.hasOwn(fields, key)) out.push(key);
   }
   return out;
 }

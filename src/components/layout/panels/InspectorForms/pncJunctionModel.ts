@@ -99,11 +99,17 @@ export function removePassageGroup(groups: PassageGroup[], gid: string): Passage
 
 export function updatePassageInGroup(
   groups: PassageGroup[],
-  gid: string,
+  groupIndex: number,
+  passageIndex: number,
   next: Passage,
 ): PassageGroup[] {
-  return groups.map((g) =>
-    g.id === gid ? { ...g, passages: g.passages.map((p) => (p.id === next.id ? next : p)) } : g,
+  return groups.map((group, gi) =>
+    gi === groupIndex
+      ? {
+          ...group,
+          passages: group.passages.map((passage, pi) => (pi === passageIndex ? next : passage)),
+        }
+      : group,
   );
 }
 

@@ -186,14 +186,14 @@ interface MapHeader {
 
 ## 键盘鼠标速查表 / Shortcut Cheatsheet
 
-| 操作           | 快捷键 / Where | 备注                          |
-| -------------- | -------------- | ----------------------------- |
-| 触发导入       | `⌘K → Import`  | 命令面板                      |
-| 拖拽导入       | 拖入窗口松手   | 与菜单共用 `mapIO.importFile` |
-| 取消选择       | 文件选择器 ESC | macOS 不依赖 focus 推断       |
-| 投影对话框确认 | `Enter`        | 等价 "Use this projection"    |
-| 投影对话框关闭 | `Esc`          | 等价 Cancel                   |
-| 取消进度       | 浮层右上 ✕     | 调 worker.terminate()         |
+| 操作           | 快捷键 / Where     | 备注                          |
+| -------------- | ------------------ | ----------------------------- |
+| 触发导入       | `⌘K → Import`      | 命令面板                      |
+| 拖拽导入       | 拖入窗口松手       | 与菜单共用 `mapIO.importFile` |
+| 取消选择       | 文件选择器 ESC     | macOS 不依赖 focus 推断       |
+| 投影对话框确认 | `Enter`            | 等价 "Use this projection"    |
+| 投影对话框关闭 | `Esc`              | 等价 Cancel                   |
+| 取消进度       | 浮层右上角关闭按钮 | 调 worker.terminate()         |
 
 ## 常见问题 / Troubleshooting
 

@@ -126,7 +126,7 @@ try {
 
 ## 调用方
 
-- `src/io/mapIO.ts` — import / export 的进度回调
+- `src/application/mapIO.ts` — import / export 的进度回调
 - `src/components/layout/StatusBar.tsx` — 渲染条
 - `src/hooks/useColdLayer.ts` — 大幅重建时短暂占用
 
@@ -219,5 +219,5 @@ expect(useTaskProgressStore.getState().activeTask).toBeNull();
 
 - [`apolloMapStore`](./apollo-map-store.md) — `info.counts` 是 import 完成后的"摘要"
 - `StatusBar.tsx` — 唯一渲染方
-- `src/io/mapIO.ts` — 主要 begin/update/end 来源
+- `src/application/mapIO.ts` — 主要 begin/update/end 来源
 - `src/hooks/useColdLayer.ts` — 大幅重建短暂占用

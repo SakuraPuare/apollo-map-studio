@@ -213,11 +213,7 @@ describe('mapIO edge cases', () => {
           counts: { crosswalk: 1 },
           projString: UTM_PRESETS.beijing,
         },
-        header: {
-          projection: {
-            proj: UTM_PRESETS.beijing,
-          },
-        },
+        header: null,
         bounds: null,
         lastError: null,
       });

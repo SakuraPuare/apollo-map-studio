@@ -6,22 +6,22 @@ description: pnpm package:linux/mac/win 用法、electron-builder.yml 配置、�
 # 打包桌面版本
 
 桌面版基于 Electron + electron-builder。`package.json` 提供
-`package:linux` / `package:mac` / `package:win` 三个脚本；CI 在每个
-平台分别跑，tag 推送到 main 时自动 release。
+`package:linux` / `package:mac` / `package:win` 三个脚本；CI 在各平台分别
+运行，推送 `v*` tag 时自动创建 release。
 
-::: tip 三道关
+::: tip 三个步骤
 
 1. **Web 资产** —— `pnpm build:web` 产出 `dist/`。
 2. **Electron 主进程** —— `pnpm build:electron` 编译 TypeScript 到
    `dist-electron/`。
 3. **electron-builder** —— 打包成原生安装包，写入 `release/`。
 
-`pnpm package:*` 一次性串完。
+`pnpm package:*` 依次执行全部步骤。
 :::
 
 ## 目标 (Goal)
 
-本机产出三平台安装包：
+产出三平台安装包：
 
 - Linux：AppImage + .deb
 - macOS：DMG (universal)
@@ -29,12 +29,11 @@ description: pnpm package:linux/mac/win 用法、electron-builder.yml 配置、�
 
 ## 前置条件 (Prerequisites)
 
-- Node 22.22.1+, pnpm 11.5.2。
-- macOS 包必须在 macOS 上打（电子签名只能本机做）。
-- Windows 包可在 Linux 上交叉打（无签名时）；但 NSIS code signing 需
-  Windows + 证书 token。
-- 已在 `~/.apollo-map-studio/license.json` 验证测过 license 流程
-  ([签发激活码](./issuing-license-keys))。
+- Node 22.22.1+，pnpm 11.5.2。
+- macOS 包必须在 macOS 上构建（代码签名只能在本机完成）。
+- Windows 包可在 Linux 上交叉构建（无签名时）；但 NSIS 代码签名需要
+  Windows 与证书 token。
+- 已按 [签发激活码](./issuing-license-keys) 验证过 license 流程。
 
 ## 打包流水线
 
@@ -52,7 +51,7 @@ flowchart LR
 
 ## 步骤 (Step-by-step)
 
-### 1. 本地干净打 Linux 包
+### 1. 本地构建 Linux 包
 
 ```bash
 pnpm install --frozen-lockfile
@@ -63,7 +62,7 @@ ls release/
 ```
 
 `release/` 内还有 `builder-debug.yml`、`builder-effective-config.yaml`，
-是 builder 自检产物，CI 已 exclude，本地可忽略。
+属于 builder 自检产物，CI 已排除，本地可忽略。
 
 ### 2. 配置 `electron-builder.yml`
 
@@ -86,9 +85,9 @@ publish: null
 ```
 
 ::: warning `dependencies: {}` 是有意为之
-electron-builder 默认会把 `package.json.dependencies` 全部 npm install 进
-打包，但所有运行时代码已经被 vite bundling 进 `dist-electron/`，再装一遍
-是无意义的几百 MB。手动清零。
+electron-builder 默认会将 `package.json.dependencies` 全部通过 npm install
+打进包内，但所有运行时代码已经由 vite 打包进 `dist-electron/`，重复安装会
+增加数百 MB 体积。因此需要手动清空。
 :::
 
 ### 3. 添加 macOS 配置
@@ -131,8 +130,8 @@ pnpm package:mac
 ```
 
 ::: danger 不要把证书提交到 git
-`developer-id.p12` 永远不进 repo。CI 用 GitHub secrets 注入：
-`secrets.MAC_CSC_LINK` / `secrets.MAC_CSC_KEY_PASSWORD` / etc.
+`developer-id.p12` 不得进入仓库。CI 通过 GitHub secrets 注入：
+`secrets.MAC_CSC_LINK` / `secrets.MAC_CSC_KEY_PASSWORD` 等。
 :::
 
 ### 5. 公证（macOS）
@@ -171,9 +170,9 @@ export CSC_KEY_PASSWORD='password'
 pnpm package:win
 ```
 
-::: warning EV 证书用 USB token
-EV 证书私钥不可导出，必须 USB token 上签。CI 上做 EV 签名很麻烦，常见
-方案：本地交付前签 + 上传到 GitHub Release。
+::: warning EV 证书使用 USB token
+EV 证书私钥不可导出，必须通过 USB token 签名。CI 中进行 EV 签名较复杂，
+常见方案为本地签名后上传至 GitHub Release。
 :::
 
 ### 7. Linux AppImage / .deb
@@ -222,35 +221,36 @@ sequenceDiagram
 
 ## 测试清单 (Testing checklist)
 
-- [ ] `pnpm package:linux` 在 Ubuntu 22.04 出 AppImage 与 deb，双击都能跑。
-- [ ] `pnpm package:mac` 在 macOS 14 出 DMG，`xattr -d com.apple.quarantine`
-      后能开。
-- [ ] `pnpm package:win` 在 Windows 11 出 NSIS，安装器能修改安装目录。
-- [ ] 安装后首次启动出 license 激活弹窗。
-- [ ] 离线运行：拔网线启动应仍能进编辑器（除了首次激活）。
+- [ ] `pnpm package:linux` 在 Ubuntu 22.04 产出 AppImage 与 deb，双击均可运行。
+- [ ] `pnpm package:mac` 在 macOS 14 产出 DMG，执行
+      `xattr -d com.apple.quarantine` 后可正常打开。
+- [ ] `pnpm package:win` 在 Windows 11 产出 NSIS 安装器，安装器可修改安装目录。
+- [ ] 安装后首次启动显示 license 激活弹窗。
+- [ ] 离线运行：断开网络后仍可进入编辑器（首次激活除外）。
 - [ ] 增量解压：DMG 内 app 大小 < 250 MB（asar 压缩生效）。
-- [ ] 启动时间 < 3s（measure with `electron --inspect`）。
+- [ ] 启动时间 < 3s（使用 `electron --inspect` 测量）。
 
 ## 常见坑 (Common pitfalls)
 
 ### `dependencies` 把整个 node_modules 打进去
 
-`extraMetadata.dependencies: {}` 没设。检查 asar 大小，超 200 MB 必查。
+未设置 `extraMetadata.dependencies: {}`。检查 asar 大小，超过 200 MB 时
+需要排查。
 
 ### macOS "已损坏，无法打开"
 
-未签名 / 公证。开发自测可用：
+未签名或未公证。开发自测可执行：
 
 ```bash
 xattr -d com.apple.quarantine /Applications/Apollo\ Map\ Studio.app
 ```
 
-但发给客户必须签名 + 公证。
+发布给客户必须完成签名与公证。
 
 ### Windows SmartScreen 警告
 
-无 EV 签名都会出 "Microsoft Defender SmartScreen 已阻止"。需要积累
-信誉（Microsoft Defender Reputation Service）或买 EV 证书直接通过。
+无 EV 签名时会提示 "Microsoft Defender SmartScreen 已阻止"。需要积累
+信誉（Microsoft Defender Reputation Service）或使用 EV 证书。
 
 ### Linux .deb 缺依赖
 
@@ -262,13 +262,13 @@ deb:
   depends: ['libgtk-3-0', 'libnotify4', 'libnss3']
 ```
 
-电子默认会推断，但偶尔漏。
+electron-builder 默认会推断依赖，但可能遗漏。
 
 ### 路径大小写跨平台问题
 
-Linux 大小写敏感，macOS 默认不敏感，Windows 不敏感。在 `import` 写错
-大小写时 macOS 本地不报错但 Linux CI 红。提交前跑 `pnpm build:web` 在
-Linux 上验证（CI 会替你）。
+Linux 大小写敏感，macOS 默认不敏感，Windows 不敏感。`import` 路径大小写
+错误时 macOS 本地不报错，但 Linux CI 会失败。提交前应在 Linux 上运行
+`pnpm build:web` 验证（CI 也会执行）。
 
 ### 启动时报 `Cannot find module 'dist-electron/main.cjs'`
 
@@ -316,7 +316,7 @@ app.setLoginItemSettings({ openAtLogin: true });
 
 提供给用户开关，默认 false。
 
-::: tip 发版仪式感
-Tag 后做一次 5 分钟手测：装包 → 激活 → 导入示例地图 → 画一条 lane →
-导出 → 卸载。这五步走通 = 用户能跑通。
+::: tip 发版验证
+打 tag 后执行一次 5 分钟手动冒烟测试：安装 → 激活 → 导入示例地图 →
+绘制一条 lane → 导出 → 卸载。全部通过表示基本用户流程可用。
 :::

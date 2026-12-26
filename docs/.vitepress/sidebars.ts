@@ -27,10 +27,10 @@ export const zhSidebarGuide = [
     ],
   },
   {
-    text: '端到端复刻教程',
+    text: '端到端复刻与验证',
     items: [
       { text: '从空白手绘官方地图（0.25 m）', link: '/guide/draw-map-from-blank' },
-      { text: '地图快照与下采样（Toolbox）', link: '/guide/map-snapshot-and-downsampling' },
+      { text: '地图下采样与批量属性编辑', link: '/guide/map-downsampling-and-attributes' },
       { text: '精确复刻与验证指南', link: '/guide/exact-retrace-and-verification' },
       { text: '逐实体重绘步骤清单', link: '/guide/draw-map-from-blank-steps' },
       { text: '实战走查教程（地图 + 场景）', link: '/guide/tutorial-concrete-walkthroughs' },
@@ -133,6 +133,8 @@ export const zhSidebarArchitecture = [
       { text: '测试策略', link: '/architecture/testing-strategy' },
       { text: '构建打包', link: '/architecture/build-and-bundle' },
       { text: '精确复刻管线', link: '/architecture/exact-retrace-pipeline' },
+      { text: '长耗时操作设计规范', link: '/architecture/long-running-tasks' },
+      { text: '场景选择与编辑手柄', link: '/architecture/scene-selection' },
     ],
   },
 ];
@@ -164,7 +166,7 @@ export const zhSidebarApi = [
       { text: 'Components Overview', link: '/api/components/' },
       { text: 'WorkspaceLayout', link: '/api/components/workspace-layout' },
       { text: 'MapCanvas', link: '/api/components/map-canvas' },
-      { text: 'MapSnapshotDialog', link: '/api/components/map-snapshot-dialog' },
+      { text: 'MapAttributesDialog', link: '/api/components/map-attributes-dialog' },
       { text: 'MenuBar', link: '/api/components/menu-bar' },
       { text: 'ToolStrip', link: '/api/components/tool-strip' },
       { text: 'ActivityBar', link: '/api/components/activity-bar' },
@@ -172,6 +174,7 @@ export const zhSidebarApi = [
       { text: 'LayerTree', link: '/api/components/layer-tree' },
       { text: 'SearchPanel', link: '/api/components/search-panel' },
       { text: 'InspectorForms', link: '/api/components/inspector-forms' },
+      { text: 'ScenarioPropertiesEditor', link: '/api/components/scenario-properties-editor' },
       { text: 'LaneRefList', link: '/api/components/lane-ref-list' },
       { text: 'SettingsPanel', link: '/api/components/settings-panel' },
       { text: 'SettingsDialog（兼容入口）', link: '/api/components/settings-dialog' },
@@ -246,6 +249,7 @@ export const zhSidebarApi = [
     collapsed: true,
     items: [
       { text: 'Map IO', link: '/api/io/map-io' },
+      { text: 'Header Patch', link: '/api/io/header-patch' },
       { text: 'io/import-parse-base-map（兼容入口）', link: '/api/io/import-parse-base-map' },
       { text: 'Apollo IO Bridge', link: '/api/io/apollo-io-bridge' },
       { text: 'Apollo IO Protocol', link: '/api/io/apollo-io-protocol' },
@@ -375,19 +379,23 @@ export const zhSidebarSuperpowers = [
 
 export const zhSidebarAudits = [
   {
-    text: '审计与结果',
+    text: '验证与审计',
     items: [
-      { text: '审计报告索引', link: '/audits/' },
+      { text: '验证报告索引', link: '/audits/' },
+      {
+        text: '全量纯 UI 复刻结果（2026-12-26）',
+        link: '/audits/2026-12-26-pure-ui-retrace-results',
+      },
       {
         text: '新资产能力审计（2026-12-25）',
         link: '/audits/2026-12-25-new-assets-capability-audit',
       },
       {
-        text: '从空白重绘全量结果（2026-12-25）',
+        text: '从空白重绘全量结果（2026-12-25，历史方法）',
         link: '/audits/2026-12-25-blank-retrace-results',
       },
       {
-        text: '全量精确复刻结果（2026-12-25）',
+        text: '全量精确复刻结果（2026-12-25，历史方法）',
         link: '/audits/2026-12-25-exact-retrace-results',
       },
     ],
@@ -439,8 +447,8 @@ export const enSidebarGuide = [
     text: 'End-to-End Retrace',
     items: [
       {
-        text: 'Map Snapshot & Downsampling',
-        link: '/en/guide/map-snapshot-and-downsampling',
+        text: 'Map Downsampling & Bulk Attributes',
+        link: '/en/guide/map-downsampling-and-attributes',
       },
       {
         text: 'Exact Retrace & Verification',
@@ -540,6 +548,7 @@ export const enSidebarArchitecture = [
       { text: 'Testing Strategy', link: '/en/architecture/testing-strategy' },
       { text: 'Build & Bundle', link: '/en/architecture/build-and-bundle' },
       { text: 'Exact Retrace Pipeline', link: '/en/architecture/exact-retrace-pipeline' },
+      { text: 'Long-Running Operations', link: '/en/architecture/long-running-tasks' },
     ],
   },
 ];
@@ -571,7 +580,7 @@ export const enSidebarApi = [
       { text: 'Overview', link: '/en/api/components/' },
       { text: 'WorkspaceLayout', link: '/en/api/components/workspace-layout' },
       { text: 'MapCanvas', link: '/en/api/components/map-canvas' },
-      { text: 'MapSnapshotDialog', link: '/en/api/components/map-snapshot-dialog' },
+      { text: 'MapAttributesDialog', link: '/en/api/components/map-attributes-dialog' },
       { text: 'MenuBar', link: '/en/api/components/menu-bar' },
       { text: 'ToolStrip', link: '/en/api/components/tool-strip' },
       { text: 'ActivityBar', link: '/en/api/components/activity-bar' },
@@ -579,6 +588,7 @@ export const enSidebarApi = [
       { text: 'LayerTree', link: '/en/api/components/layer-tree' },
       { text: 'SearchPanel', link: '/en/api/components/search-panel' },
       { text: 'InspectorForms', link: '/en/api/components/inspector-forms' },
+      { text: 'ScenarioPropertiesEditor', link: '/en/api/components/scenario-properties-editor' },
       { text: 'LaneRefList', link: '/en/api/components/lane-ref-list' },
       { text: 'SettingsPanel', link: '/en/api/components/settings-panel' },
       {
@@ -665,6 +675,7 @@ export const enSidebarApi = [
     collapsed: true,
     items: [
       { text: 'Map IO', link: '/en/api/io/map-io' },
+      { text: 'Header Patch', link: '/en/api/io/header-patch' },
       {
         text: 'io/import-parse-base-map (compatibility entry)',
         link: '/en/api/io/import-parse-base-map',
@@ -781,19 +792,23 @@ export const enSidebarSuperpowers = [
 
 export const enSidebarAudits = [
   {
-    text: 'Audits & Results',
+    text: 'Verification & Audits',
     items: [
-      { text: 'Audits Index', link: '/en/audits/' },
+      { text: 'Verification Reports Index', link: '/en/audits/' },
+      {
+        text: 'Pure-UI Retrace Results (2026-12-26, zh)',
+        link: '/audits/2026-12-26-pure-ui-retrace-results',
+      },
       {
         text: 'New Assets Capability Audit (2026-12-25, zh)',
         link: '/audits/2026-12-25-new-assets-capability-audit',
       },
       {
-        text: 'Blank Retrace Results (2026-12-25, zh)',
+        text: 'Blank Retrace Results (2026-12-25, legacy method, zh)',
         link: '/audits/2026-12-25-blank-retrace-results',
       },
       {
-        text: 'Exact Retrace Results (2026-12-25, zh)',
+        text: 'Exact Retrace Results (2026-12-25, legacy method, zh)',
         link: '/audits/2026-12-25-exact-retrace-results',
       },
     ],

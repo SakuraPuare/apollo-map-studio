@@ -1,25 +1,50 @@
 import { FormProvider } from 'react-hook-form';
 import { Section, Select, Value } from '@/components/ui/form-fields';
 import { stopSignSchema, stopSignTypeOptions } from '@/lib/schemas';
+import { useMapStore } from '@/store/mapStore';
 import type { StopSignEntity } from '@/types/apollo';
+import type { GeoPoint } from '@/types/entities';
 import { useEntityForm } from './formSync';
 import { applyStopSignFormValuesToEntity, stopSignFormValuesFromEntity } from './stopSignFormModel';
 import { EntityIdField } from './entityIdField';
-import { MapGeometryPointsEditor } from './geometryPointsEditor';
+import { CurveListEditor, MapGeometryPointsEditor, OverlapIdsField } from './geometryPointsEditor';
+import { appendDefaultCurve, removeCurveAt, replaceCurvePoints } from './geometryPointsModel';
 import { useTranslation } from '@/i18n';
+
+function readLiveStopSign(entity: StopSignEntity): StopSignEntity {
+  const live = useMapStore.getState().entities.get(entity.id);
+  return live?.entityType === 'stopSign' ? live : entity;
+}
 
 export function StopSignForm({ entity }: { entity: StopSignEntity }) {
   const { t } = useTranslation();
-  const { methods } = useEntityForm({
+  const { methods, updateEntity } = useEntityForm({
     entity,
     validation: stopSignSchema,
     valuesFromEntity: stopSignFormValuesFromEntity,
     applyToEntity: applyStopSignFormValuesToEntity,
   });
 
+  const updateStopLinePoints = (curveIndex: number, points: GeoPoint[]) => {
+    const live = readLiveStopSign(entity);
+    const stopLines = replaceCurvePoints(live.stopLines, curveIndex, points);
+    if (stopLines) updateEntity(live.id, { ...live, stopLines });
+  };
+
+  const addStopLine = () => {
+    const live = readLiveStopSign(entity);
+    updateEntity(live.id, { ...live, stopLines: appendDefaultCurve(live.stopLines) });
+  };
+
+  const removeStopLine = (curveIndex: number) => {
+    const live = readLiveStopSign(entity);
+    const stopLines = removeCurveAt(live.stopLines, curveIndex);
+    if (stopLines) updateEntity(live.id, { ...live, stopLines });
+  };
+
   return (
     <FormProvider {...methods}>
-      <form>
+      <form className="min-w-0">
         <Section title={t('common.attributes')}>
           <Value label={t('common.id')} value={<EntityIdField entityId={entity.id} />} />
           <Select
@@ -30,7 +55,16 @@ export function StopSignForm({ entity }: { entity: StopSignEntity }) {
           />
           <Value label={t('common.stopLines')} value={entity.stopLines.length || '—'} />
           <Value label={t('common.overlaps')} value={entity.overlapIds.length || '—'} />
+          <OverlapIdsField entity={entity} />
         </Section>
+        <CurveListEditor
+          curves={entity.stopLines}
+          testIdPrefix="stop-sign-stop-lines"
+          label={t('common.stopLines')}
+          onChangeCurvePoints={updateStopLinePoints}
+          onAddCurve={addStopLine}
+          onRemoveCurve={removeStopLine}
+        />
         <MapGeometryPointsEditor entity={entity} />
       </form>
     </FormProvider>

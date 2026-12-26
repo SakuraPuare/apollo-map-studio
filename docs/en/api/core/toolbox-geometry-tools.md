@@ -9,7 +9,7 @@ description: Export contract of src/core/toolbox/geometryTools.ts — simplifyRo
 > Barrel: `src/core/toolbox/index.ts` (re-exports all public functions and types)
 > Tests: `src/core/toolbox/__tests__/geometryTools.test.ts`
 > UI caller: `src/components/layout/panels/ToolboxPanel.tsx`
-> Docs: this page covers the **pure-function layer**; for the snapshot dialog see [MapSnapshotDialog](../components/map-snapshot-dialog.md)
+> Related UI: Toolbox's geometry-maintenance entry points (`ToolboxPanel`); for the bulk entity-attributes dialog see [MapAttributesDialog](../components/map-attributes-dialog.md)
 
 ## Purpose & Invariants
 
@@ -146,7 +146,7 @@ Simplifies three curves in order: `centralCurve`, `leftBoundary.curve`, `rightBo
 
 - Only replace a curve when it actually changed (`changed === true`); if all three are unchanged, return the original `lane` reference.
 - The new lane overrides only changed curves (keeps original objects for unchanged `leftBoundary` / `rightBoundary`); it **does not update** `lane.length`, `lane.turn`, `leftBoundary.length`, `rightBoundary.length`, samples, or row boundaries.
-- The source comment explains: downsampling only reduces point counts, preserving authored samples / boundaries / topology instead of re-deriving them (2026-12-25 exact retrace fix).
+- Downsampling only reduces point counts, preserving authored samples / boundaries / topology instead of re-deriving them.
 
 ### Road simplification: `simplifyRoad`
 
@@ -192,7 +192,7 @@ const changed = await useMapStore.getState().applyEntitiesAsync(result.changes, 
 
 Why `preserveDerived: true` is required:
 
-- A normal `applyEntitiesAsync` runs the full `applyMapMutationAsync` pipeline: lane topology reconcile → overlap reconcile (incremental) → road boundary reconcile → invalidate changed lane caches. For downsampled lane/road geometry this re-derives boundaries/samples/topology and triggers overlap / road-boundary side effects, making entity counts, IDs, road grouping, topology, and overlaps diverge from the exact target (0.25 m canonical target).
+- A normal `applyEntitiesAsync` runs the full `applyMapMutationAsync` pipeline: lane topology reconcile → overlap reconcile (incremental) → road boundary reconcile → invalidate changed lane caches. For downsampled lane/road geometry this re-derives boundaries/samples/topology and triggers overlap / road-boundary side effects, making entity counts, IDs, road grouping, topology, and overlaps diverge from the downsampled reference target (canonical target).
 - The `preserveDerived: true` branch writes `changes` (new entities already produced by `simplify*`) directly into `entities`, skipping topology / overlap / road-boundary derivation; it **explicitly resets three global caches**:
   - `resetSharedSpatialIndex()` (shared RBush spatial index)
   - `clearLaneArcLengthCache()` (lane arc-length cache)
@@ -287,12 +287,20 @@ Test file `src/core/toolbox/__tests__/geometryTools.test.ts` (vitest):
 
 Toolbox-level tests (`src/components/layout/panels/__tests__/toolboxSearch.ssr.test.tsx`, `toolbox.e2e.spec.tsx`) additionally verify: empty-map/entity-stats rendering, tolerance input and button disabling, point-count decrease with entity count unchanged after simplification (implementation uses `simplifyRoadGeometryAsync` + `applyEntitiesAsync(..., { preserveDerived: true })`), read-only license blocking writeback, undo restoring pre-simplification geometry stats, and no mutation on no-change.
 
+## Toolbox panel entry points
+
+`ToolboxPanel` exposes three geometry-maintenance actions and the bulk-attribute entry in one panel:
+
+- The simplify / rederive / overlap buttons call `simplifyRoadGeometryAsync`, `rederiveEditableGeometryAsync`, and `recomputeOverlapsAsync` respectively;
+- The Entity attributes button `toolbox-map-attributes` opens [MapAttributesDialog](../components/map-attributes-dialog.md); `mapStore.applyBulkAttributes(type, tsv)` commits non-geometry attributes atomically, also skipping the derive pipeline and resetting the three global caches;
+- When the license is read-only or a rendering task blocks editing, Toolbox buttons are disabled; the store side is still guarded by `assertEditable`.
+
 ## Related Links
 
 - [core/ layer overview](./index.md)
 - [elements/derive](./elements-derive.md) — `hasDeriveRules` / `applyDerive` and `_userOverrides` pinning semantics
-- [`mapStore`](../store/map-store.md) — `applyEntitiesAsync` (including `preserveDerived` and cache reset) and `updateEntities`
-- [MapSnapshotDialog](../components/map-snapshot-dialog.md) — Toolbox's exact snapshot entry
-- [Map snapshot and downsampling](../../guide/map-snapshot-and-downsampling.md) — 0.25 m recipe and user flow
-- [Exact retrace and verification](../../guide/exact-retrace-and-verification.md) — full retrace/export/compare results
+- [`mapStore`](../store/map-store.md) — `applyEntitiesAsync` (including `preserveDerived` and cache reset), `updateEntities`, and `applyBulkAttributes`
+- [MapAttributesDialog](../components/map-attributes-dialog.md) — Toolbox's bulk entity-attributes dialog
+- [Toolbox downsampling and bulk entity attributes](../../guide/map-downsampling-and-attributes.md) — user flow and operations guide
+- [Exact retrace and verification](../../guide/exact-retrace-and-verification.md) — full retrace/export/compare workflow
 - [Exact retrace pipeline](../../architecture/exact-retrace-pipeline.md) — architecture and data flow

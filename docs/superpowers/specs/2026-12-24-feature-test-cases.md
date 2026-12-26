@@ -1,6 +1,11 @@
+---
+title: Apollo Map Studio 功能测试用例手册（2026-12-24）
+description: 按 FR 编号组织的 Apollo Map Studio 功能验收用例与缺口评估。
+---
+
 # Apollo Map Studio 功能测试用例手册
 
-> 日期：2026-12-24  
+> 版本：2026-12-24  
 > 对应需求：`docs/superpowers/specs/2026-12-24-feature-requirements.md`  
 > 用法：按章节顺序人工验收；每条用例记录 `通过 / 失败 / 阻塞`，失败时附截图、控制台日志、导出文件。  
 > 优先级：**P0** 阻止核心链路；**P1** 重要体验/数据正确性；**P2** 辅助/边界能力。
@@ -409,22 +414,21 @@
 | E2E                  | `tests/e2e/`                                         | 真实浏览器导入导出、绘制、编辑、面板、场景、许可                  | 只保留覆盖完整用户旅程的用例，去掉重复 smoke                |
 | Benchmark            | `src/**/__tests__/*.bench.ts`                        | 大图/热路径性能                                                   | 与预算门禁配合，不放普通断言                                |
 
-### S.2 本次整理的删除/改名校验
+### S.2 测试文件清理与改名校验
 
 - **删除** `tests/e2e/smoke.spec.ts`：与 `app-smoke.spec.ts`、`harness-smoke.spec.ts` 重复的浅层启动 smoke；启动验证由后两者覆盖。
 - **改名** `src/io/proto/__tests__/__tmp_mapdata_fidelity.test.ts` → `officialMapFidelity.test.ts`：
   - 去掉 “TEMP / 删除 / 写报告到 /tmp” 临时审计语义；
   - 保留正式断言：官方地图全字段路径不丢失、值不漂移、字节 round-trip 无 delta；
   - 删除两个仅断言“发现至少一张地图”的低价值用例。
-- **改名** `src/hooks/__tests__/mapEventRouterBranches.agent59.test.ts` → `mapEventRouterBranches.test.ts`。
-- **改名** `src/io/scenario/__tests__/parseBranches.agent56.test.ts` → `parseBranches.test.ts`，去掉 describe 中的 agent 编号。
+- **改名** 临时分支测试文件 `mapEventRouterBranches` 与 `parseBranches` 已改为正式文件名，并移除 describe 中的临时编号。
 - **保留** `serializeBranches.test.ts`、`protoBranchCoverage.test.ts`、`storeBranchCoverage.test.ts` 等：虽然按分支组织，但断言的是可观察行为（序列化保留/修复、错误输入、状态 fallback），不是 tautology/源码文本检查。
 
 ### S.3 保留但需持续维护的测试
 
 - `serializeBranches.test.ts`（约 1292 行）：覆盖 Apollo/OpenSCENARIO 原始文档 sparse/malformed 字段的 preserve-and-patch 行为；若后续重构 serializer，应优先保留行为断言并可拆分分文件。
 - 官方地图 LFS 相关测试：CI checkout 不取 LFS 时必须跳过 pointer 文件（统一使用 `hasMapBin`/size 检查），本地有 LFS 对象时执行完整 fidelity/end-to-end。
-- 旧 WIP 测试文件（如未提交的 `mapIO.worker.integration.test.ts`、OpenDRIVE/scenario 新测试）不在本次整理范围内，由对应功能负责人收尾后纳入。
+- 旧 WIP 测试文件（如未提交的 `mapIO.worker.integration.test.ts`、OpenDRIVE/scenario 新测试）不在该次整理范围内，由对应功能负责人收尾后纳入。
 - 新资产（commit `ecc1689`）相关回归测试：`reconcileOfficialMaps.test.ts`（官方图 overlap 保留 + 幂等）、`mapMutationPipelineScope.test.ts`（属性编辑零副作用）、`mapTopologyImport.test.ts`/`mapStore.rename.test.ts`（拓扑覆盖与改名）、`schemaReferenceRules.test.ts`、`obstacleLifecycle.test.ts`、`scenarioEntityCategoryTrigger.test.ts`、`realMapScenarios.test.ts`/`avoidance.test.ts`（真实场景路由与避障）、`tests/e2e/task-progress-regression.spec.ts`（React #185）。语料计数期望为 **380**。
 
 ---

@@ -12,7 +12,7 @@ description: Entity-detail form dispatcher — routes to 17 Apollo form variants
 > - `src/components/layout/panels/InspectorForms/pncJunction.tsx` (bespoke)
 > - `src/components/layout/panels/InspectorForms/overlap.tsx` (bespoke + override pinning)
 > - `src/components/layout/panels/InspectorForms/<entity>.tsx` (simple hand-written forms)
-> - `src/components/layout/panels/InspectorForms/readOnly.tsx` (read-only summary forms)
+> - `src/components/layout/panels/InspectorForms/readOnly.tsx` (summary and geometry-edit forms)
 > - `src/components/layout/panels/InspectorForms/formSync.ts` (hand-written form sync hook)
 > - `src/components/layout/panels/InspectorForms/DrawingForm.tsx` (fallback for drawing primitives)
 > - `src/components/layout/panels/InspectorForms/resolver.ts` (zod resolver helper)
@@ -58,24 +58,25 @@ export function EntityForm({ entity }: { entity: MapEntity }): JSX.Element;
 
 `switch` table (`InspectorForms.tsx:46-80`):
 
-| `entityType`                                            | Form component                              |
-| ------------------------------------------------------- | ------------------------------------------- |
-| `lane`                                                  | `LaneForm` (→ `SchemaForm`)                 |
-| `junction`                                              | `JunctionForm` (`junction.tsx`)             |
-| `parkingSpace`                                          | `ParkingSpaceForm` (`parkingSpace.tsx`)     |
-| `signal`                                                | `SignalForm` (`signal.tsx`)                 |
-| `stopSign`                                              | `StopSignForm` (`stopSign.tsx`)             |
-| `road`                                                  | `RoadForm` (`road.tsx`)                     |
-| `pncJunction`                                           | `PNCJunctionForm` (`pncJunction.tsx`)       |
-| `overlap`                                               | `OverlapForm` (`overlap.tsx`)               |
-| `area`                                                  | `AreaForm` (`area.tsx`)                     |
-| `barrierGate`                                           | `BarrierGateForm` (`barrierGate.tsx`)       |
-| `crosswalk`                                             | `CrosswalkForm` (read-only, `readOnly.tsx`) |
-| `speedBump`                                             | `SpeedBumpForm` (read-only, `readOnly.tsx`) |
-| `yieldSign`                                             | `YieldSignForm` (read-only, `readOnly.tsx`) |
-| `clearArea`                                             | `ClearAreaForm` (read-only, `readOnly.tsx`) |
-| `rsu`                                                   | `RSUForm` (read-only, `readOnly.tsx`)       |
-| any other (polyline/bezier/arc/rect/polygon/catmullRom) | `DrawingForm` (fallback)                    |
+| `entityType`                                            | Form component                                                                    |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `lane`                                                  | `LaneForm` (→ `SchemaForm`)                                                       |
+| `junction`                                              | `JunctionForm` (`junction.tsx`)                                                   |
+| `parkingSpace`                                          | `ParkingSpaceForm` (`parkingSpace.tsx`)                                           |
+| `signal`                                                | `SignalForm` (`signal.tsx`)                                                       |
+| `stopSign`                                              | `StopSignForm` (`stopSign.tsx`)                                                   |
+| `road`                                                  | `RoadForm` (`road.tsx`)                                                           |
+| `pncJunction`                                           | `PNCJunctionForm` (`pncJunction.tsx`)                                             |
+| `overlap`                                               | `OverlapForm` (`overlap.tsx`)                                                     |
+| `area`                                                  | `AreaForm` (`area.tsx`)                                                           |
+| `barrierGate`                                           | `BarrierGateForm` (`barrierGate.tsx`)                                             |
+| `crosswalk`                                             | `CrosswalkForm` (summary + geometry editor, `readOnly.tsx`)                       |
+| `speedBump`                                             | `SpeedBumpForm` (summary + position curve editor, `readOnly.tsx`)                 |
+| `yieldSign`                                             | `YieldSignForm` (summary + stopLines editor, `readOnly.tsx`)                      |
+| `clearArea`                                             | `ClearAreaForm` (summary + geometry editor, `readOnly.tsx`)                       |
+| `rsu`                                                   | `RSUForm` (summary + editable `junctionId`/overlapIds, `readOnly.tsx`)            |
+| `speedControl` / `parkingLot`                           | `SpeedControlForm` / `ParkingLotForm` (summary + geometry editor, `readOnly.tsx`) |
+| any other (polyline/bezier/arc/rect/polygon/catmullRom) | `DrawingForm` (fallback)                                                          |
 
 ## SchemaForm (generic)
 
@@ -114,7 +115,7 @@ diffLaneFormAgainstEntity(form, entity);
 shouldPersistLaneForm(form, entity);
 ```
 
-## Simple hand-written forms and read-only summaries
+## Simple hand-written forms and summary/geometry-edit forms
 
 Simple hand-written forms live in `InspectorForms/<entity>.tsx`. Each follows the same template:
 
@@ -123,10 +124,18 @@ Simple hand-written forms live in `InspectorForms/<entity>.tsx`. Each follows th
 3. `useEntityFormSync(entity, methods, formValuesFrom<Entity>)` handles id-swap reset and same-id drift sync.
 4. `methods.watch(...)` keeps only the real store-write rule, dedupes, then calls `updateEntity`.
 
-The read-only forms (`CrosswalkForm` / `SpeedBumpForm` / `YieldSignForm` / `ClearAreaForm` / `RSUForm`) live in
-`readOnly.tsx` and just render `<Section>` + `<Value>` rows — no react-hook-form involvement.
+Forms in `readOnly.tsx` (`CrosswalkForm` / `SpeedBumpForm` / `YieldSignForm` / `ClearAreaForm` / `RSUForm` / `ParkingLotForm` / `SpeedControlForm`) still display read-only attributes as summary rows, but expose ID editing (`EntityIdField`), `overlapIds` editing (`OverlapIdsField`), and the corresponding geometry editor (`MapGeometryPointsEditor` / `CurveListEditor`) where applicable. `RSUForm` edits `junctionId`; `SpeedControlForm` edits `name` and `speedLimit`.
 
-`SignalForm` is a special case: in addition to a `type` enum + a `signInfo` checkbox group, it edits `subsignals` inline and exposes a "Regenerate from stop line" button — the latter calls `regenerateSignalGeometry`, which rebuilds the signal silhouette.
+`SignalForm` is a special case: in addition to a `type` enum + a `signInfo` checkbox group, it edits `subsignals` inline (ID, type, and location X/Y/Z), edits stop-line/boundary curves, and exposes a "Regenerate from stop line" button — the latter calls `regenerateSignalGeometry`.
+
+### Lane, Road, and shared geometry editors
+
+- `LaneForm` renders `SchemaForm` plus `OverlapIdsField` and `MapGeometryPointsEditor`. The geometry editor provides numeric centerline points, left/right boundary curve point editors, and four width-sample editors (`leftSamples`, `rightSamples`, `leftRoadSamples`, `rightRoadSamples`). Boundary-type entries and virtual flags are schema fields.
+- `RoadForm` edits sections (add/remove, section ID, lane ID list), `junctionId`, and road-boundary outer/hole edges and edge types; boundary and `laneIds` edits write through `applyEntitiesAsync(..., { preserveDerived: true })`.
+- `EntityIdField` edits any entity ID; commit renames through `mapStore.renameEntity` and cascades references in one undo step.
+- `OverlapIdsField` provides an editable comma/whitespace-separated `overlapIds` input.
+
+For user-facing behavior see [Inspector Panel](/en/guide/inspector).
 
 ## PNCJunctionForm (bespoke)
 
@@ -140,7 +149,7 @@ Sub-IDs are minted via `nextSubId(SUB_PREFIX.passage, …)` / `nextSubId(SUB_PRE
 
 ## OverlapForm (bespoke + override pinning)
 
-`overlap.tsx` implements two "pin" mechanisms:
+`overlap.tsx` provides editable Participants (object list with type, object ID, `startS` / `endS` / `isMerge` / `regionOverlapId`), editable Region Overlaps (region IDs, polygons with numeric point editing), and two "pin" mechanisms:
 
 1. **`is_merge` pin**: in lane × lane overlaps, when the user toggles `is_merge` in the UI, the path `objects.<i>.laneOverlapInfo.isMerge` is appended to `entity._userOverrides`. The next reconcile run will not overwrite it.
 2. **`regionOverlaps` pin**: `entity._userOverrides += 'regionOverlaps'` freezes the region polygon list and the related `regionOverlapId` references.
@@ -192,31 +201,36 @@ sequenceDiagram
 - **latest entity ref**: `SchemaForm` owns the latest-entity ref internally; hand-written
   forms get the same behavior through `useEntityFormSync`, so `methods.watch` callbacks can read the latest entity without rewiring the subscription.
 - **`shouldPersistForm` is the death-loop gate**: watch writes the store → store triggers re-render → useEffect drift-sync runs → which fires watch → loop. `shouldPersistForm` returns true only if the form value still differs from the entity, otherwise short-circuits.
-- **`mode: 'onChange'`**: this is the regression gate from commit 6a83d9d (R1) — must not revert to `onSubmit`.
+- **`mode: 'onChange'`**: validation-gate contract — must not revert to `onSubmit`.
 - **Lazy load**: `InspectorForms` is loaded via `WorkspaceLayout/lazyPanels.tsx:36-39` (`LazyEntityForm`).
 
 ## Source map
 
-| Concern                      | File location                                         |
-| ---------------------------- | ----------------------------------------------------- |
-| EntityForm dispatcher        | `InspectorForms.tsx:45-80`                            |
-| Lane re-exports              | `InspectorForms.tsx:39-44`                            |
-| LaneForm                     | `InspectorForms/lane.tsx:32-34`                       |
-| SchemaForm body              | `SchemaForm.tsx:53-136`                               |
-| SchemaForm same-id drift     | `SchemaForm.tsx:85-101`                               |
-| SchemaForm watch persistence | `SchemaForm.tsx:105-114`                              |
-| Hand-written form sync hook  | `formSync.ts`                                         |
-| SignalForm special case      | `signal.tsx`                                          |
-| PNCJunctionForm              | `pncJunction.tsx:151-262`                             |
-| OverlapForm + override       | `overlap.tsx:65-212`                                  |
-| DrawingForm fallback         | `DrawingForm.tsx:4-23`                                |
-| zodResolverZ4                | `resolver.ts:9-11`                                    |
-| Schema definitions           | `src/types/inspectorSchema.ts` / `src/lib/schemas.ts` |
+| Concern                      | File location                                                            |
+| ---------------------------- | ------------------------------------------------------------------------ |
+| EntityForm dispatcher        | `InspectorForms.tsx:45-80`                                               |
+| Lane re-exports              | `InspectorForms.tsx:39-44`                                               |
+| LaneForm                     | `InspectorForms/lane.tsx:32-34`                                          |
+| SchemaForm body              | `SchemaForm.tsx:53-136`                                                  |
+| SchemaForm same-id drift     | `SchemaForm.tsx:85-101`                                                  |
+| SchemaForm watch persistence | `SchemaForm.tsx:105-114`                                                 |
+| Hand-written form sync hook  | `formSync.ts`                                                            |
+| SignalForm special case      | `signal.tsx`                                                             |
+| PNCJunctionForm              | `pncJunction.tsx:151-262`                                                |
+| OverlapForm + override       | `overlap.tsx:65-212`                                                     |
+| DrawingForm fallback         | `DrawingForm.tsx:4-23`                                                   |
+| zodResolverZ4                | `resolver.ts:9-11`                                                       |
+| Geometry/sample editors      | `geometryPointsEditor.tsx` / `geometryPointsModel.ts`                    |
+| Road sections/boundary       | `road.tsx` / `roadFormModel.ts`                                          |
+| Overlap object/region model  | `overlap.tsx` / `overlapModel.ts`                                        |
+| Editable entity ID           | `entityIdField.tsx` / `entityIdFieldModel.ts`                            |
+| Schema definitions           | `src/components/layout/panels/inspectorSchema.ts` / `src/lib/schemas.ts` |
 
 ## Cross-references
 
 - [WorkspaceLayout](./workspace-layout.md) → InspectorPanelContent → `LazyEntityForm`
 - [`mapStore.updateEntity`](/en/api/store/store-map)
-- [`entityOps`](/en/api/lib/) — R2 anti-corruption layer
+- [`entityOps`](/en/api/lib/) — anti-corruption layer
 - [LaneRefList](./lane-ref-list.md) — clickable lane-id pill list inside the inspector
-- [Architecture overview](/en/architecture/) — anti-corruption layer + R1 validation gate
+- [Inspector Panel](/en/guide/inspector) — user-facing form and geometry editor guide
+- [Architecture overview](/en/architecture/) — anti-corruption layer and validation gate

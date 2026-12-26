@@ -23,23 +23,23 @@ push**。本章列出规则背后的"为什么"以及好 / 坏示例。
 
 ### 必遵守的规则
 
-| 规则                                    | 等级  | 原因                        |
-| --------------------------------------- | ----- | --------------------------- |
-| `react-hooks/rules-of-hooks`            | error | 调用顺序错乱直接 runtime 崩 |
-| `react-hooks/exhaustive-deps`           | warn  | 闭包陷阱常见出 bug          |
-| `eqeqeq`                                | error | `==` 几乎总是 bug           |
-| `no-restricted-syntax: as unknown as X` | error | 见下文 "类型纪律"           |
-| `max-lines: 400`                        | warn  | AI 友好；超出请拆兄弟模块   |
-| `max-lines-per-function: 80`            | warn  | 同上                        |
-| `complexity: 15`                        | warn  | 圈复杂度高 = 难测难读       |
+| 规则                                    | 等级  | 原因                             |
+| --------------------------------------- | ----- | -------------------------------- |
+| `react-hooks/rules-of-hooks`            | error | 调用顺序错乱直接 runtime 崩      |
+| `react-hooks/exhaustive-deps`           | warn  | 闭包陷阱常见出 bug               |
+| `eqeqeq`                                | error | `==` 几乎总是 bug                |
+| `no-restricted-syntax: as unknown as X` | error | 见下文 "类型纪律"                |
+| `max-lines: 400`                        | warn  | 控制单文件规模；超出请拆兄弟模块 |
+| `max-lines-per-function: 80`            | warn  | 同上                             |
+| `complexity: 15`                        | warn  | 圈复杂度高 = 难测难读            |
 
-### AI 友好的尺寸约束
+### 尺寸约束的动机
 
 `eslint.config.js` 注释解释了为什么：
 
-> 小文件 / 小函数 = AI agent 能把整个单元装进上下文做局部推理。超出
-> 阈值通常意味着模块责任不单一——拆成兄弟子目录（参考 `WorkspaceLayout/`、
-> `mapEventRouter/`、`mapLibreInit/` 三处既有模式）。
+> 小文件 / 小函数让单个单元可以被完整阅读、独立推理与测试。超出阈值通常意味着
+> 模块责任不单一——拆成兄弟子目录（参考 `WorkspaceLayout/`、`mapEventRouter/`、
+> `mapLibreInit/` 三处既有模式）。
 
 ::: warning 不是建议是硬性预算
 当一个文件超过 400 行 / 一个函数超过 80 行 / 圈复杂度 > 15，**先拆再加

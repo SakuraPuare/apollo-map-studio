@@ -198,8 +198,18 @@ describe('mapEditingApi draw point normalization', () => {
     expect(lane?.entityType === 'lane' && lane.rightSamples[0]).toEqual({ s: 0, width: 4 });
   });
 
+  it('creates Apollo lanes from an exact polyline without curve resampling', () => {
+    const lane = createDrawnEntity('drawPolyline', [A, FAR], [], 'lane');
+    expect(lane?.entityType).toBe('lane');
+    if (!lane || lane.entityType !== 'lane') throw new Error('expected lane');
+    const points = lane.centralCurve.segments[0]?.lineSegment.points ?? [];
+    expect(points).toEqual([
+      { x: A[0], y: A[1] },
+      { x: FAR[0], y: FAR[1] },
+    ]);
+  });
+
   it('rejects Apollo element draw tools that are not in the element tool whitelist', () => {
-    expect(createDrawnEntity('drawPolyline', [A, B], [], 'lane')).toBeNull();
     expect(createDrawnEntity('drawPolygon', [A, B, C], [], 'lane')).toBeNull();
     expect(createDrawnEntity('drawPolyline', [A, B], [], 'junction')).toBeNull();
     expect(createDrawnEntity('drawArc', [A, C, B], [], 'signal')).toBeNull();

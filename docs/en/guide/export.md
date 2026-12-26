@@ -11,37 +11,35 @@ This is the **entry-level overview**: UI, output semantics, naming, and first-li
 
 ## Overview
 
-| Aspect          | Behavior                                                                             |
-| --------------- | ------------------------------------------------------------------------------------ |
-| Entry           | `File → Export Apollo Map (.bin / .txt)`, command palette, `⌘S` / `⇧⌘S`              |
-| Function        | `exportApolloBin` / `exportApolloText` (`src/io/mapIO.ts:95-141`)                    |
-| Off-main-thread | `apolloIOBridge` posts the job to `apolloIO.worker.ts`; main thread stays responsive |
-| Progress        | `TaskProgressOverlay` (only surfaces after 1s)                                       |
-| File write      | `downloadBlob()` in `src/io/fileIO.ts` triggers a browser download                   |
-| Filename        | `<original stem>-<UTC YYYYMMDDHHMMSS>.<ext>`                                         |
-| Precondition    | Exportable Apollo entities exist; new maps prompt for a projection first             |
+| Aspect          | Behavior                                                                                           |
+| --------------- | -------------------------------------------------------------------------------------------------- |
+| Entry           | `File → Export Apollo Map (.bin / .txt)` and derived export actions; command palette; `⌘S` / `⇧⌘S` |
+| Function        | `exportApolloBin` / `exportApolloText` (`src/application/mapIO.ts`)                                |
+| Off-main-thread | `apolloIOBridge` posts the job to `apolloIO.worker.ts`; main thread stays responsive               |
+| Progress        | `TaskProgressOverlay` (only surfaces after 1s)                                                     |
+| File write      | `downloadBlob()` in `src/io/fileIO.ts` triggers a browser download                                 |
+| Filename        | `<original stem>-<UTC YYYYMMDDHHMMSS>.<ext>`                                                       |
+| Precondition    | Exportable Apollo entities exist; new maps prompt for a projection first                           |
 
 ::: tip Why projection is required
-Export needs the Apollo `Header.projection.proj` (a PROJ.4 string) to reproject WGS84 lng/lat back to UTM meters. If the current map came from Import, AMS reuses `apolloMapStore.info.projString`; if it is a new map, AMS opens the projection picker before continuing.
+Export needs a projection to convert WGS84 lng/lat back to the target CRS. If the current map came from Import, AMS reuses `apolloMapStore.info.projString` (change it through the metadata form's **Edit** projection flow / `switchMapProjection`; the imported projection field is read-only). If the map is blank or created from a blank workspace, export uses `header.projection.proj` declared in the metadata form and otherwise opens the projection picker (the selection is used only for conversion and is not written into the header). For blank/created maps a declared projection is used for both conversion and exported `Header.projection`.
 :::
 
 ::: warning Export behavior
-For imported maps, export still depends on the raw Apollo map cached during import: `cachedRawLonLatMap` in `apolloIO.worker.ts`. The worker merges edited entities back into that raw map before encoding, preserving fields that are not bridged into `MapEntity`. For a new map, the worker uses a projection-only blank base_map as the merge target, so drawn Apollo elements can be exported directly.
+For imported maps, export depends on the raw Apollo map cached during import: `cachedRawLonLatMap` in `apolloIO.worker.ts`. The worker merges edited entities back into that raw map before encoding, preserving fields that are not bridged into `MapEntity`. For a blank map, the worker uses a blank base_map as the merge target and writes only the header fields explicitly set in the metadata form (`applyBlankHeaderPatch`). Header text edits and the `Include editor metadata` toggle (`apolloMapStore.includeEditorMeta`) are applied on export; see [io/header-patch](/en/api/io/header-patch) and [Toolbox downsampling and bulk entity attributes](./map-downsampling-and-attributes.md).
 :::
 
 ## Three Apollo map variants
 
-Apollo's runtime consumes three map files:
+Apollo's runtime consumes three map files, and AMS exports all three:
 
-| Output                  | Meaning                                                          | AMS produces?                                                             |
-| ----------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `base_map.bin` / `.txt` | Full HD map (lane / road / junction / signal / …)                | ✅ direct                                                                 |
-| `sim_map.bin`           | Simulation-display-only simplification (polygons + a few fields) | ⚠️ generated offline by Apollo `sim_map_generator`; not produced here     |
-| `routing_map.bin`       | Topology graph for planning (lane connections only)              | ⚠️ generated offline by Apollo `routing_map_generator`; not produced here |
+| Output                     | Meaning                                                                 | AMS export entry                                                                            |
+| -------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `base_map.bin` / `.txt`    | Full HD map (lane / road / junction / signal / …)                       | `exportApolloBin` / `exportApolloText`                                                      |
+| `sim_map.bin`              | Simulation-display-only simplification (downsampled curves, no samples) | `exportApolloSimBin` (menu action `exportApolloSimMap`)                                     |
+| `routing_map.bin` / `.txt` | Topology graph for planning (lane connections)                          | `exportApolloRoutingBin` / `exportApolloRoutingText` (menu action `exportApolloRoutingMap`) |
 
-::: warning base_map only
-The current AMS version only produces `base_map`. `sim_map` and `routing_map` still come from `bazel run //modules/map/tools:sim_map_generator -- --map_dir=...` in the Apollo toolchain. AMS already exposes hooks for the other two formats (`format` union in `apolloIOProtocol.ts`), but the worker path is not wired yet.
-:::
+See [Export / Base Map](/en/api/export-base-map), [Export / Sim Map](/en/api/export-sim-map), and [Export / Routing Map](/en/api/export-routing-map) for derivation details. `sim_map` and `routing_map` use fixed filenames (`sim_map.bin`, `routing_map.bin`, `routing_map.txt`).
 
 ## Binary vs Text
 
@@ -61,29 +59,25 @@ The current AMS version only produces `base_map`. `sim_map` and `routing_map` st
 ## Entry points
 
 ```
-                  ┌─────────────────────────────────┐
-                  │           MenuBar               │
-                  │  File → Export Apollo Map (.bin)│  ← Cmd/Ctrl+S
-                  │       → Export Apollo Map (.txt)│  ← Cmd/Ctrl+Shift+S
-                  └────────┬────────────────────────┘
-                           │
-              ┌────────────┴────────────┐
-              │     Command Palette     │  ← Cmd/Ctrl+K then "export"
-              │  Export Apollo Map (.bin)│
-              │  Export Apollo Map (.txt)│
-              └────────────┬────────────┘
-                           │
-                           ▼
-                exportApolloBin / exportApolloText
-                  (src/io/mapIO.ts:95-141)
+                  ┌──────────────────────────────────────────────┐
+                  │                  MenuBar                     │
+                  │  File → Export Apollo Map (.bin)  ← ⌘S/⌃S    │
+                  │       → Export Apollo Map (.txt)  ← ⇧⌘S/⇧⌃S  │
+                  │       → Export Sim Map (.bin)                │
+                  │       → Export Routing Map (.bin / .txt)     │
+                  └───────────────────┬──────────────────────────┘
+                                      │
+                         ┌────────────┴────────────┐
+                         │     Command Palette     │  ← Cmd/Ctrl+K then "export"
+                         └────────────┬────────────┘
+                                      │
+                                      ▼
+                     exportApolloBin / exportApolloText
+                     exportApolloSimBin / exportApolloRouting*
+                     (src/application/mapIO.ts)
 ```
 
-Source: `src/core/actions/registry/definitions.ts:33-53`
-
-```ts
-{ id: 'exportApolloBin',  shortcut: '⌘S',  keybinding: { key: 's', ctrl: true } },
-{ id: 'exportApolloText', shortcut: '⇧⌘S', keybinding: { key: 's', ctrl: true, shift: true } },
-```
+Source: `src/core/actions/registry/definitions.ts` (`exportApolloBin`, `exportApolloText`, `exportApolloSimMap`, `exportApolloRoutingMap`).
 
 ## Filename rule
 
@@ -142,17 +136,17 @@ Progress messages are pushed by `apolloIO.worker.ts` via `PROGRESS`, captured in
 
 ## Persistence
 
-Export itself **does not write `localStorage`**. It only **reads** `apolloMapStore.info.projString` (set on the most recent Import). To force a different PROJ, use `ProjPickerDialog` — see [Importing](./importing.md#projection-picker).
+Export itself **does not write `localStorage`**. It reads in-memory `apolloMapStore` state: `info.projString`, `header` (header text fields, projection, bounds), and `includeEditorMeta`. To force a different CRS, use the metadata form's **Edit** projection flow or `ProjPickerDialog` — see [Importing](./importing.md#projection-picker) and [Toolbox downsampling and bulk entity attributes](./map-downsampling-and-attributes.md).
 
 ## Source
 
-- `src/io/mapIO.ts:75-141` — filename + main flow
+- `src/application/mapIO.ts` — filename, export context, and main flow
 - `src/io/fileIO.ts:53-67` — browser download helper
 - `src/io/apolloIOBridge.ts:88-178` — main-thread ↔ worker bridge
 - `src/io/apolloIO.worker.ts` — actual reconcile + encode
 - `src/io/proto/binCodec.ts:17-23` — `.bin` encode
 - `src/io/proto/textCodec.ts:13-16` — `.txt` encode
-- `src/core/actions/registry/definitions.ts:33-53` — `exportApolloBin` / `exportApolloText` registrations
+- `src/core/actions/registry/definitions.ts` — export action registrations
 
 ## Advanced use cases
 

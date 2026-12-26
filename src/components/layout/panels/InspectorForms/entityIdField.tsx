@@ -7,7 +7,7 @@
  * selection to the renamed id so the Inspector stays on the entity.
  */
 import { useState } from 'react';
-import { useEditorActor } from '@/context/EditorContext';
+import { useOptionalEditorActor } from '@/context/EditorContext';
 import { useMapStore } from '@/store/mapStore';
 import { useTranslation } from '@/i18n';
 import { submitEntityIdChange } from './entityIdFieldModel';
@@ -15,7 +15,12 @@ import { submitEntityIdChange } from './entityIdFieldModel';
 export function EntityIdField({ entityId }: { entityId: string }) {
   const { t } = useTranslation();
   const renameEntity = useMapStore((s) => s.renameEntity);
-  const actorRef = useEditorActor();
+  const actorRef = useOptionalEditorActor();
+  const selectEntity = actorRef
+    ? (id: string) => {
+        actorRef.send({ type: 'SELECT_ENTITY', id });
+      }
+    : undefined;
   const [draft, setDraft] = useState(entityId);
   const [error, setError] = useState<string | null>(null);
   const [prevEntityId, setPrevEntityId] = useState(entityId);
@@ -35,7 +40,7 @@ export function EntityIdField({ entityId }: { entityId: string }) {
     }
     const result = submitEntityIdChange(entityId, draft, {
       rename: (id, nextId) => renameEntity(id, nextId),
-      select: (id) => actorRef.send({ type: 'SELECT_ENTITY', id }),
+      select: (id) => selectEntity?.(id),
     });
     if (result.ok) {
       setDraft(result.id);

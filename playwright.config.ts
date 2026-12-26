@@ -10,6 +10,8 @@ const port = Number(
 );
 const baseURL = externalBaseURL ?? `http://127.0.0.1:${port}`;
 const chromiumExecutablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
+const extraChromiumArgs =
+  process.env.PLAYWRIGHT_CHROMIUM_ARGS?.trim().split(/\s+/).filter(Boolean) ?? [];
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -58,6 +60,7 @@ export default defineConfig({
             '--disable-dev-shm-usage',
             '--enable-webgl',
             '--use-gl=swiftshader',
+            ...extraChromiumArgs,
           ],
         },
       },

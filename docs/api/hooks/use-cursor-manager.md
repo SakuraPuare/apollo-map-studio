@@ -46,7 +46,7 @@ cursor 还要响应 connectMode（uiStore），dragPan 还要响应
 
 - 在 console 调用 `document.querySelector('canvas').style.cursor` 查看
   当前 cursor。
-- 想看实时变化，可临时给 `applyCursor` 加 `console.log`，所有状态切换
+- 调试时可给 `applyCursor` 加临时日志，观察状态切换
   都会打印。
 - connectMode 翻转可在 console 调
   `useUIStore.getState().toggleConnectMode()`。
@@ -58,16 +58,14 @@ cursor 字符串。`src/hooks/__tests__/useCursorManager.test.ts` 列出
 完整真值表。FSM / store 副作用通过 mock actor 与 mock store 完成
 集成测试。
 
-## 设计回顾
+## Cursor 写入约定
 
-历史上，多个 hook 都修改 cursor —— router 在 hover、layer hooks 在
-load 完成、cursorManager 在 FSM 转移。后果：cursor 在某些瞬间被覆盖错。
-2025 年初的 P9 重构后，policy 收敛为：
+cursor 写入集中在一处，避免多个 hook 在不同时机互相覆盖：
 
-1. `useCursorManager` 是默认主战场。
+1. `useCursorManager` 是默认写入方。
 2. `useMapEventRouter` 仅在 `selected` 状态下基于像素查询写
    `'grab'` / `''`，覆盖 cursorManager 的 `''`（不影响其它状态）。
-3. 没有第三方写入。
+3. 其他模块不直接写 `canvas.style.cursor`。
 
 ## 触发频率
 
@@ -88,7 +86,7 @@ load 完成、cursorManager 在 FSM 转移。后果：cursor 在某些瞬间被�
 
 ## 设计动机
 
-- **避免散布**：早期版本里多个 hook 都在改 `canvas.style.cursor`，互相覆盖。
+- **避免散布**：多个 hook 各自修改 `canvas.style.cursor` 会互相覆盖。
 - **优先级清晰**：connect-mode 是一个 UI-level modal，比 FSM 更外层；
   必须放在最前。
 - **不和 maplibre 内置 hover 抢**：默认值返回 `''` 而不是 `'default'`，
@@ -183,8 +181,7 @@ return '';
 `useMapEventRouter.onMouseMove` 直接写 `canvas.style.cursor = 'grab'`
 （`useMapEventRouter.ts:137`）。
 
-这是历史遗留：把 `selected` 移进本 hook 需要订阅 mapStore + 计算 hot
-hits，复杂度不值得。
+将 `selected` 合并进本 hook 需要订阅 mapStore 并计算 hot hits，收益不足以抵消复杂度，因此由 router 处理。
 
 ## 调用点
 

@@ -512,7 +512,7 @@ describe('apolloIO.worker protocol state', () => {
     expect(result.bounds).toBeNull();
   });
 
-  it('exports text from a blank base map, writes bounds, and reuses the cached blank map', async () => {
+  it('exports text from a blank base map without fabricating bounds and reuses the cached blank map', async () => {
     const enuMap = { header: { projection: { proj: 'EPSG:TEST' } }, lane: [] };
     const firstMerged = { header: lonLatMap.header, merged: 'first' };
     const secondMerged = { header: lonLatMap.header, merged: 'second' };
@@ -532,14 +532,9 @@ describe('apolloIO.worker protocol state', () => {
 
     const firstResult = await waitForResponse(worker, 'EXPORT_TEXT_RESULT', 'blank_text_export');
     expect(new TextDecoder().decode(firstResult.bytes)).toBe('map text');
-    expect(mocks.setApolloMapBounds).toHaveBeenNthCalledWith(1, firstMerged, [
-      [116, 30],
-      [116.001, 30.001],
-    ]);
-    expect(mocks.setApolloMapBounds).toHaveBeenNthCalledWith(2, enuMap, [
-      [116, 30],
-      [116.001, 30.001],
-    ]);
+    expect(firstMerged.header).toBeUndefined();
+    expect(mocks.computeApolloMapBounds).not.toHaveBeenCalled();
+    expect(mocks.setApolloMapBounds).not.toHaveBeenCalled();
 
     worker.send({
       type: 'BEGIN_EXPORT',
@@ -629,27 +624,30 @@ describe('apolloIO.worker protocol state', () => {
     expect(mocks.createBlankApolloMap).toHaveBeenNthCalledWith(2, 'EPSG:SECOND');
   });
 
-  it('rewrites exported header projection and bounds when the CRS changes', async () => {
-    const enuMap = { header: { projection: { proj: 'EPSG:OLD' } } };
-    mocks.apolloMapFromLonLat.mockResolvedValue({ map: enuMap });
-    mocks.readHeaderProjString.mockReturnValue('EPSG:OLD');
+  it('applies the explicit blank-map header patch once without recomputing bounds', async () => {
+    const merged = {
+      header: { projection: { proj: 'EPSG:STALE' }, left: 9, bottom: 9 },
+    };
+    mocks.apolloMapFromLonLat.mockResolvedValue({
+      map: { header: { projection: { proj: 'EPSG:OLD' } } },
+    });
+    mocks.entitiesToApolloMap.mockReturnValueOnce(merged);
     const worker = await loadWorker();
     worker.send({
       type: 'BEGIN_EXPORT',
-      requestId: 'switch_projection_export',
+      requestId: 'blank_header_export',
       format: 'bin',
       projString: 'EPSG:NEW',
       total: 0,
       baseMapSource: 'blank',
+      header: { projection: { proj: 'EPSG:NEW' }, left: 10 },
     });
-    worker.send({ type: 'FINISH_EXPORT', requestId: 'switch_projection_export' });
-    await waitForResponse(worker, 'EXPORT_BIN_RESULT', 'switch_projection_export');
+    worker.send({ type: 'FINISH_EXPORT', requestId: 'blank_header_export' });
+    await waitForResponse(worker, 'EXPORT_BIN_RESULT', 'blank_header_export');
 
-    expect(enuMap.header.projection.proj).toBe('EPSG:NEW');
-    expect(mocks.setApolloMapBounds).toHaveBeenCalledWith(enuMap, [
-      [116, 30],
-      [116.001, 30.001],
-    ]);
+    expect(merged.header).toEqual({ projection: { proj: 'EPSG:NEW' }, left: 10 });
+    expect(mocks.readHeaderProjString).not.toHaveBeenCalled();
+    expect(mocks.setApolloMapBounds).not.toHaveBeenCalled();
   });
 
   it('suggests local ENU for small header-less coordinates and keeps the header projection-less on export', async () => {

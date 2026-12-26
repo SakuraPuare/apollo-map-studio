@@ -1,19 +1,18 @@
 ---
 title: Inspector Panel
-description: Field types, schema-driven forms, Lane / Overlap / PNCJunction sub-forms, validation rules, commit pipeline, and topology references in the Inspector panel.
+description: Field types, schema-driven forms, Lane / Road / Overlap / PNCJunction / Signal sub-forms, point and sample editors, validation rules, commit pipeline, and topology references in the Inspector panel.
 ---
 
 # Inspector Panel
 
-> The Inspector is the **property editor** docked on the right side of the AMS workspace. It is the “last mile” of HD-map labelling — every field that is invisible on the map but critical for simulation (`type`, `turn`, `direction`, `speedLimit`, `boundaryType`, `predecessorIds`, …) is written here.
+The Inspector is the property editor docked on the right side of the AMS workspace. Every field that is invisible on the map but critical for simulation (`type`, `turn`, `direction`, `speedLimit`, `boundaryType`, `predecessorIds`, …) is written here.
 
-This page covers the shared Inspector framework for 14 entity types, the `SchemaForm` auto-generation engine, four bespoke forms (Lane / Overlap / PNCJunction / Drawing), the `_userOverrides` lock semantics, and the commit loop into `mapStore`.
+This page covers the shared Inspector framework for Apollo entity types, the `SchemaForm` auto-generation engine, the bespoke forms (Lane / Road / Overlap / PNCJunction / Signal), `_userOverrides` lock semantics, the commit loop into `mapStore`, and the numeric geometry editors.
 
 ## Overview
 
-::: tip TL;DR
-**Select an entity → form appears on the right → change a field → applied immediately.**
-There is no Save button: the form auto-commits on `change`. `Ctrl+Z` undoes.
+::: tip Summary
+**Select an entity → form appears on the right → change a field → applied immediately.** There is no Save button: the form auto-commits on change. `Ctrl+Z` undoes.
 :::
 
 | Aspect       | Behavior                                                                                                      |
@@ -21,16 +20,16 @@ There is no Save button: the form auto-commits on `change`. `Ctrl+Z` undoes.
 | Trigger      | Click an entity on the map or in the Layer Tree                                                               |
 | Data flow    | `mapStore.entities` → `formValuesFromEntity` → `react-hook-form` → `applyFormValuesToEntity` → `updateEntity` |
 | Validation   | `zod` schema (`@/lib/schemas`) + `mode: 'onChange'`                                                           |
-| Undo stack   | Everything goes through `mapStore.entities` which is `zundo.partialize`d, so each commit pushes a snapshot    |
+| Undo stack   | Everything goes through `mapStore.entities`, which is `zundo.partialize`d, so each commit pushes a snapshot   |
 | Field “lock” | Edited fields are pinned in `_userOverrides`; geometry-driven derive rules skip them                          |
 
-## UI Tour
+## UI tour
 
 ```
 ┌──────────────────────────────────────────┐
-│  Inspector                               │  ← title bar (lazyPanels.tsx:87)
+│  Inspector                               │  ← title bar
 ├──────────────────────────────────────────┤
-│  Lane              ...AbCd123XyZ         │  ← entityType + short ID
+│  Lane              ...AbCd123XyZ         │  ← entityType + short ID; ID is editable
 ├──────────────────────────────────────────┤
 │  ▾ Attributes                            │  ← Section
 │    Type            [CITY_DRIVING ▼]      │
@@ -38,7 +37,7 @@ There is no Save button: the form auto-commits on `change`. `Ctrl+Z` undoes.
 │    Direction       [FORWARD ▼]           │
 │    Speed Limit     [16.6   ] m/s         │
 │    Speed Limit     [60     ] km/h        │
-│    ID              lane_AbCd123XyZ       │  ← read-only Value
+│    ID              lane_AbCd123XyZ       │  ← editable; rename cascades references
 │  ▾ Boundaries                            │
 │    Left Width      [1.75 ] m             │
 │    Right Width     [1.75 ] m             │
@@ -53,46 +52,47 @@ There is no Save button: the form auto-commits on `change`. `Ctrl+Z` undoes.
 │    Successors      —                     │
 │    L Neighbors fwd —                     │
 │    Overlaps        [overlap_…]           │
+│  ▾ Geometry                              │  ← centerline / boundary / samples editors
 └──────────────────────────────────────────┘
 ```
 
 ## Mounting
 
-Inspector is rendered by `InspectorPanelContent` in `WorkspaceLayout/lazyPanels.tsx:79-112`:
+Inspector is rendered by `InspectorPanelContent` in `WorkspaceLayout/lazyPanels.tsx`:
 
 ```ts
 const selectedId = useSelector(actorRef, (s) => s.context.selectedEntityId);
 const entity = useMapStore((s) => (selectedId ? s.entities.get(selectedId) : undefined));
 ```
 
-- **No selection**: shows “Select an entity to view properties”.
-- **Selected**: routes to `EntityForm` (`InspectorForms.tsx:46-79`) by `entity.entityType`. Routing table:
+- **No selection**: shows “Select an entity to view properties”. Map metadata (Header fields, projection, bounds, and the editor-metadata toggle) is edited through `MapMetadataForm` embedded in the [MapOutline](./activity-bar-and-panels.md) Explorer panel; see [Toolbox Downsampling and Bulk Entity Attributes](./map-downsampling-and-attributes.md).
+- **Selected**: routes to `EntityForm` (`InspectorForms.tsx`) by `entity.entityType`.
 
-### Entity → Form routing table
+### Entity → form routing table
 
-| `entityType`                                                  | Component          | File                              | Family                 |
-| ------------------------------------------------------------- | ------------------ | --------------------------------- | ---------------------- |
-| `lane`                                                        | `LaneForm`         | `InspectorForms/lane.tsx`         | Schema-driven          |
-| `junction`                                                    | `JunctionForm`     | `InspectorForms/junction.tsx`     | Simple                 |
-| `parkingSpace`                                                | `ParkingSpaceForm` | `InspectorForms/parkingSpace.tsx` | Simple                 |
-| `signal`                                                      | `SignalForm`       | `InspectorForms/signal.tsx`       | Simple                 |
-| `stopSign`                                                    | `StopSignForm`     | `InspectorForms/stopSign.tsx`     | Simple                 |
-| `road`                                                        | `RoadForm`         | `InspectorForms/road.tsx`         | Simple                 |
-| `pncJunction`                                                 | `PNCJunctionForm`  | `InspectorForms/pncJunction.tsx`  | Custom (nested arrays) |
-| `overlap`                                                     | `OverlapForm`      | `InspectorForms/overlap.tsx`      | Custom (pin/unpin)     |
-| `area` / `barrierGate`                                        | matching `*Form`   | `InspectorForms/<entity>.tsx`     | Simple                 |
-| `crosswalk` / `speedBump` / `yieldSign` / `clearArea` / `rsu` | matching `*Form`   | `InspectorForms/readOnly.tsx`     | Read-only              |
-| Other (in-flight draw entity)                                 | `DrawingForm`      | `InspectorForms/DrawingForm.tsx`  | Drawing fallback       |
+| `entityType`                                                                                  | Component          | File                              | Family                   |
+| --------------------------------------------------------------------------------------------- | ------------------ | --------------------------------- | ------------------------ |
+| `lane`                                                                                        | `LaneForm`         | `InspectorForms/lane.tsx`         | Schema-driven            |
+| `junction`                                                                                    | `JunctionForm`     | `InspectorForms/junction.tsx`     | Simple                   |
+| `parkingSpace`                                                                                | `ParkingSpaceForm` | `InspectorForms/parkingSpace.tsx` | Simple                   |
+| `signal`                                                                                      | `SignalForm`       | `InspectorForms/signal.tsx`       | Custom                   |
+| `stopSign`                                                                                    | `StopSignForm`     | `InspectorForms/stopSign.tsx`     | Simple                   |
+| `road`                                                                                        | `RoadForm`         | `InspectorForms/road.tsx`         | Custom / sections        |
+| `pncJunction`                                                                                 | `PNCJunctionForm`  | `InspectorForms/pncJunction.tsx`  | Custom (nested array)    |
+| `overlap`                                                                                     | `OverlapForm`      | `InspectorForms/overlap.tsx`      | Custom (objects/regions) |
+| `area` / `barrierGate`                                                                        | matching `*Form`   | `InspectorForms/<entity>.tsx`     | Simple                   |
+| `crosswalk` / `speedBump` / `yieldSign` / `clearArea` / `rsu` / `parkingLot` / `speedControl` | matching `*Form`   | `InspectorForms/readOnly.tsx`     | Simple + geometry        |
+| Other (in-flight draw entity)                                                                 | `DrawingForm`      | `InspectorForms/DrawingForm.tsx`  | Drawing fallback         |
 
 ## Schema-driven forms (Lane example)
 
 ::: tip Why a schema?
-The original code shipped one JSX form per entity type — 14 nearly-identical files. The R5 refactor replaced **all simple-field forms with data definitions**: declare an `EntitySchema`, `SchemaForm.tsx` renders it. Lane is the pilot — see `src/types/inspectorSchema.ts:263`.
+Simple-field forms are data definitions: declare an `EntitySchema`, and `SchemaForm.tsx` renders it. Lane is the primary schema-driven form.
 :::
 
 ### Schema shape
 
-`EntitySchema<TEntity, TFormValues>` has four parts (`inspectorSchema.ts:154-171`):
+`EntitySchema<TEntity, TFormValues>` has four parts (`src/components/layout/panels/inspectorSchema.ts`):
 
 ```ts
 interface EntitySchema<TEntity, TFormValues> {
@@ -104,31 +104,30 @@ interface EntitySchema<TEntity, TFormValues> {
 }
 ```
 
-### Lane fields — full table
+### Lane fields
 
-All fields below come from `LaneInspectorSchema` (`inspectorSchema.ts:263-435`).
+| Field                                          | Type     | Section    | Range              | Adapter (read / write)                    | Notes                                                               |
+| ---------------------------------------------- | -------- | ---------- | ------------------ | ----------------------------------------- | ------------------------------------------------------------------- |
+| `type`                                         | enum     | Attributes | `LaneType`         | `e.type` ↔ `{ ...e, type: v }`            | Lane class                                                          |
+| `turn`                                         | enum     | Attributes | `LaneTurn`         | same                                      | Turn type                                                           |
+| `direction`                                    | enum     | Attributes | `LaneDirection`    | same                                      | Direction                                                           |
+| `speedLimit`                                   | number   | Attributes | 0..50, step 0.5    | `e.speedLimit ?? 0`                       | m/s                                                                 |
+| `speedLimitKmh`                                | number   | Attributes | 0..180, step 1     | `speedLimit * 3.6` ↔ `km/h / 3.6`         | km/h visual input; stored value remains m/s                         |
+| `leftWidth`                                    | number   | Boundaries | 0.5..10, step 0.1  | `readLeftWidth` / `writeLeftWidth`        | Half-width — write applies uniformly to every sample                |
+| `rightWidth`                                   | number   | Boundaries | 0.5..10, step 0.1  | same family                               |                                                                     |
+| `leftBoundaryType`                             | enum     | Boundaries | `BoundaryLineType` | `e.leftBoundary.boundaryType[0].types[0]` | Write collapses to a single boundaryType segment                    |
+| `rightBoundaryType`                            | enum     | Boundaries | same               | same                                      |                                                                     |
+| `leftBoundaryEntries` / `rightBoundaryEntries` | text     | Boundaries | JSON entries       | full `boundaryType` list read/write       | Edits all boundary-type segments with their `s` offsets             |
+| `leftVirtual` / `rightVirtual`                 | enum     | Boundaries | YES / NO           | `virtual` flag                            | Optional virtual boundary flag                                      |
+| `ID`                                           | string   | Attributes | non-empty, unique  | `EntityIdField` → `renameEntity`          | Editable; rename cascades through all map references                |
+| `Length` (RO)                                  | readonly | Boundaries | —                  | `e.length.toFixed(2)` m                   | Auto-derived                                                        |
+| `Junction` (RO)                                | readonly | Topology   | —                  | renders `<LaneRef>`                       | Click to jump                                                       |
+| `Predecessors` / `Successors`                  | readonly | Topology   | —                  | renders `<LaneRefList>`                   | Topology pred/succ                                                  |
+| `L/R Neighbors (fwd/rev)`                      | readonly | Topology   | —                  | `LaneRefList`                             | Adjacent lanes                                                      |
+| `Self-Reverse`                                 | readonly | Topology   | —                  | `LaneRefList`                             | Self-reverse lanes                                                  |
+| `Overlaps`                                     | editable | Topology   | comma/space IDs    | `OverlapIdsField`                         | Editable `overlapIds` list; also rendered as chips where applicable |
 
-| Field                         | Type     | Section    | Range              | Adapter (read / write)                    | Notes                                                |
-| ----------------------------- | -------- | ---------- | ------------------ | ----------------------------------------- | ---------------------------------------------------- |
-| `type`                        | enum     | Attributes | `LaneType`         | `e.type` ↔ `{ ...e, type: v }`            | Lane class                                           |
-| `turn`                        | enum     | Attributes | `LaneTurn`         | same                                      | Turn type                                            |
-| `direction`                   | enum     | Attributes | `LaneDirection`    | same                                      | Direction                                            |
-| `speedLimit`                  | number   | Attributes | 0..50, step 0.5    | `e.speedLimit ?? 0`                       | m/s                                                  |
-| `speedLimitKmh`               | number   | Attributes | 0..180, step 1     | `speedLimit * 3.6` ↔ `km/h / 3.6`         | km/h visual input; stored value remains m/s          |
-| `leftWidth`                   | number   | Boundaries | 0.5..10, step 0.1  | `readLeftWidth` / `writeLeftWidth`        | Half-width — write applies uniformly to every sample |
-| `rightWidth`                  | number   | Boundaries | 0.5..10, step 0.1  | same family                               |                                                      |
-| `leftBoundaryType`            | enum     | Boundaries | `BoundaryLineType` | `e.leftBoundary.boundaryType[0].types[0]` | Write collapses to a single boundaryType segment     |
-| `rightBoundaryType`           | enum     | Boundaries | same               | same                                      |                                                      |
-| `ID` (RO)                     | readonly | Attributes | —                  | `e.id`                                    | Real ID                                              |
-| `Length` (RO)                 | readonly | Boundaries | —                  | `e.length.toFixed(2)` m                   | Auto-derived                                         |
-| `L/R Virtual` (RO)            | readonly | Boundaries | —                  | `e.leftBoundary.virtual`                  | Virtual boundary flag                                |
-| `Junction` (RO)               | readonly | Topology   | —                  | renders `<LaneRef>`                       | Click to jump                                        |
-| `Predecessors` / `Successors` | readonly | Topology   | —                  | renders `<LaneRefList>`                   | Topology pred/succ                                   |
-| `L/R Neighbors (fwd/rev)`     | readonly | Topology   | —                  | `LaneRefList`                             | Adjacent lanes                                       |
-| `Self-Reverse`                | readonly | Topology   | —                  | `LaneRefList`                             | Self-reverse lanes                                   |
-| `Overlaps`                    | readonly | Topology   | —                  | `LaneRefList`                             | Linked overlaps                                      |
-
-### Commit Flow
+### Commit flow
 
 ```mermaid
 sequenceDiagram
@@ -157,13 +156,13 @@ sequenceDiagram
     end
 ```
 
-::: warning Regression-guarded R1 closure
-The legacy implementation wrote back into the store **without** a diff guard, producing a `store→reset→watch→updateEntity` death loop that exploded the zundo stack. `shouldPersistForm` (`inspectorSchema.ts:484-493`) is the breaker; any change to `SchemaForm.tsx` must keep `mode: 'onChange'` plus the `shouldPersistForm` call. The regression tests live in `src/components/layout/panels/__tests__/SchemaForm.test.ts` and `src/hooks/__tests__/undoCancel.test.ts`.
+::: warning Validation-gate contract
+`SchemaForm` must keep `mode: 'onChange'` and the `shouldPersistForm` diff guard: without the diff guard, store updates re-trigger the form watch and can explode the undo stack. Regression tests live in `src/components/layout/panels/__tests__/InspectorForms.test.ts` and `src/hooks/__tests__/undoCancel.test.ts`.
 :::
 
 ### `_userOverrides` field lock
 
-When a user changes a field through Inspector, `applyFormValuesToEntity` (`inspectorSchema.ts:507-540`) writes the field's `overridesPaths` (default: the field name) into `entity._userOverrides`. Subsequent geometry-driven derive (e.g. `core/elements/derive`) **skips** any rule whose `owns` intersects the override set — this is how a manual value survives auto-recomputation.
+When a user changes a field through Inspector, `applyFormValuesToEntity` (`src/components/layout/panels/inspectorSchema.ts`) writes the field's `overridesPaths` (default: the field name) into `entity._userOverrides`. Subsequent geometry-driven derive (e.g. `core/elements/derive`) **skips** any rule whose `owns` intersects the override set — this is how a manual value survives auto-recomputation.
 
 | Action                                                   | `_userOverrides`                              |
 | -------------------------------------------------------- | --------------------------------------------- |
@@ -171,32 +170,68 @@ When a user changes a field through Inspector, `applyFormValuesToEntity` (`inspe
 | Drag a control point (auto derive recomputes length)     | unaffected — derive skips                     |
 | User “resets” by editing 1.95 back to 1.75 (read-stable) | no change — `prevValue===newValue` so no mark |
 
+## Geometry point, boundary, and sample editors
+
+`MapGeometryPointsEditor` (`geometryPointsEditor.tsx` + `geometryPointsModel.ts`) is shared by lane, polygon, and line forms:
+
+- Numeric X/Y point editing and vertex add/remove (`GeometryPointsEditor`) for the entity's primary geometry: lane centerline, polyline/polygon points, etc.
+- For `lane`, additional `LaneBoundarySideEditor` sections for the left and right boundary curves and `LaneSamplesEditor` with four width-profile editors: `leftSamples` (`lane-samples-left`), `rightSamples` (`lane-samples-right`), `leftRoadSamples` (`lane-samples-left-road`), and `rightRoadSamples` (`lane-samples-right-road`), each with per-sample `s` / `width` editing and add/remove.
+- `CurveListEditor` edits lists of curves (for example signal stop lines, yieldSign / barrierGate stop lines, speedBump position curves) with per-curve point editing and curve add/remove.
+- `OverlapIdsField` provides an editable comma/whitespace-separated `overlapIds` field for entities that carry overlap references.
+
+Boundary types, virtual flags, and sample profiles are also writable in bulk through the Toolbox **Entity attributes…** dialog; see [Toolbox Downsampling and Bulk Entity Attributes](./map-downsampling-and-attributes.md).
+
+## Road form (`road.tsx`)
+
+`RoadForm` edits:
+
+- `type` (road class) and `junctionId`;
+- Sections list: add/remove sections, edit section IDs, add/remove/edit each section's `laneIds`;
+- Per-section road boundary: add/remove the outer boundary and holes, add/remove edges, and set each edge's `type` (`UNKNOWN` / `NORMAL` / `LEFT_BOUNDARY` / `RIGHT_BOUNDARY`).
+
+Boundary edits and `laneIds` renames are authored data: they write through `applyEntitiesAsync(..., { preserveDerived: true })` so road-boundary reconcile does not overwrite the edited outer/hole edges.
+
 ## Overlap form (`overlap.tsx`)
 
-`OverlapForm` does **not** use the schema flow because its core fields (`is_merge`, `regionOverlaps`) are **geometry-derived**, not simple fields. It exposes two pin operations:
+`OverlapForm` provides editable object and region lists plus pin controls:
 
-| Pin                    | Effect                                                | Path                                  |
-| ---------------------- | ----------------------------------------------------- | ------------------------------------- |
-| Lane × Lane `is_merge` | Freeze the merge semantics of one lane in the overlap | `objects.<i>.laneOverlapInfo.isMerge` |
-| Region polygon         | Freeze the region polygons + ID references            | `regionOverlaps`                      |
+| Control                | Effect                                                                                                                              |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Participants / Objects | Add/remove participants; edit object type, object ID, `startS` / `endS`, `isMerge`, and `regionOverlapId`                           |
+| Region Overlaps        | Add/remove regions; edit region IDs, add/remove polygons, and edit polygon points numerically                                       |
+| Lane × Lane pin        | Freeze the merge semantics of one lane in the overlap (`objects.<i>.laneOverlapInfo.isMerge`); click the “pinned ×” chip to release |
+| Region polygon pin     | Freeze the region polygons and ID references (`regionOverlaps`); click the “pinned ×” chip to release                               |
 
-After pinning, `core/elements/overlap/reconcile.ts` will not recompute these on subsequent geometry changes. Click the “pinned ×” chip to release.
+After pinning, `core/elements/overlap/reconcile.ts` does not recompute those values on subsequent geometry edits.
+
+## Signal form (`signal.tsx`)
+
+`SignalForm` edits `type`, `signInfo`, `subsignals` (per-subsignal ID, type, and `location` X/Y/Z), `overlapIds`, boundary/stop line geometry, and provides **Regenerate from stop line** to re-derive signal geometry.
 
 ## PNCJunction form (`pncJunction.tsx`)
 
 PNCJunction encodes Apollo planning's **passage groups** — a three-level array tree of `Group → Passage → (Lane / Signal / StopSign / YieldSign)`. `PNCJunctionForm` provides:
 
-- “+ Passage Group” to create a new group (`makeBlankPassage` + `nextSubId`).
-- `type` selector (`UNKNOWN_PASSAGE` / `ENTRANCE` / `EXIT`) per Passage.
-- `IdMultiSelect` for related-entity references.
+- Passage group header with editable group ID and remove button;
+- “Add Passage” per group and editable passage ID;
+- `type` selector (`UNKNOWN_PASSAGE` / `ENTRANCE` / `EXIT`) per passage;
+- `IdMultiSelect` for related-entity references, enumerating valid IDs at runtime so dangling refs cannot be introduced here.
 
-::: tip Reference validity
-`IdMultiSelect` enumerates valid IDs at runtime via `collectIdsByType(entities, 'lane' | 'signal' | 'stopSign' | 'yieldSign')`. Any ID that does **not** exist in the store cannot be selected, so dangling refs are impossible to introduce here.
-:::
+## Simple and geometry-capable forms
 
-## DrawingForm (in-flight fallback)
+- `StopSignForm`, `JunctionForm`, `ParkingSpaceForm`, `AreaForm`, and `BarrierGateForm` provide their type/heading/name fields, editable overlapIds, and geometry point editors (`barrierGate` also has stopLine curve lists).
+- `CrosswalkForm`, `SpeedBumpForm`, `YieldSignForm`, `ClearAreaForm`, `RSUForm`, `ParkingLotForm`, and `SpeedControlForm` live in `readOnly.tsx` but expose editable ID, overlapIds, and geometry point/curve editors; `RSUForm` edits `junctionId`, and `SpeedControlForm` edits `name` and `speedLimit`.
+- `DrawingForm` is the read-only fallback for in-flight drawing primitives.
 
-While drawing, the in-flight entity is not yet committed to `mapStore`. `DrawingForm.tsx` shows a **read-only** summary: control-point count, length, current FSM state.
+## Map Metadata form
+
+The Map Metadata form is embedded in `MapOutline` (the Explorer sidebar panel), not in the Inspector. It exposes:
+
+- Header text fields (`metadata-header-<field>`): `version`, `date`, `district`, `generation`, `rev_major`, `rev_minor`, `vendor`;
+- Projection field (`metadata-header-projection`) and bounds fields (`metadata-bounds-<field>`): editable for blank (no `info`) and `created` maps; hidden projection and read-only bounds for `imported` / `opendrive` maps, where **Edit** (`metadata-edit-projection`) switches CRS;
+- `Include editor metadata` checkbox (`metadata-include-editor-meta`).
+
+Blank/created and imported/OpenDRIVE header export semantics are documented in [Toolbox Downsampling and Bulk Entity Attributes](./map-downsampling-and-attributes.md) and [io/header-patch](/en/api/io/header-patch).
 
 ## Lane reference controls
 
@@ -214,10 +249,10 @@ While drawing, the in-flight entity is not yet committed to `mapStore`. `Drawing
 
 ## Validation
 
-All validation goes through zod (`@/lib/schemas`). `SchemaForm.tsx:69` selects `mode: 'onChange'`: every keystroke re-validates and updates `formState.isValid`. On failure:
+All validation goes through zod (`@/lib/schemas`). `SchemaForm` uses `mode: 'onChange'`: every keystroke re-validates and updates `formState.isValid`. On failure:
 
 - Input gets a red border (Tailwind `border-rose-500`).
-- `shouldPersistForm` may still return true, but `applyFormValuesToEntity` will not be invoked because react-hook-form drops invalid values from the watch payload.
+- Invalid values are not persisted: react-hook-form drops invalid values from the watch payload.
 
 | Field                      | Zod rule                      | Failure message        |
 | -------------------------- | ----------------------------- | ---------------------- |
@@ -227,7 +262,7 @@ All validation goes through zod (`@/lib/schemas`). `SchemaForm.tsx:69` selects `
 
 ## Persistence
 
-The Inspector itself **does not write `localStorage`**. All edits flow through `mapStore.updateEntity` into the in-memory `Map<id, MapEntity>` managed by zundo; offline persistence is the [Export](./exporting.md) pipeline's job.
+The Inspector itself **does not write `localStorage`**. All edits flow through `mapStore.updateEntity` into the in-memory `Map<id, MapEntity>` managed by zundo; persistence is the [Export](./export.md) pipeline's job.
 
 ## Steps
 
@@ -236,9 +271,10 @@ The Inspector itself **does not write `localStorage`**. All edits flow through `
 3. Edit any field:
    - **Number** — drag the spinner or type.
    - **Enum** — keyboard `↓ ↑` to browse, `Enter` to commit.
+   - **ID** — edit and press `Enter` or blur; renaming cascades references.
 4. Leaving the field (`blur`) or the next keystroke fires `watch`.
 5. Data syncs to `mapStore` and pushes a zundo snapshot. `Ctrl+Z` rewinds.
-6. For PNCJunction / Overlap, use the panel-specific buttons (`+ Passage Group`, `pin`, …).
+6. For PNCJunction / Overlap / Road / Lane geometry, use the section-specific editors (passage groups, object/region lists, point editors, samples).
 
 ## Troubleshooting
 
@@ -247,55 +283,58 @@ The Inspector itself **does not write `localStorage`**. All edits flow through `
 | Field reverts after editing                          | Some derive rule overwrote it                       | Inspect `_userOverrides` in devtools; if missing, add `overridesPaths` to the field def in `inspectorSchema.ts`            |
 | Red border, no commit                                | zod validation failed                               | Check ranges (speed > 50, width > 10, …)                                                                                   |
 | Topology LaneRef shows “unknown id”                  | Referenced entity was deleted or lost on import     | Use [Search Panel](./activity-bar-and-panels.md#search) to find the ID; remove dangling refs per [Topology](./topology.md) |
-| “pinned ×” cannot release                            | Corrupted `_userOverrides` array                    | Re-select and click again; if still stuck, restart the session                                                             |
-| Form briefly flashes old data after switching entity | Race between `methods.reset` and `watch` on id swap | Already fixed by `useEffect([entity.id])` (`SchemaForm.tsx:76-79`); please file an issue if it recurs                      |
+| “pinned ×” cannot release                            | Stale `_userOverrides` entry                        | Re-select and click again; if still stuck, restart the session                                                             |
+| Form briefly flashes old data after switching entity | Race between `methods.reset` and `watch` on id swap | Handled by `useEntityForm` on `entity.id` reset; report if it recurs                                                       |
 
 ## Source
 
-- `src/components/layout/panels/SchemaForm.tsx:53-136` — generic schema-driven form
-- `src/components/layout/panels/InspectorForms.tsx:46-79` — `EntityForm` router
-- `src/components/layout/panels/InspectorForms/lane.tsx:32` — Lane (thin wrapper)
-- `src/components/layout/panels/InspectorForms/overlap.tsx:65-157` — Overlap pin controls
-- `src/components/layout/panels/InspectorForms/pncJunction.tsx:151-262` — passage groups
+- `src/components/layout/panels/SchemaForm.tsx` — generic schema-driven form
+- `src/components/layout/panels/InspectorForms.tsx` — `EntityForm` router
+- `src/components/layout/panels/InspectorForms/lane.tsx` — Lane (SchemaForm + overlap/samples/geometry)
+- `src/components/layout/panels/InspectorForms/road.tsx` + `roadFormModel.ts` — road sections and boundaries
+- `src/components/layout/panels/InspectorForms/overlap.tsx` + `overlapModel.ts` — overlap objects, regions, and pins
+- `src/components/layout/panels/InspectorForms/signal.tsx` + `signalFormModel.ts` — signals and subsignals
+- `src/components/layout/panels/InspectorForms/geometryPointsEditor.tsx` + `geometryPointsModel.ts` — point/curve/sample editors
+- `src/components/layout/panels/InspectorForms/pncJunction.tsx` — passage groups
+- `src/components/layout/panels/InspectorForms/entityIdField.tsx` — editable ID field with rename cascade
 - `src/components/layout/panels/InspectorForms/<entity>.tsx` — simple hand-written entity forms
-- `src/components/layout/panels/InspectorForms/readOnly.tsx` — read-only summary forms
+- `src/components/layout/panels/InspectorForms/readOnly.tsx` — simple summary forms with geometry editors
 - `src/components/layout/panels/InspectorForms/formSync.ts` — hand-written form sync hook
-- `src/types/inspectorSchema.ts:263-435` — `LaneInspectorSchema`
-- `src/types/inspectorSchema.ts:444-540` — `formValuesFromEntity` / `diffFormAgainstEntity` / `shouldPersistForm` / `applyFormValuesToEntity`
+- `src/components/layout/panels/inspectorSchema.ts` — `LaneInspectorSchema` and form conversion helpers
 - `src/lib/schemas.ts` — zod schemas
 - `src/components/layout/panels/LaneRefList.tsx` — `LaneRef` / `LaneRefList`
 
 ## Section glossary
 
-| Section               | Appears in                  | Meaning                                                   |
-| --------------------- | --------------------------- | --------------------------------------------------------- |
-| Attributes            | all                         | Scalar fields (type / turn / direction / speedLimit / id) |
-| Boundaries            | lane                        | Half-width + boundary type + length                       |
-| Topology              | lane                        | Topology refs (pred/succ/neighbors/junction/overlap)      |
-| Geometry              | junction / parkingSpace etc | Control points / polygon vertices                         |
-| Passage Groups        | pncJunction                 | Nested passage tree                                       |
-| Overlap               | overlap                     | Self id + counts                                          |
-| Participants          | overlap                     | objects[] listing                                         |
-| Lane × Lane Semantics | overlap                     | is_merge toggle                                           |
-| Region Overlaps       | overlap                     | Region polygon pin                                        |
+| Section         | Appears in                      | Meaning                                                                                |
+| --------------- | ------------------------------- | -------------------------------------------------------------------------------------- |
+| Attributes      | all                             | Scalar fields (type / turn / direction / speedLimit / id)                              |
+| Boundaries      | lane                            | Half-width + boundary types + virtual flags + length                                   |
+| Topology        | lane / road                     | Topology refs (pred/succ/neighbors/junction/overlap)                                   |
+| Geometry        | lane / polygon / line forms     | Control points / polygon vertices / curve points / width samples                       |
+| Sections        | road                            | Road sections, laneIds, and outer/hole boundary edges                                  |
+| Participants    | overlap                         | objects[] listing with lane overlap info                                               |
+| Region Overlaps | overlap                         | Region IDs, polygons, and pin state                                                    |
+| Passage Groups  | pncJunction                     | Nested passage tree                                                                    |
+| Map Metadata    | Explorer sidebar (`MapOutline`) | Header fields / projection / bounds (editable per map source) / editor metadata toggle |
 
-## Schema vs Custom
+## Schema vs custom
 
-| Form type                             | Fits                | Pros                  | Cons                                     |
-| ------------------------------------- | ------------------- | --------------------- | ---------------------------------------- |
-| SchemaForm (Lane / others to migrate) | Scalar-heavy        | Data-driven, zero JSX | Hard with nested arrays / custom widgets |
-| Custom (Overlap / PNCJunction)        | Non-trivial widgets | Flexible              | Boilerplate-heavy                        |
-| Simple (Junction / Signal etc)        | Very few fields     | Quick to author       | Migrate to SchemaForm once it grows      |
-| Drawing fallback                      | While drawing       | Display only          | Not writable                             |
+| Form type                                                        | Fits               | Pros                  | Cons                                     |
+| ---------------------------------------------------------------- | ------------------ | --------------------- | ---------------------------------------- |
+| SchemaForm (Lane)                                                | Scalar-heavy       | Data-driven, zero JSX | Hard with nested arrays / custom widgets |
+| Custom (Road / Overlap / Signal / PNCJunction)                   | Structured widgets | Flexible              | More JSX                                 |
+| Simple (Junction / ParkingSpace / Area / BarrierGate / StopSign) | Few fields         | Quick to author       | Use SchemaForm once it grows             |
+| Drawing fallback                                                 | While drawing      | Display only          | Not writable                             |
 
 ## react-hook-form contract
 
-| Setting         | Value                                  | Required?                                 |
-| --------------- | -------------------------------------- | ----------------------------------------- |
-| `mode`          | `'onChange'`                           | ✅ Mandatory; R1 regression depends on it |
-| `defaultValues` | `formValuesFromEntity(schema, entity)` | ✅                                        |
-| `resolver`      | `zodResolverZ4(schema.validation)`     | ✅                                        |
-| `keepDirty` etc | default                                | Adjustable                                |
+| Setting         | Value                                  | Required?                                          |
+| --------------- | -------------------------------------- | -------------------------------------------------- |
+| `mode`          | `'onChange'`                           | Required; validation-gate regression depends on it |
+| `defaultValues` | `formValuesFromEntity(schema, entity)` | Required                                           |
+| `resolver`      | `zodResolverZ4(schema.validation)`     | Required                                           |
+| `keepDirty` etc | default                                | Adjustable                                         |
 
 ## See also
 
@@ -305,3 +344,4 @@ The Inspector itself **does not write `localStorage`**. All edits flow through `
 - [Editing & Snapping](./editing-and-snapping.md) — derive vs override interaction during drag
 - [Settings](./settings.md) — `historyLimit` and undo depth
 - [Drawing Lanes](./drawing-lanes.md) — where draw-time defaults come from
+- [Toolbox Downsampling and Bulk Entity Attributes](./map-downsampling-and-attributes.md) — bulk attribute sheets, metadata form, and Inspector coverage overview

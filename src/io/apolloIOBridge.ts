@@ -19,10 +19,11 @@ const DEFAULT_TIMEOUT_MS = 10 * 60_000;
 const EXPORT_ENTITY_CHUNK_SIZE = 2_000;
 const CANCELLED_PROJECTION_PROMPT = Symbol('cancelled projection prompt');
 
-interface ApolloExportOptions {
+export interface ApolloExportOptions {
   baseMapSource?: ApolloExportBaseMapSource;
   variant?: ApolloExportVariant;
   header?: ApolloMapHeader | null;
+  includeEditorMeta?: boolean;
 }
 
 export interface ApolloImportWorkerResult {
@@ -233,6 +234,7 @@ export class ApolloIOBridge {
         baseMapSource: options.baseMapSource,
         variant: options.variant,
         header: options.header,
+        includeEditorMeta: options.includeEditorMeta,
       });
       await this.postEntityChunks(requestId, entities, onProgress);
       this.assertPending(requestId);

@@ -9,10 +9,10 @@ Inspector 是右侧属性面板。在重构前，每个实体都有自己的 Rea
 （lane.tsx、junction.tsx ……）。schema-driven 方案让单一 `SchemaForm`
 组件渲染任何实体，新增字段只改一处。
 
-::: tip 现状
-Lane 已经是 schema-driven 试点。Junction / Parking / Signal / StopSign
-仍走 bespoke form，逐步迁移中。新增实体时**直接用 schema 路线**，不要
-走老 bespoke 路。
+::: tip 当前状态
+Lane 已采用 schema-driven 方案。Junction / Parking / Signal / StopSign
+仍使用独立表单，正在逐步迁移。新增实体应**直接使用 schema 方案**，不要
+继续使用旧表单。
 :::
 
 ## 目标 (Goal)
@@ -26,10 +26,10 @@ Lane 已经是 schema-driven 试点。Junction / Parking / Signal / StopSign
 
 ## 前置条件 (Prerequisites)
 
-- 已读 [新增地图元素](./adding-a-new-element)。
-- 知道 zod schema 与 react-hook-form 的协作方式。
+- 已阅读 [新增地图元素](./adding-a-new-element)。
+- 了解 zod schema 与 react-hook-form 的协作方式。
 - 熟悉 InspectorSchema 的 read/write adapter 模式（见
-  `src/types/inspectorSchema.ts` 注释）。
+  `src/components/layout/panels/inspectorSchema.ts` 注释）。
 
 ## Schema 渲染流程
 
@@ -79,7 +79,7 @@ export interface LaneEntity {
 ### 3. 在 InspectorSchema 加 FieldDef
 
 ```ts
-// src/types/inspectorSchema.ts
+// src/components/layout/panels/inspectorSchema.ts
 import { laneSchema, type LaneFormValues } from '@/lib/schemas';
 import type { LaneEntity } from '@/types/apollo';
 
@@ -129,15 +129,15 @@ export const laneSchema = z
 ```
 
 ::: warning onChange gate
-`SchemaForm` 把 zod schema 传给 `useForm({ resolver: zodResolver(schema), mode: 'onChange' })`。
-**这是有意为之**——规避 commit 6a83d9d 的 silent-write bug：onSubmit
-gate 让用户必须手动提交，破坏所见即所得。保留 onChange。
+`SchemaForm` 将 zod schema 传给 `useForm({ resolver: zodResolver(schema), mode: 'onChange' })`。
+**这是有意为之**，用于避免 onSubmit gate 导致的 silent-write 问题：用户必须
+手动提交才能写入，破坏所见即所得。请保留 onChange 模式。
 :::
 
 ### 6. 写测试
 
 ```ts
-// src/types/__tests__/inspectorSchema.test.ts
+// src/components/layout/panels/__tests__/inspectorSchema.test.ts
 import { laneInspectorSchema } from '../inspectorSchema';
 import { createLane } from '@/core/elements/lane';
 
@@ -159,13 +159,14 @@ it('write is immutable', () => {
 
 ### 7. 验证 mapStore round-trip
 
-手测：
+手动验证：
 
 1. 选中一条 lane。
-2. 在 inspector 改 "建议跟车距离" 为 50。
-3. DevTools console：`window.__mapStore.getState().entities.get(<id>).recommendedFollowDistance` 应为 50。
-4. Ctrl+Z 撤销，应恢复 30（或缺失）。
-5. 导出 → 重新导入 → 字段仍为 50（如果你改了 proto encode/decode）。
+2. 在 inspector 中将 "建议跟车距离" 修改为 50。
+3. 在 DevTools console 中确认
+   `window.__mapStore.getState().entities.get(<id>).recommendedFollowDistance` 为 50。
+4. 按 Ctrl+Z 撤销，应恢复为 30（或缺失）。
+5. 导出 → 重新导入 → 字段仍为 50（如修改了 proto encode/decode）。
 
 ## 自定义 FieldKind
 
@@ -191,20 +192,20 @@ case 'color':
   return <ColorPicker {...registerProps} />;
 ```
 
-::: tip 一个新 kind = 一个 PR
-别在加字段的 PR 里顺手扩 kind。"扩 kind" 是 InspectorSchema 框架级改动，
-单独 review、单独测试、单独记 changelog。
+::: tip 一个 PR 只扩展一个 kind
+不要在添加字段的 PR 中顺带扩展 kind。扩展 kind 属于 InspectorSchema 框架级
+改动，应单独 review、单独测试并单独记录 changelog。
 :::
 
 ## 修改的文件 (Files modified)
 
-| 文件                                          | 改动                |
-| --------------------------------------------- | ------------------- |
-| `src/types/apollo.ts`                         | 新 optional 字段    |
-| `src/lib/schemas.ts`                          | zod schema 扩展     |
-| `src/types/inspectorSchema.ts`                | 新 FieldDef         |
-| `src/types/__tests__/inspectorSchema.test.ts` | read/write 单测     |
-| `src/io/proto/entityBridge.ts`                | proto entity bridge |
+| 文件                                                             | 改动                |
+| ---------------------------------------------------------------- | ------------------- |
+| `src/types/apollo.ts`                                            | 新 optional 字段    |
+| `src/lib/schemas.ts`                                             | zod schema 扩展     |
+| `src/components/layout/panels/inspectorSchema.ts`                | 新 FieldDef         |
+| `src/components/layout/panels/__tests__/inspectorSchema.test.ts` | read/write 单测     |
+| `src/io/proto/entityBridge.ts`                                   | proto entity bridge |
 
 ## 测试清单 (Testing checklist)
 
@@ -225,28 +226,28 @@ case 'color':
 ### 写回触发无限循环
 
 `write` 返回 `{ ...e, x: v }` 必须返回 **新对象**，否则 zustand 浅比较
-认为没变；但同时不能 `read(write(e, v)) !== v`，否则下次 render 又写回去
-触发循环。adapter 必须是 idempotent。
+会认为没有变化；同时不能让 `read(write(e, v)) !== v`，否则下次 render 会
+再次写回并触发循环。adapter 必须是幂等的。
 
 ### 单位错乱
 
-UI 显示 km/h，底层存 m/s。`read` 做 ÷3.6，`write` 做 ×3.6。一定要在
-adapter 里做转换，不要在组件里做。
+UI 显示 km/h，底层存储 m/s。`read` 执行 ÷3.6，`write` 执行 ×3.6。单位转换
+必须在 adapter 中完成，不要在组件中处理。
 
 ### bespoke 表单残留
 
-如果你在迁移已有实体，记得 `InspectorForms.tsx` 里把 `case 'lane'` 从
-`<LaneForm />` 切到 `<SchemaForm schema={laneInspectorSchema} />`。
-忘记切换 = 你写的 schema 永远没人渲染。
+迁移已有实体时，需在 `InspectorForms.tsx` 中将 `case 'lane'` 从
+`<LaneForm />` 切换为 `<SchemaForm schema={laneInspectorSchema} />`。
+否则新 schema 不会被渲染。
 
 ### proto2 optional vs required
 
-`required` 字段缺失会让 protobufjs 抛错。`recommendedFollowDistance` 一定
-要在 proto 里 `optional`，否则 import 旧文件会爆。
+`required` 字段缺失会让 protobufjs 抛错。`recommendedFollowDistance` 必须
+在 proto 中声明为 `optional`，否则导入旧文件会抛错。
 
 ## 相关源码 (Source links)
 
-- [`src/types/inspectorSchema.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/types/inspectorSchema.ts) — 接口与 lane pilot
+- [`src/components/layout/panels/inspectorSchema.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/components/layout/panels/inspectorSchema.ts) — 接口与 lane 试点
 - [`src/lib/schemas.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/lib/schemas.ts) — zod 表单 schema
 - [`src/components/layout/panels/SchemaForm.tsx`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/components/layout/panels/SchemaForm.tsx)
 - [`src/components/layout/panels/InspectorForms/lane.tsx`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/components/layout/panels/InspectorForms/lane.tsx) — 旧 bespoke form 参考
@@ -287,12 +288,12 @@ adapter 里做转换，不要在组件里做。
 }
 ```
 
-::: warning custom 是逃生口
-能用内置 kind 别用 custom。custom 跳过 schema 校验、跳过 telemetry、
-跳过国际化基础设施。用前问自己 "这真的不是新 kind 吗"。
+::: warning custom 是逃生出口
+能用内置 kind 时不要使用 custom。custom 会跳过 schema 校验、telemetry 与
+国际化基础设施。
 :::
 
-::: tip 一句话
-**所有** UI 操作走 schema → adapter → mapStore。直接编辑组件 ref / state
-= 撤销失效 + 单测无依据。
+::: tip 约定
+**所有** UI 操作都应经过 schema → adapter → mapStore。直接编辑组件 ref /
+state 会导致撤销失效，且缺少单元测试依据。
 :::

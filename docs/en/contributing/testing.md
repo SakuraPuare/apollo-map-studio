@@ -1,13 +1,11 @@
 ---
 title: Testing
-description: Vitest patterns, fixtures, regression tests (undoCancel, clickDedup), and how to add a unit test.
+description: Vitest patterns, fixtures, regression tests, Web/Electron E2E, and the exact map/scenario retrace verification commands.
 ---
 
 # Testing
 
-Testing = Vitest 4. We follow "test the deterministic, the previously
-broken, and the public contracts." Where a bug fired, add a regression;
-where coverage is zero, either delete or test.
+Testing uses Vitest 4. Follow "test the deterministic, the previously broken, and the public contracts." Where a bug fired, add a regression; where coverage is zero, either delete or test.
 
 ::: tip Status
 
@@ -35,9 +33,7 @@ pnpm test:electron                           # Electron main/preload/license uni
 pnpm test:electron:e2e                       # Electron desktop E2E
 ```
 
-On Linux without `DISPLAY`, Electron E2E needs `xvfb-run`. The script uses it
-automatically when available; otherwise install xvfb or run
-`xvfb-run -a pnpm test:electron:e2e`.
+On Linux without `DISPLAY`, Electron E2E needs `xvfb-run`. The script uses it automatically when available; otherwise install xvfb or run `xvfb-run -a pnpm test:electron:e2e`.
 
 ## Layout convention
 
@@ -57,49 +53,50 @@ src/
     ├── useDrawCommit.ts
     └── __tests__/
         ├── useDrawCommit.test.ts
-        ├── undoCancel.test.ts        # R1 regression
+        ├── undoCancel.test.ts        # undo/FSM ordering regression
         └── clickDedup.test.ts        # double-click regression
 ```
 
 ## Exact retrace testing and verification
 
-Exact retrace covers two proofs: **map** exports vs the 0.25 m downsampled target decoded object tree with 0 diff; **scenario** exports vs the original source JSON with 0 diff on full deep comparison. For architecture and invariants see [Exact retrace pipeline](../architecture/exact-retrace-pipeline.md); for script flags see [exact-map-cli reference](../reference/exact-map-cli.md) and [retrace scripts reference](../reference/retrace-scripts.md).
+Exact retrace covers two contracts:
 
-::: warning Run only on the develop build machine
-Per repo convention, all builds/tests (including Playwright E2E, recording, transcoding) run on the develop build machine; the local Mac only edits, does git, and operates services. Over SSH always wrap with `bash -lc` (non-interactive shells lack `go`/`node` PATH):
+- **Maps**: entities are matched by `entityType + id` (order-insensitive); all non-geometry fields (`header`, `editor_meta` presence, attributes, topology, road sections, overlap membership, etc.) must be equal; geometry is reported as a numeric deviation in meters, and missing geometry is a failure.
+- **Scenarios**: the exported JSON is deep-compared with the original source JSON (`abs 1e-6 / rel 1e-12`, array order strict), plus semantic fields and raw-only extra fields.
 
-```bash
-ssh -i ~/.ssh/id_ed25519 sakurapuare@192.168.100.162 \
-  'bash -lc "cd ~/<checkout> && <command>"'
-```
+For architecture and invariants see [Exact retrace pipeline](../architecture/exact-retrace-pipeline.md); for flags see [exact-map-cli reference](../reference/exact-map-cli.md) and [retrace scripts reference](../reference/retrace-scripts.md); for the user-facing workflow see [Exact Retrace and Verification](../guide/exact-retrace-and-verification.md).
 
-When running concurrently, use isolated checkouts and private preview ports (e.g. 4401/4460) and do not take over another session's preview instance; `record-exact-videos.mjs` creates a unique Playwright `--output` directory per run, but `--out` still needs isolation.
-:::
+::: tip Environment
+
+- Requires Node 22.22.1+, pnpm 11.5.2, and Playwright Chromium (`pnpm test:e2e:ci` or `pnpm exec playwright install chromium`).
+- Run long-running E2E and recording in isolated working directories with private preview ports; concurrent runs must not share one preview instance. `record-exact-videos.mjs` creates a unique Playwright `--output` directory per run, but `--out` must still be isolated by the caller.
+- Large full-sweep retraces are best run on a dedicated build machine or CI runner with the same commands.
+  :::
 
 ### Command cheat-sheet
 
 ```bash
-# 1) Preview service (recommended for long E2E; start explicitly and pass PLAYWRIGHT_BASE_URL)
+# 1) Preview service (recommended to start explicitly for long E2E and pass PLAYWRIGHT_BASE_URL)
 pnpm build:web
 pnpm exec vite preview --host 127.0.0.1 --port 4460 --strictPort
 
-# 2) Generate 0.25 m downsampled targets through real UI (16 maps; or BUILD_RETRACE_TARGET_MAP=demo,borregas_ave)
+# 2) Generate 0.25 m downsampled targets through real UI (all maps; or BUILD_RETRACE_TARGET_MAP=demo,borregas_ave)
 BUILD_RETRACE_TARGET_ALL=1 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
   pnpm exec playwright test tests/e2e/build-retrace-targets.spec.ts --project=chromium
 
-# 3) Target → tolerance=0 drawing recipe (generates draw.json / target-meta.json)
+# 3) Target → drawing recipe, attribute sheet, and metadata (draw.json / attributes.json / target-meta.json)
 node scripts/exact-map-cli.mjs build-recipes
 
-# 4) Exact map retrace (single / all)
+# 4) Pure-UI exact map retrace (single map / all)
 EXACT_RETRACE_MAP=demo,borregas_ave PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
   pnpm exec playwright test tests/e2e/exact-retrace-maps.spec.ts --project=chromium
 EXACT_RETRACE_ALL=1 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
   pnpm exec playwright test tests/e2e/exact-retrace-maps.spec.ts --project=chromium
 
-# 5) Offline strict comparison (export vs downsampled target; writes .tmp/retrace-reports/map-exactness.json)
+# 5) Offline strict verification (strict non-geometry + geometry deviation; writes .tmp/retrace-reports/map-exactness.json)
 node scripts/exact-map-cli.mjs verify
 
-# 6) Scenarios: 3 representative / all 380 real-UI retraces
+# 6) Scenarios: 3 representative / full real-UI authoring
 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
   pnpm exec playwright test tests/e2e/reproduce-scenarios-from-blank.spec.ts --project=chromium
 DRAW_ALL_SCENARIOS=1 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
@@ -110,32 +107,36 @@ RETRACE_EXPORT_DIR=.tmp/draw-recipes/exported/scenarios \
 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
   pnpm exec playwright test tests/e2e/verify-retrace-exports.spec.ts --project=chromium
 
-# 8) Pure unit tests (comparator and JSON diff)
+# 8) Related unit tests
 pnpm test scripts/__tests__/exact-map-compare.test.ts
 pnpm exec vitest run --config tests/e2e/helpers/__tests__/vitest.config.ts
-pnpm test src/components/layout/panels/__tests__/mapSnapshotDialog.ssr.test.tsx
+pnpm test src/components/layout/panels/__tests__/mapAttributesDialog.ssr.test.tsx
+pnpm test src/components/layout/panels/__tests__/mapAttributesDialog.model.test.tsx
+pnpm test src/components/layout/panels/__tests__/inspectorEditing.ssr.test.tsx
+pnpm test src/core/elements/__tests__/renameEntityIds.test.ts
 ```
 
 ### Exact map retrace
 
-- **Target generation prerequisite**: `tests/e2e/build-retrace-targets.spec.ts` skips by default (without `BUILD_RETRACE_TARGET_*`); per-map test timeout 2 h, huge maps (sunnyvale family) run on develop. Outputs: `.tmp/retrace-targets/<map>/{base_map.txt,target-report.json}`; regenerating a target deletes old `draw.json`/`target-meta.json`, so `build-recipes` must rerun.
-- **Retrace test**: `tests/e2e/exact-retrace-maps.spec.ts` selects with `EXACT_RETRACE_MAP=a,b` or `EXACT_RETRACE_ALL=1` (`EXACT_RETRACE_ALL` = 16 standard maps + discovered extra target dirs); maps missing `draw.json`/`base_map.txt` are skipped; per-map timeout 24 h. Outputs: `.tmp/retrace-exports/maps/<map>.txt`, `.tmp/retrace-exports/screenshots/<map>.png`, `.tmp/retrace-reports/exact-maps/<map>.json`.
-- **Debug switches**: `DRAW_MAP_SKIP_SNAPSHOT=1` skips snapshot and exports via projection dialog (debug only, not exact); `EXACT_MAP_DRAW_ONLY=map1,map2` draws only, skipping snapshot/screenshot/export (used for sunnyvale shards).
-- **Strict comparison**: `node scripts/exact-map-cli.mjs verify` deep-compares `<targetDir>/<map>/base_map.txt` and `<exportDir>/<map>.txt` as complete protobuf object trees (tolerance `abs 1e-5 / rel 1e-12`, including header, every repeated bucket, `editor_meta` presence, array order, and bytes). Can also run through the wrapper:
+- **Target generation prerequisite**: `tests/e2e/build-retrace-targets.spec.ts` skips by default (without `BUILD_RETRACE_TARGET_*`); per-map test timeout is 2 h. Outputs: `.tmp/retrace-targets/<map>/{base_map.txt, target-report.json}`. Regenerating a target deletes old `draw.json`, `attributes.json`, and `target-meta.json`, so `build-recipes` must rerun.
+- **Retrace test**: `tests/e2e/exact-retrace-maps.spec.ts` selects with `EXACT_RETRACE_MAP=a,b` or `EXACT_RETRACE_ALL=1` (includes standard maps and discovered extra target directories); maps missing `draw.json`, `attributes.json`, or `base_map.txt` are skipped; per-map timeout is 24 h. Flow is pure UI: real-mouse geometry drawing (with dummy fallback for degenerate lanes and rejected commits) → Toolbox **Entity attributes…** bulk TSV non-geometry sheet (parser/apply live in `src/core/elements/attributes/`) → Metadata form header/projection/bounds with `Include editor metadata` unchecked → `File → Export Apollo Map (.txt)`. Outputs: `.tmp/retrace-exports/maps/<map>.txt`, `.tmp/retrace-exports/screenshots/<map>.png`, `.tmp/retrace-reports/exact-maps/<map>.json`.
+- **Draw-only switch**: `EXACT_MAP_DRAW_ONLY=map1,map2` runs only real-UI drawing, skipping attributes, header, screenshot, and export; it produces no complete export and cannot pass `verify`.
+- **Strict verification**: `node scripts/exact-map-cli.mjs verify` runs `compareExactMapTrees` on `<targetDir>/<map>/base_map.txt` and `<exportDir>/<map>.txt`: entities matched by `entityType + id` (order-insensitive), non-geometry fields strictly equal (CLI default `abs 1e-6 / rel 1e-12`, including header and `editor_meta` presence), geometry reported as max/mean deviation in meters, and missing geometry fails the map. It can also run through the Playwright wrapper:
+
   ```bash
   RETRACE_TARGET_DIR=.tmp/retrace-targets \
   RETRACE_MAP_EXPORT_DIR=.tmp/retrace-exports/maps \
     pnpm exec playwright test tests/e2e/verify-retrace-map-exports.spec.ts --project=chromium
   ```
-- **Expected result**: 16/16 maps `exact=true`, `diffs=0`, floating-point-level `maxDelta` (historical maximum `2.79e-9`, about 17.34 million numeric comparisons). The historical full report `.tmp/retrace-reports/map-exactness.json` has 24 entries (16 maps + `sunnyvale-s0..s7` shard rows; shard rows point at the full `sunnyvale` target/export with a `note`). If running `verify` directly without that post-processing while shard dirs exist, `sunnyvale-s1..s7` report `missing export file`; use `--map sunnyvale` to verify full sunnyvale.
-- **sunnyvale shards**: 8 shards `sunnyvale-s0..s7` drawn in parallel (about 2,977–2,983 drawable entities each); env `EXACT_MAP_DRAW_ONLY=sunnyvale-s1,...,sunnyvale-s7` makes shards 1–7 skip snapshot/export, while shard 0 loads the full target and exports. Historical total drew 23,834/23,835 (1 `pncJunction` restored by snapshot); full export vs target `diffs=0`.
+
+- **Expected result**: every verified map reports `exact=true`, `nonGeometryDiffs=0`, `entitySetDiffs=0`, `geometryMissing=0`; `maxDelta` is at floating-point error level and `geometryMaxDeltaMeters` / `geometryMeanDeltaMeters` are finite meter values. If the target directory contains draw-only partition directories with no export, a full `verify` marks them `missing export file`; use `--map` for complete maps or prepare a corresponding export for each target directory.
 
 ### Exact scenario retrace and offline verification
 
-- `tests/e2e/reproduce-scenarios-from-blank.spec.ts` runs 3 representative scenarios by default (classic / simple OpenSCENARIO / complex OpenSCENARIO); full sweep requires `DRAW_ALL_SCENARIOS=1` (per-test timeout 6 h). Optional env vars: `DRAW_SCENARIO_ONLY=<substring list>`, `DRAW_SCENARIO_SHARD=<i>/<total>` (shards by `index % total === i - 1`), `DRAW_SCENARIO_RESUME=1` (skip when export JSON exists), `DRAW_SCENARIO_SCREENSHOTS=1`. Export JSON goes to `.tmp/draw-recipes/exported/scenarios/<recipeName>.json`.
-- After real-UI authoring, each scenario merges UI-authored values into the original source JSON as template and asserts `authoredModelDiffs / mergeDiffs / jsonDiffs / semanticDiffs / rawExtraDiffs` are all 0; source JSON path comes from recipe, and `assets/scenario_sets/**` source files must exist.
-- Offline recheck `verify-retrace-exports.spec.ts` reads `RETRACE_EXPORT_DIR` (default `.tmp/draw-recipes/exported/scenarios`), compares each manifest scenario's export with source JSON (`diffScenarioJson` tolerance `abs 1e-6 / rel 1e-12`), and asserts the full count.
-- **Expected result**: representative 3/3 pass; full recheck `verified=380/380 failures=0` (log `[verify-exports] ... verified=380/380 failures=0`).
+- `tests/e2e/reproduce-scenarios-from-blank.spec.ts` runs 3 representative scenarios by default (classic / simple OpenSCENARIO / complex OpenSCENARIO); full sweep requires `DRAW_ALL_SCENARIOS=1` (per-test timeout 6 h). Optional env vars: `DRAW_SCENARIO_ONLY=<substring list>`, `DRAW_SCENARIO_SHARD=<i>/<total>` (`index % total === i - 1`), `DRAW_SCENARIO_RESUME=1` (skip when export JSON exists), `DRAW_SCENARIO_SCREENSHOTS=1`. Export JSON goes to `.tmp/draw-recipes/exported/scenarios/<recipeName>.json`.
+- Each scenario is created from a blank workspace through `File → New Scenario`, uses canvas tools and Inspector to author ego/obstacles/traffic lights, then completes remaining fields through the `ScenarioPropertiesEditor` form tree (including extension blocks, grading block, and per-field JSON controls for schema-external fields); no full-document Raw JSON template paste is used. After export, the spec asserts `authoredModelDiffs / jsonDiffs / semanticDiffs / rawExtraDiffs` are all empty. The source JSON path comes from the recipe; `assets/scenario_sets/**` source files must exist.
+- Offline re-check `verify-retrace-exports.spec.ts` reads `RETRACE_EXPORT_DIR` (default `.tmp/draw-recipes/exported/scenarios`), compares each manifest scenario's export with source JSON (`diffScenarioJson` tolerance `abs 1e-6 / rel 1e-12`), and asserts the verified count equals the manifest length.
+- **Expected result**: representative 3/3 pass; full re-check logs `[verify-exports] ... verified=N/N failures=0`.
 
 ### Recording, WebP, and gallery
 
@@ -144,22 +145,19 @@ pnpm test src/components/layout/panels/__tests__/mapSnapshotDialog.ssr.test.tsx
 node scripts/record-exact-videos.mjs --maps all --scenarios none --workers 8
 node scripts/record-exact-videos.mjs --maps none --scenarios all --workers 10 --resume
 
-# sunnyvale 8 shards (1–7 draw only, 0 exports)
-EXACT_MAP_DRAW_ONLY=sunnyvale-s1,sunnyvale-s2,sunnyvale-s3,sunnyvale-s4,sunnyvale-s5,sunnyvale-s6,sunnyvale-s7 \
-  node scripts/record-exact-videos.mjs --maps sunnyvale-s0,sunnyvale-s1,sunnyvale-s2,sunnyvale-s3,sunnyvale-s4,sunnyvale-s5,sunnyvale-s6,sunnyvale-s7 --scenarios none --workers 8
+# Draw-only run (attributes/header/export skipped)
+EXACT_MAP_DRAW_ONLY=sunnyvale_loop,sunnyvale_big_loop \
+  node scripts/record-exact-videos.mjs --maps sunnyvale_loop,sunnyvale_big_loop --scenarios none --workers 2
 
 # WebM → animated WebP → gallery page
 pnpm media:retrace
 pnpm gallery:retrace
 ```
 
-- Expected full run: 403 raw WebMs (15 non-sunnyvale maps + 8 sunnyvale shards + 380 scenarios), 403/403 converted to WebP, gallery maps 23/23 and scenarios 380/380 all pass; raw WebM stays local in `.tmp/retrace-videos-raw/` (not git), WebP/sidecars and `docs/guide/retrace-gallery.md` are committed.
-- Transcoding needs `ffmpeg` (with `libwebp_anim` encoder) and `ffprobe`, or ffmpeg + WebP tools `img2webp`; self-check with `ffmpeg -hide_banner -encoders | grep -i webp`; see [retrace scripts reference](../reference/retrace-scripts.md) for detailed flags/fallback.
+- Map retracing always calls `prepareRecordingView` (collapsing the left sidebar) and uses `recordingView: true` so the drawing camera follows the current entity; scenario recording collapses the sidebar only when `RECORD_EXACT=1` and frames the whole scenario between steps. Recording specs hand navigation/initialization to the retrace helpers to avoid duplicate navigation; when `RECORD_EXACT=1` hides the sidebar, scenario title/summary assertions are visibility-gated and final obstacle/traffic-light counts are checked through the live raw bridge. Raw WebM and metadata stay local in `.tmp/retrace-videos-raw/` (not git), while `docs/public/retrace-media/*.webp`, same-name sidecars, and the generated `docs/guide/retrace-gallery.md` are committed.
+- The full matrix consists of the 16 standard maps (or discovered extra targets) and all scenarios in the manifest; the gallery parses exactness status from raw metadata, WebP sidecars, and verification reports (auto-discovered or via `--verification`).
+- Transcoding needs `ffmpeg` (with `libwebp_anim` encoder) and `ffprobe`, or ffmpeg + WebP tools `img2webp`; self-check with `ffmpeg -hide_banner -encoders | grep -i webp`. Detailed flags and fallback are in [retrace scripts reference](../reference/retrace-scripts.md).
 - Preview E2E needs Chromium: `pnpm test:e2e:ci` (or `pnpm exec playwright install chromium`); `record-exact-videos.mjs` requires `dist/index.html` before auto-starting preview, or pass `--build`.
-
-### Known baseline failure (unrelated to exact retrace)
-
-On clean baseline commit `5c249b0`, `tests/e2e/scene-authoring.spec.ts`'s `expectTimelineTracks` is expected to fail: `buildTimelineTracks` skips `!ob.moving` trajectories while placed static obstacles default to `moving=false`. If you see this failure in a full E2E run, re-check on a clean HEAD snapshot before attributing it to your changes.
 
 ## AAA structure
 
@@ -188,8 +186,7 @@ describe('createLane', () => {
 ```
 
 ::: warning One `it` = one assertion topic
-Don't pile seven expectations into one `it`. When it fails you can't
-tell which slipped.
+Don't pile many expectations into one `it`. When it fails you can't tell which slipped.
 :::
 
 ## Fixtures
@@ -215,16 +212,14 @@ export const sampleMap = new Map([
 ```
 
 ::: tip No global setup/teardown
-Vitest is ESM + functional. Each `it` builds its own data, independent
-and explicit.
+Vitest is ESM + functional. Each `it` builds its own data, independent and explicit.
 :::
 
 ## Regression tests
 
-When you fix a bug, **always** add a test. Test name references the
-issue or commit.
+When you fix a bug, **always** add a test. Test names reference the issue or commit.
 
-### Example 1: `undoCancel.test.ts` (R1)
+### Example 1: `undoCancel.test.ts`
 
 ```ts
 // src/hooks/__tests__/undoCancel.test.ts
@@ -258,14 +253,12 @@ it('does not commit twice when MOUSE_DOWN coincides with DOUBLE_CLICK', () => {
 ```
 
 ::: warning Every bug gets a regression
-"I fixed it but didn't add a test" = the bug returns. Reviewers MUST
-block on this.
+"I fixed it but didn't add a test" = the bug returns. Reviewers should block on this.
 :::
 
 ## React component tests
 
-Use sparingly. If you can test it in `lib/`, don't test it in
-`components/`. Component tests target **user-visible behavior**:
+Use sparingly. If you can test it in `lib/`, don't test it in `components/`. Component tests target **user-visible behavior**:
 
 ```ts
 import { render, screen, fireEvent } from '@testing-library/react';
@@ -279,8 +272,7 @@ it('filters actions by query', () => {
 ```
 
 ::: tip No snapshots
-Snapshots hide intent. Use `getByText` / `getByRole`, or don't test
-rendering at all.
+Snapshots hide intent. Use `getByText` / `getByRole`, or don't test rendering at all.
 :::
 
 ## FSM tests
@@ -304,8 +296,7 @@ it('drawPolyline appends points on MOUSE_DOWN', () => {
 
 ## Worker tests (indirect)
 
-Real workers don't run in jsdom. Extract the algorithm into a pure
-function and test that:
+Real workers don't run in jsdom. Extract the algorithm into a pure function and test that:
 
 ```ts
 // src/core/workers/computeBins.ts
@@ -405,8 +396,7 @@ Targets:
 - components/: ≥ 40% (visual-heavy)
 
 ::: warning Don't chase coverage
-80% high-quality beats 100% padded. `expect(true).toBe(true)` claims
-coverage and adds zero value.
+80% high-quality beats 100% padded. `expect(true).toBe(true)` claims coverage and adds zero value.
 :::
 
 ## How to add one unit test
@@ -423,18 +413,15 @@ coverage and adds zero value.
 
 ### "Works on my machine"
 
-Run the full `pnpm test`. Cross-test pollution (shared store not reset)
-only surfaces in the full run.
+Run the full `pnpm test`. Cross-test pollution (shared store not reset) only surfaces in the full run.
 
 ### Snapshot bombs
 
-Don't `toMatchSnapshot()` large component trees. Diffs become
-unreviewable. Use semantic assertions.
+Don't `toMatchSnapshot()` large component trees. Diffs become unreviewable. Use semantic assertions.
 
 ### `vi.useFakeTimers()` not restored
 
-`afterEach(() => vi.useRealTimers())`, otherwise the next test sees fake
-time.
+`afterEach(() => vi.useRealTimers())`, otherwise the next test sees fake time.
 
 ### Cross-test store sharing
 
@@ -446,8 +433,7 @@ Each test builds its own data.
 
 ### Testing implementation, not behavior
 
-"I called internalFunction" is brittle. Refactor and the test breaks.
-"Input X yields output Y" is durable.
+"I called internalFunction" is brittle. Refactor and the test breaks. "Input X yields output Y" is durable.
 
 ## Source links
 
@@ -477,10 +463,8 @@ Not yet wired in; recommended P3.
 
 ### Benchmarks vs unit tests
 
-`*.bench.ts` uses `bench()`, `*.test.ts` uses `it()`. `pnpm test` does
-not run benchmarks. See [Benchmarking](./benchmarking).
+`*.bench.ts` uses `bench()`, `*.test.ts` uses `it()`. `pnpm test` does not run benchmarks. See [Benchmarking](./benchmarking).
 
 ::: tip One sentence
-Test the deterministic, test what once broke, test the public contract.
-Leave private implementation to refactors.
+Test the deterministic, test what once broke, test the public contract. Leave private implementation to refactors.
 :::

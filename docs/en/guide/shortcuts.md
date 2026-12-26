@@ -91,12 +91,12 @@ The following shortcuts work **only in Scene mode** (`modes: ['scene']`) and do 
 ::: tip Two boundaries of Scene shortcuts
 
 - None of these keys is `global: true`: when focus is in an input/textarea/CodeMirror or other text control, the browser/editor handles it natively; `Space` on a focused button/checkbox activates that control instead of play/pause (`useActionDispatcher` explicitly skips it).
-- In the scenario Raw JSON editor, `⌘A` / `⌘C` / `⌘V` are handled by the editor itself (Action Registry's `selectAll`/`copySelection`/`pasteSelection` are not global).
+- In the scenario document editor (per-field JSON inputs and text areas in the form tree), `⌘A` / `⌘C` / `⌘V` are handled by the editor itself (Action Registry's `selectAll`/`copySelection`/`pasteSelection` are not global).
 
 :::
 
-::: warning Exact-pipeline operations without shortcuts
-The Toolbox panel (`View → Toolbox`, action id `view:toolbox`), **Apply simplification**, **Apply exact map snapshot…** (`toolbox-map-snapshot`), file/apply/cancel inside the snapshot dialog, and **lane → road section dragging** in the layer tree have no registered shortcuts and must be done via menu/panel/mouse. For the full exact retrace flow see [Exact retrace and verification](./exact-retrace-and-verification.md) and [Toolbox downsampling and exact map snapshot](./map-snapshot-and-downsampling.md).
+::: warning Panel operations without shortcuts
+The Toolbox panel (`View → Toolbox`, action id `view:toolbox`), **Apply simplification**, type selection / paste / apply / cancel inside the **Entity attributes…** (`toolbox-map-attributes`) dialog, the Map Metadata form fields, and **lane → road section dragging** in the layer tree have no registered shortcuts and must be done via menu/panel/mouse. For the full retrace flow see [Exact retrace and verification](./exact-retrace-and-verification.md) and [Toolbox downsampling and bulk entity attributes](./map-downsampling-and-attributes.md).
 :::
 
 ## Format rule {#format-rule}
@@ -245,8 +245,8 @@ Dev builds expose globals on `window`:
 - [Settings](./settings.md) — `⌘,`
 - [Editing & Snapping](./editing-and-snapping.md) — mouse + modifier combos
 - [Drawing Lanes](./drawing-lanes.md) — Esc / Enter semantics during drawing
-- [Exact retrace and verification](./exact-retrace-and-verification.md) — real-UI operations and shortcut-less steps (Toolbox / snapshot / road drag)
-- [Toolbox downsampling and exact map snapshot](./map-snapshot-and-downsampling.md) — Toolbox panel and snapshot dialog operations
+- [Exact retrace and verification](./exact-retrace-and-verification.md) — real-UI operations and shortcut-less steps (Toolbox / Entity attributes / road drag)
+- [Toolbox downsampling and bulk entity attributes](./map-downsampling-and-attributes.md) — Toolbox panel, downsampling, and bulk attribute operations
 
 ## Pre-release shortcut audit
 

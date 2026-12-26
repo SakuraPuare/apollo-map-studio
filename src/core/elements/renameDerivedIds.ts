@@ -16,6 +16,11 @@ export interface DerivedRenamePlan {
   regionIds: Map<string, string>;
 }
 
+interface DerivedRenameCandidate {
+  readonly oldId: string;
+  readonly nextId: string;
+}
+
 function canonicalOverlapId(participants: readonly string[]): string | null {
   if (participants.length === 0) return null;
   try {
@@ -39,93 +44,111 @@ function regionSlotFromId(id: string): number {
   return match ? Number(match[1]) : 0;
 }
 
-interface OverlapRenameContext {
-  oldObjectIds: readonly string[];
-  nextObjectIds: readonly string[];
-  primaryNewId: string;
-  entities: ReadonlyMap<string, MapEntity>;
-  claimed: Set<string>;
-}
-
-function planOverlapIdRename(
-  overlap: OverlapEntity,
-  ctx: OverlapRenameContext,
-  out: Map<string, string>,
-): void {
-  if (!isDerivedOverlapId(overlap.id)) return;
-  const oldCanonical = canonicalOverlapId(ctx.oldObjectIds);
-  if (oldCanonical === null || oldCanonical !== overlap.id) return;
-  const nextCanonical = canonicalOverlapId(ctx.nextObjectIds);
-  if (
-    nextCanonical === null ||
-    nextCanonical === overlap.id ||
-    nextCanonical === ctx.primaryNewId ||
-    ctx.claimed.has(nextCanonical) ||
-    ctx.entities.has(nextCanonical)
-  ) {
-    return;
+/**
+ * Resolve candidate derived id renames against final-id occupancy: old ids
+ * being renamed away are vacated, so swaps/chains are valid; a target that
+ * collides with a surviving id or another accepted target drops that candidate
+ * (derived ids are best-effort, never a rename failure). Restarting after a
+ * drop lets an earlier candidate that targeted the dropped old id fail too.
+ */
+function resolveDerivedRenames(
+  existingIds: ReadonlySet<string>,
+  candidates: readonly DerivedRenameCandidate[],
+): Map<string, string> {
+  const active: DerivedRenameCandidate[] = [];
+  const seenOld = new Set<string>();
+  for (const candidate of candidates) {
+    if (candidate.oldId === candidate.nextId || seenOld.has(candidate.oldId)) continue;
+    seenOld.add(candidate.oldId);
+    active.push(candidate);
   }
-  ctx.claimed.add(nextCanonical);
-  out.set(overlap.id, nextCanonical);
-}
-
-function planRegionIdRenames(
-  overlap: OverlapEntity,
-  oldObjectIds: readonly string[],
-  nextObjectIds: readonly string[],
-  claimed: Set<string>,
-  out: Map<string, string>,
-): void {
-  for (const region of overlap.regionOverlaps) {
-    if (!isDerivedRegionId(region.id)) continue;
-    const parsedSlot = regionSlotFromId(region.id);
-    let slot = parsedSlot;
-    let oldCanonical = canonicalRegionId(oldObjectIds, slot);
-    if (oldCanonical !== region.id && parsedSlot !== 0) {
-      // The suffix may belong to a participant id rather than the slot.
-      slot = 0;
-      oldCanonical = canonicalRegionId(oldObjectIds, slot);
+  if (active.length === 0) return new Map();
+  const dropped = new Set<string>();
+  for (;;) {
+    const occupied = new Set(existingIds);
+    for (const candidate of active) {
+      if (!dropped.has(candidate.oldId)) occupied.delete(candidate.oldId);
     }
-    if (oldCanonical === null || oldCanonical !== region.id) continue;
-    const nextCanonical = canonicalRegionId(nextObjectIds, slot);
-    if (nextCanonical === null || nextCanonical === region.id || claimed.has(nextCanonical)) {
-      continue;
+    let conflict: string | null = null;
+    const accepted = new Map<string, string>();
+    for (const candidate of active) {
+      if (dropped.has(candidate.oldId)) continue;
+      if (occupied.has(candidate.nextId)) {
+        conflict = candidate.oldId;
+        break;
+      }
+      occupied.add(candidate.nextId);
+      accepted.set(candidate.oldId, candidate.nextId);
     }
-    claimed.add(nextCanonical);
-    out.set(region.id, nextCanonical);
+    if (conflict === null) return accepted;
+    dropped.add(conflict);
+    if (dropped.size === active.length) return new Map();
   }
 }
 
-export function planDerivedIdRenames(
+/**
+ * Plan derived overlap/region renames for a whole batch of entity-id renames
+ * in one pass over the map. `entityIds` holds only actual old→new renames.
+ */
+export function planDerivedIdRenamesBatch(
   entities: ReadonlyMap<string, MapEntity>,
-  oldId: string,
-  newId: string,
+  entityIds: ReadonlyMap<string, string>,
 ): DerivedRenamePlan {
-  const overlapIds = new Map<string, string>();
-  const regionIds = new Map<string, string>();
-  const claimedRegionIds = new Set<string>();
-  for (const e of entities.values()) {
-    if (e.entityType !== 'overlap') continue;
-    for (const region of e.regionOverlaps) claimedRegionIds.add(region.id);
+  if (entityIds.size === 0) return { overlapIds: new Map(), regionIds: new Map() };
+  const postEntityIds = new Set<string>();
+  const overlaps: OverlapEntity[] = [];
+  for (const entity of entities.values()) {
+    postEntityIds.add(entityIds.get(entity.id) ?? entity.id);
+    if (entity.entityType === 'overlap') overlaps.push(entity);
   }
-  const claimedOverlapIds = new Set<string>();
-  for (const e of entities.values()) {
-    if (e.entityType !== 'overlap') continue;
-    const oldObjectIds = e.objects.map((object) => object.objectId);
-    if (!oldObjectIds.includes(oldId)) continue;
-    const nextObjectIds = oldObjectIds.map((id) => (id === oldId ? newId : id));
-    planOverlapIdRename(
-      e,
-      {
-        oldObjectIds,
-        nextObjectIds,
-        primaryNewId: newId,
-        entities,
-        claimed: claimedOverlapIds,
-      },
-      overlapIds,
-    );
-    planRegionIdRenames(e, oldObjectIds, nextObjectIds, claimedRegionIds, regionIds);
+  for (const newId of entityIds.values()) postEntityIds.add(newId);
+
+  const overlapCandidates: DerivedRenameCandidate[] = [];
+  const regionCandidates: DerivedRenameCandidate[] = [];
+  const existingRegionIds = new Set<string>();
+  for (const overlap of overlaps) {
+    for (const region of overlap.regionOverlaps) existingRegionIds.add(region.id);
   }
-  return { overlapIds, regionIds };
+  for (const overlap of overlaps) {
+    const oldObjectIds = overlap.objects.map((object) => object.objectId);
+    let participantChanged = false;
+    const nextObjectIds = oldObjectIds.map((id) => {
+      const next = entityIds.get(id);
+      if (next === undefined || next === id) return id;
+      participantChanged = true;
+      return next;
+    });
+    if (!participantChanged) continue;
+
+    if (isDerivedOverlapId(overlap.id)) {
+      const oldCanonical = canonicalOverlapId(oldObjectIds);
+      if (oldCanonical !== null && oldCanonical === overlap.id) {
+        const nextCanonical = canonicalOverlapId(nextObjectIds);
+        if (nextCanonical !== null && nextCanonical !== overlap.id) {
+          overlapCandidates.push({ oldId: overlap.id, nextId: nextCanonical });
+        }
+      }
+    }
+
+    for (const region of overlap.regionOverlaps) {
+      if (!isDerivedRegionId(region.id)) continue;
+      const parsedSlot = regionSlotFromId(region.id);
+      let slot = parsedSlot;
+      let oldCanonical = canonicalRegionId(oldObjectIds, slot);
+      if (oldCanonical !== region.id && parsedSlot !== 0) {
+        // The suffix may belong to a participant id rather than the slot.
+        slot = 0;
+        oldCanonical = canonicalRegionId(oldObjectIds, slot);
+      }
+      if (oldCanonical === null || oldCanonical !== region.id) continue;
+      const nextCanonical = canonicalRegionId(nextObjectIds, slot);
+      if (nextCanonical !== null && nextCanonical !== region.id) {
+        regionCandidates.push({ oldId: region.id, nextId: nextCanonical });
+      }
+    }
+  }
+  return {
+    overlapIds: resolveDerivedRenames(postEntityIds, overlapCandidates),
+    regionIds: resolveDerivedRenames(existingRegionIds, regionCandidates),
+  };
 }

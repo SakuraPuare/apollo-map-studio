@@ -1,97 +1,80 @@
 ---
 title: Export / Sim Map
-description: Placeholder doc for the planned sim_map derivation pipeline
+description: exportApolloSimBin and src/io/proto/simMap.ts — downsample lane curves and clear samples following Apollo sim_map_generator semantics, producing sim_map.bin.
 ---
 
 # Export / Sim Map
 
-::: warning Not implemented
-There is no `buildSimMap()`, downsample pass, or `sim_map.bin`
-export entry in the codebase yet. This page exists so the URL and
-sidebar position can stay stable when the feature lands.
-:::
+The `sim_map` export entry is `exportApolloSimBin()` in `src/application/mapIO.ts` (re-exported by `src/io/mapIO.ts`; menu action `exportApolloSimMap`). It reuses the `base_map` export flow for entity merging, header patch, `editor_meta`, and coordinate projection, then calls `buildSimMap` inside the worker with `variant: 'sim'` to derive `sim_map.bin`.
 
-## What exists today
-
-If you came here searching for `buildSimMap` or similar:
-
-- [Export / Base Map](/en/api/export-base-map) — `exportApolloBin` /
-  `exportApolloText` are the only Apollo HD-map exporters today,
-  emitting `base_map.bin` / `base_map.txt`.
-- [io/apollo-io-bridge](/en/api/io/apollo-io-bridge) — main-thread
-  → worker promise gateway.
-- [io/apollo-io-protocol](/en/api/io/apollo-io-protocol) — worker
-  IPC contract. `BEGIN_EXPORT.format` only accepts `'bin' | 'txt'`.
-
-Apollo upstream typically derives `sim_map` / `routing_map` offline
-from `base_map` via `map_tool` after the editor exports. Apollo Map
-Studio does not duplicate that derivation yet.
-
-## Planned API (draft)
+## Public symbols
 
 ```ts
-// Draft. Not implemented.
-export function exportApolloSimMap(): Promise<void>;
-
-interface SimMapDeriveOptions {
-  simplifyToleranceM?: number; // default 0.5 m
-  stripExtras?: boolean; // default true
-  /** Drop overlap/region polygons; sim consumers don't read them. */
-  dropRegions?: boolean; // default true
-}
+// src/application/mapIO.ts
+export function exportApolloSimBin(): Promise<void>;
 ```
 
-Implementation outline:
+```ts
+// src/io/proto/simMap.ts
+export interface SimMapOptions {
+  /** Angle threshold in radians; 0 keeps every point before distance sampling. */
+  angleThreshold?: number;
+  downsampleDistance?: number;
+  steepTurnDownsampleDistance?: number;
+}
 
-1. Extend
-   `apolloIOProtocol.ApolloIORequest.BEGIN_EXPORT.format` to
-   `'bin' | 'txt' | 'sim'`.
-2. Add a `runDerive` branch in `apolloIO.worker.runExport` for
-   `format === 'sim'`:
-   - reuse `applyImportTopology()` for reconcile;
-   - simplify lane centerlines via Ramer-Douglas-Peucker (typical
-     tolerance 0.5 m);
-   - strip fields sim_map consumers ignore (e.g.
-     `signal.subsignal.location`, region polygons);
-   - encode via `encodeMapBin`.
-3. `mapIO.ts` exposes `exportApolloSimMap()` for parity with the
-   existing `exportApollo<X>` helpers.
+export function downsampleCurve(curve: RawCurve, options?: SimMapOptions): RawCurve;
+export function buildSimMap(
+  enuMap: Record<string, unknown>,
+  options?: SimMapOptions,
+): Record<string, unknown>;
+```
 
-## Why a worker?
+## Export flow
 
-sim_map derivation simplifies every lane centerline. On a 50k-lane
-map with ~30 vertices per lane, that's 1.5M vertices to walk through
-RDP — acceptable in 1–2 s but blocks the main thread. The existing
-`apolloIO.worker` is already structured for exactly this kind of
-heavy serialise loop, so the natural home is a new `runDerive`
-branch alongside `runExport`.
+1. `currentExportContext()` builds the export context (entities, `projString`, `baseMapSource`, `header`, `includeEditorMeta`);
+2. `apolloIOBridge.exportBin(entities, projString, onProgress, { baseMapSource, variant: 'sim', header?, includeEditorMeta? })`;
+3. Worker `runExport` performs merging, header patch, `editor_meta` handling, and ENU projection (same as [Export / Base Map](./export-base-map.md));
+4. `variant !== 'base'` → `exportDerivedVariant(requestId, enuMap, 'bin', 'sim')`:
+   - Progress `Exporting sim_map` / `Downsampling lane curves` (0.75);
+   - `buildSimMap(enuMap)` derives the sim map;
+   - `encodeMapBin(simMap)` encodes and returns `EXPORT_BIN_RESULT`;
+5. `mapIO` downloads with the fixed filename `sim_map.bin`.
 
-## Open questions
+`exportApolloSimBin` always outputs binary; text entries such as `exportApolloText` do not provide a sim variant.
 
-- How aggressive should RDP be? Apollo upstream uses 0.5 m, but
-  highway-only deployments could push to 1 m without affecting
-  routing accuracy.
-- Should the editor still keep `subsignal.location` for visual
-  preview, or is sim_map fully read-only?
-- What's the story for `editor_meta`? sim_map files aren't usually
-  re-imported into the editor — they should probably skip
-  `editor_meta` to save bytes.
+## `buildSimMap` semantics
 
-## Timeline
+Corresponds to Apollo `modules/map/tools/sim_map_generator.cc`:
 
-No SLA. Open an RFC issue with the concrete consumer before
-starting work — the field-stripping policy depends on what
-downstream tool will read the file.
+- For each lane:
+  - Deletes `left_sample` / `right_sample` / `left_road_sample` / `right_road_sample`;
+  - Downsamples `central_curve`, `left_boundary.curve`, `right_boundary.curve`;
+- All other map fields and `header` are preserved as-is;
+- Input coordinates are projected ENU meters.
 
-## See also
+### Curve downsampling
 
-- [Export / Routing Map](/en/api/export-routing-map) — same status
-  (planned).
-- [Export / Base Map](/en/api/export-base-map) — what to use today.
-- [io/apollo-io-protocol](/en/api/io/apollo-io-protocol) — the
-  message shape that needs to grow when sim_map ships.
-- [io/apollo-io-bridge](/en/api/io/apollo-io-bridge) — worker
-  promise gateway that will gain the sim branch.
-- `src/io/apolloIO.worker.ts` — where the new branch will run.
-- Apollo upstream `modules/map/tools/sim_map_generator.cc` — the
-  reference implementation we'd be matching.
+`downsampleCurve(curve, options)`:
+
+- Processes only the first segment's `line_segment.point`; returns the curve as-is when there are fewer than 2 points or no segment;
+- Optional angle threshold (`angleThreshold`, radians; default `0` keeps all points) accumulates path turn angles to select indices;
+- Distance downsampling: with `<= 4` points all points are kept; otherwise points are selected by cumulative distance exceeding the threshold; when the angle between start and end directions is a steep turn (`dot <= cos(80°)`), `steepTurnDownsampleDistance` is used, otherwise `downsampleDistance`;
+- Default thresholds: `downsampleDistance = 5` m, `steepTurnDownsampleDistance = 1` m;
+- Returns a new curve replacing only the first segment's `line_segment.point`; other segments keep their original objects.
+
+`downsampleCurve` is pure and can be used in unit tests or standalone preprocessing.
+
+## Boundaries and notes
+
+- `buildSimMap` does not mutate the original `enuMap` (shallow copies of map, lane/boundary/curve); returns as-is when there are no lanes;
+- Derivation happens after coordinate projection and before `base_map` encoding; `sim_map.bin` uses the same projection context as `base_map.bin`;
+- `editor_meta` retention/removal is controlled by `includeEditorMeta`, shared with base export (see [io/header-patch](./io/header-patch.md) and [io/proto-editor-meta](./io/proto-editor-meta.md)).
+
+## Related pages
+
+- [Export / Base Map](./export-base-map.md)
+- [Export / Routing Map](./export-routing-map.md)
+- [io/map-io](./io/map-io.md)
+- [io/apollo-io-bridge](./io/apollo-io-bridge.md)
+- [io/apollo-io-protocol](./io/apollo-io-protocol.md)

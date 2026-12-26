@@ -677,7 +677,7 @@ describe('apollo-io fixture-backed import/export E2E', () => {
           counts: { crosswalk: 1 },
           projString: UTM_PRESETS.sunnyvale,
         },
-        header: { projection: { proj: UTM_PRESETS.sunnyvale } },
+        header: null,
         lastError: null,
       });
       expectTaskCleared();

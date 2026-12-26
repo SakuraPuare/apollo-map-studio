@@ -7,7 +7,7 @@ description: Apollo Map Studio 版本发布历史，记录每个版本的功能�
 
 本页是 Apollo Map Studio 项目的官方更新日志，按时间倒序记录每个版本的变更。
 唯一事实来源是仓库根目录的 [`CHANGELOG.md`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/CHANGELOG.md)，
-本页保持镜像同步。
+本页内容与其保持对应。
 
 ::: tip 版本号语义
 项目采用 [Semantic Versioning 2.0.0](https://semver.org/lang/zh-CN/)：
@@ -47,7 +47,7 @@ curve / proto2 optional / overlap / map header metadata）的保真。
 ### 文档
 
 - 恢复 `v1` 代码线下的 README、LICENSE、CHANGELOG 与 VitePress 文档骨架。
-- 新增中英双语 reference 章节（即本章节）：协议、类型、枚举、性能预算、CI、设计令牌。
+- 新增中英双语 reference 章节：协议、类型、枚举、性能预算、CI、设计令牌。
 
 ## [0.2.0] — 2026-02-25
 
@@ -96,10 +96,9 @@ curve / proto2 optional / overlap / map header metadata）的保真。
 - [性能预算](/reference/benchmark-budgets)
 - [CI 流水线](/reference/ci-pipeline)
 
-## 历史风险与已知问题
+## 已知问题与工程约束
 
-> 以下条目并非新增功能，而是用于追踪当前文档梳理过程中识别出的工程红线，
-> 适合贡献者作为 follow-up 入口。
+> 以下条目记录当前已知的工程约束与限制，供贡献者排查问题或后续改进时参考。
 
 - `settingsStore.historyLimit` 被修改后，已经创建的 zundo temporal store
   不会自动重建，需重启或 reload 才能完全应用，参见
@@ -119,13 +118,13 @@ curve / proto2 optional / overlap / map header metadata）的保真。
 > 1.0.0 涵盖大量提交，下面只列出对架构 / 协议 / CI 影响最大的几类变更，
 > 完整提交历史请用 `git log --oneline v0.2.0..v1.0.0` 查看。
 
-| 主题            | 说明                                                 |
-| --------------- | ---------------------------------------------------- |
-| feat(license)   | ed25519 keypair + 机器码绑定 + Electron 主进程校验   |
-| ci(desktop)     | tag push 触发跨平台打包 Linux / macOS / Windows      |
-| chore(v1)       | 把 v1 分支重新接入 docs / ci / release 流程          |
-| chore(merge)    | 保留 v1 树并合并 main 历史，解决长期偏离             |
-| docs(vitepress) | 多 agent 并行重写文档；本 reference 章节即来自该批次 |
+| 主题            | 说明                                               |
+| --------------- | -------------------------------------------------- |
+| feat(license)   | ed25519 keypair + 机器码绑定 + Electron 主进程校验 |
+| ci(desktop)     | tag push 触发跨平台打包 Linux / macOS / Windows    |
+| chore(v1)       | 把 v1 分支重新接入 docs / ci / release 流程        |
+| chore(merge)    | 保留 v1 树并合并 main 历史，解决长期偏离           |
+| docs(vitepress) | 重写 VitePress 文档与 reference 章节               |
 
 ## 各版本影响面对照表
 
@@ -139,24 +138,24 @@ curve / proto2 optional / overlap / map header metadata）的保真。
 | 桌面打包                | —              | —              | Linux / macOS / Windows 三平台                                |
 | CI                      | 基础 typecheck | + 单元测试     | + 文档构建、bench、桌面打包矩阵、Release                      |
 
-## 子系统所有者矩阵
+## 子系统职责矩阵
 
-| 子系统                | 主要 owner（角色） | 关键文件                                                |
-| --------------------- | ------------------ | ------------------------------------------------------- |
-| FSM / drawing         | core engineer      | `src/core/fsm/editorMachine.ts`                         |
-| Anti-corruption layer | core engineer      | `src/lib/entityOps.ts`                                  |
-| Cold/Hot 渲染         | rendering engineer | `src/hooks/useColdLayer.ts`, `src/hooks/useHotLayer.ts` |
-| Spatial worker        | rendering engineer | `src/core/workers/spatial.worker.ts`                    |
-| Inspector & forms     | UI engineer        | `src/components/panels/Inspector*`                      |
-| License               | platform engineer  | `electron/license/*`, `tools/license-gen/*`             |
-| CI / release          | platform engineer  | `.github/workflows/ci.yml`                              |
-| Docs (本页)           | docs maintainer    | `docs/**`                                               |
+| 子系统                | 职责角色           | 关键文件                                                                           |
+| --------------------- | ------------------ | ---------------------------------------------------------------------------------- |
+| FSM / drawing         | core engineer      | `src/core/fsm/editorMachine.ts`                                                    |
+| Anti-corruption layer | core engineer      | `src/lib/entityOps.ts`                                                             |
+| Cold/Hot 渲染         | rendering engineer | `src/hooks/useColdLayer.ts`, `src/hooks/useHotLayer.ts`                            |
+| Spatial worker        | rendering engineer | `src/core/workers/spatial.worker.ts`                                               |
+| Inspector & forms     | UI engineer        | `src/components/layout/panels/InspectorForms.tsx`, `.../panels/inspectorSchema.ts` |
+| License               | platform engineer  | `electron/license/*`, `tools/license-gen/*`                                        |
+| CI / release          | platform engineer  | `.github/workflows/ci.yml`                                                         |
+| Docs (本页)           | docs maintainer    | `docs/**`                                                                          |
 
 ## 路线图（信息性，无承诺）
 
 ::: tip 仅供参考
-此处仅作为方向感共享，不构成发布承诺。任何条目落地后会从这里删除并出现在
-对应的版本章节里。
+此处仅说明后续方向，不构成发布承诺。条目落地后会从此处移除，并记录在对应
+版本章节中。
 :::
 
 | 主题           | 描述                                                                                                                     | 关联章节                                            |
@@ -176,16 +175,16 @@ curve / proto2 optional / overlap / map header metadata）的保真。
 
 ## 发布检查清单
 
-每次发布前，release manager 会逐条对照：
+每次发布前，release manager 需逐条确认：
 
-1. ✅ `pnpm typecheck` / `pnpm lint` / `pnpm format:check` 全绿
-2. ✅ `pnpm test` 通过
-3. ✅ `pnpm bench && node scripts/check-bench-budget.mjs` 全部 PASS
-4. ✅ `pnpm build:web` 与 `pnpm package:linux | mac | win` 各自成功
-5. ✅ 本 changelog 与 [/en/changelog](/en/changelog) 双语同步
-6. ✅ `CHANGELOG.md`（仓库根）已添加新版本头部并提交
-7. ✅ tag 已签署 (`git tag -s vX.Y.Z`)
-8. ✅ tag push 后 CI 三个 job（check / desktop-package / github-release）全绿
+- [ ] `pnpm typecheck` / `pnpm lint` / `pnpm format:check` 全部通过
+- [ ] `pnpm test` 通过
+- [ ] `pnpm bench && node scripts/check-bench-budget.mjs` 全部 PASS
+- [ ] `pnpm build:web` 与 `pnpm package:linux | mac | win` 各自成功
+- [ ] 本 changelog 与 [/en/changelog](/en/changelog) 双语同步
+- [ ] `CHANGELOG.md`（仓库根）已添加新版本头部并提交
+- [ ] tag 已签署（`git tag -s vX.Y.Z`）
+- [ ] tag push 后 CI 三个 job（check / desktop-package / github-release）全部通过
 
 ## 兼容性矩阵
 

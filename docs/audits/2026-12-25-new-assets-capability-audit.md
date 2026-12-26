@@ -1,10 +1,15 @@
+---
+title: 新资产能力审计（2026-12-25）
+description: commit ecc1689 新增地图与场景的导入、编辑、手绘复刻能力审计，以及已落地修复与已知限制。
+---
+
 # 新资产（commit ecc1689）能力审计与实现结果
 
-> 日期：2026-12-25  
+> 报告日期：2026-12-25  
 > 审计对象：commit `ecc1689`（新增 10 张 Apollo 地图、11 个 2026CCF_决赛场景、4 张既有地图的 sidecar 元数据刷新）  
-> 实现范围：Wave 1–4 已落地修复（与需求/测试用例同步更新）  
+> 实现状态：相关修复已落地并同步至需求与测试用例  
 > 配套文档：[功能需求说明书](../superpowers/specs/2026-12-24-feature-requirements.md)、[功能测试用例手册](../superpowers/specs/2026-12-24-feature-test-cases.md)  
-> 原始审计报告位于 `.tmp/asset-analysis/`（已 gitignore）；本文档是进入仓库的持久结论。
+> 本文档记录进入版本库的持久结论；中间分析脚本不纳入版本库。
 
 ## 0. 摘要
 
@@ -18,7 +23,7 @@
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 地图资产 | `assets/map_data/{Curve_Road_V1.0,Junction_V1.0,ParkingLot_V1.0,Straight_Road_V1.0,Xh_2026_contest,apollo_virtual_map,borregas_ave,demo,xh_2025_contest,xh_2025_gs_contest}`；元数据刷新：`san_mateo`、`sunnyvale`、`sunnyvale_big_loop`、`sunnyvale_with_two_offices` |
 | 场景资产 | `assets/scenario_sets/6a803b6888402142a8986548/scenarios/`（2026CCF_决赛，11 个 JSON）                                                                                                                                                                                 |
-| 审计手段 | 静态代码审计 + 解码资产盘点（`.tmp/asset-analysis/` 脚本）+ develop 上独立副本的探针/Playwright E2E；实现后以单测与真实地图回归验证                                                                                                                                    |
+| 审计手段 | 静态代码审计、解码资产盘点，以及在独立副本上运行的探针与 Playwright E2E；修复后以单元测试与真实地图回归验证                                                                                                                                                            |
 | 判定口径 | **通过** = 能力完整可用；**部分** = 可完成但仍有已知字段/结构限制；**受限** = 可画出语义等价版本但无法逐字段复刻                                                                                                                                                       |
 
 ## 2. 新地图逐图判定
@@ -49,7 +54,7 @@
 
 > 编辑器只读取 `base_map.*`（`map.json`、`metaInfo.json`、`current_start_point.txt` 仍不读取、不生成）。
 
-### 2.3 地图能力修复要点（对应审计报告 B1–B11）
+### 2.3 地图能力修复要点（对应能力项 B1–B11）
 
 1. **投影与本地 ENU**：新增 `LOCAL_ENU_PROJ`（identity tmerc）与「Local ENU」选项；header 无 projection 时按采样点坐标量级建议（|x|、|y| ≤ 10 km → local ENU，否则 UTM 50N），并在 ProjPicker 预选 + 提示；tmerc 头与坐标不自洽时回退到原点所属 UTM zone（demo 修复）；从无投影导入的 local-ENU 图导出时保持 header 无 projection/bounds。
 2. **严格文本导入**：`decodeMapText` 校验顶层已知字段与 header 字段，拒绝 routing Graph / Landmark / 空文件；导入失败在 StatusBar 显示可关闭错误条。
@@ -87,9 +92,9 @@
   - `src/io/scenario/__tests__/corpusRoundTrip.test.ts`：380 个场景 `parse → serialize` 逐值无损（`parsed === 380`）。
   - `src/io/scenario/__tests__/corpusGuiAuthoring.test.ts`：380 个场景均可从 `makeBlankScenario` 仅用 schema/表单操作重建（raw 相等、serialize 相等、校验无 error/unknown-key）。
 - 结果：**Test Files 3 passed (3) / Tests 42 passed (42)**；`officialMapFidelity.test.ts` 覆盖全部 16 张 `map_data`（含新图）通过。
-- 仅计数断言本身在修改前失败，无内容性失败；`contentExtraction.test.ts` / `fidelity.test.ts` 因读取 `~/.apollo` 外部语料在 develop 上跳过，不属于本次范围。
+- 仅计数断言本身在修改前失败，无内容性失败；`contentExtraction.test.ts` / `fidelity.test.ts` 因读取 `~/.apollo` 外部语料在开发机上跳过，不在本报告范围内。
 
-## 4. 已实现能力清单（Wave 1–4）
+## 4. 已实现能力清单
 
 ### 4.1 地图 IO、投影与 Header
 
@@ -153,7 +158,7 @@
 - StatusBar 新增导入/导出错误条（`status-last-error`，可关闭）。
 - 新增 E2E 回归 `tests/e2e/task-progress-regression.spec.ts`；修复前 `ParkingLot_V1.0` 导入 3/3 崩、5/11 场景加载 pageerror 的现象不再出现。
 
-## 5. 仍存在的已知限制（诚实清单）
+## 5. 已知限制
 
 ### 5.1 地图
 
@@ -182,7 +187,7 @@
 ### 5.3 通用
 
 - 多实体复制/粘贴仍只复制主选区；已绘制 bezier/arc lane 仍不支持中心整体拖拽（需逐点拖）。
-- 只读模式/许可与本次资产无关，行为不变。
+- 只读模式与许可行为保持不变。
 
 ## 6. 验证与测试资产
 
@@ -204,4 +209,4 @@
 - 需求基线：[2026-12-24-feature-requirements.md](../superpowers/specs/2026-12-24-feature-requirements.md)
 - 验收用例：[2026-12-24-feature-test-cases.md](../superpowers/specs/2026-12-24-feature-test-cases.md)
 - 架构说明：`docs/architecture/overlap-derivation.md`、`docs/architecture/derive-engine.md`、`docs/architecture/entityops.md`
-- 原始审计报告（不入库）：`.tmp/asset-analysis/{cap-map,cap-scenario,Map2026,Map2025,MapSimple,MapVirtual,MapMeta,ScenA,ScenB,ScenC,CorpusTestsNew,EditorImportE2E}.md`
+- 原始审计过程材料不纳入版本库；上文各节保留可供复核的结论与验证项。

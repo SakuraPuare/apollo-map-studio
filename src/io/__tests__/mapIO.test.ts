@@ -272,7 +272,10 @@ describe('mapIO import flow', () => {
       expect.any(Array),
       info?.projString,
       expect.any(Function),
-      { baseMapSource: 'blank' },
+      {
+        baseMapSource: 'blank',
+        header: { projection: { proj: info?.projString } },
+      },
     );
   });
 
@@ -539,7 +542,105 @@ describe('mapIO export flow', () => {
       counts: { crosswalk: 1 },
       projString: UTM_PRESETS.beijing,
     });
-    expect(useApolloMapStore.getState().header).toBeTruthy();
+    // A headerless blank export deliberately omits the header; remembering the
+    // created context must not backfill a fabricated projection/bounds header.
+    expect(useApolloMapStore.getState().header).toBeNull();
+  });
+
+  it('reuses the edited header projection and bounds for later created-map exports', async () => {
+    const bridge = fakeBridge();
+    const mapIO = await importMapIOModule(bridge);
+    bridge.exportText.mockResolvedValue(new Uint8Array([123, 10]));
+    bridge.exportBin.mockResolvedValue(new Uint8Array([1, 2, 3]));
+    const request = vi.fn().mockResolvedValue(UTM_PRESETS.beijing);
+    useProjDialogStore.setState({ request });
+    useMapStore.setState({ entities: new Map([[crosswalk().id, crosswalk()]]) });
+
+    await mapIO.exportApolloText();
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(useApolloMapStore.getState().header).toBeNull();
+
+    const store = useApolloMapStore.getState();
+    store.updateHeaderField('projection', UTM_PRESETS.sunnyvale);
+    store.updateHeaderField('left', 12.5);
+
+    await mapIO.exportApolloBin();
+
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(bridge.exportBin).toHaveBeenCalledWith(
+      [crosswalk()],
+      UTM_PRESETS.sunnyvale,
+      expect.any(Function),
+      {
+        baseMapSource: 'blank',
+        header: { projection: { proj: UTM_PRESETS.sunnyvale }, left: 12.5 },
+      },
+    );
+    expect(useApolloMapStore.getState().info).toMatchObject({
+      source: 'created',
+      projString: UTM_PRESETS.sunnyvale,
+    });
+  });
+
+  it('keeps headerless created exports idempotent and remembers only author header fields', async () => {
+    const bridge = fakeBridge();
+    const mapIO = await importMapIOModule(bridge);
+    bridge.exportText.mockResolvedValue(new Uint8Array([123, 10]));
+    const request = vi.fn().mockResolvedValue(UTM_PRESETS.beijing);
+    useProjDialogStore.setState({ request });
+    useApolloMapStore.getState().updateHeaderField('version', 'draft-v1');
+    useMapStore.setState({ entities: new Map([[crosswalk().id, crosswalk()]]) });
+
+    await mapIO.exportApolloText();
+    await mapIO.exportApolloText();
+
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(bridge.exportText).toHaveBeenNthCalledWith(
+      1,
+      [crosswalk()],
+      UTM_PRESETS.beijing,
+      expect.any(Function),
+      { baseMapSource: 'blank', header: { version: 'draft-v1' } },
+    );
+    expect(bridge.exportText).toHaveBeenNthCalledWith(
+      2,
+      [crosswalk()],
+      UTM_PRESETS.beijing,
+      expect.any(Function),
+      { baseMapSource: 'blank', header: { version: 'draft-v1' } },
+    );
+    expect(useApolloMapStore.getState().header).toEqual({ version: 'draft-v1' });
+  });
+
+  it('exports explicit blank-map header without prompting and forwards includeEditorMeta=false', async () => {
+    const bridge = fakeBridge();
+    const mapIO = await importMapIOModule(bridge);
+    bridge.exportText.mockResolvedValue(new Uint8Array([123, 10]));
+    const request = vi.fn().mockResolvedValue(UTM_PRESETS.beijing);
+    useProjDialogStore.setState({ request });
+    const store = useApolloMapStore.getState();
+    store.updateHeaderField('projection', UTM_PRESETS.sunnyvale);
+    store.updateHeaderField('left', 1);
+    store.setIncludeEditorMeta(false);
+    useMapStore.setState({ entities: new Map([[crosswalk().id, crosswalk()]]) });
+
+    await mapIO.exportApolloText();
+
+    expect(request).not.toHaveBeenCalled();
+    expect(bridge.exportText).toHaveBeenCalledWith(
+      [crosswalk()],
+      UTM_PRESETS.sunnyvale,
+      expect.any(Function),
+      {
+        baseMapSource: 'blank',
+        header: { projection: { proj: UTM_PRESETS.sunnyvale }, left: 1 },
+        includeEditorMeta: false,
+      },
+    );
+    expect(useApolloMapStore.getState().header).toEqual({
+      projection: { proj: UTM_PRESETS.sunnyvale },
+      left: 1,
+    });
   });
 
   it('cancels created-map export when projection selection is cancelled', async () => {

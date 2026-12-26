@@ -110,7 +110,7 @@ const ELEMENT_DESCRIPTOR_CONFIG = [
     icon: FaRoad,
     topLevelOrder: 30,
     drawable: true,
-    tools: ['drawBezier', 'drawArc'],
+    tools: ['drawPolyline', 'drawBezier', 'drawArc'],
     defaultTool: 'drawBezier',
     geometry: 'line',
     drawOrder: 10,

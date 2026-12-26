@@ -141,6 +141,9 @@ export async function openBlankWorkspace(page: Page): Promise<Locator> {
         undefined,
         { timeout: 60_000 },
       );
+      if (process.env.RECORD_EXACT === '1') {
+        await prepareRecordingView(page);
+      }
       return page.getByTestId('maplibre-canvas').first();
     } catch (error) {
       if (attempt === 1) throw error;
@@ -148,6 +151,59 @@ export async function openBlankWorkspace(page: Page): Promise<Locator> {
     }
   }
   throw new Error('blank workspace did not become ready');
+}
+
+const SIDEBAR_VIEW_ACTIONS = [
+  'view:outline',
+  'view:layers',
+  'view:search',
+  'view:scenarios',
+] as const;
+
+async function openViewMenu(page: Page): Promise<void> {
+  await page.getByTestId('menu-view').click();
+  await expect(page.locator('button[data-action-id^="view:"]').first()).toBeVisible();
+}
+
+async function checkedSidebarViewAction(page: Page): Promise<string | null> {
+  for (const actionId of SIDEBAR_VIEW_ACTIONS) {
+    const item = page.locator(`button[data-action-id="${actionId}"]`);
+    if ((await item.count()) === 0) continue;
+    const marker = (await item.locator('span').first().textContent())?.trim() ?? '';
+    if (marker.includes('✓')) return actionId;
+  }
+  return null;
+}
+
+/**
+ * Collapse the left sidebar through the real View menu before recording.
+ * Idempotent: does nothing when the sidebar panel is already closed.
+ */
+export async function prepareRecordingView(page: Page): Promise<void> {
+  await expect(page.getByTestId('workspace-dockview')).toBeVisible();
+  const sidebar = page.getByTestId('workspace-panel-sidebar');
+  if ((await sidebar.count()) === 0) return;
+
+  await openViewMenu(page);
+  let checked = await checkedSidebarViewAction(page);
+  if (!checked) {
+    // Normalize an unexpected active sidebar view to a known panel view first.
+    for (const actionId of SIDEBAR_VIEW_ACTIONS) {
+      const item = page.locator(`button[data-action-id="${actionId}"]`);
+      if ((await item.count()) > 0) {
+        await item.click();
+        break;
+      }
+    }
+    await openViewMenu(page);
+    checked = await checkedSidebarViewAction(page);
+  }
+  if (checked) {
+    await page.locator(`button[data-action-id="${checked}"]`).click();
+  } else {
+    await page.getByTestId('workspace-dockview').click({ position: { x: 2, y: 2 } });
+  }
+  await expect(sidebar).toHaveCount(0);
 }
 
 export async function fitRecipe(page: Page, recipe: MapDrawRecipe): Promise<void> {
@@ -909,7 +965,7 @@ export const FAST_LINE_ELEMENTS: readonly LineElement[] = [
 
 const FAST_POLYGON_ELEMENT_SET = new Set<string>(FAST_POLYGON_ELEMENTS);
 const FAST_LINE_ELEMENT_SET = new Set<string>(FAST_LINE_ELEMENTS);
-const FAST_LANE_MODE = 'Draw: Bezier';
+const FAST_LANE_MODE = 'Draw: Polyline';
 const FAST_POLYGON_MODE = 'Draw: Polygon';
 const FAST_LINE_MODE = 'Draw: Polyline';
 const FAST_CLOSE_POINT_DISTANCE_PX = 5;
@@ -1037,6 +1093,10 @@ export interface FastDrawResult {
     unsupported: FastDrawSkipRecord[];
     rejected: FastDrawSkipRecord[];
   };
+  /** Entities that were committed with a clickable dummy shape (degenerate lanes, rejected retries). */
+  fallbacks: FastDrawSkipRecord[];
+  /** Entities that committed only after a slower/zoomed retry. */
+  retried: FastDrawSkipRecord[];
   drawable: FastDrawableSummary;
   timings: {
     totalMs: number;
@@ -1061,6 +1121,21 @@ export interface FastDrawOptions {
   perEntityTimeoutMs?: number;
   /** Enable the toolbar sticky-draw toggle (default true) so the tool is re-armed after each commit. */
   keepTool?: boolean;
+  /**
+   * Recording camera: always fit the map to the current entity with generous
+   * padding and a context-friendly maxZoom (~20) so the recording shows where
+   * the entity sits. Defaults to RECORD_EXACT=1; existing tests keep the
+   * frame-only-when-needed behavior.
+   */
+  recordingView?: boolean;
+  /** Draw degenerate lanes with a clickable dummy (extended endpoints) instead of skipping them. */
+  fallbackDegenerateLanes?: boolean;
+  /** Retry a rejected commit once with slower clicks/tighter framing, then fall back to a dummy shape. */
+  fallbackOnReject?: boolean;
+  /** Extra delay between anchor clicks (ms); used by slower retries. */
+  clickDelayMs?: number;
+  /** Force framing the current entity with explicit padding/maxZoom (retry path). */
+  forceFrame?: { padding: number; maxZoom: number };
 }
 
 interface FastProjection {
@@ -1073,6 +1148,64 @@ interface FastProjection {
 interface FastClickState {
   last: { x: number; y: number; ts: number } | null;
   closePointWaits: number;
+}
+
+const RECORDING_VIEW_PADDING = 120;
+const RECORDING_VIEW_MAX_ZOOM = 20;
+const METERS_PER_DEG_LAT = 111_319.49;
+
+function lngLatOffset(origin: LngLatTuple, metersEast: number, metersNorth: number): LngLatTuple {
+  const cosLat = Math.max(Math.cos((origin[1] * Math.PI) / 180), 1e-6);
+  return [
+    origin[0] + metersEast / (METERS_PER_DEG_LAT * cosLat),
+    origin[1] + metersNorth / METERS_PER_DEG_LAT,
+  ];
+}
+
+/** Two clickable endpoints around the entity's midpoint, at least `separationMeters` apart. */
+export function dummyLinePoints(
+  points: readonly LngLatTuple[],
+  separationMeters = 2,
+): LngLatTuple[] {
+  const origin = points[0] ?? ([0, 0] as LngLatTuple);
+  const last = points[points.length - 1] ?? origin;
+  const cosLat = Math.max(Math.cos((origin[1] * Math.PI) / 180), 1e-6);
+  const east = (last[0] - origin[0]) * METERS_PER_DEG_LAT * cosLat;
+  const north = (last[1] - origin[1]) * METERS_PER_DEG_LAT;
+  const length = Math.hypot(east, north);
+  const dx = length > 1e-6 ? east / length : 1;
+  const dy = length > 1e-6 ? north / length : 0;
+  const mid: LngLatTuple = [(origin[0] + last[0]) / 2, (origin[1] + last[1]) / 2];
+  const half = Math.max(separationMeters, 1) / 2;
+  return [lngLatOffset(mid, -dx * half, -dy * half), lngLatOffset(mid, dx * half, dy * half)];
+}
+
+/** Small clickable square around the entity's bbox centre for rejected polygons. */
+export function dummyPolygonPoints(
+  points: readonly LngLatTuple[],
+  halfSizeMeters = 2,
+): LngLatTuple[] {
+  let minLon = Infinity;
+  let minLat = Infinity;
+  let maxLon = -Infinity;
+  let maxLat = -Infinity;
+  for (const [lon, lat] of points) {
+    if (lon < minLon) minLon = lon;
+    if (lon > maxLon) maxLon = lon;
+    if (lat < minLat) minLat = lat;
+    if (lat > maxLat) maxLat = lat;
+  }
+  const center: LngLatTuple =
+    Number.isFinite(minLon) && Number.isFinite(minLat)
+      ? [(minLon + maxLon) / 2, (minLat + maxLat) / 2]
+      : (points[0] ?? [0, 0]);
+  const half = Math.max(halfSizeMeters, 1);
+  return [
+    lngLatOffset(center, -half, -half),
+    lngLatOffset(center, half, -half),
+    lngLatOffset(center, half, half),
+    lngLatOffset(center, -half, half),
+  ];
 }
 
 async function readFastStatus(page: Page): Promise<{ count: number; mode: string }> {
@@ -1096,6 +1229,8 @@ async function waitForFastMode(page: Page, expectedMode: string, timeoutMs = 5_0
 /**
  * Project all points of one entity; if the entity is off-screen or too small/large
  * on screen, fitBounds to its geographic bbox (maxZoom 22) and project again.
+ * In recording view the camera always centers on the current entity with
+ * generous padding and maxZoom 20 so surrounding context stays visible.
  * MapLibre's fitBounds(animate:false) calls jumpTo synchronously, so map.project
  * already reflects the new transform — no settle wait is needed by default.
  */
@@ -1104,9 +1239,21 @@ async function projectFastEntity(
   points: readonly LngLatTuple[],
   canvas: ScreenRect,
   settleFrames: number,
+  recordingView: boolean,
+  forceFrame?: { padding: number; maxZoom: number },
 ): Promise<FastProjection> {
   const result = await page.evaluate(
-    async ({ lngLats, width, height, frames }) => {
+    async ({
+      lngLats,
+      width,
+      height,
+      frames,
+      recordingView: recording,
+      recordingPadding,
+      recordingMaxZoom,
+      forcePadding,
+      forceMaxZoom,
+    }) => {
       const map = window.__amsE2E?.map as unknown as
         | {
             project(lngLat: [number, number]): { x: number; y: number };
@@ -1140,7 +1287,8 @@ async function projectFastEntity(
         const outside =
           minX < marginX || maxX > width - marginX || minY < marginY || maxY > height - marginY;
         const span = Math.max(maxX - minX, maxY - minY);
-        if (outside || span < 140 || span > 700) {
+        const forced = forcePadding !== null && forceMaxZoom !== null;
+        if (forced || recording || outside || span < 140 || span > 700) {
           let minLon = Infinity;
           let minLat = Infinity;
           let maxLon = -Infinity;
@@ -1158,7 +1306,11 @@ async function projectFastEntity(
               [minLon - padLon, minLat - padLat],
               [maxLon + padLon, maxLat + padLat],
             ],
-            { padding: 70, animate: false, maxZoom: 22 },
+            {
+              padding: forced ? forcePadding : recording ? recordingPadding : 70,
+              animate: false,
+              maxZoom: forced ? forceMaxZoom : recording ? recordingMaxZoom : 22,
+            },
           );
           framed = true;
           for (let frame = 0; frame < frames; frame += 1) {
@@ -1181,6 +1333,11 @@ async function projectFastEntity(
       width: canvas.width,
       height: canvas.height,
       frames: settleFrames,
+      recordingView,
+      recordingPadding: RECORDING_VIEW_PADDING,
+      recordingMaxZoom: RECORDING_VIEW_MAX_ZOOM,
+      forcePadding: forceFrame?.padding ?? null,
+      forceMaxZoom: forceFrame?.maxZoom ?? null,
     },
   );
   return {
@@ -1202,6 +1359,7 @@ async function clickFastScreenPoints(
   page: Page,
   points: readonly ScreenPoint[],
   state: FastClickState,
+  clickDelayMs = 0,
 ): Promise<void> {
   for (const point of points) {
     if (state.last) {
@@ -1216,6 +1374,7 @@ async function clickFastScreenPoints(
     }
     await page.mouse.click(point.x, point.y);
     state.last = { x: point.x, y: point.y, ts: Date.now() };
+    if (clickDelayMs > 0) await page.waitForTimeout(clickDelayMs);
   }
 }
 
@@ -1233,7 +1392,7 @@ async function configureFastLaneOptions(page: Page, lanes: readonly FastDrawLane
   if ((await direction.inputValue()) !== 'oneWay') await direction.selectOption('oneWay');
   const count = page.getByTestId('lane-count-select');
   if ((await count.inputValue()) !== '1') await count.selectOption('1');
-  // Width only affects the drawn geometry; the snapshot restores exact widths.
+  // Width only affects the drawn geometry; the drawn width is a UI preset.
   // Pick one preset derived from the first lane when possible, otherwise keep default.
   const width = page.getByTestId('lane-width-select');
   const options = await width
@@ -1259,7 +1418,7 @@ async function armFastLaneTool(page: Page, lanes: readonly FastDrawLane[]): Prom
   await laneElement.click();
   await page.getByTestId('lane-option-controls').waitFor({ state: 'visible' });
   await configureFastLaneOptions(page, lanes);
-  await page.getByTestId('draw-tool-lane-drawBezier').click();
+  await page.getByTestId('draw-tool-lane-drawPolyline').click();
   await waitForFastMode(page, FAST_LANE_MODE);
 }
 
@@ -1304,6 +1463,8 @@ async function drawFastEntity(
     spec.points,
     canvas,
     options.frameSettleFrames ?? 0,
+    options.recordingView ?? process.env.RECORD_EXACT === '1',
+    options.forceFrame,
   );
   if (projected.mode !== spec.mode) {
     // After a successful commit the sticky toggle re-arms the same tool; if the
@@ -1323,7 +1484,7 @@ async function drawFastEntity(
     }
   }
 
-  await clickFastScreenPoints(page, projected.points, clickState);
+  await clickFastScreenPoints(page, projected.points, clickState, options.clickDelayMs ?? 0);
   await page.keyboard.press('Enter');
 
   let committed: boolean;
@@ -1370,6 +1531,53 @@ async function drawFastEntity(
   return { status: 'drawn', framed: projected.framed, ms: Date.now() - startedAt };
 }
 
+interface FastEntityAttempt {
+  outcome: FastEntityOutcome;
+  fallback: 'none' | 'retried' | 'dummy';
+  originalReason?: string;
+}
+
+async function drawFastEntityWithFallback(
+  page: Page,
+  spec: FastEntitySpec,
+  canvas: ScreenRect,
+  clickState: FastClickState,
+  options: FastDrawOptions,
+  dummyPoints: () => readonly LngLatTuple[],
+): Promise<FastEntityAttempt> {
+  const primary = await drawFastEntity(page, spec, canvas, clickState, options);
+  if (primary.status === 'drawn' || !options.fallbackOnReject) {
+    return { outcome: primary, fallback: 'none' };
+  }
+  const originalReason = primary.reason ?? 'rejected';
+  // Retry once with slower clicks and a tighter frame (larger on-screen shape
+  // avoids pixel-quantized self-intersection / swallowed polygon clicks).
+  const retry = await drawFastEntity(page, spec, canvas, clickState, {
+    ...options,
+    recordingView: false,
+    forceFrame: { padding: 20, maxZoom: 24 },
+    clickDelayMs: Math.max(options.clickDelayMs ?? 0, 40),
+    perEntityTimeoutMs: Math.max(options.perEntityTimeoutMs ?? 2_000, 4_000),
+  });
+  if (retry.status === 'drawn') {
+    return { outcome: retry, fallback: 'retried', originalReason };
+  }
+  // Last resort: commit a simple clickable dummy shape so the entity still
+  // exists in the store (bulk attributes apply positionally).
+  const fallbackSpec: FastEntitySpec = { ...spec, points: dummyPoints() };
+  const fallback = await drawFastEntity(page, fallbackSpec, canvas, clickState, {
+    ...options,
+    recordingView: false,
+    forceFrame: { padding: 40, maxZoom: 22 },
+    clickDelayMs: Math.max(options.clickDelayMs ?? 0, 20),
+    perEntityTimeoutMs: Math.max(options.perEntityTimeoutMs ?? 2_000, 4_000),
+  });
+  if (fallback.status === 'drawn') {
+    return { outcome: fallback, fallback: 'dummy', originalReason };
+  }
+  return { outcome: primary, fallback: 'none' };
+}
+
 function groupFastEntities<T extends { element: string }>(
   items: readonly T[],
 ): Array<{ element: string; entries: Array<{ item: T; index: number }> }> {
@@ -1385,12 +1593,12 @@ function groupFastEntities<T extends { element: string }>(
 /**
  * Fast real-UI drawing path (companion to drawRecipeGeometry, which stays intact):
  * fit once, enable sticky draw, arm each element/tool once, frame only entities
- * that need it (maxZoom 22), click anchors with page.mouse, Enter, then wait for
- * the entity-count DOM to increment. Groups polygons/lines by element so each
- * tool is clicked once per element instead of once per entity.
+ * that need it (maxZoom 22; recording view always frames at maxZoom 20), click
+ * anchors with page.mouse, Enter, then wait for the entity-count DOM to
+ * increment. Groups polygons/lines by element so each tool is clicked once per
+ * element instead of once per entity.
  *
- * Exact geometry is expected to be restored afterwards by the map snapshot, so
- * lane width/direction come from one preset and rejected shapes are recorded as
+ * Lane width/direction come from one preset and rejected shapes are recorded as
  * skipped rather than retried.
  */
 export async function drawGeometryFast(
@@ -1402,6 +1610,8 @@ export async function drawGeometryFast(
   const drawable = summarizeFastDrawable(recipe);
   const drawn = { lanes: 0, polygons: 0, lines: 0, total: 0 };
   const rejected: FastDrawSkipRecord[] = [];
+  const fallbacks: FastDrawSkipRecord[] = [];
+  const retried: FastDrawSkipRecord[] = [];
   const clickState: FastClickState = { last: null, closePointWaits: 0 };
   let setupMs = 0;
   let laneMs = 0;
@@ -1438,44 +1648,81 @@ export async function drawGeometryFast(
   setupMs += Date.now() - setupStartedAt;
 
   // ── lanes ──
-  if (drawable.lanes > 0) {
+  const eligibleDegenerateLanes = recipe.lanes.filter(
+    (lane) => lane.degenerate || lane.points.length < 2,
+  ).length;
+  const laneTotal = options.fallbackDegenerateLanes
+    ? drawable.lanes + eligibleDegenerateLanes
+    : drawable.lanes;
+  if (laneTotal > 0) {
     const armStartedAt = Date.now();
     await armFastLaneTool(page, recipe.lanes);
     setupMs += Date.now() - armStartedAt;
     let processed = 0;
     for (let index = 0; index < recipe.lanes.length; index += 1) {
       const lane = recipe.lanes[index]!;
-      if (lane.degenerate || lane.points.length < 2) continue;
+      const isDegenerate = lane.degenerate || lane.points.length < 2;
+      if (isDegenerate && !options.fallbackDegenerateLanes) continue;
+      const points = isDegenerate ? dummyLinePoints(lane.points, 2) : lane.points;
       processed += 1;
-      const outcome = await drawFastEntity(
+      const attempt = await drawFastEntityWithFallback(
         page,
         {
           kind: 'lane',
           element: 'lane',
-          tool: 'drawBezier',
+          tool: 'drawPolyline',
           mode: FAST_LANE_MODE,
-          points: lane.points,
+          points,
         },
         canvas,
         clickState,
         options,
+        () => dummyLinePoints(lane.points, 2),
       );
-      laneMs += outcome.ms;
-      if (outcome.framed) framedEntities += 1;
-      if (outcome.status === 'drawn') {
+      laneMs += attempt.outcome.ms;
+      if (attempt.outcome.framed) framedEntities += 1;
+      if (attempt.outcome.status === 'drawn') {
         drawn.lanes += 1;
         drawn.total += 1;
+        if (isDegenerate) {
+          fallbacks.push({
+            kind: 'lane',
+            element: 'lane',
+            index,
+            reason: 'degenerate-lane-dummy',
+            points: lane.points.length,
+            elementSupported: true,
+          });
+        } else if (attempt.fallback === 'retried') {
+          retried.push({
+            kind: 'lane',
+            element: 'lane',
+            index,
+            reason: `retried:${attempt.originalReason}`,
+            points: lane.points.length,
+            elementSupported: true,
+          });
+        } else if (attempt.fallback === 'dummy') {
+          fallbacks.push({
+            kind: 'lane',
+            element: 'lane',
+            index,
+            reason: `dummy:${attempt.originalReason}`,
+            points: lane.points.length,
+            elementSupported: true,
+          });
+        }
       } else {
         rejected.push({
           kind: 'lane',
           element: 'lane',
           index,
-          reason: outcome.reason ?? 'rejected',
+          reason: attempt.outcome.reason ?? 'rejected',
           points: lane.points.length,
           elementSupported: true,
         });
       }
-      reportProgress('lane', 'lane', processed, drawable.lanes);
+      reportProgress('lane', 'lane', processed, laneTotal);
     }
   }
 
@@ -1492,7 +1739,7 @@ export async function drawGeometryFast(
       setupMs += Date.now() - armStartedAt;
       for (const { item, index } of entries) {
         processed += 1;
-        const outcome = await drawFastEntity(
+        const attempt = await drawFastEntityWithFallback(
           page,
           {
             kind: 'polygon',
@@ -1504,18 +1751,38 @@ export async function drawGeometryFast(
           canvas,
           clickState,
           options,
+          () => dummyPolygonPoints(item.points, 2),
         );
-        polygonMs += outcome.ms;
-        if (outcome.framed) framedEntities += 1;
-        if (outcome.status === 'drawn') {
+        polygonMs += attempt.outcome.ms;
+        if (attempt.outcome.framed) framedEntities += 1;
+        if (attempt.outcome.status === 'drawn') {
           drawn.polygons += 1;
           drawn.total += 1;
+          if (attempt.fallback === 'retried') {
+            retried.push({
+              kind: 'polygon',
+              element: item.element,
+              index,
+              reason: `retried:${attempt.originalReason}`,
+              points: item.points.length,
+              elementSupported: true,
+            });
+          } else if (attempt.fallback === 'dummy') {
+            fallbacks.push({
+              kind: 'polygon',
+              element: item.element,
+              index,
+              reason: `dummy:${attempt.originalReason}`,
+              points: item.points.length,
+              elementSupported: true,
+            });
+          }
         } else {
           rejected.push({
             kind: 'polygon',
             element: item.element,
             index,
-            reason: outcome.reason ?? 'rejected',
+            reason: attempt.outcome.reason ?? 'rejected',
             points: item.points.length,
             elementSupported: true,
           });
@@ -1538,7 +1805,7 @@ export async function drawGeometryFast(
       setupMs += Date.now() - armStartedAt;
       for (const { item, index } of entries) {
         processed += 1;
-        const outcome = await drawFastEntity(
+        const attempt = await drawFastEntityWithFallback(
           page,
           {
             kind: 'line',
@@ -1550,18 +1817,38 @@ export async function drawGeometryFast(
           canvas,
           clickState,
           options,
+          () => dummyLinePoints(item.points, 4),
         );
-        lineMs += outcome.ms;
-        if (outcome.framed) framedEntities += 1;
-        if (outcome.status === 'drawn') {
+        lineMs += attempt.outcome.ms;
+        if (attempt.outcome.framed) framedEntities += 1;
+        if (attempt.outcome.status === 'drawn') {
           drawn.lines += 1;
           drawn.total += 1;
+          if (attempt.fallback === 'retried') {
+            retried.push({
+              kind: 'line',
+              element: item.element,
+              index,
+              reason: `retried:${attempt.originalReason}`,
+              points: item.points.length,
+              elementSupported: true,
+            });
+          } else if (attempt.fallback === 'dummy') {
+            fallbacks.push({
+              kind: 'line',
+              element: item.element,
+              index,
+              reason: `dummy:${attempt.originalReason}`,
+              points: item.points.length,
+              elementSupported: true,
+            });
+          }
         } else {
           rejected.push({
             kind: 'line',
             element: item.element,
             index,
-            reason: outcome.reason ?? 'rejected',
+            reason: attempt.outcome.reason ?? 'rejected',
             points: item.points.length,
             elementSupported: true,
           });
@@ -1579,7 +1866,8 @@ export async function drawGeometryFast(
 
   const totalMs = Date.now() - startedAt;
   const drawMs = laneMs + polygonMs + lineMs;
-  const entitiesAttempted = drawable.total;
+  const entitiesAttempted =
+    drawable.total + (options.fallbackDegenerateLanes ? eligibleDegenerateLanes : 0);
   const entitiesDrawn = drawn.total;
   const msPerEntity = entitiesAttempted > 0 ? drawMs / entitiesAttempted : 0;
   const entitiesPerSecond = drawMs > 0 ? (entitiesAttempted * 1000) / drawMs : 0;
@@ -1591,6 +1879,8 @@ export async function drawGeometryFast(
       unsupported: drawable.unsupported,
       rejected,
     },
+    fallbacks,
+    retried,
     drawable,
     timings: {
       totalMs,
@@ -1613,11 +1903,12 @@ export async function drawGeometryFast(
       `(draw ${(drawMs / 1000).toFixed(2)}s, setup ${(setupMs / 1000).toFixed(2)}s) ` +
       `${msPerEntity.toFixed(1)}ms/entity ${entitiesPerSecond.toFixed(1)} entities/s ` +
       `framed=${framedEntities} closeWaits=${clickState.closePointWaits} ` +
-      `rejected=${rejected.length} skipped=${drawable.unsupported.length} degenerate=${drawable.degenerateLanes}`,
+      `rejected=${rejected.length} skipped=${drawable.unsupported.length} ` +
+      `degenerate=${drawable.degenerateLanes} fallbacks=${fallbacks.length} retried=${retried.length}`,
   );
   if (rejected.length > 0) {
     console.warn(
-      `[fast-draw] ${rejected.length} entity(ies) rejected (snapshot restores them): ${JSON.stringify(
+      `[fast-draw] ${rejected.length} entity(ies) rejected: ${JSON.stringify(
         rejected.slice(0, 10),
       )}`,
     );

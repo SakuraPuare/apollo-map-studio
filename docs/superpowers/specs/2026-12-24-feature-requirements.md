@@ -1,6 +1,11 @@
+---
+title: Apollo Map Studio 功能需求说明书（2026-12-24）
+description: 面向用户视角的功能需求清单、FR 编号与验收基线。
+---
+
 # Apollo Map Studio 功能需求说明书
 
-> 日期：2026-12-24  
+> 版本：2026-12-24  
 > 范围：当前仓库已实现功能 + 官方地图复刻/编辑/导出闭环。  
 > 配套测试用例：`docs/superpowers/specs/2026-12-24-feature-test-cases.md`
 

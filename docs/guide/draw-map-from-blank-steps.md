@@ -9,7 +9,7 @@ description: 由 0.25 m 下采样配方自动生成的逐实体操作步骤：de
 > 全部 16 张地图的教程与完整逐实体步骤见 [全部地图重绘索引](./retrace-maps/index.md)（`docs/public/retrace-steps/maps/` 提供逐实体下载）。
 > 操作前请先阅读 [从空白手绘官方地图](./draw-map-from-blank.md)；自动化实现见 `tests/e2e/helpers/blankMapDraw.ts`。
 >
-> **Road 分组说明**：以下“创建 road + 拖拽 lane 到 section”步骤用于手动重绘（可得到与官方相同的 road 计数）。当前自动化默认只执行几何绘制与导出回读（`road=0`）；`DRAW_MAP_ROADS=1` 的自动拖拽在虚拟图层树上仍不稳定，见 [限制](./draw-map-from-blank.md#_6-已知限制与误差)。
+> **Road 分组说明**：以下“创建 road + 拖拽 lane 到 section”步骤用于手动重绘；自动化精确复刻改用 Toolbox **Entity attributes…** 的 `road` 属性表一次性创建道路/section 并指定 lane 成员与边界边类型，不依赖虚拟图层树拖拽，见 [Toolbox 下采样与实体属性](./map-downsampling-and-attributes.md) 与 [精确复刻与验证](./exact-retrace-and-verification.md)。
 
 ## 通用约定
 

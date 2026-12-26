@@ -223,7 +223,7 @@ multiple times per frame.
 
 ## See also
 
-- [elements](./elements) — `MapElementType` and allowed tools
+- [elements](./elements.md) — `MapElementType` and allowed tools
 - [elements/overlap](./elements-overlap) — also uses `_userOverrides` to pin
   user-edited `isMerge` / `regionOverlaps`
 - [geometry/apolloCompile](./geometry-apollo-compile) — `inferLaneTurn` implementation

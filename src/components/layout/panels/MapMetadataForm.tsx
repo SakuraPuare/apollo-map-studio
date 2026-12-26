@@ -1,7 +1,11 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Section } from '@/components/ui/form-fields';
 import { formatDateTime, t, useTranslation, type TranslationKey } from '@/i18n';
-import { useApolloMapStore, type ApolloMapHeaderField } from '@/store/apolloMapStore';
+import {
+  useApolloMapStore,
+  type ApolloMapHeaderField,
+  type ApolloMapHeaderValue,
+} from '@/store/apolloMapStore';
 import { switchMapProjection } from '@/application/mapProjection';
 
 // Displays the imported `apollo.hdmap.Map.header` and lets users edit the
@@ -81,10 +85,6 @@ function asNumber(value: unknown): number | null {
   return null;
 }
 
-function fmt(s: string | null): string {
-  return s == null ? '—' : s;
-}
-
 function fmtNum(n: number | null, digits = 6): string {
   if (n == null) return '—';
   // Lat/lon corners are typically ~degrees; UTM bounds are ~meters.
@@ -95,19 +95,6 @@ function fmtNum(n: number | null, digits = 6): string {
 interface MetadataRow {
   label: string;
   value: string;
-}
-
-function headerRows(header: CanonicalHeader): MetadataRow[] {
-  return [
-    { label: t('panels.metadata.field.version'), value: fmt(header.version) },
-    { label: t('panels.metadata.field.date'), value: fmt(header.date) },
-    { label: t('panels.metadata.field.district'), value: fmt(header.district) },
-    { label: t('panels.metadata.field.generation'), value: fmt(header.generation) },
-    { label: t('panels.metadata.field.major'), value: fmt(header.revMajor) },
-    { label: t('panels.metadata.field.minor'), value: fmt(header.revMinor) },
-    { label: t('panels.metadata.field.vendor'), value: fmt(header.vendor) },
-    { label: t('panels.metadata.field.projection'), value: fmt(header.projection) },
-  ];
 }
 
 function boundsRows(header: CanonicalHeader): MetadataRow[] {
@@ -149,7 +136,7 @@ interface HeaderEditField {
   valueKey: keyof CanonicalHeader;
 }
 
-const HEADER_EDIT_FIELDS: readonly HeaderEditField[] = [
+const HEADER_TEXT_EDIT_FIELDS: readonly HeaderEditField[] = [
   { field: 'version', labelKey: 'panels.metadata.field.version', valueKey: 'version' },
   { field: 'date', labelKey: 'panels.metadata.field.date', valueKey: 'date' },
   { field: 'district', labelKey: 'panels.metadata.field.district', valueKey: 'district' },
@@ -159,17 +146,111 @@ const HEADER_EDIT_FIELDS: readonly HeaderEditField[] = [
   { field: 'vendor', labelKey: 'panels.metadata.field.vendor', valueKey: 'vendor' },
 ];
 
+const HEADER_EDIT_FIELDS: readonly HeaderEditField[] = [
+  ...HEADER_TEXT_EDIT_FIELDS,
+  { field: 'projection', labelKey: 'panels.metadata.field.projection', valueKey: 'projection' },
+];
+
+const BOUNDS_EDIT_FIELDS: ReadonlyArray<{
+  field: ApolloMapHeaderField;
+  labelKey: TranslationKey;
+  valueKey: 'left' | 'top' | 'right' | 'bottom';
+}> = [
+  { field: 'left', labelKey: 'panels.metadata.field.leftBounds', valueKey: 'left' },
+  { field: 'top', labelKey: 'panels.metadata.field.topBounds', valueKey: 'top' },
+  { field: 'right', labelKey: 'panels.metadata.field.rightBounds', valueKey: 'right' },
+  { field: 'bottom', labelKey: 'panels.metadata.field.bottomBounds', valueKey: 'bottom' },
+];
+
+/**
+ * Numeric header field with a string draft so partial input like `-` or
+ * `116.` stays editable while valid numbers commit immediately to the store.
+ */
+function HeaderNumberInput({
+  field,
+  label,
+  value,
+  onUpdate,
+}: {
+  field: ApolloMapHeaderField;
+  label: string;
+  value: number | null;
+  onUpdate: (field: ApolloMapHeaderField, value: ApolloMapHeaderValue) => void;
+}) {
+  const [draft, setDraft] = useState(value == null ? '' : String(value));
+  const [prevValue, setPrevValue] = useState(value);
+
+  if (prevValue !== value) {
+    setPrevValue(value);
+    const trimmed = draft.trim();
+    const parsed = trimmed === '' ? null : Number(trimmed);
+    if (parsed !== value) setDraft(value == null ? '' : String(value));
+  }
+
+  return (
+    <label className="mb-1 flex min-w-0 flex-col gap-1 text-[11px] @min-[200px]:flex-row @min-[200px]:items-center @min-[200px]:justify-between @min-[200px]:gap-2">
+      <span className="min-w-0 break-words text-zinc-500">{label}</span>
+      <input
+        type="number"
+        step="any"
+        aria-label={label}
+        data-testid={`metadata-bounds-${field}`}
+        value={draft}
+        onChange={(event) => {
+          const raw = event.target.value;
+          setDraft(raw);
+          const trimmed = raw.trim();
+          if (trimmed === '') {
+            onUpdate(field, null);
+            return;
+          }
+          const next = Number(trimmed);
+          if (Number.isFinite(next)) onUpdate(field, next);
+        }}
+        onBlur={() => {
+          const trimmed = draft.trim();
+          if (trimmed === '') return;
+          if (!Number.isFinite(Number(trimmed))) setDraft(value == null ? '' : String(value));
+        }}
+        className="w-full min-w-0 max-w-40 rounded border border-zinc-700 bg-zinc-900 px-1 py-0.5 text-right text-[11px] text-zinc-200 @min-[200px]:w-40"
+      />
+    </label>
+  );
+}
+
+function IncludeEditorMetaToggle() {
+  const { t } = useTranslation();
+  const includeEditorMeta = useApolloMapStore((s) => s.includeEditorMeta);
+  const setIncludeEditorMeta = useApolloMapStore((s) => s.setIncludeEditorMeta);
+  return (
+    <label className="mt-1 flex cursor-pointer items-center gap-2 py-1 text-[11px] text-zinc-300">
+      <input
+        type="checkbox"
+        data-testid="metadata-include-editor-meta"
+        aria-label={t('inspector.metadata.includeEditorMeta')}
+        checked={includeEditorMeta}
+        onChange={(event) => setIncludeEditorMeta(event.target.checked)}
+        className="accent-cyan-500"
+      />
+      <span>{t('inspector.metadata.includeEditorMeta')}</span>
+    </label>
+  );
+}
+
 function HeaderEditSection({
   header,
   onUpdate,
+  showProjection,
 }: {
   header: CanonicalHeader;
-  onUpdate: (field: ApolloMapHeaderField, value: string) => void;
+  onUpdate: (field: ApolloMapHeaderField, value: ApolloMapHeaderValue) => void;
+  showProjection: boolean;
 }) {
   const { t } = useTranslation();
+  const fields = showProjection ? HEADER_EDIT_FIELDS : HEADER_TEXT_EDIT_FIELDS;
   return (
     <Section title={t('panels.metadata.section.editHeader')}>
-      {HEADER_EDIT_FIELDS.map(({ field, labelKey, valueKey }) => (
+      {fields.map(({ field, labelKey, valueKey }) => (
         <label
           key={field}
           className="mb-1 flex min-w-0 flex-col gap-1 text-[11px] @min-[200px]:flex-row @min-[200px]:items-center @min-[200px]:justify-between @min-[200px]:gap-2"
@@ -177,11 +258,36 @@ function HeaderEditSection({
           <span className="min-w-0 break-words text-zinc-500">{t(labelKey)}</span>
           <input
             aria-label={t(labelKey)}
+            data-testid={`metadata-header-${field}`}
             value={header[valueKey] ?? ''}
             onChange={(event) => onUpdate(field, event.target.value)}
             className="w-full min-w-0 max-w-40 rounded border border-zinc-700 bg-zinc-900 px-1 py-0.5 text-right text-[11px] text-zinc-200 @min-[200px]:w-40"
           />
         </label>
+      ))}
+      <IncludeEditorMetaToggle />
+    </Section>
+  );
+}
+
+function BoundsEditSection({
+  header,
+  onUpdate,
+}: {
+  header: CanonicalHeader;
+  onUpdate: (field: ApolloMapHeaderField, value: ApolloMapHeaderValue) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Section title={t('inspector.metadata.editBounds')}>
+      {BOUNDS_EDIT_FIELDS.map(({ field, labelKey, valueKey }) => (
+        <HeaderNumberInput
+          key={field}
+          field={field}
+          label={t(labelKey)}
+          value={header[valueKey]}
+          onUpdate={onUpdate}
+        />
       ))}
     </Section>
   );
@@ -206,7 +312,20 @@ export function MapMetadataForm() {
     [storedHeader],
   );
 
-  if (!info) return <NoMetadataNotice />;
+  if (!info) {
+    return (
+      <div className="min-w-0 p-3 @container">
+        <NoMetadataNotice />
+        <HeaderEditSection header={header} onUpdate={updateHeaderField} showProjection />
+        <BoundsEditSection header={header} onUpdate={updateHeaderField} />
+      </div>
+    );
+  }
+
+  // Imported/OpenDRIVE maps own projection + bounds through the import and
+  // projection pipeline, so those inputs are hidden (the Source Info section
+  // keeps the projection summary + switch control and bounds stay read-only).
+  const geometryEditable = info.source === 'created';
 
   return (
     <div className="min-w-0 p-3 @container">
@@ -239,9 +358,16 @@ export function MapMetadataForm() {
           {t('panels.metadata.reimportHint')}
         </p>
       </Section>
-      <MetadataSection title={t('panels.metadata.section.header')} rows={headerRows(header)} />
-      <HeaderEditSection header={header} onUpdate={updateHeaderField} />
-      <MetadataSection title={t('panels.metadata.section.bounds')} rows={boundsRows(header)} />
+      <HeaderEditSection
+        header={header}
+        onUpdate={updateHeaderField}
+        showProjection={geometryEditable}
+      />
+      {geometryEditable ? (
+        <BoundsEditSection header={header} onUpdate={updateHeaderField} />
+      ) : (
+        <MetadataSection title={t('panels.metadata.section.bounds')} rows={boundsRows(header)} />
+      )}
     </div>
   );
 }
