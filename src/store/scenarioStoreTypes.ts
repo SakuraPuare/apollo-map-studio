@@ -27,7 +27,7 @@ export interface ScenarioSession {
 }
 
 /** 当前选中实体的类别（驱动 Inspector 分发）。 */
-export type SelectedKind = 'obstacle' | 'trafficLight' | 'ego' | null;
+type SelectedKind = 'obstacle' | 'trafficLight' | 'ego' | null;
 
 export interface ScenarioState {
   /** 当前打开的场景；同一时间只允许一个。 */
