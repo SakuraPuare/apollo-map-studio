@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import { getDocumentBounds } from '@apollo-map-studio/core';
 import type { ApolloMapDocument, ApolloSelection } from '@apollo-map-studio/core';
 import { clamp, fitBounds, screenToWorld } from './view';
@@ -73,13 +73,19 @@ export function useCanvasViewport({ documentKey, mapDocument, onSelect }: Canvas
     });
   }, []);
 
-  const handleWheel = (event: ReactWheelEvent<SVGSVGElement>) => {
-    event.preventDefault();
-    const rect = svgRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    const factor = Math.exp(-event.deltaY * 0.0014);
-    zoomAt(factor, event.clientX - rect.left, event.clientY - rect.top);
-  };
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const rect = container.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const factor = Math.exp(-event.deltaY * 0.0014);
+      zoomAt(factor, event.clientX - rect.left, event.clientY - rect.top);
+    };
+    container.addEventListener('wheel', onWheel, { passive: false });
+    return () => container.removeEventListener('wheel', onWheel);
+  }, [zoomAt]);
 
   const startPan = (event: ReactPointerEvent<SVGSVGElement>) => {
     if (event.button !== 0) return;
@@ -126,7 +132,6 @@ export function useCanvasViewport({ documentKey, mapDocument, onSelect }: Canvas
     panning,
     fit,
     zoomAt,
-    handleWheel,
     startPan,
     handlePointerMove,
     handlePointerUp,

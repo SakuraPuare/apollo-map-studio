@@ -54,7 +54,6 @@ export const ApolloMapViewer: FC<ApolloMapViewerProps> = ({
     panning,
     fit,
     zoomAt,
-    handleWheel,
     startPan,
     handlePointerMove,
     handlePointerUp,
@@ -82,7 +81,6 @@ export const ApolloMapViewer: FC<ApolloMapViewerProps> = ({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        onWheel={handleWheel}
         role="img"
         aria-label="Apollo 地图工作台画布"
       >
