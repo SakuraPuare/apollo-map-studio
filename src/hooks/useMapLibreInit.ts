@@ -57,20 +57,14 @@ export function useMapLibreInit(containerRef: React.RefObject<HTMLDivElement | n
     map.on('load', onLoad);
     if (map.loaded()) onLoad();
 
-    // Panel drags / lazy layout changes resize the container without firing a
-    // MapLibre window resize event. Keep the backing store in sync so the map
-    // never stays at the 1x1 / pre-layout size.
-    let resizeObserver: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
-      resizeObserver = new ResizeObserver(() => {
-        map.resize();
-      });
-      resizeObserver.observe(containerRef.current);
-    }
-
+    // MapLibre 6's built-in `trackResize` (default true) already observes the
+    // container, throttles resize to 50ms, and calls resize() + redraw()
+    // together. Do NOT add another ResizeObserver here: an unthrottled
+    // map.resize() clears the canvas backing store without scheduling a
+    // redraw, which makes dragging the panel divider flicker blank until
+    // MapLibre's next throttled redraw.
     mapRef.current = map;
     return () => {
-      resizeObserver?.disconnect();
       if (e2eWindow?.__amsE2E?.map === map) delete e2eWindow.__amsE2E.map;
       map.off('load', onLoad);
       map.remove();

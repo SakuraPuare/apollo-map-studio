@@ -176,6 +176,21 @@ describe('useMapLibreInit', () => {
     expect(result.mapLoadedRef.current).toBe(false);
   });
 
+  it('leaves container resizing to MapLibre built-in trackResize', () => {
+    const observerCtor = vi.fn().mockImplementation(() => ({
+      observe: vi.fn(),
+      disconnect: vi.fn(),
+    }));
+    vi.stubGlobal('ResizeObserver', observerCtor);
+
+    try {
+      useMapLibreInit({ current: { nodeName: 'DIV' } } as never);
+      expect(observerCtor).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('applies lane arrow settings when the map loads before the settings effect runs', () => {
     const map = makeMap();
     map.on.mockImplementation((event: string, handler: () => void) => {

@@ -114,8 +114,8 @@ export async function installBlankDrawInit(page: Page): Promise<void> {
 
 /**
  * 打开空白工作区并等待 MapLibre + E2E 地图桥接就绪。
- * 若面板布局竞态导致 canvas 尺寸长时间停在 1x1，则重载一次（真实产品修复
- * 在 useMapLibreInit 的 ResizeObserver；这里保留兜底以便诊断）。
+ * 若面板布局竞态导致 canvas 尺寸长时间停在 1x1，则重载一次（产品修复依赖
+ * MapLibre 内置 trackResize；这里保留兜底以便诊断）。
  */
 export async function openBlankWorkspace(page: Page): Promise<Locator> {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
