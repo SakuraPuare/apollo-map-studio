@@ -173,16 +173,24 @@ No worker, no caching — it's recomputed every animation frame.
 CI runs on every PR + push to main/v1 (`.github/workflows/ci.yml`):
 
 1. `pnpm typecheck` — `tsc --noEmit`
-2. `pnpm lint` — ESLint 9 flat config (react-hooks, basic TS)
-3. `pnpm format:check` — Prettier
-4. `pnpm test` — Vitest unit tests
-5. `pnpm bench --outputJson bench-results.json` — Vitest benchmarks
+2. `pnpm lint` — ESLint 9 flat config (react-hooks, basic TS, React effect
+   anti-patterns) + pinned React Doctor 0.9.23 (`--blocking error`); CI runs
+   ESLint and React Doctor as separate quality-matrix tasks
+3. `pnpm lint:all` — full static gate matrix: ESLint, Oxlint, type-aware
+   Oxlint (tsrs), Stylelint, Prettier, Knip, dependency-cruiser, jscpd, and
+   React Doctor; CI runs these as separate quality-matrix tasks
+4. `pnpm format:check` — Prettier (shared preset; also part of `lint:all`)
+5. `pnpm test` / `pnpm test:electron` — Vitest and Electron unit tests
+6. `pnpm bench --outputJson bench-results.json` — Vitest benchmarks
    (every 20 commits, and always on `v*` tags)
-6. `node scripts/check-bench-budget.mjs bench-results.json` — perf
+7. `node scripts/check-bench-budget.mjs bench-results.json` — perf
    regression guard against `scripts/bench-budgets.json`
+8. `pnpm verify` — local full gate: `build`, `typecheck`, `lint:all`,
+   `test`, and Playwright Chromium E2E (`test:e2e`)
 
-Local: `husky` pre-commit hook runs `lint-staged` (eslint --fix +
-prettier --write on changed files).
+Local: `husky` pre-commit hook runs `lint-staged` (`eslint --fix` +
+`prettier --write` on changed TS/TSX, `stylelint --fix` + `prettier --write`
+on changed CSS, `prettier --write` on JSON/MD/YAML).
 
 ## Critical files (single-glance reference)
 

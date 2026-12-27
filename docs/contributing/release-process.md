@@ -32,7 +32,7 @@ sequenceDiagram
     Dev->>Repo: git tag vX.Y.Z
     Dev->>GH: git push && git push --tags
     GH-->>CI: 触发 workflow (refs/tags/v*)
-    CI->>CI: check job (typecheck/lint/test/bench/web build)
+    CI->>CI: quality matrix (typecheck/lint:all/test/web build)
     CI->>CI: desktop-package matrix (linux/mac/win)
     CI->>Rel: github-release (上传 web zip + 三平台二进制)
     Rel-->>Dev: Release 链接
@@ -67,7 +67,8 @@ git log --oneline v<last>..HEAD   # 确认要发的 commits
 
 ```bash
 pnpm typecheck
-pnpm lint
+pnpm lint              # ESLint（含 effect 反模式）+ 固定版本 React Doctor 0.9.23
+pnpm lint:all          # 全部静态门禁（Oxlint、type-aware Oxlint、Stylelint、Prettier、Knip、deps、dupes、React Doctor）
 pnpm format:check
 pnpm test
 pnpm bench --outputJson bench-results.json
@@ -75,6 +76,7 @@ node scripts/check-bench-budget.mjs bench-results.json
 pnpm build:web
 pnpm docs:build
 pnpm build:desktop      # 验主进程编译
+pnpm verify             # 可选：一次覆盖 build + typecheck + lint:all + test + Playwright Chromium E2E
 ```
 
 任一红就停。回去修，不要 release 一个坏版本。

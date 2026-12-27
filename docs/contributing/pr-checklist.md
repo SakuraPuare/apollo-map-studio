@@ -20,16 +20,21 @@ description: typecheck/lint/format/test/bench、范围纪律、anti-corruption �
 
 ```bash
 pnpm typecheck       # tsc + tsc -p tsconfig.electron.json
-pnpm lint            # ESLint（含 React effect 反模式规则）+ React Doctor
+pnpm lint            # ESLint（含 React effect 反模式规则）+ React Doctor 0.9.23
+pnpm lint:oxlint     # Oxlint（共享 preset）
+pnpm lint:oxlint:types  # Oxlint type-aware（tsrs）
+pnpm lint:css        # Stylelint（共享 preset）
 pnpm lint:knip       # Knip：死文件 / 导出 / 依赖
 pnpm lint:deps       # dependency-cruiser：循环 / 未解析 / 孤立模块
 pnpm lint:dupes      # jscpd：重复代码
 pnpm format:check    # Prettier
+pnpm lint:all        # 全部静态门禁（与 CI quality matrix 对齐）
 pnpm test            # Vitest run
 pnpm bench           # Vitest bench
 node scripts/check-bench-budget.mjs bench-results.json
 pnpm build:web       # 验生产构建
 pnpm docs:build      # 改 docs 的话
+pnpm verify          # build + typecheck + lint:all + test + Playwright E2E
 ```
 
 ```mermaid
@@ -38,7 +43,7 @@ flowchart TD
     B -->|red| F[修类型]
     B -->|green| C{pnpm lint}
     C -->|red| F
-    C -->|green| C2{Knip / deps / dupes}
+    C -->|green| C2{pnpm lint:all}
     C2 -->|red| F
     C2 -->|green| D{pnpm test}
     D -->|red| G[修测试 / 加测试]
@@ -53,19 +58,30 @@ flowchart TD
 `pnpm typecheck` 包含两个 tsc 调用 —— web 与 electron 各一份 config。
 新 electron API 用法漏网很常见，记得跑 electron 那份。
 
-CI quality matrix 全跑这些门禁：`pnpm lint`（ESLint 额外启用
+CI quality matrix 全跑这些门禁：ESLint（`pnpm lint:eslint`，额外启用
 `eslint-plugin-react-you-might-not-need-an-effect`，检查多余 effect /
-派生状态等 React effect 反模式，随后跑 React Doctor）、Knip、
-dependency-cruiser、jscpd。
+派生状态等 React effect 反模式）、Oxlint（`pnpm lint:oxlint:ci`）、type-aware
+Oxlint（`pnpm lint:oxlint:types:ci`，由 tsrs 驱动）、Stylelint（`pnpm lint:css`）、
+Prettier、单元测试与 Electron 测试、固定版本 React Doctor 0.9.23（`pnpm run
+doctor:ci`，`--blocking error`）、Knip、dependency-cruiser、jscpd。
+`pnpm lint:all` 本地一次跑完全部静态门禁；`pnpm verify` 再覆盖 build + typecheck +
+lint:all + test + Playwright Chromium E2E。
 
 ### 质量门禁 (Quality gates)
 
-| 命令              | 工具                  | 查什么                                     |
-| ----------------- | --------------------- | ------------------------------------------ |
-| `pnpm lint`       | ESLint + React Doctor | 规则/风格 + React effect 反模式 + 组件质量 |
-| `pnpm lint:knip`  | Knip                  | 未使用的文件、导出、依赖                   |
-| `pnpm lint:deps`  | dependency-cruiser    | 循环依赖、无法解析的 import、孤立模块图    |
-| `pnpm lint:dupes` | jscpd                 | 重复代码块                                 |
+| 命令                        | 工具                  | 查什么                                                |
+| --------------------------- | --------------------- | ----------------------------------------------------- |
+| `pnpm lint`                 | ESLint + React Doctor | 规则/风格 + React effect 反模式 + 组件质量（0.9.23）  |
+| `pnpm lint:eslint`          | ESLint                | flat config + React effect 反模式                     |
+| `pnpm lint:oxlint:ci`       | Oxlint                | 共享 preset（`--quiet`）                              |
+| `pnpm lint:oxlint:types:ci` | Oxlint（type-aware）  | 基于 tsrs 的类型感知规则                              |
+| `pnpm lint:css`             | Stylelint             | 共享 preset，检查 `src/**/*.css`、`packages/**/*.css` |
+| `pnpm format:check`         | Prettier              | 共享 preset 格式校验                                  |
+| `pnpm lint:knip`            | Knip                  | 未使用的文件、导出、依赖                              |
+| `pnpm lint:deps`            | dependency-cruiser    | 循环依赖、无法解析的 import、孤立模块图               |
+| `pnpm lint:dupes`           | jscpd                 | 重复代码块                                            |
+| `pnpm lint:all`             | 以上全部              | 本地一站式静态门禁                                    |
+| `pnpm verify`               | 以上 + build/test     | build + typecheck + lint:all + test + Playwright E2E  |
 
 ::: warning 修 findings，别靠禁用
 
@@ -216,7 +232,8 @@ zh 与 en 必须同步。改一边不改另一边一周后必有人发 issue。�
 按顺序：
 
 1. **type 错** —— 改类型，不要 `as any`。
-2. **lint 错** —— `pnpm lint:fix`，剩余手改。
+2. **lint 错** —— ESLint 用 `pnpm lint:fix`；Oxlint / Stylelint / React Doctor
+   按报错手动修。
 3. **质量门禁错** —— Knip 删死代码/依赖，dependency-cruiser 改 import
    方向，jscpd 抽共享模块；不要用 ignore 压掉。
 4. **format 错** —— `pnpm format`。

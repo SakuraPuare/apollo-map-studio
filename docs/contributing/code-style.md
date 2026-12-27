@@ -1,26 +1,29 @@
 ---
 title: 代码风格
-description: eslint.config.js 规则、Prettier 配置、Tailwind class 排序、命名规范、TS 类型纪律。
+description: eslint.config.js 规则、Oxlint/Stylelint 共享预设、Prettier 配置、Tailwind class 排序、命名规范、TS 类型纪律。
 ---
 
 # 代码风格
 
-代码风格规则就一句话：**ESLint 9 + Prettier 3 自动跑，CI 红了改完再
-push**。本章列出规则背后的"为什么"以及好 / 坏示例。
+代码风格规则就一句话：**ESLint 9 + Oxlint + Stylelint + Prettier 3 自动跑，
+CI 红了改完再 push**。本章列出规则背后的"为什么"以及好 / 坏示例。
 
 ::: tip 三层防线
 
-1. **本地** — `.husky/pre-commit` 跑 lint-staged，自动修。
-2. **CI** — `pnpm format:check`、`pnpm lint`（ESLint + React Doctor）、Knip、
-   dependency-cruiser、jscpd 都跑，红就 block。
+1. **本地** — `.husky/pre-commit` 跑 lint-staged（TS/TSX 走 `eslint --fix` +
+   `prettier --write`，CSS 额外走 `stylelint --fix`）。
+2. **CI** — ESLint、Oxlint、type-aware Oxlint（tsrs）、Stylelint、Prettier、
+   固定版本 React Doctor 0.9.23（`--blocking error`）、Knip、dependency-cruiser、
+   jscpd 都跑，红就 block；`pnpm lint:all` 一次跑完全部静态门禁。
 3. **Code Review** — 看人能看的（架构、命名、可读性），不要重复 linter 工作。
    :::
 
 ## ESLint flat config
 
 `eslint.config.js` 已开 React Hooks rules、TypeScript ESLint，
-**type-aware** 规则故意关闭（在几何代码里太慢，且 `tsc --noEmit` 在 CI
-里独立跑）。
+**type-aware** 规则在 ESLint 里故意关闭（在几何代码里太慢，且 `tsc --noEmit`
+在 CI 里独立跑）。类型感知检查改由 Oxlint 承担：`pnpm lint:oxlint:types`
+（基于 tsrs，读取 `.oxlintrc.json` 的共享预设与仓库测试/脚本 override）。
 
 ### 必遵守的规则
 
@@ -333,11 +336,17 @@ function getFirstSegmentLength(entity: MapEntity): number {
 ```bash
 pnpm format         # 修
 pnpm format:check   # 验
-pnpm lint           # ESLint（含 React effect 反模式规则）+ React Doctor
+pnpm lint           # ESLint（含 React effect 反模式规则）+ React Doctor 0.9.23
+pnpm lint:eslint    # 仅 ESLint
+pnpm lint:oxlint    # Oxlint（共享 preset）
+pnpm lint:oxlint:types # Oxlint type-aware（tsrs）
+pnpm lint:css       # Stylelint（共享 preset）
 pnpm lint:fix       # ESLint --fix
 pnpm lint:knip      # Knip：死文件 / 导出 / 依赖
 pnpm lint:deps      # dependency-cruiser：循环 / 未解析 / 孤立模块
 pnpm lint:dupes     # jscpd：重复代码块
+pnpm lint:all       # 全部静态门禁（CI quality matrix）
+pnpm verify         # build + typecheck + lint:all + test + E2E
 pnpm typecheck      # tsc --noEmit
 ```
 
@@ -345,12 +354,19 @@ CI quality matrix 全跑。本地 commit 前跑一遍。
 
 ### 质量门禁
 
-| 命令              | 工具                  | 查什么                                     |
-| ----------------- | --------------------- | ------------------------------------------ |
-| `pnpm lint`       | ESLint + React Doctor | 规则/风格 + React effect 反模式 + 组件质量 |
-| `pnpm lint:knip`  | Knip                  | 未使用的文件、导出、依赖                   |
-| `pnpm lint:deps`  | dependency-cruiser    | 循环依赖、无法解析的 import、孤立模块图    |
-| `pnpm lint:dupes` | jscpd                 | 重复代码块                                 |
+| 命令                        | 工具                  | 查什么                                               |
+| --------------------------- | --------------------- | ---------------------------------------------------- |
+| `pnpm lint`                 | ESLint + React Doctor | 规则/风格 + React effect 反模式 + 组件质量（0.9.23） |
+| `pnpm lint:eslint`          | ESLint                | flat config + React effect 反模式                    |
+| `pnpm lint:oxlint:ci`       | Oxlint                | 共享 preset（`--quiet`）                             |
+| `pnpm lint:oxlint:types:ci` | Oxlint（type-aware）  | 基于 tsrs 的类型感知规则                             |
+| `pnpm lint:css`             | Stylelint             | 共享 preset，`src/**/*.css`、`packages/**/*.css`     |
+| `pnpm format:check`         | Prettier              | 共享 preset 格式校验                                 |
+| `pnpm lint:knip`            | Knip                  | 未使用的文件、导出、依赖                             |
+| `pnpm lint:deps`            | dependency-cruiser    | 循环依赖、无法解析的 import、孤立模块图              |
+| `pnpm lint:dupes`           | jscpd                 | 重复代码块                                           |
+| `pnpm lint:all`             | 以上全部              | 本地一站式静态门禁                                   |
+| `pnpm verify`               | 以上 + build/test     | build + typecheck + lint:all + test + Playwright E2E |
 
 ::: warning 修 findings，不要禁用
 
@@ -364,6 +380,7 @@ CI quality matrix 全跑。本地 commit 前跑一遍。
 ## 相关源码 (Source links)
 
 - [`eslint.config.js`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/eslint.config.js)
+- [`.oxlintrc.json`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/.oxlintrc.json)
 - [`.prettierrc.json`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/.prettierrc.json)
 - [`tsconfig.json`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/tsconfig.json)
 - [Architecture: Layering](../architecture/layering)

@@ -122,16 +122,27 @@ diagnostics:
 
 ## Quality check scripts
 
-`pnpm lint` now means ESLint (also including the
+`pnpm lint` is still ESLint (also including the
 `eslint-plugin-react-you-might-not-need-an-effect` React effect anti-pattern
-checks) + React Doctor. The three independent gates below match the commands
-run by the CI quality matrix:
+checks, runnable alone as `pnpm lint:eslint`) + pinned React Doctor 0.9.23
+(`doctor:ci` runs `--blocking error`). The commands below match the CI quality
+matrix; `pnpm lint:all` runs all static gates in one pass, and `pnpm verify`
+also chains build, typecheck, unit tests, and Playwright Chromium E2E
+(`test:e2e`):
 
-| Command           | Tool               | Checks                                        |
-| ----------------- | ------------------ | --------------------------------------------- |
-| `pnpm lint:knip`  | Knip               | Unused files, exports, dependencies           |
-| `pnpm lint:deps`  | dependency-cruiser | Circular, unresolved, and orphan module graph |
-| `pnpm lint:dupes` | jscpd              | Duplicated code blocks                        |
+| Command                               | Tool                | Checks                                                   |
+| ------------------------------------- | ------------------- | -------------------------------------------------------- |
+| `pnpm lint:eslint`                    | ESLint              | flat config + React effect anti-patterns                 |
+| `pnpm lint:oxlint` / `lint:oxlint:ci` | Oxlint              | Shared preset (CI adds `--quiet`)                        |
+| `pnpm lint:oxlint:types`              | Oxlint (type-aware) | Type-aware rules via tsrs                                |
+| `pnpm lint:css`                       | Stylelint           | Shared preset for `src/**/*.css`, `packages/**/*.css`    |
+| `pnpm format:check`                   | Prettier            | Shared preset formatting check                           |
+| `pnpm lint:knip`                      | Knip                | Unused files, exports, dependencies                      |
+| `pnpm lint:deps`                      | dependency-cruiser  | Circular, unresolved, and orphan module graph            |
+| `pnpm lint:dupes`                     | jscpd               | Duplicated code blocks                                   |
+| `pnpm run doctor:ci`                  | React Doctor 0.9.23 | Component quality (`--blocking error`)                   |
+| `pnpm lint:all`                       | All of the above    | One-pass static gate matrix aligned with CI              |
+| `pnpm verify`                         | Above + build/test  | `build` + `typecheck` + `lint:all` + `test` + `test:e2e` |
 
 ## Recommended VS Code extensions
 
@@ -194,30 +205,36 @@ Alternatively set `core.autocrlf=input` in git.
 
 ## Script cheat-sheet
 
-| Script                | Purpose                                    |
-| --------------------- | ------------------------------------------ |
-| `pnpm dev`            | Web dev server                             |
-| `pnpm dev:scan`       | Vite dev + React Scan overlay              |
-| `pnpm dev:wdyr`       | Vite dev + why-did-you-render logs         |
-| `pnpm build`          | Web production build                       |
-| `pnpm electron:dev`   | Electron dev mode                          |
-| `pnpm electron:start` | Electron prod (after build)                |
-| `pnpm package`        | Package for current OS                     |
-| `pnpm package:linux`  | Linux artifacts                            |
-| `pnpm package:mac`    | macOS artifacts                            |
-| `pnpm package:win`    | Windows artifacts                          |
-| `pnpm typecheck`      | tsc + tsc -p tsconfig.electron.json        |
-| `pnpm lint`           | ESLint (incl. effect rules) + React Doctor |
-| `pnpm lint:knip`      | Knip: dead files / exports / deps          |
-| `pnpm lint:deps`      | dependency-cruiser: module graph           |
-| `pnpm lint:dupes`     | jscpd: duplicated code                     |
-| `pnpm lint:fix`       | ESLint --fix                               |
-| `pnpm format`         | Prettier --write                           |
-| `pnpm format:check`   | Prettier --check                           |
-| `pnpm test`           | Vitest run                                 |
-| `pnpm bench`          | Vitest bench                               |
-| `pnpm docs:dev`       | VitePress docs site                        |
-| `pnpm docs:build`     | VitePress build                            |
+| Script                   | Purpose                                           |
+| ------------------------ | ------------------------------------------------- |
+| `pnpm dev`               | Web dev server                                    |
+| `pnpm dev:scan`          | Vite dev + React Scan overlay                     |
+| `pnpm dev:wdyr`          | Vite dev + why-did-you-render logs                |
+| `pnpm build`             | Web production build                              |
+| `pnpm electron:dev`      | Electron dev mode                                 |
+| `pnpm electron:start`    | Electron prod (after build)                       |
+| `pnpm package`           | Package for current OS                            |
+| `pnpm package:linux`     | Linux artifacts                                   |
+| `pnpm package:mac`       | macOS artifacts                                   |
+| `pnpm package:win`       | Windows artifacts                                 |
+| `pnpm typecheck`         | tsc + tsc -p tsconfig.electron.json               |
+| `pnpm lint`              | ESLint (incl. effect rules) + React Doctor 0.9.23 |
+| `pnpm lint:eslint`       | ESLint only                                       |
+| `pnpm lint:oxlint`       | Oxlint (shared preset)                            |
+| `pnpm lint:oxlint:types` | Oxlint type-aware (tsrs)                          |
+| `pnpm lint:css`          | Stylelint (shared preset)                         |
+| `pnpm lint:knip`         | Knip: dead files / exports / deps                 |
+| `pnpm lint:deps`         | dependency-cruiser: module graph                  |
+| `pnpm lint:dupes`        | jscpd: duplicated code                            |
+| `pnpm lint:all`          | All static gates (CI quality matrix)              |
+| `pnpm verify`            | build + typecheck + lint:all + test + E2E         |
+| `pnpm lint:fix`          | ESLint --fix                                      |
+| `pnpm format`            | Prettier --write                                  |
+| `pnpm format:check`      | Prettier --check                                  |
+| `pnpm test`              | Vitest run                                        |
+| `pnpm bench`             | Vitest bench                                      |
+| `pnpm docs:dev`          | VitePress docs site                               |
+| `pnpm docs:build`        | VitePress build                                   |
 
 ## Troubleshooting
 

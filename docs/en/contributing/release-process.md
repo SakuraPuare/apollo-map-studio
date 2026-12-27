@@ -35,7 +35,7 @@ sequenceDiagram
     Dev->>Repo: git tag vX.Y.Z
     Dev->>GH: git push && git push --tags
     GH-->>CI: workflow trigger (refs/tags/v*)
-    CI->>CI: check job (typecheck/lint/test/bench/web build)
+    CI->>CI: quality matrix (typecheck/lint:all/test/web build)
     CI->>CI: desktop-package matrix (linux/mac/win)
     CI->>Rel: github-release (web zip + 3-platform binaries)
     Rel-->>Dev: Release URL
@@ -70,7 +70,8 @@ git log --oneline v<last>..HEAD   # commits to release
 
 ```bash
 pnpm typecheck
-pnpm lint
+pnpm lint              # ESLint (incl. effect anti-patterns) + pinned React Doctor 0.9.23
+pnpm lint:all          # all static gates (Oxlint, type-aware Oxlint, Stylelint, Prettier, Knip, deps, dupes, React Doctor)
 pnpm format:check
 pnpm test
 pnpm bench --outputJson bench-results.json
@@ -78,6 +79,7 @@ node scripts/check-bench-budget.mjs bench-results.json
 pnpm build:web
 pnpm docs:build
 pnpm build:desktop      # validate Electron main compile
+pnpm verify             # optional: build + typecheck + lint:all + test + Playwright Chromium E2E in one pass
 ```
 
 Any red? Stop. Fix it; don't release a broken build.

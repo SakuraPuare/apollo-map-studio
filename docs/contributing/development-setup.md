@@ -119,15 +119,25 @@ pnpm electron:dev
 
 ## 质量检查脚本
 
-`pnpm lint` 现在等于 ESLint（额外包含 `eslint-plugin-react-you-might-not-need-an-effect`
-的 React effect 反模式检查）+ React Doctor。另外三条独立门禁和 CI quality
-matrix 跑的命令一致：
+`pnpm lint` 仍是 ESLint（额外包含 `eslint-plugin-react-you-might-not-need-an-effect`
+的 React effect 反模式检查，可单独跑 `pnpm lint:eslint`）+ 固定版本 React Doctor
+（0.9.23，`doctor:ci` 带 `--blocking error`）。下面命令与 CI quality matrix
+一致，可用 `pnpm lint:all` 一次跑完；`pnpm verify` 再串上 build、typecheck、test
+与 Playwright Chromium E2E（`test:e2e`）：
 
-| 命令              | 工具               | 检查内容                                 |
-| ----------------- | ------------------ | ---------------------------------------- |
-| `pnpm lint:knip`  | Knip               | 未使用的文件、导出、依赖                 |
-| `pnpm lint:deps`  | dependency-cruiser | 循环依赖、无法解析的 import 等模块图问题 |
-| `pnpm lint:dupes` | jscpd              | 重复代码块                               |
+| 命令                                  | 工具                 | 检查内容                                                 |
+| ------------------------------------- | -------------------- | -------------------------------------------------------- |
+| `pnpm lint:eslint`                    | ESLint               | flat config + React effect 反模式                        |
+| `pnpm lint:oxlint` / `lint:oxlint:ci` | Oxlint               | 共享 preset（CI 加 `--quiet`）                           |
+| `pnpm lint:oxlint:types`              | Oxlint（type-aware） | 基于 tsrs 的类型感知规则                                 |
+| `pnpm lint:css`                       | Stylelint            | 共享 preset，检查 `src/**/*.css`、`packages/**/*.css`    |
+| `pnpm format:check`                   | Prettier             | 共享 preset 格式校验                                     |
+| `pnpm lint:knip`                      | Knip                 | 未使用的文件、导出、依赖                                 |
+| `pnpm lint:deps`                      | dependency-cruiser   | 循环依赖、无法解析的 import 等模块图问题                 |
+| `pnpm lint:dupes`                     | jscpd                | 重复代码块                                               |
+| `pnpm run doctor:ci`                  | React Doctor 0.9.23  | 组件质量（`--blocking error`）                           |
+| `pnpm lint:all`                       | 以上全部             | 一站式静态门禁，与 CI quality matrix 对齐                |
+| `pnpm verify`                         | 以上 + build/test    | `build` + `typecheck` + `lint:all` + `test` + `test:e2e` |
 
 ## 推荐 VS Code 扩展
 
@@ -188,34 +198,40 @@ git 配置 `core.autocrlf=input` 也行。
 
 ## 常用脚本速查
 
-| 脚本                   | 作用                                   |
-| ---------------------- | -------------------------------------- |
-| `pnpm dev`             | Web 开发服务器                         |
-| `pnpm dev:scan`        | Vite dev + React Scan overlay          |
-| `pnpm dev:wdyr`        | Vite dev + why-did-you-render 警告     |
-| `pnpm build:web`       | Web 生产构建                           |
-| `pnpm build`           | Web 生产构建 + 桌面文档构建            |
-| `pnpm electron:dev`    | Electron 开发模式                      |
-| `pnpm electron:start`  | Electron 生产模式（已 build）          |
-| `pnpm package`         | 当前 OS 打包                           |
-| `pnpm package:linux`   | 打 Linux 包                            |
-| `pnpm package:mac`     | 打 macOS 包                            |
-| `pnpm package:win`     | 打 Windows 包                          |
-| `pnpm typecheck`       | tsc + tsc -p tsconfig.electron.json    |
-| `pnpm lint`            | ESLint（含 effect 规则）+ React Doctor |
-| `pnpm lint:knip`       | Knip：死文件 / 导出 / 依赖             |
-| `pnpm lint:deps`       | dependency-cruiser：模块依赖图         |
-| `pnpm lint:dupes`      | jscpd：重复代码                        |
-| `pnpm lint:fix`        | ESLint --fix                           |
-| `pnpm format`          | Prettier --write                       |
-| `pnpm format:check`    | Prettier --check                       |
-| `pnpm test`            | Vitest run                             |
-| `pnpm bench`           | Vitest bench                           |
-| `pnpm docs:dev`        | VitePress 文档站                       |
-| `pnpm docs:build`      | VitePress build                        |
-| `pnpm media:retrace`   | WebM → 动画 WebP + sidecar             |
-| `pnpm gallery:retrace` | 生成复刻画廊页                         |
-| `pnpm retrace:docs`    | 生成逐地图/场景复刻步骤文档            |
+| 脚本                     | 作用                                             |
+| ------------------------ | ------------------------------------------------ |
+| `pnpm dev`               | Web 开发服务器                                   |
+| `pnpm dev:scan`          | Vite dev + React Scan overlay                    |
+| `pnpm dev:wdyr`          | Vite dev + why-did-you-render 警告               |
+| `pnpm build:web`         | Web 生产构建                                     |
+| `pnpm build`             | Web 生产构建 + 桌面文档构建                      |
+| `pnpm electron:dev`      | Electron 开发模式                                |
+| `pnpm electron:start`    | Electron 生产模式（已 build）                    |
+| `pnpm package`           | 当前 OS 打包                                     |
+| `pnpm package:linux`     | 打 Linux 包                                      |
+| `pnpm package:mac`       | 打 macOS 包                                      |
+| `pnpm package:win`       | 打 Windows 包                                    |
+| `pnpm typecheck`         | tsc + tsc -p tsconfig.electron.json              |
+| `pnpm lint`              | ESLint（含 effect 规则）+ React Doctor（0.9.23） |
+| `pnpm lint:eslint`       | 仅 ESLint                                        |
+| `pnpm lint:oxlint`       | Oxlint（共享 preset）                            |
+| `pnpm lint:oxlint:types` | Oxlint type-aware（tsrs）                        |
+| `pnpm lint:css`          | Stylelint（共享 preset）                         |
+| `pnpm lint:knip`         | Knip：死文件 / 导出 / 依赖                       |
+| `pnpm lint:deps`         | dependency-cruiser：模块依赖图                   |
+| `pnpm lint:dupes`        | jscpd：重复代码                                  |
+| `pnpm lint:all`          | 全部静态门禁（CI quality matrix）                |
+| `pnpm verify`            | build + typecheck + lint:all + test + E2E        |
+| `pnpm lint:fix`          | ESLint --fix                                     |
+| `pnpm format`            | Prettier --write                                 |
+| `pnpm format:check`      | Prettier --check                                 |
+| `pnpm test`              | Vitest run                                       |
+| `pnpm bench`             | Vitest bench                                     |
+| `pnpm docs:dev`          | VitePress 文档站                                 |
+| `pnpm docs:build`        | VitePress build                                  |
+| `pnpm media:retrace`     | WebM → 动画 WebP + sidecar                       |
+| `pnpm gallery:retrace`   | 生成复刻画廊页                                   |
+| `pnpm retrace:docs`      | 生成逐地图/场景复刻步骤文档                      |
 
 ## 可选工具：精确复刻录屏与 WebP
 

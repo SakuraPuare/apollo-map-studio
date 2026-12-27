@@ -54,16 +54,21 @@ pnpm electron:dev
 
 ```bash
 pnpm typecheck
-pnpm lint            # ESLint (incl. React effect anti-patterns) + React Doctor
+pnpm lint            # ESLint (incl. React effect anti-patterns) + pinned React Doctor
+pnpm lint:oxlint     # Oxlint (shared preset)
+pnpm lint:oxlint:types  # type-aware Oxlint via tsrs
+pnpm lint:css        # Stylelint (shared preset)
 pnpm lint:knip       # unused files / exports / dependencies
 pnpm lint:deps       # circular / unresolved module dependencies
 pnpm lint:dupes      # duplicated code (jscpd)
-pnpm format:check
+pnpm lint:all        # full CI static gate matrix
+pnpm format:check    # Prettier (shared preset)
 pnpm build:web
 pnpm docs:build
 pnpm test
 pnpm bench --outputJson bench-results.json
 node scripts/check-bench-budget.mjs bench-results.json
+pnpm verify          # build + typecheck + lint:all + test + Playwright Chromium E2E
 ```
 
 ## Desktop Packaging
@@ -96,10 +101,13 @@ docs/                VitePress documentation site
 
 ## CI/CD
 
-GitHub Actions runs typecheck, lint (ESLint with React effect anti-pattern
-checks plus React Doctor), Knip, dependency-cruiser, jscpd duplication,
-formatting, web build, docs build, and unit tests on every push and pull
-request. Benchmark budgets run every 20 commits; cross-platform desktop
+GitHub Actions runs typecheck, ESLint (with React effect anti-pattern checks),
+Oxlint, type-aware Oxlint via tsrs, Stylelint, Prettier, unit tests, Electron
+tests, pinned React Doctor 0.9.23 (`--blocking error`), Knip,
+dependency-cruiser, jscpd duplication, web build, and docs build on every push
+and pull request. `pnpm lint:all` runs the full static gate matrix locally;
+`pnpm verify` also builds, typechecks, and runs unit tests plus Playwright
+Chromium E2E. Benchmark budgets run every 20 commits; cross-platform desktop
 packaging runs every 50 commits. Tag pushes matching `v*` always run the full
 pipeline and publish a GitHub Release.
 

@@ -22,16 +22,21 @@ time.
 
 ```bash
 pnpm typecheck       # tsc + tsc -p tsconfig.electron.json
-pnpm lint            # ESLint (incl. React effect anti-pattern rules) + React Doctor
+pnpm lint            # ESLint (incl. React effect anti-pattern rules) + React Doctor 0.9.23
+pnpm lint:oxlint     # Oxlint (shared preset)
+pnpm lint:oxlint:types  # type-aware Oxlint via tsrs
+pnpm lint:css        # Stylelint (shared preset)
 pnpm lint:knip       # Knip: unused files / exports / deps
 pnpm lint:deps       # dependency-cruiser: circular / unresolved / orphan modules
 pnpm lint:dupes      # jscpd: duplicated code
 pnpm format:check    # Prettier
+pnpm lint:all        # full static gate matrix (matches CI quality matrix)
 pnpm test            # Vitest run
 pnpm bench           # Vitest bench
 node scripts/check-bench-budget.mjs bench-results.json
 pnpm build:web       # production build sanity
 pnpm docs:build      # if docs changed
+pnpm verify          # build + typecheck + lint:all + test + Playwright E2E
 ```
 
 ```mermaid
@@ -40,7 +45,7 @@ flowchart TD
     B -->|red| F[Fix types]
     B -->|green| C{pnpm lint}
     C -->|red| F
-    C -->|green| C2{Knip / deps / dupes}
+    C -->|green| C2{pnpm lint:all}
     C2 -->|red| F
     C2 -->|green| D{pnpm test}
     D -->|red| G[Fix / add tests]
@@ -55,19 +60,30 @@ flowchart TD
 `pnpm typecheck` runs two tsc invocations (web and Electron). Forgotten
 Electron-side type slips are common — keep both green.
 
-The CI quality matrix runs all of these gates: `pnpm lint` (ESLint with
-`eslint-plugin-react-you-might-not-need-an-effect` enabling React effect
-anti-pattern checks for unnecessary effects and derived state, followed by
-React Doctor), Knip, dependency-cruiser, and jscpd.
+The CI quality matrix runs all of these gates: ESLint (`pnpm lint:eslint`,
+including `eslint-plugin-react-you-might-not-need-an-effect` for unnecessary
+effects and derived state), Oxlint (`pnpm lint:oxlint:ci`), type-aware Oxlint
+(`pnpm lint:oxlint:types:ci`, powered by tsrs), Stylelint (`pnpm lint:css`),
+Prettier, unit tests, Electron tests, pinned React Doctor 0.9.23 (`pnpm run
+doctor:ci`, `--blocking error`), Knip, dependency-cruiser, and jscpd.
+`pnpm lint:all` runs the full static gate matrix locally; `pnpm verify` also
+covers build + typecheck + lint:all + test + Playwright Chromium E2E.
 
 ### Quality gates
 
-| Command           | Tool                  | Checks                                                       |
-| ----------------- | --------------------- | ------------------------------------------------------------ |
-| `pnpm lint`       | ESLint + React Doctor | Rules/style + React effect anti-patterns + component quality |
-| `pnpm lint:knip`  | Knip                  | Unused files, exports, dependencies                          |
-| `pnpm lint:deps`  | dependency-cruiser    | Circular, unresolved, and orphan module graph                |
-| `pnpm lint:dupes` | jscpd                 | Duplicated code blocks                                       |
+| Command                     | Tool                  | Checks                                                                |
+| --------------------------- | --------------------- | --------------------------------------------------------------------- |
+| `pnpm lint`                 | ESLint + React Doctor | Rules/style + React effect anti-patterns + component quality (0.9.23) |
+| `pnpm lint:eslint`          | ESLint                | flat config + React effect anti-patterns                              |
+| `pnpm lint:oxlint:ci`       | Oxlint                | Shared preset (`--quiet`)                                             |
+| `pnpm lint:oxlint:types:ci` | Oxlint (type-aware)   | Type-aware rules via tsrs                                             |
+| `pnpm lint:css`             | Stylelint             | Shared preset for `src/**/*.css`, `packages/**/*.css`                 |
+| `pnpm format:check`         | Prettier              | Shared preset formatting check                                        |
+| `pnpm lint:knip`            | Knip                  | Unused files, exports, dependencies                                   |
+| `pnpm lint:deps`            | dependency-cruiser    | Circular, unresolved, and orphan module graph                         |
+| `pnpm lint:dupes`           | jscpd                 | Duplicated code blocks                                                |
+| `pnpm lint:all`             | All of the above      | One-pass static gate matrix locally                                   |
+| `pnpm verify`               | Above + build/test    | build + typecheck + lint:all + test + Playwright E2E                  |
 
 ::: warning Fix findings; don't disable them
 
@@ -229,7 +245,8 @@ title with `[zh-only]` / `[en-only]` and open a follow-up issue.
 In order:
 
 1. **Type errors** — fix types, don't `as any`.
-2. **Lint errors** — `pnpm lint:fix`, then manual.
+2. **Lint errors** — use `pnpm lint:fix` for ESLint; fix Oxlint / Stylelint /
+   React Doctor findings manually.
 3. **Quality gate errors** — delete dead code/deps for Knip, fix import
    direction for dependency-cruiser, extract shared modules for jscpd; do
    not paper over them with ignores.

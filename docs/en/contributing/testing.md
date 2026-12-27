@@ -5,7 +5,7 @@ description: Vitest patterns, fixtures, regression tests, Web/Electron E2E, and 
 
 # Testing
 
-Testing uses Vitest 4. Follow "test the deterministic, the previously broken, and the public contracts." Where a bug fired, add a regression; where coverage is zero, either delete or test.
+Testing uses Vitest 5. Follow "test the deterministic, the previously broken, and the public contracts." Where a bug fired, add a regression; where coverage is zero, either delete or test.
 
 ::: tip Status
 
@@ -15,7 +15,7 @@ Testing uses Vitest 4. Follow "test the deterministic, the previously broken, an
 - Electron E2E lives in `electron-e2e/` and uses Playwright Electron to launch the real desktop shell.
 - `pnpm test:electron` is not E2E; it runs main/preload/license unit tests with `node --test`.
 
-Regular CI runs `pnpm test` and `pnpm test:electron`; Web/Electron E2E are targeted or release-before checks unless the workflow explicitly adds them.
+Regular CI runs `pnpm test` and `pnpm test:electron`; Web/Electron E2E are targeted or release-before checks unless the workflow explicitly adds them. Before a release, `pnpm verify` runs build + typecheck + `pnpm lint:all` (ESLint, Oxlint including type-aware, Stylelint, Prettier, Knip, dependency-cruiser, jscpd, pinned React Doctor 0.9.23) + `pnpm test` + Playwright Chromium E2E (`pnpm test:e2e`) in one pass.
 :::
 
 ## Command cheat-sheet
@@ -31,6 +31,7 @@ pnpm test:e2e                                # Web E2E: Chromium + Vite test ser
 pnpm test:e2e:ci                             # Install Chromium/deps, then run Web E2E
 pnpm test:electron                           # Electron main/preload/license unit tests
 pnpm test:electron:e2e                       # Electron desktop E2E
+pnpm verify                                  # build + typecheck + lint:all + test + Playwright E2E
 ```
 
 On Linux without `DISPLAY`, Electron E2E needs `xvfb-run`. The script uses it automatically when available; otherwise install xvfb or run `xvfb-run -a pnpm test:electron:e2e`.

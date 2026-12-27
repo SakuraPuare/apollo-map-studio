@@ -16,7 +16,7 @@ description: Vitest 模式、fixture、回归测试（undoCancel、clickDedup）
 - Electron E2E 在 `electron-e2e/`，使用 Playwright Electron 启动真实桌面壳。
 - `pnpm test:electron` 不是 E2E；它用 `node --test` 跑 main/preload/license 单测。
 
-常规 CI 跑 `pnpm test` 和 `pnpm test:electron`；Web/Electron E2E 属于专项或发布前检查，除非 workflow 显式加入。
+常规 CI 跑 `pnpm test` 和 `pnpm test:electron`；Web/Electron E2E 属于专项或发布前检查，除非 workflow 显式加入。发布前可用 `pnpm verify` 一次跑完 build + typecheck + `pnpm lint:all`（ESLint、Oxlint 含 type-aware、Stylelint、Prettier、Knip、dependency-cruiser、jscpd、固定版本 React Doctor 0.9.23）+ `pnpm test` + Playwright Chromium E2E（`pnpm test:e2e`）。
 :::
 
 ## 命令速查
@@ -32,6 +32,7 @@ pnpm test:e2e                                # Web E2E：Chromium + Vite test se
 pnpm test:e2e:ci                             # 安装 Chromium/deps 后跑 Web E2E
 pnpm test:electron                           # Electron main/preload/license 单测
 pnpm test:electron:e2e                       # Electron 桌面 E2E
+pnpm verify                                  # build + typecheck + lint:all + test + Playwright E2E
 ```
 
 Linux 无 `DISPLAY` 时，Electron E2E 需要 `xvfb-run`。脚本会自动使用它；

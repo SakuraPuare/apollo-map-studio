@@ -1,19 +1,22 @@
 ---
 title: Code Style
-description: eslint.config.js rules, Prettier config, Tailwind class ordering, naming conventions, and TypeScript discipline.
+description: eslint.config.js rules, Oxlint/Stylelint shared presets, Prettier config, Tailwind class ordering, naming conventions, and TypeScript discipline.
 ---
 
 # Code Style
 
-Code style is one sentence: **ESLint 9 + Prettier 3 run automatically; CI
-red, fix it, re-push.** This page documents the "why" behind the rules
-and shows good vs bad examples.
+Code style is one sentence: **ESLint 9 + Oxlint + Stylelint + Prettier 3 run
+automatically; CI red, fix it, re-push.** This page documents the "why"
+behind the rules and shows good vs bad examples.
 
 ::: tip Three lines of defense
 
-1. **Local** — `.husky/pre-commit` runs lint-staged, auto-fixing.
-2. **CI** — `pnpm format:check`, `pnpm lint` (ESLint + React Doctor), Knip,
-   dependency-cruiser, and jscpd all run; red blocks the merge.
+1. **Local** — `.husky/pre-commit` runs lint-staged (`eslint --fix` +
+   `prettier --write` on TS/TSX, plus `stylelint --fix` on CSS).
+2. **CI** — ESLint, Oxlint, type-aware Oxlint (tsrs), Stylelint, Prettier,
+   pinned React Doctor 0.9.23 (`--blocking error`), Knip, dependency-cruiser,
+   and jscpd all run; red blocks the merge. `pnpm lint:all` runs every
+   static gate in one pass.
 3. **Code review** — humans look at architecture, naming, readability.
    Don't re-do the linter's job.
    :::
@@ -21,8 +24,11 @@ and shows good vs bad examples.
 ## ESLint flat config
 
 `eslint.config.js` enables React Hooks rules and TypeScript ESLint.
-**Type-aware** rules are deliberately OFF (too slow on a geometry-heavy
-codebase, and `tsc --noEmit` already runs in CI).
+**Type-aware** rules are deliberately OFF in ESLint (too slow on a
+geometry-heavy codebase, and `tsc --noEmit` already runs in CI). Type-aware
+linting is handled by Oxlint instead: `pnpm lint:oxlint:types` (powered by
+tsrs and reading the shared preset plus repo test/script overrides from
+`.oxlintrc.json`).
 
 ### Rules that MUST hold
 
@@ -332,11 +338,17 @@ function getFirstSegmentLength(entity: MapEntity): number {
 ```bash
 pnpm format         # fix
 pnpm format:check   # verify
-pnpm lint           # ESLint (incl. React effect anti-pattern rules) + React Doctor
+pnpm lint           # ESLint (incl. React effect anti-pattern rules) + React Doctor 0.9.23
+pnpm lint:eslint    # ESLint only
+pnpm lint:oxlint    # Oxlint (shared preset)
+pnpm lint:oxlint:types # Oxlint type-aware (tsrs)
+pnpm lint:css       # Stylelint (shared preset)
 pnpm lint:fix       # ESLint --fix
 pnpm lint:knip      # Knip: unused files / exports / dependencies
 pnpm lint:deps      # dependency-cruiser: circular / unresolved / orphan modules
 pnpm lint:dupes     # jscpd: duplicated code blocks
+pnpm lint:all       # all static gates (CI quality matrix)
+pnpm verify         # build + typecheck + lint:all + test + E2E
 pnpm typecheck      # tsc --noEmit
 ```
 
@@ -344,12 +356,19 @@ The CI quality matrix runs them all. Run locally before commit.
 
 ### Quality gates
 
-| Command           | Tool                  | Checks                                                       |
-| ----------------- | --------------------- | ------------------------------------------------------------ |
-| `pnpm lint`       | ESLint + React Doctor | Rules/style + React effect anti-patterns + component quality |
-| `pnpm lint:knip`  | Knip                  | Unused files, exports, dependencies                          |
-| `pnpm lint:deps`  | dependency-cruiser    | Circular, unresolved, and orphan module graph                |
-| `pnpm lint:dupes` | jscpd                 | Duplicated code blocks                                       |
+| Command                     | Tool                  | Checks                                                                |
+| --------------------------- | --------------------- | --------------------------------------------------------------------- |
+| `pnpm lint`                 | ESLint + React Doctor | Rules/style + React effect anti-patterns + component quality (0.9.23) |
+| `pnpm lint:eslint`          | ESLint                | flat config + React effect anti-patterns                              |
+| `pnpm lint:oxlint:ci`       | Oxlint                | Shared preset (`--quiet`)                                             |
+| `pnpm lint:oxlint:types:ci` | Oxlint (type-aware)   | Type-aware rules via tsrs                                             |
+| `pnpm lint:css`             | Stylelint             | Shared preset for `src/**/*.css`, `packages/**/*.css`                 |
+| `pnpm format:check`         | Prettier              | Shared preset formatting check                                        |
+| `pnpm lint:knip`            | Knip                  | Unused files, exports, dependencies                                   |
+| `pnpm lint:deps`            | dependency-cruiser    | Circular, unresolved, and orphan module graph                         |
+| `pnpm lint:dupes`           | jscpd                 | Duplicated code blocks                                                |
+| `pnpm lint:all`             | All of the above      | One-pass static gate matrix locally                                   |
+| `pnpm verify`               | Above + build/test    | build + typecheck + lint:all + test + Playwright E2E                  |
 
 ::: warning Fix findings; don't disable them
 
@@ -367,6 +386,7 @@ The CI quality matrix runs them all. Run locally before commit.
 ## Source links
 
 - [`eslint.config.js`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/eslint.config.js)
+- [`.oxlintrc.json`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/.oxlintrc.json)
 - [`.prettierrc.json`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/.prettierrc.json)
 - [`tsconfig.json`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/tsconfig.json)
 - [Architecture: Layering](../architecture/layering)
