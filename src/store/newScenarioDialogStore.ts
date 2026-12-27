@@ -17,8 +17,8 @@ export interface NewScenarioDialogState {
 }
 
 interface NewScenarioDialogActions {
-  request(): Promise<ScenarioFormat | null>;
-  resolve(format: ScenarioFormat | null): void;
+  request: () => Promise<ScenarioFormat | null>;
+  resolve: (format: ScenarioFormat | null) => void;
 }
 
 export const useNewScenarioDialogStore = create<NewScenarioDialogState & NewScenarioDialogActions>(

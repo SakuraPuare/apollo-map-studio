@@ -16,12 +16,12 @@ interface MapAttributesDialogState {
   text: string;
   error: string | null;
   status: string | null;
-  openDialog(): void;
-  closeDialog(): void;
-  setType(type: MapAttributesType): void;
-  setText(text: string): void;
-  setError(error: string | null): void;
-  setStatus(status: string | null): void;
+  openDialog: () => void;
+  closeDialog: () => void;
+  setType: (type: MapAttributesType) => void;
+  setText: (text: string) => void;
+  setError: (error: string | null) => void;
+  setStatus: (status: string | null) => void;
 }
 
 /**
@@ -100,7 +100,6 @@ function MapAttributesDialogBody() {
   return (
     <dialog
       ref={dialogRef}
-      role="dialog"
       aria-modal="true"
       aria-labelledby="map-attributes-dialog-title"
       data-testid="map-attributes-dialog"

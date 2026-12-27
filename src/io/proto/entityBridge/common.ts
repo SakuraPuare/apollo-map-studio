@@ -45,10 +45,7 @@ export function unwrapIdArray(arr: RawId[] | undefined): string[] {
 }
 
 export function wrapIdArray(ids: string[]): RawId[] {
-  if (ids.length === 0) return [];
-  const out = new Array<RawId>(ids.length);
-  for (let i = 0; i < ids.length; i++) out[i] = wrapId(ids[i]!);
-  return out;
+  return ids.map(wrapId);
 }
 
 export function pointFromProto(p: RawPoint): PointENU {
@@ -121,29 +118,21 @@ function curveSegmentToProto(seg: CurveSegment): RawCurveSegment {
 export function curveFromProto(c: RawCurve | undefined): Curve {
   const segments = c?.segment;
   if (!segments || segments.length === 0) return { segments: [] };
-  const out = new Array<CurveSegment>(segments.length);
-  for (let i = 0; i < segments.length; i++) out[i] = curveSegmentFromProto(segments[i]!);
-  return { segments: out };
+  return { segments: segments.map(curveSegmentFromProto) };
 }
 
 export function curveToProto(c: Curve): RawCurve {
   const segments = c.segments;
   if (segments.length === 0) return { segment: [] };
-  const out = new Array<RawCurveSegment>(segments.length);
-  for (let i = 0; i < segments.length; i++) out[i] = curveSegmentToProto(segments[i]!);
-  return { segment: out };
+  return { segment: segments.map(curveSegmentToProto) };
 }
 
 export function curveArrayFromProto(arr: RawCurve[] | undefined): Curve[] {
   if (!arr || arr.length === 0) return [];
-  const out = new Array<Curve>(arr.length);
-  for (let i = 0; i < arr.length; i++) out[i] = curveFromProto(arr[i]!);
-  return out;
+  return arr.map(curveFromProto);
 }
 
 export function curveArrayToProto(arr: Curve[]): RawCurve[] {
   if (arr.length === 0) return [];
-  const out = new Array<RawCurve>(arr.length);
-  for (let i = 0; i < arr.length; i++) out[i] = curveToProto(arr[i]!);
-  return out;
+  return arr.map(curveToProto);
 }

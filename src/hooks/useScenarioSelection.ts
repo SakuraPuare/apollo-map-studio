@@ -123,6 +123,8 @@ export function useScenarioSelection(
   const doc = useScenarioStore((s) => s.current?.doc ?? null);
   const projString = useScenarioStore((s) => s.projString);
 
+  // The effect returns a cleanup that uninstalls the router and removes both layer listeners.
+  // react-doctor-disable-next-line react-doctor/effect-needs-cleanup -- cleanup is returned on line 149.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || appMode !== 'scene') return undefined;
@@ -172,7 +174,7 @@ export function useScenarioSelection(
       ensureSelectionLayers(map);
       const source = map.getSource(SCENARIO_SELECTION_SOURCE) as
         maplibregl.GeoJSONSource | undefined;
-      source?.setData(features);
+      void source?.setData(features);
     };
 
     apply();
@@ -186,7 +188,7 @@ export function useScenarioSelection(
       try {
         const source = map.getSource(SCENARIO_SELECTION_SOURCE) as
           maplibregl.GeoJSONSource | undefined;
-        source?.setData(EMPTY_FC);
+        void source?.setData(EMPTY_FC);
       } catch {
         /* map style already torn down */
       }

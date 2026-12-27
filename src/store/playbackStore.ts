@@ -18,15 +18,15 @@ interface PlaybackState {
 }
 
 interface PlaybackActions {
-  setCurrentTime(t: number): void;
-  setDuration(d: number): void;
-  play(): void;
-  pause(): void;
-  toggle(): void;
-  stop(): void;
-  setSpeed(s: number): void;
+  setCurrentTime: (t: number) => void;
+  setDuration: (d: number) => void;
+  play: () => void;
+  pause: () => void;
+  toggle: () => void;
+  stop: () => void;
+  setSpeed: (s: number) => void;
   /** 切换场景时重置时钟。 */
-  reset(duration: number): void;
+  reset: (duration: number) => void;
 }
 
 export type PlaybackStore = PlaybackState & PlaybackActions;

@@ -6,7 +6,6 @@ import type {
   OpenDriveRoad,
   PlanViewGeometry,
   RoadElevationRecord,
-  RoadSuperelevationRecord,
 } from './types';
 import {
   asRecord,

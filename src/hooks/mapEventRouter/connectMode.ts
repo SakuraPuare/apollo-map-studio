@@ -18,7 +18,7 @@ export function handleConnectModeClick(
 ): boolean {
   if (!useUIStore.getState().connectMode.active) return false;
 
-  hitTest(e, (t) => t === 'lane').then((hitId) => {
+  void hitTest(e, (t) => t === 'lane').then((hitId) => {
     const current = useUIStore.getState();
     if (!current.connectMode.active) return;
     if (!hitId) return;

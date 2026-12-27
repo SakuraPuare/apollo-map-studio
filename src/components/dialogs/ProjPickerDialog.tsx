@@ -43,6 +43,7 @@ export function ProjPickerDialog() {
   if (pending && !prevPendingRef.current) {
     dispatch({ type: 'replace', state: draftFromProj(initialValue) });
   }
+  // react-doctor-disable-next-line react-doctor/no-ref-current-in-render -- previous-pending marker for render-time state adjustment.
   prevPendingRef.current = pending;
 
   if (!pending) return null;

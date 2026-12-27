@@ -12,7 +12,6 @@
 import type {
   AreaEntity,
   AreaType,
-  BarrierGateEntity,
   BarrierGateType,
   JunctionEntity,
   JunctionType,

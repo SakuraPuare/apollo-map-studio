@@ -11,6 +11,7 @@ interface StableArrayState {
 export function useStableArrayKeys(scope: string, items: readonly unknown[]): string[] {
   const stateRef = useRef<StableArrayState | null>(null);
   if (stateRef.current === null) {
+    // react-doctor-disable-next-line react-doctor/no-ref-current-in-render -- stable array-key cache initialized once per hook.
     stateRef.current = { scope, items: [], keys: [], nextId: 0 };
   }
   const state = stateRef.current;

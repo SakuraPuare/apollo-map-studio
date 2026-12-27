@@ -32,6 +32,7 @@ interface UseEntityFormOptions<TEntity extends MapEntity, TFormValues extends Fi
 
 function useLatestEntity<TEntity>(entity: TEntity) {
   const entityRef = useRef(entity);
+  // react-doctor-disable-next-line react-doctor/no-ref-current-in-render -- latest-entity ref for the form subscription effect.
   entityRef.current = entity;
   return entityRef;
 }

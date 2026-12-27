@@ -41,25 +41,25 @@ interface MapState {
 }
 
 interface MapActions {
-  addEntity(entity: MapEntity): void;
+  addEntity: (entity: MapEntity) => void;
   /** 批量新增（单次 zundo 事务 + 一次增量拓扑/overlap 重算）。 */
-  addEntities(entities: Iterable<MapEntity>): void;
-  updateEntity(id: string, entity: MapEntity): void;
+  addEntities: (entities: Iterable<MapEntity>) => void;
+  updateEntity: (id: string, entity: MapEntity) => void;
   /**
    * Batch update existing entities in a single store transaction. Intended for
    * toolbox-style operations that touch many lanes/roads at once.
    */
-  updateEntities(changes: Iterable<readonly [string, MapEntity]>): number;
+  updateEntities: (changes: Iterable<readonly [string, MapEntity]>) => number;
   /**
    * Cooperative batch update for toolbox operations: yields between
    * reconciliation stages and reports progress. Returns `'stale'` when the map
    * changed while the operation was awaiting, or `'blocked'` when read-only.
    */
-  applyEntitiesAsync(
+  applyEntitiesAsync: (
     changes: Iterable<readonly [string, MapEntity]>,
     options?: { onProgress?: (fraction: number) => void; preserveDerived?: boolean },
-  ): Promise<number | 'stale' | 'blocked'>;
-  removeEntity(id: string): void;
+  ) => Promise<number | 'stale' | 'blocked'>;
+  removeEntity: (id: string) => void;
   /**
    * Atomically rename an entity id: move its map key and rewrite every id
    * reference across the map (lane topology/road sections/overlap
@@ -67,13 +67,13 @@ interface MapActions {
    * topology/overlap/road-boundary derive runs. Invalid or colliding ids are
    * rejected and leave the map untouched.
    */
-  renameEntity(id: string, newId: string): RenameEntityResult;
+  renameEntity: (id: string, newId: string) => RenameEntityResult;
   /**
    * Move a child entity under a new parent by updating the appropriate
    * foreign-key field(s). Returns the reparent result (rejected message
    * or empty changes) so callers can surface UX feedback.
    */
-  reparentEntity(childId: string, target: ParentTarget): ReparentResult;
+  reparentEntity: (childId: string, target: ParentTarget) => ReparentResult;
   /**
    * Apply a bulk non-geometry attribute TSV paste to the current map as one
    * atomic, undoable mutation: updates attributes in place, cascades id
@@ -81,24 +81,24 @@ interface MapActions {
    * preserving existing geometry. Parse or validation failures leave the map
    * untouched.
    */
-  applyBulkAttributes(type: MapAttributesType, tsv: string): BulkAttributesApplyResult;
+  applyBulkAttributes: (type: MapAttributesType, tsv: string) => BulkAttributesApplyResult;
   /**
    * 批量导入：一次性写入所有实体 → 一次拓扑重算 → 一次 full overlap reconcile，
    * 全部收口到单个 zundo 事务，避免逐实体 addEntity 把 history 打爆 + 每步
    * incremental reconcile 的累积漂移。导入路径专用。
    */
-  batchImport(entities: MapEntity[]): void;
-  replaceImportedEntities(entities: MapEntity[]): void;
-  replaceImportedEntityMap(entities: Map<string, MapEntity>): void;
+  batchImport: (entities: MapEntity[]) => void;
+  replaceImportedEntities: (entities: MapEntity[]) => void;
+  replaceImportedEntityMap: (entities: Map<string, MapEntity>) => void;
   /**
    * Full overlap recompute via Web Worker —— 主线程不被阻塞。
    * 用法：导入完成 / 用户手动 "Recompute overlaps" / 导出前。
    * Returns stats for telemetry; resolves after patch applied.
    */
-  recomputeOverlapsAsync(options?: {
+  recomputeOverlapsAsync: (options?: {
     timeoutMs?: number;
     onProgress?: (progress: OverlapProgress) => void;
-  }): Promise<{
+  }) => Promise<{
     pairsTested: number;
     pairsMatched: number;
     overlapsCreated: number;

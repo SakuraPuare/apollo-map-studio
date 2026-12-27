@@ -480,13 +480,8 @@ function detectLaneLanePairHitsInternal(
 
   // a 侧 crossings 已按 a segmentIndex 升序；b 侧按 b segmentIndex 稳定排序，
   // 与旧的「反向再算一次 crossings」顺序一致（first/last 端点语义保持）。
-  const crossingsA: SegmentParam[] = new Array<SegmentParam>(pairs.length);
-  const crossingsB: SegmentParam[] = new Array<SegmentParam>(pairs.length);
-  for (let i = 0; i < pairs.length; i++) {
-    const pair = pairs[i]!;
-    crossingsA[i] = pair.a;
-    crossingsB[i] = pair.b;
-  }
+  const crossingsA: SegmentParam[] = pairs.map((pair) => pair.a);
+  const crossingsB: SegmentParam[] = pairs.map((pair) => pair.b);
   if (pairs.length > 1) crossingsB.sort((x, y) => x.segmentIndex - y.segmentIndex);
 
   return {

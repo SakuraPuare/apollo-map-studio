@@ -42,7 +42,7 @@ function loadApolloProtoRoot(): Promise<protobuf.Root> {
     // counter; if the callback fires synchronously the counter dips to 0
     // mid-import-tree-walk, which triggers resolveAll() before all imports
     // are loaded → "no such Type" errors during type resolution.
-    Promise.resolve().then(() => {
+    void Promise.resolve().then(() => {
       if (text !== undefined) done(null, text);
       else done(new Error(`Proto file not found in bundle: ${filename} (key=${key})`));
     });

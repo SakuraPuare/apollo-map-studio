@@ -794,9 +794,8 @@ function parseWidthSamples(value: unknown): WidthSample[] {
  * (two-pointer walk) instead of a linear scan per position.
  */
 function widthProfileAt(samples: readonly WidthSample[], positions: readonly number[]): number[] {
-  const widths = new Array<number>(positions.length);
+  const widths: number[] = Array.from({ length: positions.length }, () => 0);
   if (samples.length === 0) {
-    widths.fill(0);
     return widths;
   }
   const first = samples[0]!;

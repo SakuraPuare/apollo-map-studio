@@ -288,7 +288,7 @@ function searchAvoidanceRoute(
   const total = sGrid.length * width;
   const dist = new Float64Array(total).fill(Infinity);
   const prevState = new Int32Array(total).fill(-1);
-  const prevPoints: Array<WorldPoint[] | null> = new Array(total).fill(null);
+  const prevPoints: Array<WorldPoint[] | null> = Array.from({ length: total }, () => null);
   const startState = maxSteps;
   const goalState = lastIndex * width + maxSteps;
   dist[startState] = 0;

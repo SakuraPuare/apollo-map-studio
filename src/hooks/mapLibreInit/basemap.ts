@@ -66,7 +66,7 @@ function removeExistingBasemap(map: maplibregl.Map): void {
 }
 
 function layerPaint(spec: BasemapRasterLayerSpec, opacity: number) {
-  return { ...(spec.paint ?? {}), 'raster-opacity': opacity };
+  return { ...spec.paint, 'raster-opacity': opacity };
 }
 
 /**

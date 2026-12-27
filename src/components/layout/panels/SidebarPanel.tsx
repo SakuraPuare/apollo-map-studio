@@ -7,7 +7,7 @@ import { getDefaultSidebarViewId, getSidebarViewDef } from '@/core/workspaceView
 
 interface SidebarPanelContentProps {
   /** Hook to open the global Settings modal when the user clicks the settings tab. */
-  onOpenSettings(): void;
+  onOpenSettings: () => void;
 }
 
 /**
@@ -29,6 +29,7 @@ export function SidebarPanelContent({ onOpenSettings }: SidebarPanelContentProps
   const requestFocusEntity = useUIStore((s) => s.requestFocusEntity);
 
   const onOpenSettingsRef = useRef(onOpenSettings);
+  // react-doctor-disable-next-line react-doctor/no-ref-current-in-render -- latest callback ref for the deferred modal opener.
   onOpenSettingsRef.current = onOpenSettings;
 
   const handleSelect = useCallback(

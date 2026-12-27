@@ -31,7 +31,7 @@ interface CacheEntry extends LaneArcTrack {
 const cache = new Map<string, CacheEntry>();
 
 function buildPrefix(points: GeoPoint[]): { prefix: number[]; total: number } {
-  const prefix = new Array<number>(points.length);
+  const prefix = Array.from({ length: points.length }, () => 0);
   prefix[0] = 0;
   let acc = 0;
   for (let i = 1; i < points.length; i++) {

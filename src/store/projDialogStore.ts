@@ -34,8 +34,8 @@ interface ProjDialogState {
 }
 
 interface ProjDialogActions {
-  request(options?: ProjDialogRequestOptions): Promise<string | null>;
-  resolve(value: string | null): void;
+  request: (options?: ProjDialogRequestOptions) => Promise<string | null>;
+  resolve: (value: string | null) => void;
 }
 
 export const useProjDialogStore = create<ProjDialogState & ProjDialogActions>((set, get) => ({

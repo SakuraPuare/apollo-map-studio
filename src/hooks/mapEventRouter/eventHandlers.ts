@@ -268,7 +268,7 @@ function selectAtClick(
   expectedState: 'idle' | 'selected',
 ): void {
   const additive = isAdditiveSelectionClick(e);
-  hitTestCandidates(ctx)(e).then((hitIds) => {
+  void hitTestCandidates(ctx)(e).then((hitIds) => {
     const current = ctx.actorRef.getSnapshot();
     if ((current.value as string) !== expectedState) return;
 

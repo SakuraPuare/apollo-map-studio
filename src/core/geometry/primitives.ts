@@ -41,22 +41,12 @@ export function toGeoPoint(p: LngLat): GeoPoint {
 
 /** GeoPoint[] → LngLat[] */
 export function pointsToCoords(points: readonly GeoPoint[]): LngLat[] {
-  const out: LngLat[] = new Array(points.length);
-  for (let i = 0; i < points.length; i++) {
-    const point = points[i]!;
-    out[i] = [point.x, point.y];
-  }
-  return out;
+  return points.map((point) => [point.x, point.y]);
 }
 
 /** LngLat[] → GeoPoint[] */
 export function coordsToPoints(coords: readonly LngLat[]): GeoPoint[] {
-  const out: GeoPoint[] = new Array(coords.length);
-  for (let i = 0; i < coords.length; i++) {
-    const coord = coords[i]!;
-    out[i] = { x: coord[0], y: coord[1] };
-  }
-  return out;
+  return coords.map((coord) => ({ x: coord[0], y: coord[1] }));
 }
 
 /** Flatten a curve for rendering (keeps consecutive duplicates). */

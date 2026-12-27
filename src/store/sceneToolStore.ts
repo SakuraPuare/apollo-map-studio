@@ -43,11 +43,11 @@ interface SceneToolState {
 }
 
 interface SceneToolActions {
-  setTool(tool: SceneTool): void;
-  pushDraftVertex(p: WorldPoint): void;
-  clearDraft(): void;
-  setView3D(enabled: boolean): void;
-  toggleView3D(): void;
+  setTool: (tool: SceneTool) => void;
+  pushDraftVertex: (p: WorldPoint) => void;
+  clearDraft: () => void;
+  setView3D: (enabled: boolean) => void;
+  toggleView3D: () => void;
 }
 
 export type SceneToolStore = SceneToolState & SceneToolActions;

@@ -96,22 +96,20 @@ function clonePoint(point: { x?: number; y?: number; z?: number }): {
 function cloneCurve(curve: Curve): Curve {
   const segments = curve.segments;
   if (segments.length === 0) return { segments: [] };
-  const out = new Array<CurveSegment>(segments.length);
-  for (let i = 0; i < segments.length; i++) {
-    const segment = segments[i]!;
-    const points = segment.lineSegment.points;
-    const clonedPoints = new Array<(typeof points)[number]>(points.length);
-    for (let j = 0; j < points.length; j++) clonedPoints[j] = clonePoint(points[j]!);
-    const cloned: CurveSegment = { lineSegment: { points: clonedPoints } };
-    if (segment.s !== undefined) cloned.s = segment.s;
-    if (segment.startPosition !== undefined) {
-      cloned.startPosition = clonePoint(segment.startPosition);
-    }
-    if (segment.heading !== undefined) cloned.heading = segment.heading;
-    if (segment.length !== undefined) cloned.length = segment.length;
-    out[i] = cloned;
-  }
-  return { segments: out };
+  return {
+    segments: segments.map((segment) => {
+      const cloned: CurveSegment = {
+        lineSegment: { points: segment.lineSegment.points.map(clonePoint) },
+      };
+      if (segment.s !== undefined) cloned.s = segment.s;
+      if (segment.startPosition !== undefined) {
+        cloned.startPosition = clonePoint(segment.startPosition);
+      }
+      if (segment.heading !== undefined) cloned.heading = segment.heading;
+      if (segment.length !== undefined) cloned.length = segment.length;
+      return cloned;
+    }),
+  };
 }
 
 function curveFromProtoMemoized(curve: RawCurve | undefined, memo: CurveMemo | undefined): Curve {
@@ -149,16 +147,12 @@ function sampleArrayFromProto(
   arr: RawLaneSampleAssociation[] | undefined,
 ): LaneSampleAssociation[] {
   if (!arr || arr.length === 0) return [];
-  const out = new Array<LaneSampleAssociation>(arr.length);
-  for (let i = 0; i < arr.length; i++) out[i] = sampleFromProto(arr[i]!);
-  return out;
+  return arr.map(sampleFromProto);
 }
 
 function sampleArrayToProto(arr: LaneSampleAssociation[]): RawLaneSampleAssociation[] {
   if (arr.length === 0) return [];
-  const out = new Array<RawLaneSampleAssociation>(arr.length);
-  for (let i = 0; i < arr.length; i++) out[i] = sampleToProto(arr[i]!);
-  return out;
+  return arr.map(sampleToProto);
 }
 
 function boundaryTypeEntryFromProto(e: RawLaneBoundaryTypeEntry): LaneBoundaryTypeEntry {
@@ -181,16 +175,12 @@ function boundaryTypeArrayFromProto(
   arr: RawLaneBoundaryTypeEntry[] | undefined,
 ): LaneBoundaryTypeEntry[] {
   if (!arr || arr.length === 0) return [];
-  const out = new Array<LaneBoundaryTypeEntry>(arr.length);
-  for (let i = 0; i < arr.length; i++) out[i] = boundaryTypeEntryFromProto(arr[i]!);
-  return out;
+  return arr.map(boundaryTypeEntryFromProto);
 }
 
 function boundaryTypeArrayToProto(arr: LaneBoundaryTypeEntry[]): RawLaneBoundaryTypeEntry[] {
   if (arr.length === 0) return [];
-  const out = new Array<RawLaneBoundaryTypeEntry>(arr.length);
-  for (let i = 0; i < arr.length; i++) out[i] = boundaryTypeEntryToProto(arr[i]!);
-  return out;
+  return arr.map(boundaryTypeEntryToProto);
 }
 
 function laneBoundaryFromProto(

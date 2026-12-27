@@ -4,7 +4,7 @@ import { haversineMeters } from '@/lib/geo';
 
 /** Cumulative geodesic arc length at each centerline vertex. */
 export function cumulativeS(points: readonly GeoPoint[]): number[] {
-  const out: number[] = new Array(points.length);
+  const out: number[] = Array.from({ length: points.length }, () => 0);
   let total = 0;
   for (let i = 0; i < points.length; i++) {
     if (i > 0) total += haversineMeters(points[i - 1]!, points[i]!);
@@ -29,7 +29,7 @@ export function widthsAtPoints(
   const sorted = samples.toSorted((a, b) => a.s - b.s);
   const first = sorted[0]!;
   const last = sorted[sorted.length - 1]!;
-  const widths = new Array<number>(sValues.length);
+  const widths = Array.from({ length: sValues.length }, () => 0);
   let cursor = 1;
   for (let i = 0; i < sValues.length; i++) {
     const s = sValues[i]!;

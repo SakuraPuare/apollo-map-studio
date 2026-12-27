@@ -132,7 +132,7 @@ export class SpatialIndex {
       seen.add(e.id);
       this.insert(e);
     }
-    for (const id of [...this.bboxSig.keys()]) {
+    for (const id of this.bboxSig.keys()) {
       if (!seen.has(id)) this.remove(id);
     }
   }

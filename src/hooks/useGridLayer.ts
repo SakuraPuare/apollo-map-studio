@@ -52,15 +52,14 @@ export function buildGrid(map: maplibregl.Map): GeoJSON.FeatureCollection {
 
   const latCount = gridLineCount(startLat, north, stepLat);
   const lngCount = gridLineCount(startLng, east, stepLng);
-  const features = new Array<GeoJSON.Feature>(latCount + lngCount);
-  let featureIndex = 0;
+  const features: GeoJSON.Feature[] = [];
 
   // horizontal lines (沿纬度等高线)
   let latIdx = Math.floor(south / stepLat);
   for (let countLat = 0; countLat < latCount; countLat++) {
     const lat = startLat + countLat * stepLat;
     const major = latIdx % majorEvery === 0;
-    features[featureIndex++] = {
+    features.push({
       type: 'Feature',
       properties: { major },
       geometry: {
@@ -70,7 +69,7 @@ export function buildGrid(map: maplibregl.Map): GeoJSON.FeatureCollection {
           [east, lat],
         ],
       },
-    };
+    });
     latIdx++;
   }
 
@@ -79,7 +78,7 @@ export function buildGrid(map: maplibregl.Map): GeoJSON.FeatureCollection {
   for (let countLng = 0; countLng < lngCount; countLng++) {
     const lng = startLng + countLng * stepLng;
     const major = lngIdx % majorEvery === 0;
-    features[featureIndex++] = {
+    features.push({
       type: 'Feature',
       properties: { major },
       geometry: {
@@ -89,7 +88,7 @@ export function buildGrid(map: maplibregl.Map): GeoJSON.FeatureCollection {
           [lng, north],
         ],
       },
-    };
+    });
     lngIdx++;
   }
 
@@ -110,7 +109,7 @@ export function applyGridLayer(
 
   const src = map.getSource('grid') as maplibregl.GeoJSONSource | undefined;
   if (!src) return;
-  src.setData(gridEnabled ? buildGrid(map) : EMPTY_FC);
+  void src.setData(gridEnabled ? buildGrid(map) : EMPTY_FC);
 }
 
 export function installGridLayerSync(
@@ -140,7 +139,7 @@ export function installGridLayerSync(
   const onMove = () => {
     const src = map.getSource('grid') as maplibregl.GeoJSONSource | undefined;
     if (!src) return;
-    src.setData(buildGrid(map));
+    void src.setData(buildGrid(map));
   };
   map.on('moveend', onMove);
   map.on('zoomend', onMove);

@@ -194,7 +194,7 @@ function sameCurvePoints(a: Curve, b: Curve): boolean {
 
 function sameEdgeSet(existing: readonly BoundaryEdge[], derived: readonly BoundaryEdge[]): boolean {
   if (existing.length !== derived.length) return false;
-  const used = new Array<boolean>(derived.length).fill(false);
+  const used = Array.from({ length: derived.length }, () => false);
   for (const edge of existing) {
     let matched = false;
     for (let i = 0; i < derived.length; i++) {
@@ -243,7 +243,6 @@ function reconcileRoadBoundaryForRoad(
       };
     }
     const { boundary: _old, ...rest } = section;
-    void _old;
     return rest;
   });
   return changed ? { ...road, sections } : road;

@@ -388,8 +388,8 @@ export function rectRotateHandle(p1: LngLat, p2: LngLat, rotation: number): LngL
   const cosR = Math.cos(-rotation);
   const sinR = Math.sin(-rotation);
   // 初始手柄在 +Y 方向（上方），偏移 (0, offset)
-  const hx = cx + 0 * cosR - offset * sinR;
-  const hy = cy + 0 * sinR + offset * cosR;
+  const hx = cx - offset * sinR;
+  const hy = cy + offset * cosR;
 
   return [hx / cosLat, hy];
 }

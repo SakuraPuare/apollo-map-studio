@@ -454,7 +454,7 @@ for (const entry of manifest) {
   if (!bySet.has(entry.set)) bySet.set(entry.set, []);
   bySet.get(entry.set).push(entry);
 }
-const setIds = [...bySet.keys()].sort();
+const setIds = Array.from(bySet.keys()).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
 function scenarioSteps(recipe) {
   const lines = [];

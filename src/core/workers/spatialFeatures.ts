@@ -10,7 +10,7 @@ function featureKey(feature: GeoJSON.Feature, fallbackIndex: number): string | n
 function withUniqueFeatureIds(features: GeoJSON.Feature[]): GeoJSON.Feature[] {
   const seen = new Set<string | number>();
   let rewritten = false;
-  const out = new Array<GeoJSON.Feature>(features.length);
+  const out: GeoJSON.Feature[] = [];
   for (let index = 0; index < features.length; index++) {
     const feature = features[index]!;
     const base = featureKey(feature, index);
@@ -21,10 +21,10 @@ function withUniqueFeatureIds(features: GeoJSON.Feature[]): GeoJSON.Feature[] {
     }
     seen.add(id);
     if (feature.id === id) {
-      out[index] = feature;
+      out.push(feature);
     } else {
       rewritten = true;
-      out[index] = { ...feature, id };
+      out.push({ ...feature, id });
     }
   }
   return rewritten ? out : features;

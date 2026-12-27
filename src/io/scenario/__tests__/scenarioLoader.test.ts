@@ -42,6 +42,12 @@ function jsonFile(name: string, json: unknown) {
   return textFile(name, JSON.stringify(json));
 }
 
+function seedMapProj(projString = '+proj=utm +zone=50') {
+  useApolloMapStore
+    .getState()
+    .setImported({ filename: 'base_map.bin', counts: {}, projString, importedAt: 1 }, null);
+}
+
 function resetStores() {
   useScenarioStore.setState({
     current: null,
@@ -156,7 +162,7 @@ describe('scenarioLoader: loadScenarioFromPicker', () => {
   });
 
   it('imports .xosc through the OpenSCENARIO importer and records source metadata', async () => {
-    useScenarioStore.getState().setProjString('+proj=utm +zone=50');
+    seedMapProj('+proj=utm +zone=50');
     const xml = `<?xml version="1.0"?>
 <OpenSCENARIO>
   <FileHeader revMajor="1" revMinor="0" author="" date="" description="xosc-test"/>
@@ -208,7 +214,7 @@ describe('scenarioLoader: loadScenarioFromPicker', () => {
     useScenarioStore.getState().newScenario('openscenario', { mapDir: 'dirty' });
     const confirm = vi.fn(() => true);
     vi.stubGlobal('window', { confirm });
-    useScenarioStore.getState().setProjString('+proj=utm +zone=50');
+    seedMapProj('+proj=utm +zone=50');
     const picked = jsonFile('valid.json', openRaw('next'));
     fileIOMock.pickFile.mockResolvedValue(picked.file);
 
@@ -219,17 +225,17 @@ describe('scenarioLoader: loadScenarioFromPicker', () => {
     expect(useScenarioStore.getState().current!.filename).toBe('valid.json');
   });
 
-  it('reuses an existing scenario projection without opening the projection dialog', async () => {
+  it('prompts for a projection instead of reusing a stale scenario projection without a loaded map', async () => {
     const requestSpy = vi
       .spyOn(useProjDialogStore.getState(), 'request')
-      .mockResolvedValue('dialog');
+      .mockResolvedValue('dialog-proj');
     useScenarioStore.getState().setProjString('stored-proj');
     fileIOMock.pickFile.mockResolvedValue(jsonFile('valid.json', openRaw()).file);
 
     await expect(loadScenarioFromPicker()).resolves.toMatchObject({ ok: true });
 
-    expect(requestSpy).not.toHaveBeenCalled();
-    expect(useScenarioStore.getState().projString).toBe('stored-proj');
+    expect(requestSpy).toHaveBeenCalledTimes(1);
+    expect(useScenarioStore.getState().projString).toBe('dialog-proj');
   });
 });
 

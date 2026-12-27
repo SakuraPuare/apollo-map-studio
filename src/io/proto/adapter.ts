@@ -86,7 +86,7 @@ function transformPointsInMessage(
         continue;
       }
       if (field.repeated && Array.isArray(v)) {
-        const items = new Array<unknown>(v.length);
+        const items: unknown[] = Array.from({ length: v.length }, () => undefined);
         context.memo.set(v, items);
         for (let i = 0; i < v.length; i++) items[i] = transformPointsInMessage(sub, v[i], context);
         out[field.name] = items;

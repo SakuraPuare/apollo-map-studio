@@ -9,12 +9,12 @@ interface MapMergeDialogState {
   status: string | null;
   error: string | null;
   busy: boolean;
-  openDialog(): void;
-  closeDialog(): void;
-  setFiles(files: File[]): void;
-  setStatus(status: string | null): void;
-  setError(error: string | null): void;
-  setBusy(busy: boolean): void;
+  openDialog: () => void;
+  closeDialog: () => void;
+  setFiles: (files: File[]) => void;
+  setStatus: (status: string | null) => void;
+  setError: (error: string | null) => void;
+  setBusy: (busy: boolean) => void;
 }
 
 /**
@@ -102,7 +102,6 @@ function MapMergeDialogBody() {
   return (
     <dialog
       ref={dialogRef}
-      role="dialog"
       aria-modal="true"
       aria-labelledby="map-merge-dialog-title"
       data-testid="map-merge-dialog"

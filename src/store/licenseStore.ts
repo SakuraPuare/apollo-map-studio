@@ -17,11 +17,11 @@ interface LicenseStoreState {
   state: LicenseState;
   initialized: boolean;
   sequence: number;
-  hydrate(): Promise<void>;
-  setState(s: LicenseState): void;
+  hydrate: () => Promise<void>;
+  setState: (s: LicenseState) => void;
   /** Convenience action: open the activation dialog. Set elsewhere. */
   promptActivation: () => void;
-  registerPromptActivation(fn: () => void): void;
+  registerPromptActivation: (fn: () => void) => void;
 }
 
 const initial: LicenseState = {

@@ -79,7 +79,7 @@ function resolveState(record: StoredWebLicense): LicenseState {
 }
 
 function notify(state: LicenseState): void {
-  for (const listener of [...listeners]) {
+  for (const listener of Array.from(listeners)) {
     try {
       listener(state);
     } catch {

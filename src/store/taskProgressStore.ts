@@ -34,7 +34,7 @@ interface TaskProgressState {
 }
 
 interface TaskProgressActions {
-  beginTask(task: {
+  beginTask: (task: {
     id: string;
     label: string;
     detail?: string;
@@ -45,9 +45,9 @@ interface TaskProgressActions {
     unit?: ProgressUnit;
     visibleAfterMs?: number;
     blocksEditing?: boolean;
-  }): void;
-  updateTask(id: string, patch: TaskProgressPatch): void;
-  endTask(id: string): void;
+  }) => void;
+  updateTask: (id: string, patch: TaskProgressPatch) => void;
+  endTask: (id: string) => void;
 }
 
 function setOptional<K extends keyof TaskProgress>(

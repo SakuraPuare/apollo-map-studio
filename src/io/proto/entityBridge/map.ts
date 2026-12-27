@@ -496,7 +496,7 @@ export function entitiesToApolloMap(
       : [];
     const rawById = rawPreservationMap(rawItems, bridge);
 
-    const rawOut = new Array<unknown>(bucket.length);
+    const rawOut: unknown[] = Array.from({ length: bucket.length }, () => undefined);
     for (let i = 0; i < bucket.length; i++) {
       const entity = bucket[i]!;
       const apolloId =
@@ -657,7 +657,5 @@ function mergeIndexedArrayPreservingUnknown(
   mergeItem: (previous: unknown, next: unknown) => unknown,
 ): unknown {
   if (!Array.isArray(previous) || !Array.isArray(next)) return next;
-  const merged = new Array<unknown>(next.length);
-  for (let i = 0; i < next.length; i++) merged[i] = mergeItem(previous[i], next[i]);
-  return merged;
+  return next.map((item, index) => mergeItem(previous[index], item));
 }

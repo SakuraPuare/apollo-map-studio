@@ -124,49 +124,49 @@ interface UIState {
 }
 
 interface UIActions {
-  setAppMode(mode: AppMode): void;
-  toggleAppMode(): void;
+  setAppMode: (mode: AppMode) => void;
+  toggleAppMode: () => void;
 
-  toggleGrid(): void;
-  toggleSnap(): void;
-  setGridEnabled(value: boolean): void;
-  setSnapEnabled(value: boolean): void;
-  setDrawKeepTool(value: boolean): void;
+  toggleGrid: () => void;
+  toggleSnap: () => void;
+  setGridEnabled: (value: boolean) => void;
+  setSnapEnabled: (value: boolean) => void;
+  setDrawKeepTool: (value: boolean) => void;
 
-  setLayerVisible(type: string, visible: boolean): void;
-  setLayerLocked(type: string, locked: boolean): void;
-  toggleLayerVisible(type: string): void;
-  toggleLayerLocked(type: string): void;
+  setLayerVisible: (type: string, visible: boolean) => void;
+  setLayerLocked: (type: string, locked: boolean) => void;
+  toggleLayerVisible: (type: string) => void;
+  toggleLayerLocked: (type: string) => void;
 
-  setCursorLngLat(pos: [number, number] | null): void;
-  setCurrentZoom(zoom: number): void;
-  requestFocusEntity(entityId: string): void;
-  clearFocusEntityRequest(requestId: number): void;
-  requestFocusScenario(target: ScenarioTarget): void;
-  clearFocusScenarioRequest(requestId: number): void;
-  requestFitMapContent(): void;
-  clearFitMapContentRequest(requestId: number): void;
+  setCursorLngLat: (pos: [number, number] | null) => void;
+  setCurrentZoom: (zoom: number) => void;
+  requestFocusEntity: (entityId: string) => void;
+  clearFocusEntityRequest: (requestId: number) => void;
+  requestFocusScenario: (target: ScenarioTarget) => void;
+  clearFocusScenarioRequest: (requestId: number) => void;
+  requestFitMapContent: () => void;
+  clearFitMapContentRequest: (requestId: number) => void;
 
-  showStatusNotice(message: string, options?: { tone?: StatusNoticeTone }): void;
-  clearStatusNotice(id?: number): void;
+  showStatusNotice: (message: string, options?: { tone?: StatusNoticeTone }) => void;
+  clearStatusNotice: (id?: number) => void;
 
-  toggleSidebar(): void;
+  toggleSidebar: () => void;
 
-  setSnapTarget(target: SnapTarget | null): void;
+  setSnapTarget: (target: SnapTarget | null) => void;
 
   /** Toggle connect-mode on/off. Auto-resets `firstLaneId` on disable. */
-  toggleConnectMode(): void;
+  toggleConnectMode: () => void;
   /** Force-disable connect mode (e.g. on ESC, after second click commits). */
-  exitConnectMode(): void;
+  exitConnectMode: () => void;
   /** Record the first picked lane while in connect mode. */
-  setConnectFirstLane(id: string | null): void;
+  setConnectFirstLane: (id: string | null) => void;
 
-  toggleBoundaryBrush(): void;
-  setBoundaryBrushType(type: BoundaryLineType): void;
-  exitBoundaryBrush(): void;
+  toggleBoundaryBrush: () => void;
+  setBoundaryBrushType: (type: BoundaryLineType) => void;
+  exitBoundaryBrush: () => void;
 
-  setLaneDirection(direction: LaneDirectionMode): void;
-  setLaneCount(count: number): void;
+  setLaneDirection: (direction: LaneDirectionMode) => void;
+  setLaneCount: (count: number) => void;
 }
 
 type UIStore = UIState & UIActions;

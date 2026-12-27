@@ -1,3 +1,4 @@
+import { createElement } from 'react';
 import { useTranslation } from '@/i18n';
 import { isRecord } from '@/io/scenario/detect';
 import type { SchemaOneOfNode } from '@/io/scenario/schema';
@@ -63,14 +64,14 @@ export function ScenarioOneOfEditor({
       )}
 
       {variantNode && variantKey !== null ? (
-        <ScenarioNodeEditor
-          node={variantNode}
-          value={variantValue}
-          path={[...path, variantKey]}
-          depth={depth + 1}
-          handlers={handlers}
-          showAll={showAll}
-        />
+        createElement(ScenarioNodeEditor, {
+          node: variantNode,
+          value: variantValue,
+          path: [...path, variantKey],
+          depth: depth + 1,
+          handlers,
+          showAll,
+        })
       ) : (
         <div className="text-[10px] text-zinc-600">{t('scenario.editor.selectVariant')}</div>
       )}

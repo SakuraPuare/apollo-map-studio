@@ -189,7 +189,6 @@ export function updateCrosswalkRegionId(
     if (current === regionId) return object;
     if (regionId === '') {
       const { regionOverlapId: _old, ...rest } = object;
-      void _old;
       return rest;
     }
     return { ...object, regionOverlapId: regionId };
@@ -222,7 +221,6 @@ export function removeOverlapObject(entity: OverlapEntity, index: number): Overl
   const userOverrides = remapOverridesAfterRemoval(entity._userOverrides, index);
   if (userOverrides === undefined) {
     const { _userOverrides: _old, ...rest } = entity;
-    void _old;
     return { ...rest, objects };
   }
   return { ...entity, objects, _userOverrides: userOverrides };
@@ -339,7 +337,6 @@ export function removeRegionOverlap(entity: OverlapEntity, regionIndex: number):
     }
     if (object.objectType === 'crosswalk' && object.regionOverlapId === removed.id) {
       const { regionOverlapId: _old, ...rest } = object;
-      void _old;
       return rest;
     }
     return object;

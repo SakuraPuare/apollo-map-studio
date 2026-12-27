@@ -155,7 +155,6 @@ export function removeRoadSectionBoundary(road: RoadEntity, sectionIndex: number
   return mapSection(road, sectionIndex, (section) => {
     if (!section.boundary) return section;
     const { boundary: _boundary, ...rest } = section;
-    void _boundary;
     return rest;
   });
 }

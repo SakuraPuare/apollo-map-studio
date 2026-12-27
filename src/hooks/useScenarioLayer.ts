@@ -134,7 +134,7 @@ function setSourceData(
   data: GeoJSON.FeatureCollection,
 ): void {
   const src = map.getSource(sourceId) as maplibregl.GeoJSONSource | undefined;
-  src?.setData(data);
+  void src?.setData(data);
 }
 
 /**

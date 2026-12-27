@@ -176,6 +176,8 @@ function MultiFieldRowView({
 export function MultiEntityForm({ entities }: { entities: MapEntity[] }) {
   const { t, locale } = useTranslation();
   const model = useMemo(() => {
+    // locale is the memo invalidation key for translated field labels.
+    // oxlint-disable-next-line typescript/no-meaningless-void-operator
     void locale;
     return buildMultiSelectionModel(entities);
   }, [entities, locale]);

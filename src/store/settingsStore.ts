@@ -94,29 +94,29 @@ export interface SettingsState {
 }
 
 export interface SettingsActions {
-  setHistoryLimit(value: number): void;
-  setBasemap(value: BasemapId): void;
-  setBasemapOpacity(value: number): void;
-  setMapCenter(lng: number, lat: number): void;
-  setMapZoom(value: number): void;
-  setGridEnabled(value: boolean): void;
-  setSnapEnabled(value: boolean): void;
-  setDrawKeepTool(value: boolean): void;
-  setLaneHalfWidth(value: number): void;
-  setLaneArrowSpacing(value: number): void;
-  setLaneSpeedLimit(value: number): void;
-  setLaneBoundaryType(value: BoundaryLineType): void;
-  setSnapRadius(value: number): void;
-  setClickThreshold(value: number): void;
-  setHitBboxPadding(value: number): void;
-  setHitTestRadius(value: number): void;
-  setLaneFillOpacity(value: number): void;
-  setLaneEdgeLineWidth(value: number): void;
-  setLaneEdgeLineOpacity(value: number): void;
-  setLaneCenterLineWidth(value: number): void;
-  setLaneCenterLineOpacity(value: number): void;
-  setLaneArrowSize(value: number): void;
-  setLaneArrowOpacity(value: number): void;
+  setHistoryLimit: (value: number) => void;
+  setBasemap: (value: BasemapId) => void;
+  setBasemapOpacity: (value: number) => void;
+  setMapCenter: (lng: number, lat: number) => void;
+  setMapZoom: (value: number) => void;
+  setGridEnabled: (value: boolean) => void;
+  setSnapEnabled: (value: boolean) => void;
+  setDrawKeepTool: (value: boolean) => void;
+  setLaneHalfWidth: (value: number) => void;
+  setLaneArrowSpacing: (value: number) => void;
+  setLaneSpeedLimit: (value: number) => void;
+  setLaneBoundaryType: (value: BoundaryLineType) => void;
+  setSnapRadius: (value: number) => void;
+  setClickThreshold: (value: number) => void;
+  setHitBboxPadding: (value: number) => void;
+  setHitTestRadius: (value: number) => void;
+  setLaneFillOpacity: (value: number) => void;
+  setLaneEdgeLineWidth: (value: number) => void;
+  setLaneEdgeLineOpacity: (value: number) => void;
+  setLaneCenterLineWidth: (value: number) => void;
+  setLaneCenterLineOpacity: (value: number) => void;
+  setLaneArrowSize: (value: number) => void;
+  setLaneArrowOpacity: (value: number) => void;
 }
 
 type SettingsStore = SettingsState & SettingsActions;

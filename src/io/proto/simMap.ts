@@ -150,7 +150,7 @@ export function downsampleCurve(curve: RawCurve, options: SimMapOptions = {}): R
   const downsampled = distanceIndices.map((index) => anglePoints[index]!);
   const nextFirst: RawCurveSegment = {
     ...first,
-    line_segment: { ...(first.line_segment ?? {}), point: downsampled },
+    line_segment: { ...first.line_segment, point: downsampled },
   };
   return {
     ...curve,

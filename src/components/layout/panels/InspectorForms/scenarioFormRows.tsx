@@ -84,14 +84,18 @@ function useDraftNumber({
   const focusValueRef = useRef(value);
   const onCommitRef = useRef(onCommit);
 
+  // react-doctor-disable-next-line react-doctor/no-ref-current-in-render -- latest-value refs for draft input handlers.
   externalRef.current = external;
+  // react-doctor-disable-next-line react-doctor/no-ref-current-in-render
   valueRef.current = value;
+  // react-doctor-disable-next-line react-doctor/no-ref-current-in-render
   onCommitRef.current = onCommit;
 
   // The store value is authoritative: when it changes externally, re-seed the
   // draft during render (prev-prop pattern) rather than through a sync effect.
   if (prevExternal !== external) {
     setPrevExternal(external);
+    // react-doctor-disable-next-line react-doctor/no-ref-current-in-render -- keep the ref in sync with the re-seeded draft.
     draftRef.current = external;
     setDraftState(external);
   }

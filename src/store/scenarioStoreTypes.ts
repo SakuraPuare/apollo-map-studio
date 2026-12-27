@@ -45,54 +45,57 @@ export interface ScenarioState {
 }
 
 export interface ScenarioActions {
-  setProjString(proj: string | null): void;
+  setProjString: (proj: string | null) => void;
   /** 打开场景并替换当前场景（新场景恒为未修改状态）。 */
-  openScenario(entry: ScenarioSession): void;
+  openScenario: (entry: ScenarioSession) => void;
   /** 关闭当前场景并清空选中态。 */
-  closeScenario(): void;
-  selectObstacle(uid: string | null): void;
-  selectTrafficLight(uid: string | null): void;
-  selectEgo(): void;
+  closeScenario: () => void;
+  selectObstacle: (uid: string | null) => void;
+  selectTrafficLight: (uid: string | null) => void;
+  selectEgo: () => void;
   /** 清空全部选中态（点空白/Escape）。幂等。 */
-  clearSelection(): void;
+  clearSelection: () => void;
   /** 标记当前场景已保存（导出后清除未保存标记）。 */
-  markCurrentSaved(): void;
+  markCurrentSaved: () => void;
   /** 写入/清除文件级操作提示。 */
-  setNotice(message: string | null): void;
+  setNotice: (message: string | null) => void;
   /** Re-project the current scenario's world coordinates from one CRS to another. */
-  reprojectCurrentScenario(fromProjString: string, toProjString: string): boolean;
+  reprojectCurrentScenario: (fromProjString: string, toProjString: string) => boolean;
   // 新建
-  newScenario(format: ScenarioFormat, opts?: BlankScenarioOptions & { filename?: string }): void;
+  newScenario: (
+    format: ScenarioFormat,
+    opts?: BlankScenarioOptions & { filename?: string },
+  ) => void;
   // editing — all operate on the active doc
-  updateObstacle(uid: string, patch: Partial<ScenarioObstacle>): void;
-  updateObstaclePosition(uid: string, position: WorldPoint): void;
-  addObstacle(ob: ScenarioObstacle): void;
-  removeObstacle(uid: string): void;
-  updateEgo(patch: Partial<ScenarioEgo>): void;
-  setEgoPoint(role: 'start' | 'end', p: WorldPoint): void;
-  addEgoWaypoint(p: WorldPoint): void;
-  updateEgoWaypoint(index: number, p: WorldPoint): void;
-  removeEgoWaypoint(index: number): void;
+  updateObstacle: (uid: string, patch: Partial<ScenarioObstacle>) => void;
+  updateObstaclePosition: (uid: string, position: WorldPoint) => void;
+  addObstacle: (ob: ScenarioObstacle) => void;
+  removeObstacle: (uid: string) => void;
+  updateEgo: (patch: Partial<ScenarioEgo>) => void;
+  setEgoPoint: (role: 'start' | 'end', p: WorldPoint) => void;
+  addEgoWaypoint: (p: WorldPoint) => void;
+  updateEgoWaypoint: (index: number, p: WorldPoint) => void;
+  removeEgoWaypoint: (index: number) => void;
   /** Replace all ego waypoints (e.g. after planning a route along lanes). */
-  setEgoWaypoints(waypoints: WorldPoint[]): void;
-  addTrafficLight(tl: ScenarioTrafficLight): void;
-  updateTrafficLight(uid: string, patch: Partial<ScenarioTrafficLight>): void;
-  removeTrafficLight(uid: string): void;
+  setEgoWaypoints: (waypoints: WorldPoint[]) => void;
+  addTrafficLight: (tl: ScenarioTrafficLight) => void;
+  updateTrafficLight: (uid: string, patch: Partial<ScenarioTrafficLight>) => void;
+  removeTrafficLight: (uid: string) => void;
   // 轨迹顶点
-  addTrajectoryVertex(uid: string, v: TrajectoryVertex): void;
-  updateTrajectoryVertex(uid: string, index: number, v: TrajectoryVertex): void;
-  removeTrajectoryVertex(uid: string, index: number): void;
+  addTrajectoryVertex: (uid: string, v: TrajectoryVertex) => void;
+  updateTrajectoryVertex: (uid: string, index: number, v: TrajectoryVertex) => void;
+  removeTrajectoryVertex: (uid: string, index: number) => void;
   // 动态事件
-  addEvent(uid: string, ev: ScenarioEvent): void;
-  updateEvent(uid: string, index: number, patch: Partial<ScenarioEvent>): void;
-  removeEvent(uid: string, index: number): void;
+  addEvent: (uid: string, ev: ScenarioEvent) => void;
+  updateEvent: (uid: string, index: number, patch: Partial<ScenarioEvent>) => void;
+  removeEvent: (uid: string, index: number) => void;
   // raw/schema 路径编辑（相对文档根）
   /** 设置/移除 raw 中的 scenario.trafficFlow，并标记当前场景未保存。 */
-  setTrafficFlow(enabled: boolean): void;
-  setDocumentValue(path: readonly (string | number)[], value: unknown): void;
-  deleteDocumentValue(path: readonly (string | number)[]): void;
+  setTrafficFlow: (enabled: boolean) => void;
+  setDocumentValue: (path: readonly (string | number)[], value: unknown) => void;
+  deleteDocumentValue: (path: readonly (string | number)[]) => void;
   /** 用整份 JSON 替换当前文档（原始 JSON 编辑器“应用”）。 */
-  replaceDocumentRaw(raw: Record<string, unknown>, format: ScenarioFormat): void;
+  replaceDocumentRaw: (raw: Record<string, unknown>, format: ScenarioFormat) => void;
 }
 
 export type ScenarioStore = ScenarioState & ScenarioActions;

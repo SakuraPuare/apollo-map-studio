@@ -59,7 +59,7 @@ export interface RoadElevationRecord {
   d: number;
 }
 
-export interface RoadSuperelevationRecord {
+interface RoadSuperelevationRecord {
   s: number;
   a: number;
   b: number;

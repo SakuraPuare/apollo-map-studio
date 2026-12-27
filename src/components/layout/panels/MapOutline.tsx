@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { createElement, useMemo } from 'react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { getEntityColor, getEntityIcon, getEntityLabel } from '@/core/entityRegistry';
 import { useTranslation, type TranslationKey } from '@/i18n';
@@ -177,12 +177,12 @@ function EntitySection({
 
 function EntityRow({ type, value }: { type: string; value: number }) {
   useTranslation();
-  const Icon = getEntityIcon(type);
+  const entityIcon = getEntityIcon(type);
   const color = getEntityColor(type) ?? '#a1a1aa';
 
   return (
     <div className="group flex min-w-0 items-center gap-2 rounded px-1.5 py-1 hover:bg-white/[0.04]">
-      <Icon className="size-3.5 shrink-0 opacity-90" style={{ color }} />
+      {createElement(entityIcon, { className: 'size-3.5 shrink-0 opacity-90', style: { color } })}
       <span className="min-w-0 flex-1 truncate text-zinc-400 group-hover:text-zinc-200">
         {getEntityLabel(type)}
       </span>

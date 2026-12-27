@@ -15,7 +15,6 @@ import {
   pushHeap,
   slicePolyline,
   smoothstep,
-  type LaneMatch,
   type Projection,
 } from './lanePolyline';
 

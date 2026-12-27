@@ -18,6 +18,7 @@ export function useColdLayer(
   const syncFrameRef = useRef<number | null>(null);
   const syncVersionRef = useRef(0);
   const entityFeatureCacheRef = useRef<Map<string, GeoJSON.Feature[]>>(null!);
+  // react-doctor-disable-next-line react-doctor/no-ref-current-in-render -- lazy per-hook cache; initialized once on first render.
   if (entityFeatureCacheRef.current === null) entityFeatureCacheRef.current = new Map();
 
   useEffect(() => {

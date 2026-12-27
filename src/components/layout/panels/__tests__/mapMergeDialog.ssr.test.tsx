@@ -134,7 +134,7 @@ describe('MapMergeDialog SSR rendering', () => {
     useMapMergeDialogStore.getState().openDialog();
     const html = renderForCapture(<MapMergeDialog />);
 
-    expect(html).toContain('role="dialog"');
+    expect(html).toContain('<dialog');
     expect(html).toContain('data-testid="map-merge-dialog"');
     expect(html).toContain('data-testid="map-merge-files"');
     expect(html).toContain('data-testid="map-merge-apply"');

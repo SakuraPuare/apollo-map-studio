@@ -21,8 +21,8 @@ interface OpenDriveState {
 }
 
 interface OpenDriveActions {
-  setLoaded(state: OpenDriveState): void;
-  clear(): void;
+  setLoaded: (state: OpenDriveState) => void;
+  clear: () => void;
 }
 
 const EMPTY_STATE: OpenDriveState = {

@@ -165,7 +165,7 @@ describe('MapAttributesDialog SSR rendering', () => {
     useMapAttributesDialogStore.getState().openDialog();
     const html = renderForCapture(<MapAttributesDialog />);
 
-    expect(html).toContain('role="dialog"');
+    expect(html).toContain('<dialog');
     expect(html).toContain('data-testid="map-attributes-dialog"');
     expect(html).toContain('data-testid="map-attributes-type"');
     expect(html).toContain('data-testid="map-attributes-input"');

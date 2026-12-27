@@ -317,10 +317,10 @@ function approximateBezierAnchors(
   const handleIns = anchors.map((anchor) => (anchor.handleIn ? toVec(anchor.handleIn) : null));
   const handleOuts = anchors.map((anchor) => (anchor.handleOut ? toVec(anchor.handleOut) : null));
 
-  const inNormals: (Vec | undefined)[] = new Array(count);
-  const outNormals: (Vec | undefined)[] = new Array(count);
-  const handleInScales: number[] = new Array(count).fill(1);
-  const handleOutScales: number[] = new Array(count).fill(1);
+  const inNormals: (Vec | undefined)[] = Array.from({ length: count }, () => undefined);
+  const outNormals: (Vec | undefined)[] = Array.from({ length: count }, () => undefined);
+  const handleInScales: number[] = Array.from({ length: count }, () => 1);
+  const handleOutScales: number[] = Array.from({ length: count }, () => 1);
 
   for (let i = 0; i < count - 1; i += 1) {
     const p0 = points[i]!;

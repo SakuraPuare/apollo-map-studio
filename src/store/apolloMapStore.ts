@@ -56,17 +56,17 @@ const BOUNDS_FIELDS: Record<string, true> = {
 };
 
 interface ApolloMapActions {
-  setImported(
+  setImported: (
     info: ApolloMapImportInfo,
     bounds: ApolloMapBounds | null,
     header?: ApolloMapHeader | null,
-  ): void;
-  updateHeaderField(field: ApolloMapHeaderField, value: ApolloMapHeaderValue): void;
+  ) => void;
+  updateHeaderField: (field: ApolloMapHeaderField, value: ApolloMapHeaderValue) => void;
   /** Switch the map CRS and keep the header projection/bounds in sync. */
-  updateProjection(projString: string, bounds?: ApolloMapHeaderBounds | null): void;
-  setIncludeEditorMeta(include: boolean): void;
-  clear(): void;
-  setError(message: string | null): void;
+  updateProjection: (projString: string, bounds?: ApolloMapHeaderBounds | null) => void;
+  setIncludeEditorMeta: (include: boolean) => void;
+  clear: () => void;
+  setError: (message: string | null) => void;
 }
 
 export const useApolloMapStore = create<ApolloMapState & ApolloMapActions>((set) => ({
@@ -87,7 +87,7 @@ export const useApolloMapStore = create<ApolloMapState & ApolloMapActions>((set)
       // blank/created maps author them directly in the metadata form.
       const geometryEditable = state.info === null || state.info.source === 'created';
       if ((field === 'projection' || BOUNDS_FIELDS[field]) && !geometryEditable) return state;
-      const next: Record<string, unknown> = { ...(state.header ?? {}) };
+      const next: Record<string, unknown> = { ...state.header };
       if (field === 'projection') {
         const raw = value == null ? '' : String(value).trim();
         const current =
@@ -119,7 +119,7 @@ export const useApolloMapStore = create<ApolloMapState & ApolloMapActions>((set)
   updateProjection(projString, bounds) {
     set((state) => {
       if (!state.info) return state;
-      const header: Record<string, unknown> = { ...(state.header ?? {}) };
+      const header: Record<string, unknown> = { ...state.header };
       const current =
         header.projection &&
         typeof header.projection === 'object' &&

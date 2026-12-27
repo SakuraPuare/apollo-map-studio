@@ -25,7 +25,7 @@ const EPSILON_S = 1e-4;
 
 function offsetBoundarySide(
   centerPoints: GeoPoint[],
-  samples: LaneEntity['leftSamples'] | LaneEntity['rightSamples'],
+  samples: LaneEntity['leftSamples'],
   side: LaneBoundarySide,
 ): GeoPoint[] {
   const width = samples[0]?.width ?? 0;

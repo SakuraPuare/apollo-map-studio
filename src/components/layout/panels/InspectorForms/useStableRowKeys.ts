@@ -59,7 +59,7 @@ export function reconcileStableRowKeys<T extends object>(
     }
     return candidate;
   };
-  const signatures: string[] = new Array(items.length);
+  const signatures: string[] = Array.from({ length: items.length });
 
   const rows = items.map((item, index) => {
     const signature = getSignature(item);
@@ -118,6 +118,7 @@ export function useStableRowKeys<T extends object>(
 ): StableRow<T>[] {
   const stateRef = useRef<StableRowKeyState<T> | null>(null);
   if (stateRef.current === null) {
+    // react-doctor-disable-next-line react-doctor/no-ref-current-in-render -- stable row-key cache initialized once per hook.
     stateRef.current = createStableRowKeyState<T>(keyPrefix);
   }
   return reconcileStableRowKeys(stateRef.current, items, keyPrefix, getSignature);

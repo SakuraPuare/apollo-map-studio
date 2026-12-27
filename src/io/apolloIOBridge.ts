@@ -271,7 +271,7 @@ export class ApolloIOBridge {
   }
 
   private rejectNonClearPending(error: Error): void {
-    for (const [requestId, entry] of [...this.pending]) {
+    for (const [requestId, entry] of Array.from(this.pending)) {
       if (entry.kind === 'clear') continue;
       clearTimeout(entry.timer);
       this.pending.delete(requestId);

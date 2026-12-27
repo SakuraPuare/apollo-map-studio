@@ -194,7 +194,7 @@ export function applySnapIndicatorSource(
   if (!mapLoaded) return;
   const src = map.getSource('snap') as maplibregl.GeoJSONSource | undefined;
   if (!src) return;
-  src.setData(target ? snapTargetFeatureCollection(target) : EMPTY_FC);
+  void src.setData(target ? snapTargetFeatureCollection(target) : EMPTY_FC);
 }
 
 export function installSnapIndicatorLayer(
@@ -269,11 +269,11 @@ export function renderOverlayFrame({
   if (sameOverlayRenderState(lastRenderState, nextState)) return lastRenderState;
 
   if (!isDrawingState(nextState.currentState) || !nextState.canRenderOverlay) {
-    src.setData(EMPTY_FC);
+    void src.setData(EMPTY_FC);
     return nextState;
   }
 
-  src.setData({
+  void src.setData({
     type: 'FeatureCollection',
     features: buildOverlayFeatures(nextState),
   });

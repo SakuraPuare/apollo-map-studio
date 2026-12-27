@@ -34,7 +34,9 @@ export function DraftTextField({
   const [prevValue, setPrevValue] = useState(value);
   const [prevSyncKey, setPrevSyncKey] = useState(syncKey);
 
+  // react-doctor-disable-next-line react-doctor/no-ref-current-in-render -- latest-value refs keep blur/keydown handlers on current props.
   valueRef.current = value;
+  // react-doctor-disable-next-line react-doctor/no-ref-current-in-render
   onCommitRef.current = onCommit;
 
   // Adjust state during render when the canonical value or row identity
@@ -43,6 +45,7 @@ export function DraftTextField({
     setPrevValue(value);
     setPrevSyncKey(syncKey);
     setDraftState(value);
+    // react-doctor-disable-next-line react-doctor/no-ref-current-in-render -- keep the ref in sync with the corrected draft.
     draftRef.current = value;
   }
 

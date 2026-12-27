@@ -805,7 +805,7 @@ if (!gotSingleInstanceLock) {
     targetWindow.focus();
   });
 
-  app.whenReady().then(() => {
+  void app.whenReady().then(() => {
     installDockIcon();
     registerAppProtocol();
     installApplicationMenu();

@@ -47,6 +47,7 @@ export function LayerTree({ onSelect, selectedId, selectedIds, onSelectMany }: L
   // buildLazyTree reads localized group/section labels; locale forces re-translation.
   // Only expanded nodes materialize children, so large maps don't rebuild every row.
   const treeData = useMemo(() => {
+    // oxlint-disable-next-line typescript/no-meaningless-void-operator -- locale is the memo invalidation key for translated labels.
     void locale;
     return buildLazyTree(entities, expandedIds);
   }, [entities, expandedIds, locale]);

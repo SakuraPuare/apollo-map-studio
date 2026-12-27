@@ -268,9 +268,9 @@ function basisFunctions(
   degree: number,
   knots: readonly number[],
 ): number[] {
-  const basis = new Array<number>(degree + 1).fill(0);
-  const left = new Array<number>(degree + 1).fill(0);
-  const right = new Array<number>(degree + 1).fill(0);
+  const basis = Array.from({ length: degree + 1 }, () => 0);
+  const left = Array.from({ length: degree + 1 }, () => 0);
+  const right = Array.from({ length: degree + 1 }, () => 0);
   basis[0] = 1;
   for (let j = 1; j <= degree; j++) {
     left[j] = u - (knots[span + 1 - j] ?? 0);

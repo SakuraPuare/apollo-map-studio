@@ -125,7 +125,7 @@ function useDraftPreview(
         }
       }
       const src = map.getSource(SCENARIO_DRAFT_SOURCE) as maplibregl.GeoJSONSource | undefined;
-      src?.setData(inScene ? buildDraftFC(draftVertices) : EMPTY_FC);
+      void src?.setData(inScene ? buildDraftFC(draftVertices) : EMPTY_FC);
     };
 
     apply();

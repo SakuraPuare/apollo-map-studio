@@ -35,10 +35,10 @@ function persistSidebarTab(tab: SidebarViewId) {
 
 interface SidebarContextValue {
   activeTab: SidebarViewId;
-  setActiveTab(tab: SidebarViewId): void;
+  setActiveTab: (tab: SidebarViewId) => void;
   /** Free-text search query, scoped to the Search tab. */
   searchQuery: string;
-  setSearchQuery(q: string): void;
+  setSearchQuery: (q: string) => void;
 }
 
 const SidebarContext = createContext<SidebarContextValue | null>(null);

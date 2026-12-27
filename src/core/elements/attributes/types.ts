@@ -12,7 +12,6 @@ import type {
   SignInfoType,
   SignalType,
   SubsignalType,
-  StopSignType,
 } from '@/types/apollo';
 import type { GeoPoint } from '@/types/entities';
 import type { BoundaryEdgeType, OtherAttributeEntityType } from './spec';

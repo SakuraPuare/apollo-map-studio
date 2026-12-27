@@ -121,7 +121,7 @@ export function renderHotFrame({
   if (sameHotRenderState(lastRenderState, nextState)) return lastRenderState;
 
   if (!nextState.selectedEntityId || !nextState.entity || !nextState.canRenderEntity) {
-    src.setData(EMPTY_FC);
+    void src.setData(EMPTY_FC);
     return nextState;
   }
 
@@ -134,7 +134,7 @@ export function renderHotFrame({
     if (coords.length < 2) continue;
     features.push(isAreaEntity(secondary) ? polygonFeature(coords) : lineFeature(coords));
   }
-  src.setData({ type: 'FeatureCollection', features });
+  void src.setData({ type: 'FeatureCollection', features });
   return nextState;
 }
 
