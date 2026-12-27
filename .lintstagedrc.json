@@ -1,4 +1,8 @@
 {
   "*.{ts,tsx}": ["eslint --fix", "prettier --write"],
-  "*.{json,md,yml,yaml,css}": ["prettier --write"]
+  "*.css": [
+    "stylelint --config node_modules/@apollo-frontend/config/stylelint.json --fix",
+    "prettier --write"
+  ],
+  "*.{json,md,yml,yaml}": ["prettier --write"]
 }

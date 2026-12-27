@@ -1,0 +1,64 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "extends": ["./node_modules/@apollo-frontend/config/oxlint.json"],
+  "ignorePatterns": [
+    "dist/**",
+    "dist-electron/**",
+    "dist-packages/**",
+    "packages/*/dist/**",
+    "node_modules/**",
+    "docs/**",
+    ".tmp/**",
+    "playwright-report/**",
+    "test-results/**",
+    "src/proto/**",
+    "assets/**"
+  ],
+  "overrides": [
+    {
+      "files": [
+        "**/__tests__/**",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/*.test.cts",
+        "**/*.spec.ts",
+        "**/*.spec.tsx",
+        "**/*.bench.ts",
+        "tests/e2e/**/*.ts",
+        "electron-e2e/**/*.ts"
+      ],
+      "rules": {
+        "eslint/no-empty-pattern": "off",
+        "eslint/no-unsafe-optional-chaining": "warn",
+        "oxc/erasing-op": "warn",
+        "typescript/no-floating-promises": "warn",
+        "typescript/no-meaningless-void-operator": "warn",
+        "typescript/require-array-sort-compare": "warn",
+        "typescript/restrict-template-expressions": "warn",
+        "typescript/unbound-method": "warn",
+        "unicorn/no-new-array": "warn",
+        "unicorn/no-useless-fallback-in-spread": "warn",
+        "unicorn/no-useless-spread": "warn"
+      }
+    },
+    {
+      "files": ["src/components/layout/panels/InspectorForms/formSync.ts"],
+      "rules": {
+        "react/incompatible-library": "warn"
+      }
+    },
+    {
+      "files": ["scripts/**/*.mjs", "scripts/**/*.js", "scripts/**/*.cjs"],
+      "rules": {
+        "eslint/no-empty-pattern": "off",
+        "typescript/no-floating-promises": "warn",
+        "typescript/no-meaningless-void-operator": "warn",
+        "typescript/restrict-template-expressions": "warn",
+        "typescript/unbound-method": "warn",
+        "unicorn/no-new-array": "warn",
+        "unicorn/no-useless-fallback-in-spread": "warn",
+        "unicorn/no-useless-spread": "warn"
+      }
+    }
+  ]
+}

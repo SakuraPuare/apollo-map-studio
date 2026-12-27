@@ -1,0 +1,11 @@
+node_modules
+dist
+dist-electron
+dist-packages
+packages/*/dist
+docs/.vitepress/dist
+docs/.vitepress/cache
+coverage
+.tmp
+playwright-report
+test-results

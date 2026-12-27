@@ -45,7 +45,13 @@ jobs:
           - task: Typecheck
             command: pnpm typecheck
           - task: ESLint
-            command: pnpm lint
+            command: pnpm lint:eslint
+          - task: Oxlint
+            command: pnpm lint:oxlint:ci
+          - task: Oxlint type-aware
+            command: pnpm lint:oxlint:types:ci
+          - task: Stylelint
+            command: pnpm lint:css
           - task: Prettier
             command: pnpm format:check
           - task: Unit tests
@@ -53,7 +59,7 @@ jobs:
           - task: Electron tests
             command: pnpm test:electron
           - task: React Doctor
-            command: CI=true pnpm run react-doctor
+            command: pnpm run doctor:ci
           - task: Knip
             command: pnpm lint:knip
           - task: Dependency cruiser

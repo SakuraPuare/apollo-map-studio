@@ -23,7 +23,8 @@
       "playwright": {
         "config": ["playwright.config.ts", "playwright.electron.config.ts"]
       },
-      "ignoreBinaries": ["ioreg"]
+      "ignoreBinaries": ["ioreg"],
+      "ignoreDependencies": ["stylelint-config-recommended"]
     },
     "packages/scenario-editor": {
       "entry": [
