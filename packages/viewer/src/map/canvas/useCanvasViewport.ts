@@ -105,7 +105,7 @@ export function useCanvasViewport({ documentKey, mapDocument, onSelect }: Canvas
   const startPan = (event: ReactPointerEvent<SVGSVGElement>) => {
     if (event.button !== 0) return;
     const target = event.target as Element;
-    if (target.closest('[data-apollo-v3-entity="true"]')) return;
+    if (target.closest('[data-apollo-map-entity="true"]')) return;
     const current = viewRef.current;
     panRef.current = {
       pointerId: event.pointerId,

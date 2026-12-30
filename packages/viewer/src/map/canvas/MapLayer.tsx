@@ -67,10 +67,10 @@ export const MapLayer: FC<MapLayerProps> = ({ mapDocument, selection, view, onSe
               key={`road-${road.id}-${section.id || sectionIndex}`}
               className="fill-none stroke-[#93a1b5] [stroke-width:1.3] [vector-effect:non-scaling-stroke] [pointer-events:stroke]"
               d={pointsPath(points, view)}
-              data-apollo-v3-entity="true"
-              data-apollo-v3-kind="road"
-              data-apollo-v3-id={road.id}
-              data-testid={`apollo-v3-road-${safeTestId(road.id)}`}
+              data-apollo-map-entity="true"
+              data-apollo-map-kind="road"
+              data-apollo-map-id={road.id}
+              data-testid={`apollo-map-road-${safeTestId(road.id)}`}
               onPointerDown={(event) => selectEntity(event, { kind: 'road', id: road.id })}
             />
           );
@@ -86,10 +86,10 @@ export const MapLayer: FC<MapLayerProps> = ({ mapDocument, selection, view, onSe
             <path
               className={polygonClassName(selected)}
               d={closedPath(points, view)}
-              data-apollo-v3-entity="true"
-              data-apollo-v3-kind="junction"
-              data-apollo-v3-id={junction.id}
-              data-testid={`apollo-v3-junction-${safeTestId(junction.id)}`}
+              data-apollo-map-entity="true"
+              data-apollo-map-kind="junction"
+              data-apollo-map-id={junction.id}
+              data-testid={`apollo-map-junction-${safeTestId(junction.id)}`}
               onPointerDown={(event) => selectEntity(event, { kind: 'junction', id: junction.id })}
             />
           </g>
@@ -105,10 +105,10 @@ export const MapLayer: FC<MapLayerProps> = ({ mapDocument, selection, view, onSe
             <path
               className={polygonClassName(selected, true)}
               d={closedPath(points, view)}
-              data-apollo-v3-entity="true"
-              data-apollo-v3-kind="crosswalk"
-              data-apollo-v3-id={crosswalk.id}
-              data-testid={`apollo-v3-crosswalk-${safeTestId(crosswalk.id)}`}
+              data-apollo-map-entity="true"
+              data-apollo-map-kind="crosswalk"
+              data-apollo-map-id={crosswalk.id}
+              data-testid={`apollo-map-crosswalk-${safeTestId(crosswalk.id)}`}
               onPointerDown={(event) =>
                 selectEntity(event, { kind: 'crosswalk', id: crosswalk.id })
               }
@@ -128,10 +128,10 @@ export const MapLayer: FC<MapLayerProps> = ({ mapDocument, selection, view, onSe
               <path
                 className={boundaryClassName(lane.leftBoundary, selected)}
                 d={pointsPath(left, view)}
-                data-apollo-v3-entity="true"
-                data-apollo-v3-kind="lane-boundary"
-                data-apollo-v3-id={lane.id}
-                data-testid={`apollo-v3-lane-left-${safeTestId(lane.id)}`}
+                data-apollo-map-entity="true"
+                data-apollo-map-kind="lane-boundary"
+                data-apollo-map-id={lane.id}
+                data-testid={`apollo-map-lane-left-${safeTestId(lane.id)}`}
                 onPointerDown={(event) => selectEntity(event, { kind: 'lane', id: lane.id })}
               />
             )}
@@ -139,10 +139,10 @@ export const MapLayer: FC<MapLayerProps> = ({ mapDocument, selection, view, onSe
               <path
                 className={boundaryClassName(lane.rightBoundary, selected)}
                 d={pointsPath(right, view)}
-                data-apollo-v3-entity="true"
-                data-apollo-v3-kind="lane-boundary"
-                data-apollo-v3-id={lane.id}
-                data-testid={`apollo-v3-lane-right-${safeTestId(lane.id)}`}
+                data-apollo-map-entity="true"
+                data-apollo-map-kind="lane-boundary"
+                data-apollo-map-id={lane.id}
+                data-testid={`apollo-map-lane-right-${safeTestId(lane.id)}`}
                 onPointerDown={(event) => selectEntity(event, { kind: 'lane', id: lane.id })}
               />
             )}
@@ -152,10 +152,10 @@ export const MapLayer: FC<MapLayerProps> = ({ mapDocument, selection, view, onSe
                   selected ? LANE_CENTER_SELECTED : LANE_CENTER_DEFAULT
                 }`}
                 d={pointsPath(center, view)}
-                data-apollo-v3-entity="true"
-                data-apollo-v3-kind="lane"
-                data-apollo-v3-id={lane.id}
-                data-testid={`apollo-v3-lane-${safeTestId(lane.id)}`}
+                data-apollo-map-entity="true"
+                data-apollo-map-kind="lane"
+                data-apollo-map-id={lane.id}
+                data-testid={`apollo-map-lane-${safeTestId(lane.id)}`}
                 onPointerDown={(event) => selectEntity(event, { kind: 'lane', id: lane.id })}
               />
             )}
@@ -185,10 +185,10 @@ export const MapLayer: FC<MapLayerProps> = ({ mapDocument, selection, view, onSe
                   key={`${signal.id}-stop-${stopLineIndex}`}
                   className={`${STOPLINE_BASE} ${selected ? STOPLINE_SELECTED : STOPLINE_DEFAULT}`}
                   d={pointsPath(points, view)}
-                  data-apollo-v3-entity="true"
-                  data-apollo-v3-kind="stop-line"
-                  data-apollo-v3-id={signal.id}
-                  data-testid={`apollo-v3-stopline-${safeTestId(signal.id)}-${stopLineIndex}`}
+                  data-apollo-map-entity="true"
+                  data-apollo-map-kind="stop-line"
+                  data-apollo-map-id={signal.id}
+                  data-testid={`apollo-map-stopline-${safeTestId(signal.id)}-${stopLineIndex}`}
                   onPointerDown={(event) =>
                     selectEntity(event, { kind: 'signal', id: signal.id, stopLineIndex })
                   }
@@ -201,10 +201,10 @@ export const MapLayer: FC<MapLayerProps> = ({ mapDocument, selection, view, onSe
                 transform={`translate(${worldToScreen(location, view).x} ${
                   worldToScreen(location, view).y
                 })`}
-                data-apollo-v3-entity="true"
-                data-apollo-v3-kind="signal"
-                data-apollo-v3-id={signal.id}
-                data-testid={`apollo-v3-signal-${safeTestId(signal.id)}`}
+                data-apollo-map-entity="true"
+                data-apollo-map-kind="signal"
+                data-apollo-map-id={signal.id}
+                data-testid={`apollo-map-signal-${safeTestId(signal.id)}`}
                 onPointerDown={(event) => selectEntity(event, { kind: 'signal', id: signal.id })}
               >
                 <rect
@@ -236,9 +236,9 @@ export const MapLayer: FC<MapLayerProps> = ({ mapDocument, selection, view, onSe
                   key={`${stopSign.id}-stop-${stopLineIndex}`}
                   className={`${STOPLINE_BASE} ${selected ? STOPLINE_SELECTED : STOPLINE_DEFAULT}`}
                   d={pointsPath(points, view)}
-                  data-apollo-v3-entity="true"
-                  data-apollo-v3-kind="stop-line"
-                  data-apollo-v3-id={stopSign.id}
+                  data-apollo-map-entity="true"
+                  data-apollo-map-kind="stop-line"
+                  data-apollo-map-id={stopSign.id}
                   onPointerDown={(event) =>
                     selectEntity(event, { kind: 'stopSign', id: stopSign.id, stopLineIndex })
                   }
@@ -251,9 +251,9 @@ export const MapLayer: FC<MapLayerProps> = ({ mapDocument, selection, view, onSe
                 transform={`translate(${worldToScreen(location, view).x} ${
                   worldToScreen(location, view).y
                 })`}
-                data-apollo-v3-entity="true"
-                data-apollo-v3-kind="stop-sign"
-                data-apollo-v3-id={stopSign.id}
+                data-apollo-map-entity="true"
+                data-apollo-map-kind="stop-sign"
+                data-apollo-map-id={stopSign.id}
                 onPointerDown={(event) =>
                   selectEntity(event, { kind: 'stopSign', id: stopSign.id })
                 }

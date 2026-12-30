@@ -14,11 +14,11 @@ export const RouteLayer: FC<RouteLayerProps> = ({ route, view }) => {
   const start = worldToScreen(route.points[0], view);
   const end = worldToScreen(route.points[route.points.length - 1], view);
   return (
-    <g data-testid="apollo-v3-route-layer">
+    <g data-testid="apollo-map-route-layer">
       <path
         className="fill-none stroke-[#0f9f6e] [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:5] [stroke-dasharray:10_5] [vector-effect:non-scaling-stroke] [filter:drop-shadow(0_2px_3px_rgba(15,159,110,0.28))] pointer-events-none"
         d={path}
-        data-testid="apollo-v3-route-path"
+        data-testid="apollo-map-route-path"
       />
       <circle
         className="fill-white stroke-[#0f9f6e] [stroke-width:3] [vector-effect:non-scaling-stroke] pointer-events-none"

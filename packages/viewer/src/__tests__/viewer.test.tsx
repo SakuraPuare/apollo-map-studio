@@ -87,7 +87,7 @@ describe('ApolloMapViewer', () => {
     expect(ApolloCanvas).toBe(ApolloMapViewer);
   });
 
-  it('renders map layers and chrome with the apollo-v3 contract', () => {
+  it('renders map layers and chrome with the apollo-map contract', () => {
     const html = renderToStaticMarkup(
       <ApolloMapViewer
         documentKey="map-1"
@@ -99,16 +99,16 @@ describe('ApolloMapViewer', () => {
       />,
     );
 
-    expect(html).toContain('data-testid="apollo-v3-map-canvas"');
+    expect(html).toContain('data-testid="apollo-map-canvas"');
     expect(html).toContain('aria-label="Apollo 地图工作台画布"');
-    expect(html).toContain('data-testid="apollo-v3-lane-lane-1"');
-    expect(html).toContain('data-testid="apollo-v3-lane-left-lane-1"');
-    expect(html).toContain('data-testid="apollo-v3-junction-junction-1"');
-    expect(html).toContain('data-testid="apollo-v3-signal-signal-1"');
-    expect(html).toContain('data-apollo-v3-kind="stop-sign"');
-    expect(html).toContain('data-testid="apollo-v3-stopline-signal-1-0"');
-    expect(html).toContain('data-testid="apollo-v3-fit-bounds"');
-    expect(html).toContain('data-testid="apollo-v3-scale-bar"');
+    expect(html).toContain('data-testid="apollo-map-lane-lane-1"');
+    expect(html).toContain('data-testid="apollo-map-lane-left-lane-1"');
+    expect(html).toContain('data-testid="apollo-map-junction-junction-1"');
+    expect(html).toContain('data-testid="apollo-map-signal-signal-1"');
+    expect(html).toContain('data-apollo-map-kind="stop-sign"');
+    expect(html).toContain('data-testid="apollo-map-stopline-signal-1-0"');
+    expect(html).toContain('data-testid="apollo-map-fit-bounds"');
+    expect(html).toContain('data-testid="apollo-map-scale-bar"');
     expect(html).toContain('地图模式');
     expect(html).toContain('ENU 米');
     expect(html).toContain('>只读</span>');
@@ -129,12 +129,12 @@ describe('ApolloMapViewer', () => {
       />,
     );
 
-    expect(html).toContain('data-testid="apollo-v3-scenario-start"');
-    expect(html).toContain('data-testid="apollo-v3-scenario-end"');
-    expect(html).toContain('data-testid="apollo-v3-traffic-light-light-1"');
-    expect(html).toContain('data-testid="apollo-v3-object-car_1"');
-    expect(html).toContain('data-testid="apollo-v3-route-layer"');
-    expect(html).toContain('data-testid="apollo-v3-route-path"');
+    expect(html).toContain('data-testid="apollo-map-scenario-start"');
+    expect(html).toContain('data-testid="apollo-map-scenario-end"');
+    expect(html).toContain('data-testid="apollo-map-traffic-light-light-1"');
+    expect(html).toContain('data-testid="apollo-map-object-car_1"');
+    expect(html).toContain('data-testid="apollo-map-route-layer"');
+    expect(html).toContain('data-testid="apollo-map-route-path"');
     expect(html).toContain('场景模式');
     expect(html).toContain('ENU 米');
     expect(html).toContain('· 已选');
@@ -155,6 +155,6 @@ describe('ApolloMapViewer', () => {
     );
 
     expect(html).toContain('尚未选择 Apollo 地图');
-    expect(html).toContain('data-testid="apollo-v3-map-canvas"');
+    expect(html).toContain('data-testid="apollo-map-canvas"');
   });
 });

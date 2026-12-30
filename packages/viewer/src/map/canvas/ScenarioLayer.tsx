@@ -63,9 +63,9 @@ export const ScenarioLayer: FC<ScenarioLayerProps> = ({
                 cx={screen.x}
                 cy={screen.y}
                 r={8}
-                data-apollo-v3-entity="true"
-                data-apollo-v3-kind="start"
-                data-testid="apollo-v3-scenario-start"
+                data-apollo-map-entity="true"
+                data-apollo-map-kind="start"
+                data-testid="apollo-map-scenario-start"
                 onPointerDown={(event) => selectEntity(event, { kind: 'start', id: 'start' })}
               />
               <text className={CANVAS_LABEL_CLASS} x={screen.x + 11} y={screen.y - 9}>
@@ -84,9 +84,9 @@ export const ScenarioLayer: FC<ScenarioLayerProps> = ({
                 cx={screen.x}
                 cy={screen.y}
                 r={8}
-                data-apollo-v3-entity="true"
-                data-apollo-v3-kind="end"
-                data-testid="apollo-v3-scenario-end"
+                data-apollo-map-entity="true"
+                data-apollo-map-kind="end"
+                data-testid="apollo-map-scenario-end"
                 onPointerDown={(event) => selectEntity(event, { kind: 'end', id: 'end' })}
               />
               <text className={CANVAS_LABEL_CLASS} x={screen.x + 11} y={screen.y - 9}>
@@ -104,10 +104,10 @@ export const ScenarioLayer: FC<ScenarioLayerProps> = ({
             <g
               className="cursor-pointer"
               transform={`translate(${screen.x} ${screen.y})`}
-              data-apollo-v3-entity="true"
-              data-apollo-v3-kind="traffic-light"
-              data-apollo-v3-id={light.id}
-              data-testid={`apollo-v3-traffic-light-${safeTestId(light.id)}`}
+              data-apollo-map-entity="true"
+              data-apollo-map-kind="traffic-light"
+              data-apollo-map-id={light.id}
+              data-testid={`apollo-map-traffic-light-${safeTestId(light.id)}`}
               onPointerDown={(event) => selectEntity(event, { kind: 'trafficLight', id: light.id })}
             >
               <circle className={signalShellClassName(selected)} cx={0} cy={0} r={9} />
@@ -134,10 +134,10 @@ export const ScenarioLayer: FC<ScenarioLayerProps> = ({
           <g key={`object-${object.id}`}>
             <g
               transform={`translate(${screen.x} ${screen.y}) rotate(${-heading})`}
-              data-apollo-v3-entity="true"
-              data-apollo-v3-kind="object"
-              data-apollo-v3-id={object.id}
-              data-testid={`apollo-v3-object-${safeTestId(object.id)}`}
+              data-apollo-map-entity="true"
+              data-apollo-map-kind="object"
+              data-apollo-map-id={object.id}
+              data-testid={`apollo-map-object-${safeTestId(object.id)}`}
               onPointerDown={(event) => selectEntity(event, { kind: 'object', id: object.id })}
             >
               {object.kind === 'pedestrian' ? (

@@ -76,7 +76,7 @@ export const ApolloMapViewer: FC<ApolloMapViewerProps> = ({
         className={`block h-full w-full min-h-[470px] touch-none select-none ${
           panning ? 'cursor-grabbing' : 'cursor-grab'
         }`}
-        data-testid="apollo-v3-map-canvas"
+        data-testid="apollo-map-canvas"
         onPointerDown={startPan}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -148,7 +148,7 @@ export const ApolloMapViewer: FC<ApolloMapViewerProps> = ({
           <button
             type="button"
             className={ZOOM_BTN_TEXT}
-            data-testid="apollo-v3-fit-bounds"
+            data-testid="apollo-map-fit-bounds"
             onClick={fit}
           >
             适配
@@ -174,7 +174,7 @@ export const ApolloMapViewer: FC<ApolloMapViewerProps> = ({
       </div>
 
       <div className="pointer-events-none absolute bottom-[10px] right-[10px] z-[2] flex items-center gap-[6px]">
-        <span className={CANVAS_CHIP} data-testid="apollo-v3-scale-bar">
+        <span className={CANVAS_CHIP} data-testid="apollo-map-scale-bar">
           <span
             style={{
               display: 'inline-block',
