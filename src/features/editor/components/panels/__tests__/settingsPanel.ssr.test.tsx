@@ -1,6 +1,6 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { FaGear } from 'react-icons/fa6';
+import { Settings } from 'lucide-react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLocale } from '@/i18n';
 import { useSettingsStore } from '@/stores/settingsStore';
@@ -39,7 +39,7 @@ function registerSsrTab() {
   registerSettingsTab({
     id: 'general',
     labelKey: 'workspace.view.search',
-    icon: FaGear,
+    icon: Settings,
     sections: [
       {
         id: 'primary',

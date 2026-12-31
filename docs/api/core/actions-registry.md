@@ -79,7 +79,7 @@ export interface ActionDef {
   category: ActionCategory;
   shortcut?: string; // Mac glyph form: '⌘S', '⇧⌘Z', '⌫', 'P'
   keybinding?: KeyBinding;
-  icon?: IconType;
+  icon?: LucideIcon;
   inCommandPalette: boolean;
   menu?: string; // 'File' | 'Edit' | 'View'
   menuOrder?: number; // 同 menu 内升序，未指定按 99 兜底

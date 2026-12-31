@@ -1,4 +1,4 @@
-import { FaCode } from 'react-icons/fa6';
+import { Code } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { useModalDialog } from '@/hooks/useModalDialog';
 import { JsonCodeEditor } from './JsonCodeEditor';
@@ -44,7 +44,7 @@ export function ScenarioRawJsonFullscreen({
     >
       <div className="flex min-h-0 flex-1 flex-col">
         <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border bg-surface/70 px-3 py-2">
-          <FaCode className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+          <Code className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
           <h2
             id="scenario-raw-fullscreen-title"
             className="min-w-0 truncate text-xs font-medium text-fg"

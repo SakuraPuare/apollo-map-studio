@@ -1,5 +1,5 @@
 import { useReducer, useRef } from 'react';
-import { FaXmark } from 'react-icons/fa6';
+import { X } from 'lucide-react';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { useModalDialog } from '@/hooks/useModalDialog';
 import { useProjDialogStore, type ProjDialogSuggestionReason } from '@/stores/projDialogStore';
@@ -129,7 +129,7 @@ function ProjectionHeader({
         aria-label={t('dialogs.proj.close')}
         className="shrink-0 p-1 hover:bg-surface-active rounded text-fg-muted hover:text-fg"
       >
-        <FaXmark className="size-4" />
+        <X className="size-4" />
       </button>
     </div>
   );

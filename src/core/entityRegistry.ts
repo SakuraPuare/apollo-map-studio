@@ -1,5 +1,4 @@
-import type { IconType } from 'react-icons';
-import { FaRegFileLines } from 'react-icons/fa6';
+import { FileText, type LucideIcon } from 'lucide-react';
 import type { MapEntity } from '@/types/entities';
 import { t, type TranslationKey } from '@/i18n';
 import { ELEMENT_DESCRIPTORS, type ElementDescriptor } from './elementDescriptors';
@@ -10,7 +9,7 @@ export interface EntityRegistryEntry {
   type: EntityType;
   labelKey: TranslationKey;
   pluralLabelKey: TranslationKey;
-  icon: IconType;
+  icon: LucideIcon;
   color: string;
   topLevelOrder: number;
 }
@@ -40,8 +39,8 @@ export function getEntityEntry(entityType: string): EntityRegistryEntry | undefi
   return ENTITY_MAP.get(entityType as EntityType);
 }
 
-export function getEntityIcon(entityType: string): IconType {
-  return getEntityEntry(entityType)?.icon ?? FaRegFileLines;
+export function getEntityIcon(entityType: string): LucideIcon {
+  return getEntityEntry(entityType)?.icon ?? FileText;
 }
 
 export function getEntityLabel(entityType: string): string {

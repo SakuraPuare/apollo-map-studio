@@ -96,7 +96,7 @@ bundle 并重写 URL（`spatial.worker-XXX.js`）。三个 worker
 | `vendor-state`    | zustand, zundo, immer, xstate, @xstate/react                      |
 | `vendor-forms`    | react-hook-form, @hookform/resolvers, zod                         |
 | `vendor-tree`     | react-arborist                                                    |
-| `vendor-ui`       | @radix-ui/, cmdk, react-icons                                     |
+| `vendor-ui`       | @radix-ui/, cmdk, lucide-react                                    |
 | `vendor-scoped`   | 其他 `@scoped/*` 包                                               |
 | `vendor-misc`     | 其他无 scope 的 npm 依赖                                          |
 

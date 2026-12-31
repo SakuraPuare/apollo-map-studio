@@ -1,4 +1,4 @@
-import { FaTrash, FaPlus } from 'react-icons/fa6';
+import { Plus, Trash2 } from 'lucide-react';
 import { useTranslation, type TranslateFn, type TranslationKey } from '@/i18n';
 import { useScenarioStore } from '@/stores/scenarioStore';
 import { makeEvent } from '@/io/scenario/factory';
@@ -135,7 +135,7 @@ export function EventsEditor({ obstacle }: { obstacle: ScenarioObstacle }) {
         onClick={() => addEvent(obstacle.uid, makeEvent())}
         className="mt-1 flex items-center gap-1 rounded bg-surface-hover px-2 py-1 text-[11px] text-fg hover:bg-surface-active"
       >
-        <FaPlus className="size-2.5" />
+        <Plus className="size-2.5" />
         {t('scenario.events.add')}
       </button>
     </>
@@ -205,7 +205,7 @@ function EventCard({
           onClick={onRemove}
           className="rounded p-1 text-danger/70 hover:bg-danger/15 hover:text-danger"
         >
-          <FaTrash className="size-2.5" />
+          <Trash2 className="size-2.5" />
         </button>
       </div>
       <Row label={t('scenario.events.name')}>
@@ -251,7 +251,7 @@ function EventCard({
         }
         className="mt-1 flex items-center gap-1 rounded bg-surface-hover px-2 py-1 text-[11px] text-fg hover:bg-surface-active"
       >
-        <FaPlus className="size-2.5" />
+        <Plus className="size-2.5" />
         {t('scenario.events.addAction')}
       </button>
     </div>
@@ -791,7 +791,7 @@ function ActionRows({
           onClick={onRemove}
           className="mt-1 rounded bg-danger/15 px-2 py-1 text-[11px] text-danger hover:bg-danger/25"
         >
-          <FaTrash className="mr-1 inline size-2.5" />
+          <Trash2 className="mr-1 inline size-2.5" />
           {t('scenario.events.removeAction', { index: actionIndex + 1 })}
         </button>
       )}

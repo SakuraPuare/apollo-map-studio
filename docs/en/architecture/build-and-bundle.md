@@ -97,7 +97,7 @@ bundle (`spatial.worker-XXX.js`) with rewritten URL. All three workers
 | `vendor-state`    | zustand, zundo, immer, xstate, @xstate/react                      |
 | `vendor-forms`    | react-hook-form, @hookform/resolvers, zod                         |
 | `vendor-tree`     | react-arborist                                                    |
-| `vendor-ui`       | @radix-ui/, cmdk, react-icons                                     |
+| `vendor-ui`       | @radix-ui/, cmdk, lucide-react                                    |
 | `vendor-scoped`   | other `@scoped/*` packages                                        |
 | `vendor-misc`     | other unscoped npm deps                                           |
 

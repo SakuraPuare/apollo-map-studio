@@ -1,37 +1,41 @@
 /**
- * 将 react-icons SVG 组件栅格化注册到 MapLibre。
+ * 将 lucide-react SVG 组件栅格化注册到 MapLibre。
  *
  * 底层逻辑：
  *   MapLibre symbol 层在 WebGL canvas 里渲染，React DOM 进不去。
- *   要在地图上用 react-icons，必须先 SVG → ImageData → map.addImage()。
+ *   要在地图上用 lucide-react，必须先 SVG → ImageData → map.addImage()。
  *
  * 注册的图标 id（与 GeoJSON feature 的 `icon` 属性一一对应）：
- *   icon-parking  → FaSquareParking   （车位 🅿️）
- *   icon-signal   → FaTrafficLight    （信号灯 🚦）
- *   icon-barrier  → FaRoadBarrier     （道闸 🚧）
- *   icon-stop     → BsSignStop        （停车标志 🛑）
- *   icon-yield    → BsSignYieldFill   （让行标志 🔻）
- *   icon-speed-bump → PiWarningDiamondFill （减速带 ⚠️）
+ *   icon-parking  → SquareParking （车位 🅿️）
+ *   icon-signal   → TrafficCone   （信号灯 🚦）
+ *   icon-barrier  → Construction  （道闸 🚧）
+ *   icon-stop     → OctagonX      （停车标志 🛑）
+ *   icon-yield    → Triangle      （让行标志 🔻）
+ *   icon-speed-bump → TriangleAlert （减速带 ⚠️）
  */
-import type { ComponentType, ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { FaSquareParking, FaTrafficLight, FaRoadBarrier } from 'react-icons/fa6';
-import { BsSignStop, BsSignYieldFill } from 'react-icons/bs';
-import { PiWarningDiamondFill } from 'react-icons/pi';
+import {
+  Construction,
+  OctagonX,
+  SquareParking,
+  TrafficCone,
+  Triangle,
+  TriangleAlert,
+  type LucideIcon,
+} from 'lucide-react';
 
 const ICON_PX = 64;
 const ICON_COLOR = '#ffffff';
 
-type IconProps = { size?: number | string; color?: string };
-
-const REGISTRY: Record<string, ComponentType<IconProps>> = {
-  'icon-parking': FaSquareParking,
-  'icon-signal': FaTrafficLight,
-  'icon-barrier': FaRoadBarrier,
-  'icon-stop': BsSignStop,
-  'icon-yield': BsSignYieldFill,
-  'icon-speed-bump': PiWarningDiamondFill,
+const REGISTRY: Record<string, LucideIcon> = {
+  'icon-parking': SquareParking,
+  'icon-signal': TrafficCone,
+  'icon-barrier': Construction,
+  'icon-stop': OctagonX,
+  'icon-yield': Triangle,
+  'icon-speed-bump': TriangleAlert,
 };
 
 export const MAP_ICON_PX = ICON_PX;
@@ -41,14 +45,14 @@ interface MapIconRegistry {
 }
 
 /**
- * 把 react-icons 组件渲染成 ImageData。
+ * 把 lucide-react 组件渲染成 ImageData。
  * 走 SVG-blob → HTMLImageElement → Canvas 路径，依赖 DOM/Canvas，
  * 因此只能在浏览器主线程调用（不是 worker）。
  */
-async function rasterize(Icon: ComponentType<IconProps>): Promise<ImageData> {
+async function rasterize(Icon: LucideIcon): Promise<ImageData> {
   const node: ReactElement = createElement(Icon, { size: ICON_PX, color: ICON_COLOR });
   const inner = renderToStaticMarkup(node);
-  // react-icons 输出的 <svg> 默认无 xmlns；补上以便 Image 能加载
+  // 兜底补齐缺失的 xmlns（lucide-react 默认已带），以便 Image 能加载
   const svg = inner.includes('xmlns=')
     ? inner
     : inner.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');

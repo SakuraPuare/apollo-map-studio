@@ -1,4 +1,4 @@
-import { FaGear } from 'react-icons/fa6';
+import { Settings } from 'lucide-react';
 import { registerSidebarView } from '@/core/workspaceViewRegistry';
 
 const duplicate = { duplicate: 'ignore' } as const;
@@ -10,7 +10,7 @@ export function registerWorkspaceContribution(): void {
     {
       id: 'settings',
       labelKey: 'workspace.sidebar.settings',
-      icon: FaGear,
+      icon: Settings,
       placement: 'bottom',
       order: 100,
       kind: 'modal',

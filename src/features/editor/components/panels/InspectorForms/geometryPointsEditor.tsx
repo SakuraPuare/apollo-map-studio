@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FaPlus, FaTrash } from 'react-icons/fa6';
+import { Plus, Trash2 } from 'lucide-react';
 import { curvePoints } from '@/core/geometry/primitives';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { polylineLengthMeters } from '@/utils/geo';
@@ -110,7 +110,7 @@ function GeometryPointRow({
           onClick={() => onRemove(index)}
           className="shrink-0 rounded p-1 text-danger/70 hover:bg-danger/15 hover:text-danger disabled:cursor-not-allowed disabled:opacity-30"
         >
-          <FaTrash className="size-2.5" />
+          <Trash2 className="size-2.5" />
         </button>
       </div>
     </Row>
@@ -173,7 +173,7 @@ export function GeometryPointsEditor({
           onClick={onAddPoint}
           className="mt-1 flex items-center gap-1 rounded bg-surface-hover px-2 py-1 text-[11px] text-fg hover:bg-surface-active"
         >
-          <FaPlus className="size-2.5" />
+          <Plus className="size-2.5" />
           {t('scenario.points.addVertex')}
         </button>
       </div>
@@ -276,7 +276,7 @@ export function CurveListEditor({
           onClick={onAddCurve}
           className="mt-1 flex items-center gap-1 rounded bg-surface-hover px-2 py-1 text-[11px] text-fg hover:bg-surface-active"
         >
-          <FaPlus className="size-2.5" />
+          <Plus className="size-2.5" />
           {t('common.add')}
         </button>
       </div>
@@ -524,7 +524,7 @@ function LaneSampleSection({
                 onClick={() => removeSample(index)}
                 className="shrink-0 rounded p-1 text-danger/70 hover:bg-danger/15 hover:text-danger"
               >
-                <FaTrash className="size-2.5" />
+                <Trash2 className="size-2.5" />
               </button>
             </div>
           </Row>
@@ -538,7 +538,7 @@ function LaneSampleSection({
           onClick={addSample}
           className="mt-1 flex items-center gap-1 rounded bg-surface-hover px-2 py-1 text-[11px] text-fg hover:bg-surface-active"
         >
-          <FaPlus className="size-2.5" />
+          <Plus className="size-2.5" />
           {t('inspector.lane.addSample')}
         </button>
       </div>

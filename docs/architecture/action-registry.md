@@ -57,7 +57,7 @@ export interface ActionDef {
   category: ActionCategory; // 'file' | 'edit' | 'view' | 'tool' | 'selection'
   shortcut?: string; // Mac glyph 形式 e.g. '⇧⌘Z'
   keybinding?: KeyBinding; // 实际事件匹配
-  icon?: IconType; // react-icons/fa6
+  icon?: LucideIcon; // lucide-react
   inCommandPalette: boolean;
   menu?: string; // 'File' | 'Edit' | 'View'
   menuOrder?: number;

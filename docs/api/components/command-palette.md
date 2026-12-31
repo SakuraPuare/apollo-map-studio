@@ -73,7 +73,7 @@ interface CommandPaletteProps {
     loop
   >
     <div className="flex items-center border-b border-white/10 px-4">
-      <FaMagnifyingGlass />
+      <Search />
       <Command.Input
         value={search}
         onValueChange={setSearch}

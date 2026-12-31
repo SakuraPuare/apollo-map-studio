@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { FaMagnifyingGlass } from 'react-icons/fa6';
+import { Search } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useMapStore } from '@/stores/mapStore';
 import { useSidebar } from '@/stores/context/SidebarContext';
@@ -46,7 +46,7 @@ export function SearchPanel({ selectedId, onSelect }: SearchPanelProps) {
     <div className="h-full min-w-0 flex flex-col @container">
       <div className="min-w-0 p-2 border-b border-border-subtle shrink-0">
         <div className="relative min-w-0">
-          <FaMagnifyingGlass className="absolute left-2 top-1/2 -translate-y-1/2 size-3 text-fg-disabled" />
+          <Search className="absolute left-2 top-1/2 -translate-y-1/2 size-3 text-fg-disabled" />
           <input
             ref={inputRef}
             type="search"

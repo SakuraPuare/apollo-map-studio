@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { FaChevronRight, FaPlus, FaTrash } from 'react-icons/fa6';
+import { ChevronRight, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { isRecord } from '@/io/scenario/detect';
 import {
@@ -150,7 +150,7 @@ function BlockDetails({
       className="group rounded border border-border-subtle bg-surface-hover"
     >
       <summary className="flex cursor-pointer select-none items-center gap-1 px-1.5 py-1 text-[10px] uppercase tracking-wider text-fg-muted">
-        <FaChevronRight
+        <ChevronRight
           className="size-2.5 shrink-0 transition-transform group-open:rotate-90"
           aria-hidden="true"
         />
@@ -166,7 +166,7 @@ function BlockDetails({
           }}
           className="rounded p-0.5 text-fg-muted hover:bg-danger/15 hover:text-danger"
         >
-          <FaTrash className="size-2.5" aria-hidden="true" />
+          <Trash2 className="size-2.5" aria-hidden="true" />
         </button>
       </summary>
       <div className="border-t border-border-subtle p-1.5">{children}</div>
@@ -199,7 +199,7 @@ function BlockAddRow({
           onClick={onAdd}
           className="flex shrink-0 items-center gap-1 rounded bg-surface-hover px-2 py-0.5 text-[10px] text-fg hover:bg-surface-active"
         >
-          <FaPlus className="size-2.5" aria-hidden="true" />
+          <Plus className="size-2.5" aria-hidden="true" />
           {t('scenario.editor.add')} {blockKey}
         </button>
       </div>

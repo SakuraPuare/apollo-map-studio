@@ -1,4 +1,4 @@
-import { FaPlus, FaTrash } from 'react-icons/fa6';
+import { Plus, Trash2 } from 'lucide-react';
 import { FormProvider } from 'react-hook-form';
 import { Section, Select, Value } from '@/components/ui/form-fields';
 import { curvePoints } from '@/core/geometry/primitives';
@@ -97,7 +97,7 @@ function RoadBoundaryEdgeEditor({
           aria-label={t('inspector.road.removeEdge')}
           className="shrink-0 rounded p-1 text-danger/70 hover:bg-danger/15 hover:text-danger"
         >
-          <FaTrash className="size-2.5" />
+          <Trash2 className="size-2.5" />
         </button>
       </div>
       <GeometryPointsEditor
@@ -197,7 +197,7 @@ function RoadSectionBoundaryEditor({
         onClick={() => mutate((live) => addRoadOuterEdge(live, sectionIndex))}
         className="mb-1 flex items-center gap-1 rounded bg-surface-hover px-2 py-1 text-[10px] text-fg hover:bg-surface-active"
       >
-        <FaPlus className="size-2.5" />
+        <Plus className="size-2.5" />
         {t('inspector.road.addEdge')}
       </button>
 
@@ -257,7 +257,7 @@ function RoadSectionBoundaryEditor({
             onClick={() => mutate((live) => addRoadHoleEdge(live, sectionIndex, holeIndex))}
             className="flex items-center gap-1 rounded bg-surface-hover px-2 py-1 text-[10px] text-fg hover:bg-surface-active"
           >
-            <FaPlus className="size-2.5" />
+            <Plus className="size-2.5" />
             {t('inspector.road.addEdge')}
           </button>
         </div>
@@ -303,7 +303,7 @@ function RoadSectionsEditor({
               aria-label={t('inspector.road.removeSection')}
               className="shrink-0 rounded p-1 text-danger/70 hover:bg-danger/15 hover:text-danger"
             >
-              <FaTrash className="size-2.5" />
+              <Trash2 className="size-2.5" />
             </button>
           </div>
           <div className="mt-1 text-[10px] text-fg-muted">
@@ -336,7 +336,7 @@ function RoadSectionsEditor({
                   aria-label={t('inspector.road.removeLane', { id: laneId || laneIndex + 1 })}
                   className="shrink-0 rounded p-1 text-danger/70 hover:bg-danger/15 hover:text-danger"
                 >
-                  <FaTrash className="size-2.5" />
+                  <Trash2 className="size-2.5" />
                 </button>
               </div>
             </Row>
@@ -347,7 +347,7 @@ function RoadSectionsEditor({
             onClick={() => mutate((live) => addRoadSectionLane(live, sectionIndex))}
             className="mt-1 flex items-center gap-1 rounded bg-surface-hover px-2 py-1 text-[10px] text-fg hover:bg-surface-active"
           >
-            <FaPlus className="size-2.5" />
+            <Plus className="size-2.5" />
             {t('inspector.road.addLane')}
           </button>
           <RoadSectionBoundaryEditor road={road} sectionIndex={sectionIndex} mutate={mutate} />

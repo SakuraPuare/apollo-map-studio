@@ -1,28 +1,28 @@
 ---
-title: mapIcons — react-icons → MapLibre raster bridge
-description: Rasterises react-icons SVG components to ImageData and registers them with maplibre-gl. Six standard HD-map icons.
+title: mapIcons — lucide-react → MapLibre raster bridge
+description: Rasterises lucide-react SVG components to ImageData and registers them with maplibre-gl. Six standard HD-map icons.
 ---
 
-# `mapIcons` — react-icons → MapLibre raster bridge
+# `mapIcons` — lucide-react → MapLibre raster bridge
 
-> Source: `src/lib/mapIcons.ts` · 93 lines
+> Source: `src/features/map/lib/mapIcons.ts` · 93 lines
 
 ## Purpose
 
-MapLibre symbol layers render in WebGL — React DOM cannot reach into the GL canvas. To use react-icons SVGs (parking, traffic light, stop sign…) on the map we must rasterise them to `ImageData` and register with `map.addImage(id, data)`.
+MapLibre symbol layers render in WebGL — React DOM cannot reach into the GL canvas. To use lucide-react SVGs (parking, traffic light, stop sign…) on the map we must rasterise them to `ImageData` and register with `map.addImage(id, data)`.
 
-`mapIcons` automates the bridge: a `id → component` registry plus an async batch registrar called once on map load.
+`mapIcons` automates the bridge: a `id → component` registry (lucide-react icon components) plus an async batch registrar called once on map load.
 
 ## Registered icons
 
-| `id` (GeoJSON `properties.icon`) | react-icons component  | Use                |
+| `id` (GeoJSON `properties.icon`) | lucide-react component | Use                |
 | -------------------------------- | ---------------------- | ------------------ |
-| `icon-parking`                   | `FaSquareParking`      | Parking space P    |
-| `icon-signal`                    | `FaTrafficLight`       | Traffic signal     |
-| `icon-barrier`                   | `FaRoadBarrier`        | Barrier gate       |
-| `icon-stop`                      | `BsSignStop`           | Stop sign          |
-| `icon-yield`                     | `BsSignYieldFill`      | Yield sign         |
-| `icon-speed-bump`                | `PiWarningDiamondFill` | Speed bump warning |
+| `icon-parking`                   | `SquareParking`        | Parking space P    |
+| `icon-signal`                    | `TrafficCone`          | Traffic signal     |
+| `icon-barrier`                   | `Construction`         | Barrier gate       |
+| `icon-stop`                      | `OctagonX`             | Stop sign          |
+| `icon-yield`                     | `Triangle`             | Yield sign         |
+| `icon-speed-bump`                | `TriangleAlert`        | Speed bump warning |
 
 A GeoJSON Feature with `properties.icon: 'icon-stop'` renders correctly when the maplibre symbol layer uses `icon-image: ['get', 'icon']`.
 
@@ -100,7 +100,7 @@ Five steps:
 
 1. `createElement(Icon, { size, color })` — React node.
 2. `renderToStaticMarkup` — string-render to SVG markup.
-3. Inject `xmlns` if missing (react-icons output omits it).
+3. Inject `xmlns` if missing (lucide-react already emits it; the guard remains as a safety net).
 4. Blob URL → `<img>` → `<canvas>` raster path.
 5. `getImageData` returns RGBA bytes.
 
@@ -113,18 +113,18 @@ const ICON_PX = 64;
 const ICON_COLOR = '#ffffff';
 ```
 
-64×64 is a sensible default at typical zoom; white is the convention so the paint property `icon-color` can recolour per feature.
+64×64 is a sensible default at typical zoom; white is the convention so the paint property `icon-color` can recolour per feature. lucide-react renders stroke-based SVG: `fill="none"`, with `stroke` taken from the `color` prop (here `#ffffff`), `stroke-width="2"`, round caps and joins.
 
 ### `REGISTRY`
 
 ```ts
 const REGISTRY: Record<string, ComponentType<IconProps>> = {
-  'icon-parking': FaSquareParking,
-  'icon-signal': FaTrafficLight,
-  'icon-barrier': FaRoadBarrier,
-  'icon-stop': BsSignStop,
-  'icon-yield': BsSignYieldFill,
-  'icon-speed-bump': PiWarningDiamondFill,
+  'icon-parking': SquareParking,
+  'icon-signal': TrafficCone,
+  'icon-barrier': Construction,
+  'icon-stop': OctagonX,
+  'icon-yield': Triangle,
+  'icon-speed-bump': TriangleAlert,
 };
 ```
 
@@ -153,7 +153,7 @@ Adding an icon is a one-line change here — `registerMapIcons` picks it up.
 
 Why not pre-rasterise at build time? Switching icon library or recolouring would require regenerating every PNG. Runtime rasterisation is cheap (~10 ms for six icons) and lets the UI control colour and size centrally.
 
-Why not SDF? SDF stays sharp at any zoom but the generation pipeline is heavier and react-icons' fill-path output rarely converts cleanly. 64 px works at all current zoom levels.
+Why not SDF? SDF stays sharp at any zoom but the generation pipeline is heavier, and lucide-react emits stroke-based SVG (`fill="none"`) rather than filled paths, so the current pipeline rasterises straight to a bitmap without SDF conversion. 64 px works at all current zoom levels.
 
 ## Source map
 
@@ -237,27 +237,27 @@ On an M1 Mac, Chrome 120, six 64×64 icons:
 
 ## Source map (extended)
 
-| Lines | Content                                          |
-| ----- | ------------------------------------------------ |
-| 17–22 | imports (react / react-dom/server / react-icons) |
-| 24–27 | `ICON_PX` / `ICON_COLOR`                         |
-| 29–37 | `REGISTRY` (6 entries)                           |
-| 38    | `MAP_ICON_PX` export                             |
-| 39    | `MapIconRegistry` type                           |
-| 46    | `rasterize` async                                |
-| 47    | `createElement(Icon, ...)`                       |
-| 48    | `renderToStaticMarkup`                           |
-| 51–54 | xmlns injection                                  |
-| 56–57 | Blob URL                                         |
-| 58–63 | `<img>` load                                     |
-| 64–69 | `<canvas>` raster                                |
-| 70    | `getImageData`                                   |
-| 72–73 | `revokeObjectURL` (finally)                      |
-| 80–92 | `registerMapIcons`                               |
+| Lines | Content                                           |
+| ----- | ------------------------------------------------- |
+| 17–22 | imports (react / react-dom/server / lucide-react) |
+| 24–27 | `ICON_PX` / `ICON_COLOR`                          |
+| 29–37 | `REGISTRY` (6 entries)                            |
+| 38    | `MAP_ICON_PX` export                              |
+| 39    | `MapIconRegistry` type                            |
+| 46    | `rasterize` async                                 |
+| 47    | `createElement(Icon, ...)`                        |
+| 48    | `renderToStaticMarkup`                            |
+| 51–54 | xmlns injection                                   |
+| 56–57 | Blob URL                                          |
+| 58–63 | `<img>` load                                      |
+| 64–69 | `<canvas>` raster                                 |
+| 70    | `getImageData`                                    |
+| 72–73 | `revokeObjectURL` (finally)                       |
+| 80–92 | `registerMapIcons`                                |
 
 ## See also
 
 - `src/components/map/MapCanvas.tsx` — caller / map style configuration
 - `core/elements/derive` — sets `properties.icon` per entity
 - maplibre-gl `addImage` documentation
-- `react-icons` (fa6 / bs / pi)
+- `lucide-react` (stroke-based SVG icon components)

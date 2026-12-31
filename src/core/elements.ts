@@ -2,7 +2,7 @@
  * Apollo 地图元素定义
  * 每个元素映射到一个或多个基础绘制工具
  */
-import type { IconType } from 'react-icons';
+import type { LucideIcon } from 'lucide-react';
 import type { DrawTool, MapElementType } from '@/types/editor';
 import type { TranslationKey } from '@/i18n';
 import { DRAWABLE_ELEMENT_DESCRIPTORS, type DrawableElementDescriptor } from './elementDescriptors';
@@ -20,8 +20,8 @@ export interface MapElementDef {
   color: string;
   /** 几何类型：线还是面 */
   geometry: 'line' | 'polygon';
-  /** react-icons 图标组件（直接引用，不走字符串注册表） */
-  icon: IconType;
+  /** lucide-react 图标组件（直接引用，不走字符串注册表） */
+  icon: LucideIcon;
 }
 
 function toMapElementDef(descriptor: DrawableElementDescriptor): MapElementDef {

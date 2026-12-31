@@ -170,7 +170,7 @@ Touch **only** `src/core/actions/registry/definitions.ts`:
   category: 'edit',                     // affects CommandPalette grouping
   shortcut: '⌥M',                       // displayed to user
   keybinding: { key: 'm', alt: true },  // global key match
-  icon: FaWandMagicSparkles,            // react-icons/fa6
+  icon: WandSparkles,                   // lucide-react
   inCommandPalette: true,
   menu: 'Edit',                         // auto-appears in this menu
   menuOrder: 30,
@@ -231,7 +231,7 @@ From `src/core/actions/registry/types.ts`:
 | `id`               | `ActionId` (literal union) | ✅          | Unique key, statically checked                                              |
 | `label`            | string                     | ✅          | Displayed to user                                                           |
 | `category`         | `ActionCategory`           | ✅          | `'file' / 'edit' / 'view' / 'tool' / 'selection'` — drives palette grouping |
-| `icon`             | `IconType`                 | Recommended | react-icons/fa6 component                                                   |
+| `icon`             | `LucideIcon`               | Recommended | lucide-react component                                                      |
 | `shortcut`         | string                     | Optional    | Display string (e.g. `'⌘S'`), rendered via `formatShortcut`                 |
 | `keybinding`       | `KeyBinding`               | Optional    | Actual match rule                                                           |
 | `inCommandPalette` | boolean                    | ✅          | Whether to surface in `⌘K`                                                  |

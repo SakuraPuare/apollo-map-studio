@@ -1,17 +1,17 @@
 import { useEffect } from 'react';
 import type { ComponentType } from 'react';
 import {
-  FaArrowPointer,
-  FaBicycle,
-  FaCar,
-  FaCube,
-  FaFlag,
-  FaFlagCheckered,
-  FaLocationDot,
-  FaPersonWalking,
-  FaRoute,
-  FaTrafficLight,
-} from 'react-icons/fa6';
+  Bike,
+  Box,
+  Car,
+  Flag,
+  FlagTriangleRight,
+  MapPin,
+  MousePointer2,
+  PersonWalking,
+  Route,
+  TrafficCone,
+} from 'lucide-react';
 import { clsx } from 'clsx';
 import { commitTrajectory } from '@/features/scenario/hooks/scenarioAuthoring/toolActions';
 import { readScenarioTrafficFlow } from '@/io/scenario/trafficFlow';
@@ -31,7 +31,7 @@ const TOOL_GROUPS: ToolDef[][] = [
   [
     {
       tool: 'select',
-      icon: FaArrowPointer,
+      icon: MousePointer2,
       label: (s) => s.toolSelect,
       shortcut: 'V',
       testId: 'scene-tool-select',
@@ -40,35 +40,35 @@ const TOOL_GROUPS: ToolDef[][] = [
   [
     {
       tool: 'placeVehicle',
-      icon: FaCar,
+      icon: Car,
       label: (s) => s.toolPlaceVehicle,
       shortcut: '1',
       testId: 'scene-tool-placeVehicle',
     },
     {
       tool: 'placePedestrian',
-      icon: FaPersonWalking,
+      icon: PersonWalking,
       label: (s) => s.toolPlacePedestrian,
       shortcut: '2',
       testId: 'scene-tool-placePedestrian',
     },
     {
       tool: 'placeBicycle',
-      icon: FaBicycle,
+      icon: Bike,
       label: (s) => s.toolPlaceBicycle,
       shortcut: '3',
       testId: 'scene-tool-placeBicycle',
     },
     {
       tool: 'placeStatic',
-      icon: FaCube,
+      icon: Box,
       label: (s) => s.toolPlaceStatic,
       shortcut: '4',
       testId: 'scene-tool-placeStatic',
     },
     {
       tool: 'placeTrafficLight',
-      icon: FaTrafficLight,
+      icon: TrafficCone,
       label: (s) => s.toolPlaceTrafficLight,
       shortcut: '5',
       testId: 'scene-tool-placeTrafficLight',
@@ -77,7 +77,7 @@ const TOOL_GROUPS: ToolDef[][] = [
   [
     {
       tool: 'drawTrajectory',
-      icon: FaRoute,
+      icon: Route,
       label: (s) => s.toolDrawTrajectory,
       shortcut: 'T',
       testId: 'scene-tool-drawTrajectory',
@@ -86,21 +86,21 @@ const TOOL_GROUPS: ToolDef[][] = [
   [
     {
       tool: 'setEgoStart',
-      icon: FaFlag,
+      icon: Flag,
       label: (s) => s.toolSetEgoStart,
       shortcut: 'S',
       testId: 'scene-tool-setEgoStart',
     },
     {
       tool: 'setEgoEnd',
-      icon: FaFlagCheckered,
+      icon: FlagTriangleRight,
       label: (s) => s.toolSetEgoEnd,
       shortcut: 'E',
       testId: 'scene-tool-setEgoEnd',
     },
     {
       tool: 'addWaypoint',
-      icon: FaLocationDot,
+      icon: MapPin,
       label: (s) => s.toolAddWaypoint,
       shortcut: 'W',
       testId: 'scene-tool-addWaypoint',
@@ -200,7 +200,7 @@ export function SceneToolbar({ strings, readOnly }: { strings: EditorStrings; re
           onClick={() => useSceneToolStore.getState().toggleView3D()}
           className={clsx(TOOL_BUTTON_CLASS, view3D ? ACTIVE_TOOL_CLASS : IDLE_TOOL_CLASS)}
         >
-          <FaCube className="size-3.5 shrink-0" />
+          <Box className="size-3.5 shrink-0" />
           <span>{strings.view3D}</span>
         </button>
       </div>

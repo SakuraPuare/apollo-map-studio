@@ -1,16 +1,19 @@
-import { FaExpand, FaTerminal, FaMagnifyingGlass, FaThumbtack } from 'react-icons/fa6';
 import {
-  FaArrowPointer,
-  FaCar,
-  FaPersonWalking,
-  FaBicycle,
-  FaCube,
-  FaTrafficLight,
-  FaRoute,
-  FaFlag,
-  FaFlagCheckered,
-  FaLocationDot,
-} from 'react-icons/fa6';
+  Bike,
+  Box,
+  Car,
+  Flag,
+  FlagTriangleRight,
+  MapPin,
+  Maximize2,
+  MousePointer2,
+  PersonWalking,
+  Pin,
+  Route,
+  Search,
+  Terminal,
+  TrafficCone,
+} from 'lucide-react';
 import { clsx } from 'clsx';
 import type { DrawTool } from '@/core/fsm/editorMachine';
 import type { MapElementType } from '@/core/elements';
@@ -372,25 +375,25 @@ interface SceneToolDef {
 
 /** scene 模式工具：选择 / 放置障碍物 / 红绿灯 / 画轨迹 / 设 ego。 */
 const SCENE_TOOLS: SceneToolDef[][] = [
-  [{ tool: 'select', icon: FaArrowPointer, labelKey: 'layout.sceneTool.select', shortcut: 'v' }],
+  [{ tool: 'select', icon: MousePointer2, labelKey: 'layout.sceneTool.select', shortcut: 'v' }],
   [
-    { tool: 'placeVehicle', icon: FaCar, labelKey: 'layout.sceneTool.placeVehicle', shortcut: '1' },
+    { tool: 'placeVehicle', icon: Car, labelKey: 'layout.sceneTool.placeVehicle', shortcut: '1' },
     {
       tool: 'placePedestrian',
-      icon: FaPersonWalking,
+      icon: PersonWalking,
       labelKey: 'layout.sceneTool.placePedestrian',
       shortcut: '2',
     },
     {
       tool: 'placeBicycle',
-      icon: FaBicycle,
+      icon: Bike,
       labelKey: 'layout.sceneTool.placeBicycle',
       shortcut: '3',
     },
-    { tool: 'placeStatic', icon: FaCube, labelKey: 'layout.sceneTool.placeStatic', shortcut: '4' },
+    { tool: 'placeStatic', icon: Box, labelKey: 'layout.sceneTool.placeStatic', shortcut: '4' },
     {
       tool: 'placeTrafficLight',
-      icon: FaTrafficLight,
+      icon: TrafficCone,
       labelKey: 'layout.sceneTool.placeTrafficLight',
       shortcut: '5',
     },
@@ -398,7 +401,7 @@ const SCENE_TOOLS: SceneToolDef[][] = [
   [
     {
       tool: 'drawTrajectory',
-      icon: FaRoute,
+      icon: Route,
       labelKey: 'layout.sceneTool.drawTrajectory',
       shortcut: 't',
     },
@@ -406,19 +409,19 @@ const SCENE_TOOLS: SceneToolDef[][] = [
   [
     {
       tool: 'setEgoStart',
-      icon: FaFlag,
+      icon: Flag,
       labelKey: 'layout.sceneTool.setEgoStart',
       shortcut: 's',
     },
     {
       tool: 'setEgoEnd',
-      icon: FaFlagCheckered,
+      icon: FlagTriangleRight,
       labelKey: 'layout.sceneTool.setEgoEnd',
       shortcut: 'e',
     },
     {
       tool: 'addWaypoint',
-      icon: FaLocationDot,
+      icon: MapPin,
       labelKey: 'layout.sceneTool.addWaypoint',
       shortcut: 'w',
     },
@@ -466,7 +469,7 @@ function ModeActionButtons({ getToggleState, onExecuteAction }: ActionButtonGrou
       {actions.map((action) => (
         <ToolButton
           key={action.id}
-          icon={action.icon ?? FaMagnifyingGlass}
+          icon={action.icon ?? Search}
           label={t(action.labelKey)}
           shortcut={action.shortcut}
           active={getToggleState(action.id)}
@@ -537,7 +540,7 @@ function DrawToolButtons({
       <div className="flex items-center gap-0.5">
         {tools.map(({ tool }) => {
           const action = getToolAction(tool);
-          const Icon = action?.icon ?? FaMagnifyingGlass;
+          const Icon = action?.icon ?? Search;
           return (
             <ToolButton
               key={tool}
@@ -561,7 +564,7 @@ function DrawKeepToolToggle() {
   const setDrawKeepTool = useUIStore((s) => s.setDrawKeepTool);
   return (
     <ToolButton
-      icon={FaThumbtack}
+      icon={Pin}
       label={t('layout.toolbar.drawKeepTool')}
       hint={t('layout.toolbar.drawKeepToolTooltip')}
       active={drawKeepTool}
@@ -576,7 +579,7 @@ function FitMapButton() {
   const requestFitMapContent = useUIStore((s) => s.requestFitMapContent);
   return (
     <ToolButton
-      icon={FaExpand}
+      icon={Maximize2}
       label={t('layout.toolbar.fitMap')}
       testId="fit-map-content"
       onClick={requestFitMapContent}
@@ -596,7 +599,7 @@ function CommandPaletteButton({ onOpen }: { onOpen?: () => void }) {
       title={t('layout.toolbar.commandPaletteTooltip')}
       className="h-7 px-1.5 sm:px-2 flex items-center gap-1.5 rounded text-xs text-ams-text-secondary hover:text-ams-text-primary hover:bg-ams-surface-hover shrink-0"
     >
-      <FaTerminal className="size-3.5" />
+      <Terminal className="size-3.5" />
       <kbd className="hidden sm:inline text-[10px] font-mono text-ams-text-disabled">⌘K</kbd>
     </button>
   );
@@ -605,7 +608,7 @@ function CommandPaletteButton({ onOpen }: { onOpen?: () => void }) {
 function ViewActionButtons({ getToggleState, onExecuteAction }: ActionButtonGroupProps) {
   const { t } = useTranslation();
   return getToolStripSlotActions('view').map((action) => {
-    const Icon = action.icon ?? FaMagnifyingGlass;
+    const Icon = action.icon ?? Search;
     return (
       <ToolButton
         key={action.id}

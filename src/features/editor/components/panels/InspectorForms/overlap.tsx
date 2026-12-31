@@ -13,7 +13,7 @@
  *   3. 钉住时同时锁住所有 ObjectOverlapInfo 的 regionOverlapId 引用
  *      （由 reconcile.mergeOneObject 处理，UI 不需要管）
  */
-import { FaPlus, FaTrash } from 'react-icons/fa6';
+import { Plus, Trash2 } from 'lucide-react';
 import { Section, Value } from '@/components/ui/form-fields';
 import { useMapStore } from '@/stores/mapStore';
 import type { OverlapEntity, ObjectOverlapInfo } from '@/types/apollo';
@@ -158,7 +158,7 @@ function OverlapObjectRow({
           aria-label={t('inspector.overlap.removeObject')}
           className="shrink-0 rounded p-1 text-danger/70 hover:bg-danger/15 hover:text-danger"
         >
-          <FaTrash className="size-2.5" />
+          <Trash2 className="size-2.5" />
         </button>
       </div>
       <div className="mt-1 truncate text-[10px] text-fg-muted" title={describeObject(object)}>
@@ -268,7 +268,7 @@ function ParticipantsSection({ entity, mutate }: { entity: OverlapEntity; mutate
         onClick={() => mutate(addOverlapObject)}
         className="mt-1 flex items-center gap-1 rounded bg-surface-hover px-2 py-1 text-[10px] text-fg hover:bg-surface-active"
       >
-        <FaPlus className="size-2.5" />
+        <Plus className="size-2.5" />
         {t('inspector.overlap.addObject')}
       </button>
     </Section>
@@ -379,7 +379,7 @@ function RegionPolygonEditor({
           aria-label={t('inspector.overlap.removePolygon')}
           className="shrink-0 rounded p-1 text-danger/70 hover:bg-danger/15 hover:text-danger"
         >
-          <FaTrash className="size-2.5" />
+          <Trash2 className="size-2.5" />
         </button>
       </div>
       <GeometryPointsEditor
@@ -490,7 +490,7 @@ function RegionOverlapsSection({ entity, onPin, onUnpin, mutate }: RegionOverlap
                   aria-label={t('inspector.overlap.removeRegion')}
                   className="shrink-0 rounded p-1 text-danger/70 hover:bg-danger/15 hover:text-danger"
                 >
-                  <FaTrash className="size-2.5" />
+                  <Trash2 className="size-2.5" />
                 </button>
               </div>
             </Row>
@@ -509,7 +509,7 @@ function RegionOverlapsSection({ entity, onPin, onUnpin, mutate }: RegionOverlap
               onClick={() => mutate((live) => addRegionPolygon(live, i))}
               className="mt-1 flex items-center gap-1 rounded bg-surface-hover px-2 py-1 text-[10px] text-fg hover:bg-surface-active"
             >
-              <FaPlus className="size-2.5" />
+              <Plus className="size-2.5" />
               {t('inspector.overlap.addPolygon')}
             </button>
           </div>
@@ -521,7 +521,7 @@ function RegionOverlapsSection({ entity, onPin, onUnpin, mutate }: RegionOverlap
         onClick={() => mutate(addRegionOverlap)}
         className="mt-1 flex items-center gap-1 rounded bg-surface-hover px-2 py-1 text-[10px] text-fg hover:bg-surface-active"
       >
-        <FaPlus className="size-2.5" />
+        <Plus className="size-2.5" />
         {t('inspector.overlap.addRegion')}
       </button>
     </Section>

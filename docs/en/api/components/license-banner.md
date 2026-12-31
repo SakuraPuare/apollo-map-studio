@@ -12,13 +12,13 @@ description: Top-of-window license banner — picks color and copy from licenseS
 `LicenseBanner` is the slim strip between MenuBar and ToolStrip. It reads `useLicenseStore.state` and decides **whether** and **how** to show itself:
 
 - `activated` + perpetual (`expires === 0`) → hidden
-- `activated` + ≤14 days remaining → cyan/green "Manage license"
+- `activated` + ≤14 days remaining → success "Manage license"
 - `activated` + >14 days remaining → hidden
 - `trial` + >3 days remaining → hidden
-- `trial` + ≤3 days remaining → cyan; under 24h shows "Trial ends in Nh"
-- `expired_trial` / `expired_license` → amber warning + Activate button
-- `tampered` / `machine_mismatch` / `invalid` → rose blocking + escalated copy
-- `not_started` → grey pending notice
+- `trial` + ≤3 days remaining → primary; under 24h shows "Trial ends in Nh"
+- `expired_trial` / `expired_license` → warning + Activate button
+- `tampered` / `machine_mismatch` / `invalid` → danger blocking + escalated copy
+- `not_started` → fg pending notice
 
 Button copy varies: `Manage license` (activated but expiring) vs. `Activate` (everything else). Clicking calls `licenseStore.promptActivation()`, which ultimately opens [ActivationDialog](./activation-dialog.md).
 
@@ -34,14 +34,14 @@ export function LicenseBanner(): JSX.Element | null;
 
 ```ts
 const STATUS_TONE: Record<string, { bg, border, text, icon }> = {
-  activated: { … emerald …, icon: FaShield },
-  trial: { … cyan …, icon: FaClock },
-  expired_trial: { … amber …, icon: FaTriangleExclamation },
-  expired_license: { … amber …, icon: FaTriangleExclamation },
-  tampered: { … rose …, icon: FaTriangleExclamation },
-  machine_mismatch: { … rose …, icon: FaTriangleExclamation },
-  invalid: { … rose …, icon: FaTriangleExclamation },
-  not_started: { … zinc …, icon: FaClock },
+  activated: { … success …, icon: Shield },
+  trial: { … primary …, icon: Clock },
+  expired_trial: { … warning …, icon: TriangleAlert },
+  expired_license: { … warning …, icon: TriangleAlert },
+  tampered: { … danger …, icon: TriangleAlert },
+  machine_mismatch: { … danger …, icon: TriangleAlert },
+  invalid: { … danger …, icon: TriangleAlert },
+  not_started: { … fg …, icon: Clock },
 };
 ```
 
@@ -109,7 +109,7 @@ switch (state.status) {
   </div>
   {showButton && (
     <button onClick={() => promptActivation()} className="…">
-      <FaKey /> {state.status === 'activated' ? 'Manage license' : 'Activate'}
+      <KeyRound /> {state.status === 'activated' ? 'Manage license' : 'Activate'}
     </button>
   )}
 </div>
@@ -123,7 +123,7 @@ switch (state.status) {
 ## Known gaps
 
 - Does not display the exact expiry timestamp (only days/hours); users must open ActivationDialog to see the precise time.
-- Network jitter is not distinguished — `tampered` and `machine_mismatch` both show as a rose blocker; users in a flaky-network scenario might mistakenly think they have been locked out.
+- Network jitter is not distinguished — `tampered` and `machine_mismatch` both show as a danger blocker; users in a flaky-network scenario might mistakenly think they have been locked out.
 
 ## Source map
 

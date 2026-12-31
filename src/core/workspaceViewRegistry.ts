@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { IconType } from 'react-icons';
+import type { LucideIcon } from 'lucide-react';
 import type { TranslationKey } from '@/i18n';
 
 export type WorkspaceMode = 'drawing' | 'scene';
@@ -45,7 +45,7 @@ interface WorkspaceViewActionBase {
   id: WorkspaceViewId;
   actionId: WorkspaceViewActionId;
   labelKey: TranslationKey;
-  icon: IconType;
+  icon: LucideIcon;
   menuOrder: number;
   when?: WorkspaceWhenClause;
 }
@@ -71,7 +71,7 @@ interface SidebarViewActionDef {
 export interface SidebarViewDef {
   id: SidebarViewId;
   labelKey: TranslationKey;
-  icon: IconType;
+  icon: LucideIcon;
   placement: 'top' | 'bottom';
   order: number;
   kind: 'panel' | 'modal';

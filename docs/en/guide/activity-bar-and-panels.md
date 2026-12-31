@@ -21,13 +21,13 @@ description: Activity Bar tabs, Sidebar routing, the Dockview panel system, draw
 
 `ActivityBar.tsx:11-17`:
 
-| Tab id     | Icon                 | Label    | Backing panel               |
-| ---------- | -------------------- | -------- | --------------------------- |
-| `explorer` | 📁 FaFolderTree      | Explorer | `MapOutline`                |
-| `layers`   | 🗂 FaLayerGroup       | Layers   | `LayerTree`                 |
-| `search`   | 🔍 FaMagnifyingGlass | Search   | `SearchPanel`               |
-| `timeline` | ⏱ FaClock            | Timeline | (focuses central Dockview)  |
-| `settings` | ⚙ FaGear             | Settings | Opens `SettingsPanel` modal |
+| Tab id     | Icon          | Label    | Backing panel               |
+| ---------- | ------------- | -------- | --------------------------- |
+| `explorer` | 📁 FolderTree | Explorer | `MapOutline`                |
+| `layers`   | 🗂 Layers      | Layers   | `LayerTree`                 |
+| `search`   | 🔍 Search     | Search   | `SearchPanel`               |
+| `timeline` | ⏱ Clock       | Timeline | (focuses central Dockview)  |
+| `settings` | ⚙ Settings    | Settings | Opens `SettingsPanel` modal |
 
 Tabs are split into two groups (`tabs.slice(0, 4)` top, `tabs.slice(4)` bottom): four primary tabs at the top and `settings` pinned at the bottom — VS-Code style.
 

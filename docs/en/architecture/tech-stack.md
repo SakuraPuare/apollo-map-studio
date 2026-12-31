@@ -13,7 +13,7 @@ don't propose downgrades casually.
 
 ::: tip TL;DR
 
-- **Framework & UI:** `react@19`, `tailwind@4`, `@radix-ui/*`, `shadcn` (devDep), `react-icons`, `react-arborist`
+- **Framework & UI:** `react@19`, `tailwind@4`, `@radix-ui/*`, `shadcn` (devDep), `lucide-react`, `react-arborist`
 - **State:** `zustand@5`, `zundo@2`, `immer@11`
 - **State machines:** `xstate@5`, `@xstate/react@6`
 - **Rendering:** `maplibre-gl@5`
@@ -37,18 +37,18 @@ don't propose downgrades casually.
 
 ### 1.2 UI primitives (Radix + shadcn)
 
-| Package                         | Version   | Role                       | Why                                                                           |
-| ------------------------------- | --------- | -------------------------- | ----------------------------------------------------------------------------- |
-| `@radix-ui/react-context-menu`  | `^2.2.16` | Right-click menu primitive | Unstyled and accessibility-complete; shadcn/ui supplies the theme.            |
-| `@radix-ui/react-dialog`        | `^1.1.15` | Modal dialog               | Backs the command palette, activation dialog, and PROJ picker.                |
-| `@radix-ui/react-dropdown-menu` | `^2.1.16` | MenuBar dropdowns          | Driven by `getMenuActions(menu)` from the ActionRegistry.                     |
-| `@radix-ui/react-tooltip`       | `^1.2.8`  | Tooltip                    | ToolStrip shortcut hints.                                                     |
-| `cmdk`                          | `^1.1.1`  | Command palette            | Vercel's open-source palette; binds to `getCommandPaletteActions()` directly. |
-| `class-variance-authority`      | `^0.7.1`  | Variant builder            | Implements `variant` props on shadcn-style components.                        |
-| `clsx`                          | `^2.1.1`  | className concat           | Standard pairing with `tailwind-merge`.                                       |
-| `tailwind-merge`                | `^3.5.0`  | Utility deduplication      | Resolves conflicts between user-supplied `className` and component defaults.  |
-| `react-icons`                   | `^5.6.0`  | Icon set                   | `react-icons/fa6` powers `ActionDef.icon` (`registry/definitions.ts:1-19`).   |
-| `react-arborist`                | `^3.4.3`  | Virtualised tree           | The Sidebar layer tree stays at 60 fps with 10 000+ entities.                 |
+| Package                         | Version   | Role                       | Why                                                                                              |
+| ------------------------------- | --------- | -------------------------- | ------------------------------------------------------------------------------------------------ |
+| `@radix-ui/react-context-menu`  | `^2.2.16` | Right-click menu primitive | Unstyled and accessibility-complete; shadcn/ui supplies the theme.                               |
+| `@radix-ui/react-dialog`        | `^1.1.15` | Modal dialog               | Backs the command palette, activation dialog, and PROJ picker.                                   |
+| `@radix-ui/react-dropdown-menu` | `^2.1.16` | MenuBar dropdowns          | Driven by `getMenuActions(menu)` from the ActionRegistry.                                        |
+| `@radix-ui/react-tooltip`       | `^1.2.8`  | Tooltip                    | ToolStrip shortcut hints.                                                                        |
+| `cmdk`                          | `^1.1.1`  | Command palette            | Vercel's open-source palette; binds to `getCommandPaletteActions()` directly.                    |
+| `class-variance-authority`      | `^0.7.1`  | Variant builder            | Implements `variant` props on shadcn-style components.                                           |
+| `clsx`                          | `^2.1.1`  | className concat           | Standard pairing with `tailwind-merge`.                                                          |
+| `tailwind-merge`                | `^3.5.0`  | Utility deduplication      | Resolves conflicts between user-supplied `className` and component defaults.                     |
+| `lucide-react`                  | `1.98.0`  | Icon set                   | Named imports (e.g. `Upload`, `Trash2`) power `ActionDef.icon` (`registry/definitions.ts:1-19`). |
+| `react-arborist`                | `^3.4.3`  | Virtualised tree           | The Sidebar layer tree stays at 60 fps with 10 000+ entities.                                    |
 
 ### 1.3 State layer
 

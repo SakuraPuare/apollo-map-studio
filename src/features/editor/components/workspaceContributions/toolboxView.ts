@@ -1,4 +1,4 @@
-import { FaToolbox } from 'react-icons/fa6';
+import { Toolbox } from 'lucide-react';
 import { registerWorkspacePanelView } from '@/core/workspaceViewRegistry';
 
 const duplicate = { duplicate: 'ignore' } as const;
@@ -11,7 +11,7 @@ export function registerWorkspaceContribution(): void {
       id: 'toolbox',
       actionId: 'view:toolbox',
       labelKey: 'workspace.view.toolbox',
-      icon: FaToolbox,
+      icon: Toolbox,
       menuOrder: 26,
       panelId: 'toolbox',
     },

@@ -1,12 +1,4 @@
-import {
-  FaMinus,
-  FaRegSquare,
-  FaSquare,
-  FaXmark,
-  FaDesktop,
-  FaShield,
-  FaTriangleExclamation,
-} from 'react-icons/fa6';
+import { Minus, Monitor, Shield, Square, TriangleAlert, X } from 'lucide-react';
 import logoUrl from '@/assets/logo.svg';
 import { appBridge, isDesktopRuntime, type DesktopWindowState } from '@/api/app-bridge';
 import { formatLicenseShortStatus } from '@/features/license/lib/licenseDisplay';
@@ -32,7 +24,7 @@ function LicenseChip() {
   const promptActivation = useLicenseStore((s) => s.promptActivation);
   useTranslation();
   const ok = state.canEdit;
-  const Icon = ok ? FaShield : FaTriangleExclamation;
+  const Icon = ok ? Shield : TriangleAlert;
 
   return (
     <button
@@ -69,7 +61,7 @@ function WindowControls({ state }: { state: DesktopWindowState }) {
         data-testid="window-minimize"
         onClick={() => void appBridge.minimizeWindow()}
       >
-        <FaMinus className="size-3" />
+        <Minus className="size-3" />
       </button>
       <button
         type="button"
@@ -81,7 +73,7 @@ function WindowControls({ state }: { state: DesktopWindowState }) {
         data-testid="window-maximize-toggle"
         onClick={() => void appBridge.toggleMaximizeWindow()}
       >
-        {state.isMaximized ? <FaSquare className="size-3" /> : <FaRegSquare className="size-3" />}
+        <Square className="size-3" />
       </button>
       <button
         type="button"
@@ -91,7 +83,7 @@ function WindowControls({ state }: { state: DesktopWindowState }) {
         data-testid="window-close"
         onClick={() => void appBridge.closeWindow()}
       >
-        <FaXmark className="size-3.5" />
+        <X className="size-3.5" />
       </button>
     </div>
   );
@@ -103,7 +95,7 @@ export function DesktopTitleBar({ windowState }: DesktopTitleBarProps) {
   if (!desktop) return null;
 
   const platform = windowState?.platform ?? window.apolloMapStudio?.platform;
-  const PlatformIcon = FaDesktop;
+  const PlatformIcon = Monitor;
 
   return (
     <div

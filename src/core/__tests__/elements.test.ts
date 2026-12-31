@@ -112,7 +112,8 @@ describe('MAP_ELEMENTS', () => {
       expect(element.tools).toContain(element.defaultTool);
       expect(element.labelKey).toBeTruthy();
       expect(element.color).toMatch(/^#/);
-      expect(typeof element.icon).toBe('function');
+      expect(['function', 'object']).toContain(typeof element.icon);
+      expect(element.icon).toBeTruthy();
       expect(elementColor(element.type)).toBe(element.color);
     }
     expect(elementColor('not-a-real-entity')).toBeUndefined();

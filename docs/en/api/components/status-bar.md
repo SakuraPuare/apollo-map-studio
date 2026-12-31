@@ -16,7 +16,7 @@ description: 24-pixel bottom status bar — surfaces app mode, FSM state, entity
 - `Mode: Drawing / Scene` — current `appMode` from `useUIStore`
 - FSM state indicator dot + label (`idle` / `Selected` / `Dragging` / `Draw: Polyline` …); under draw states the dot turns cyan + `animate-pulse`
 - `Entities: N` — entity count
-- If an Apollo map is loaded: `<FaMap /> {filename}` + `lane=N road=N`; hover shows the full PROJ string
+- If an Apollo map is loaded: `<Map /> {filename}` + `lane=N road=N`; hover shows the full PROJ string
 
 **Right half:**
 

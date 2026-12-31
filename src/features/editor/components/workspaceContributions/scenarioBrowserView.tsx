@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react';
-import { FaCarTunnel } from 'react-icons/fa6';
+import { TrainFrontTunnel } from 'lucide-react';
 import { registerSidebarView } from '@/core/workspaceViewRegistry';
 import { duplicate, PanelFallback } from './shared';
 
@@ -17,7 +17,7 @@ export function registerWorkspaceContribution(): void {
     {
       id: 'scenarios',
       labelKey: 'workspace.view.scenarios',
-      icon: FaCarTunnel,
+      icon: TrainFrontTunnel,
       placement: 'top',
       order: 5,
       kind: 'panel',

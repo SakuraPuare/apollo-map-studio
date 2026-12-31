@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useEffectEvent } from 'react';
-import { FaCarTunnel, FaMap } from 'react-icons/fa6';
+import { Map, TrainFrontTunnel } from 'lucide-react';
 import { clsx } from 'clsx';
 import {
   formatShortcut,
@@ -217,7 +217,7 @@ function ModeToggle() {
         >
           1
         </span>
-        <FaMap aria-hidden="true" className="size-3" />
+        <Map aria-hidden="true" className="size-3" />
         <span className="hidden sm:inline">{t('layout.mode.drawing')}</span>
         <span
           aria-hidden="true"
@@ -244,7 +244,7 @@ function ModeToggle() {
         >
           2
         </span>
-        <FaCarTunnel aria-hidden="true" className="size-3" />
+        <TrainFrontTunnel aria-hidden="true" className="size-3" />
         <span className="hidden sm:inline">{t('layout.mode.scene')}</span>
         <span
           aria-hidden="true"

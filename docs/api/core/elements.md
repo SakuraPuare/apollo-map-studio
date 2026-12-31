@@ -13,7 +13,7 @@ description: 12 类 Apollo HD 地图实体的元数据：颜色、图标、允�
 `elements.ts` 定义了 Apollo HD 地图能编辑的**全部** 12 类元素的"元数据卡片"：
 
 - 渲染颜色（hot layer + ToolStrip 图标 tint）
-- 显示图标（react-icons 直接引用）
+- 显示图标（lucide-react 组件直接引用）
 - 允许的绘制工具
 - 默认绘制工具
 - 几何类型（line / polygon）
@@ -57,7 +57,7 @@ export interface MapElementDef {
   defaultTool: DrawTool; // 选中元素时默认用的工具
   color: string; // hex RGB
   geometry: 'line' | 'polygon';
-  icon: IconType; // react-icons 组件
+  icon: LucideIcon; // lucide-react 组件
 }
 ```
 

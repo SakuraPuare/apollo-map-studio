@@ -11,7 +11,7 @@ description: Apollo Map Studio 全部直接依赖的版本、角色与选型动�
 
 ::: tip 总览
 
-- 框架与 UI：`react@19`、`tailwind@4`、`@radix-ui/*`、`shadcn` (devDep)、`react-icons`、`react-arborist`
+- 框架与 UI：`react@19`、`tailwind@4`、`@radix-ui/*`、`shadcn` (devDep)、`lucide-react`、`react-arborist`
 - 状态：`zustand@5`、`zundo@2`、`immer@11`
 - 状态机：`xstate@5`、`@xstate/react@6`
 - 渲染：`maplibre-gl@5`
@@ -35,18 +35,18 @@ description: Apollo Map Studio 全部直接依赖的版本、角色与选型动�
 
 ### 1.2 UI 组件 (Radix + shadcn)
 
-| 包                              | 版本      | 角色            | 动机                                                                           |
-| ------------------------------- | --------- | --------------- | ------------------------------------------------------------------------------ |
-| `@radix-ui/react-context-menu`  | `^2.2.16` | 右键菜单原语    | 无样式 + 可访问性已做完，shadcn/ui 在它之上做主题。                            |
-| `@radix-ui/react-dialog`        | `^1.1.15` | 模态对话框      | 命令面板、激活对话框、PROJ 选择器都基于它。                                    |
-| `@radix-ui/react-dropdown-menu` | `^2.1.16` | 顶部 MenuBar    | MenuBar 子菜单 → 由 ActionRegistry `getMenuActions(menu)` 数据驱动。           |
-| `@radix-ui/react-tooltip`       | `^1.2.8`  | 悬浮提示        | ToolStrip 工具按钮的快捷键提示。                                               |
-| `cmdk`                          | `^1.1.1`  | Command palette | Vercel 出品，键盘可达性优秀；与 `getCommandPaletteActions()` 数据驱动绑定。    |
-| `class-variance-authority`      | `^0.7.1`  | variant 工具    | shadcn 风格组件的 variant prop 实现。                                          |
-| `clsx`                          | `^2.1.1`  | className 拼接  | 标配，与 `tailwind-merge` 搭配解决冲突。                                       |
-| `tailwind-merge`                | `^3.5.0`  | utility 去冲突  | 用户传入 `className` 与组件默认 utility 冲突时合并。                           |
-| `react-icons`                   | `^5.6.0`  | 图标            | `react-icons/fa6` 是 `ActionDef.icon` 的来源，`registry/definitions.ts:1-19`。 |
-| `react-arborist`                | `^3.4.3`  | 虚拟化树        | Sidebar 的图层树支持万级条目仍然 60fps。                                       |
+| 包                              | 版本      | 角色            | 动机                                                                                                         |
+| ------------------------------- | --------- | --------------- | ------------------------------------------------------------------------------------------------------------ |
+| `@radix-ui/react-context-menu`  | `^2.2.16` | 右键菜单原语    | 无样式 + 可访问性已做完，shadcn/ui 在它之上做主题。                                                          |
+| `@radix-ui/react-dialog`        | `^1.1.15` | 模态对话框      | 命令面板、激活对话框、PROJ 选择器都基于它。                                                                  |
+| `@radix-ui/react-dropdown-menu` | `^2.1.16` | 顶部 MenuBar    | MenuBar 子菜单 → 由 ActionRegistry `getMenuActions(menu)` 数据驱动。                                         |
+| `@radix-ui/react-tooltip`       | `^1.2.8`  | 悬浮提示        | ToolStrip 工具按钮的快捷键提示。                                                                             |
+| `cmdk`                          | `^1.1.1`  | Command palette | Vercel 出品，键盘可达性优秀；与 `getCommandPaletteActions()` 数据驱动绑定。                                  |
+| `class-variance-authority`      | `^0.7.1`  | variant 工具    | shadcn 风格组件的 variant prop 实现。                                                                        |
+| `clsx`                          | `^2.1.1`  | className 拼接  | 标配，与 `tailwind-merge` 搭配解决冲突。                                                                     |
+| `tailwind-merge`                | `^3.5.0`  | utility 去冲突  | 用户传入 `className` 与组件默认 utility 冲突时合并。                                                         |
+| `lucide-react`                  | `1.98.0`  | 图标            | 全站图标组件；命名导入（如 `Upload` / `Trash2`）即 `ActionDef.icon` 的来源，`registry/definitions.ts:1-19`。 |
+| `react-arborist`                | `^3.4.3`  | 虚拟化树        | Sidebar 的图层树支持万级条目仍然 60fps。                                                                     |
 
 ### 1.3 状态层
 

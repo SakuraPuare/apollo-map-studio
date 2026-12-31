@@ -12,13 +12,13 @@ description: 顶部许可状态条——根据 licenseStore 的 status / daysRem
 `LicenseBanner` 是 MenuBar 下方、ToolStrip 上方的薄横幅。它根据 `useLicenseStore` 的 `state.status` 决定**是否**显示和**如何**显示：
 
 - `activated` 且永久（`expires === 0`）→ 不显示
-- `activated` 且 ≤14 天到期 → cyan/绿色"Manage license"提示
+- `activated` 且 ≤14 天到期 → success "Manage license"提示
 - `activated` 且 >14 天到期 → 不显示
 - `trial` 且 >3 天剩余 → 不显示
-- `trial` 且 ≤3 天 → cyan 提示，剩 24h 内显示"Trial ends in Nh"
-- `expired_trial` / `expired_license` → amber 警告 + Activate 按钮
-- `tampered` / `machine_mismatch` / `invalid` → rose 阻断 + 强提示
-- `not_started` → 灰色 pending 提示
+- `trial` 且 ≤3 天 → primary 提示，剩 24h 内显示"Trial ends in Nh"
+- `expired_trial` / `expired_license` → warning 警告 + Activate 按钮
+- `tampered` / `machine_mismatch` / `invalid` → danger 阻断 + 强提示
+- `not_started` → fg pending 提示
 
 按钮文案根据状态不同：`Manage license`（已激活但快到期）/ `Activate`（其他需操作场景）。点击调用 `licenseStore.promptActivation()`，最终触发 [ActivationDialog](./activation-dialog.md)。
 
@@ -34,14 +34,14 @@ export function LicenseBanner(): JSX.Element | null;
 
 ```ts
 const STATUS_TONE: Record<string, { bg, border, text, icon }> = {
-  activated: { … emerald …, icon: FaShield },
-  trial: { … cyan …, icon: FaClock },
-  expired_trial: { … amber …, icon: FaTriangleExclamation },
-  expired_license: { … amber …, icon: FaTriangleExclamation },
-  tampered: { … rose …, icon: FaTriangleExclamation },
-  machine_mismatch: { … rose …, icon: FaTriangleExclamation },
-  invalid: { … rose …, icon: FaTriangleExclamation },
-  not_started: { … zinc …, icon: FaClock },
+  activated: { … success …, icon: Shield },
+  trial: { … primary …, icon: Clock },
+  expired_trial: { … warning …, icon: TriangleAlert },
+  expired_license: { … warning …, icon: TriangleAlert },
+  tampered: { … danger …, icon: TriangleAlert },
+  machine_mismatch: { … danger …, icon: TriangleAlert },
+  invalid: { … danger …, icon: TriangleAlert },
+  not_started: { … fg …, icon: Clock },
 };
 ```
 
@@ -109,7 +109,7 @@ switch (state.status) {
   </div>
   {showButton && (
     <button onClick={() => promptActivation()} className="…">
-      <FaKey /> {state.status === 'activated' ? 'Manage license' : 'Activate'}
+      <KeyRound /> {state.status === 'activated' ? 'Manage license' : 'Activate'}
     </button>
   )}
 </div>
@@ -123,7 +123,7 @@ switch (state.status) {
 ## 已知缺口
 
 - 不显示具体到期时间（仅 days/hours），用户必须打开 ActivationDialog 才看到精确时间戳。
-- 离线 / 无网络时 LicenseBanner 不区分——`tampered` 与 `machine_mismatch` 都显示 rose 阻断，可能让正在网络抖动场景的用户误以为被锁。
+- 离线 / 无网络时 LicenseBanner 不区分——`tampered` 与 `machine_mismatch` 都显示 danger 阻断，可能让正在网络抖动场景的用户误以为被锁。
 
 ## 源码索引
 

@@ -8,7 +8,7 @@ import {
   type RefObject,
 } from 'react';
 import { Tree, type NodeApi, type TreeApi } from 'react-arborist';
-import { FaPlus } from 'react-icons/fa6';
+import { Plus } from 'lucide-react';
 import { clsx } from 'clsx';
 import { scrollAreaClassName } from '@apollo-frontend/ui';
 import { getEntityLabel } from '@/core/entityRegistry';
@@ -154,7 +154,7 @@ const LayerTreeActions = memo(function LayerTreeActions({
         className={createButtonClass(roadLocked)}
         title={roadLocked ? t('tree.roadLocked') : t('tree.createRoadTitle')}
       >
-        <FaPlus className="size-2.5 shrink-0" />
+        <Plus className="size-2.5 shrink-0" />
         <span className="min-w-0 truncate">{getEntityLabel('road')}</span>
       </button>
       <button
@@ -164,7 +164,7 @@ const LayerTreeActions = memo(function LayerTreeActions({
         className={createButtonClass(rsuLocked)}
         title={rsuLocked ? t('tree.rsuLocked') : t('tree.createRsuTitle')}
       >
-        <FaPlus className="size-2.5 shrink-0" />
+        <Plus className="size-2.5 shrink-0" />
         <span className="min-w-0 truncate">{getEntityLabel('rsu')}</span>
       </button>
     </div>

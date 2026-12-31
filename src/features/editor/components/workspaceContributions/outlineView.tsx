@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react';
-import { FaSliders } from 'react-icons/fa6';
+import { SlidersHorizontal } from 'lucide-react';
 import { registerSidebarView } from '@/core/workspaceViewRegistry';
 import { duplicate, PanelFallback } from './shared';
 
@@ -17,7 +17,7 @@ export function registerWorkspaceContribution(): void {
     {
       id: 'outline',
       labelKey: 'workspace.view.outline',
-      icon: FaSliders,
+      icon: SlidersHorizontal,
       placement: 'top',
       order: 10,
       kind: 'panel',

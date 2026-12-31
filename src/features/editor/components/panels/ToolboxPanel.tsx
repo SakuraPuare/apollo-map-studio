@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import {
-  FaArrowsRotate,
-  FaChartSimple,
-  FaCompress,
-  FaLayerGroup,
-  FaRotate,
-  FaSliders,
-  FaTriangleExclamation,
-} from 'react-icons/fa6';
+  ChartColumn,
+  Layers,
+  Minimize2,
+  RefreshCw,
+  RotateCw,
+  SlidersHorizontal,
+  TriangleAlert,
+} from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { formatNumber, t, useTranslation } from '@/i18n';
 import {
@@ -138,7 +138,7 @@ export function ToolboxPanelView({
           />
         </div>
         <ToolButton
-          icon={<FaCompress className="size-3.5" />}
+          icon={<Minimize2 className="size-3.5" />}
           label={
             busyTool === 'simplify'
               ? t('panels.toolbox.action.processing')
@@ -152,7 +152,7 @@ export function ToolboxPanelView({
       <ToolSection title={t('panels.toolbox.section.geometry')}>
         <div className="grid grid-cols-1 gap-2">
           <ToolButton
-            icon={<FaRotate className="size-3.5" />}
+            icon={<RotateCw className="size-3.5" />}
             label={
               busyTool === 'derive'
                 ? t('panels.toolbox.action.processing')
@@ -162,7 +162,7 @@ export function ToolboxPanelView({
             onClick={onRederive}
           />
           <ToolButton
-            icon={<FaArrowsRotate className="size-3.5" />}
+            icon={<RefreshCw className="size-3.5" />}
             label={
               busyTool === 'overlap'
                 ? t('panels.toolbox.action.processing')
@@ -176,7 +176,7 @@ export function ToolboxPanelView({
 
       <ToolSection title={t('panels.toolbox.section.attributes')}>
         <ToolButton
-          icon={<FaSliders className="size-3.5" />}
+          icon={<SlidersHorizontal className="size-3.5" />}
           label={t('panels.toolbox.attributes.open')}
           testId="toolbox-map-attributes"
           disabled={disabled}
@@ -186,7 +186,7 @@ export function ToolboxPanelView({
 
       <ToolSection title={t('panels.toolbox.section.merge')}>
         <ToolButton
-          icon={<FaLayerGroup className="size-3.5" />}
+          icon={<Layers className="size-3.5" />}
           label={t('panels.toolbox.merge.open')}
           testId="toolbox-map-merge"
           disabled={disabled}
@@ -221,7 +221,7 @@ function ToolboxStatsHeader({ stats }: { stats: ToolboxPanelViewProps['stats'] }
   return (
     <div className="min-w-0 border-b border-border-subtle p-3">
       <div className="mb-2 flex min-w-0 items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-fg-muted">
-        <FaChartSimple className="size-3.5 shrink-0" />
+        <ChartColumn className="size-3.5 shrink-0" />
         <span className="min-w-0 truncate">{t('panels.toolbox.title')}</span>
       </div>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))] gap-1.5">
@@ -301,7 +301,7 @@ function ResultStrip({ message }: { message: ToolResultMessage }) {
   return (
     <div className={`min-w-0 break-words rounded border px-3 py-2 ${toneClass}`}>
       <div className="flex min-w-0 items-center gap-2 text-[11px] font-medium">
-        {message.tone !== 'ok' && <FaTriangleExclamation className="size-3.5 shrink-0" />}
+        {message.tone !== 'ok' && <TriangleAlert className="size-3.5 shrink-0" />}
         <span className="min-w-0 break-words">{message.title}</span>
       </div>
       <div className="mt-1 break-words text-[11px] leading-4 text-fg-secondary">

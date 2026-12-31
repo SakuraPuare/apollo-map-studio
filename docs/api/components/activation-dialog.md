@@ -82,7 +82,7 @@ export function ActivationDialog(): JSX.Element | null;
       )}
       <Section title="Paste activation code">
         <textarea ref={textareaRef} … />
-        {error && <ErrorBox icon={FaCircleExclamation}>{error}</ErrorBox>}
+        {error && <ErrorBox icon={CircleAlert}>{error}</ErrorBox>}
       </Section>
       {state.status === 'tampered' && <p className="text-amber">…re-activation required after correcting system clock…</p>}
     </div>

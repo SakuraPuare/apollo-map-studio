@@ -14,7 +14,7 @@ description: Metadata for the 12 Apollo HD-map entity types — colors, icons, a
 entity types editable in the studio:
 
 - Render color (hot layer + ToolStrip icon tint)
-- Display icon (react-icons direct reference, not string registry)
+- Display icon (lucide-react component direct reference, not string registry)
 - Allowed draw tools
 - Default draw tool
 - Geometry kind (line / polygon)
@@ -60,7 +60,7 @@ export interface MapElementDef {
   defaultTool: DrawTool; // tool selected when this element is picked
   color: string; // hex RGB
   geometry: 'line' | 'polygon';
-  icon: IconType; // react-icons component
+  icon: LucideIcon; // lucide-react component
 }
 ```
 

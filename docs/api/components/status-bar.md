@@ -16,7 +16,7 @@ description: 24px 高底部状态条——显示应用模式、FSM 状态、实�
 - `Mode: 绘图 / 场景` — 当前 `appMode`（`useUIStore`）
 - FSM 状态指示灯 + 文本（`idle` / `Selected` / `Dragging` / `Draw: Polyline` …），绘图状态下圆点 cyan + `animate-pulse`
 - `Entities: N` — 实体计数
-- 若已导入 Apollo 地图：`<FaMap /> {filename}` + `lane=N road=N` 计数；hover 显示完整 PROJ 字符串
+- 若已导入 Apollo 地图：`<Map /> {filename}` + `lane=N road=N` 计数；hover 显示完整 PROJ 字符串
 
 **右半区：**
 

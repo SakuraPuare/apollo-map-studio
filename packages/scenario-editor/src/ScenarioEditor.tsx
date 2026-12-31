@@ -1,14 +1,7 @@
 /* eslint-disable react-you-might-not-need-an-effect/no-event-handler, react-you-might-not-need-an-effect/no-derived-state, react-you-might-not-need-an-effect/no-chain-state-updates, react-you-might-not-need-an-effect/no-pass-live-state-to-parent, react-you-might-not-need-an-effect/no-pass-data-to-parent -- Embedded editor bootstraps the scenario from async base_map decode + props and reports dirty state to the host. */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useActorRef } from '@xstate/react';
-import {
-  FaCode,
-  FaFloppyDisk,
-  FaListCheck,
-  FaListUl,
-  FaRotateLeft,
-  FaRotateRight,
-} from 'react-icons/fa6';
+import { Code, List, ListChecks, RotateCcw, RotateCw, Save } from 'lucide-react';
 import { clsx } from 'clsx';
 
 import { EditorProvider } from '@/stores/context/EditorContext';
@@ -621,7 +614,7 @@ export function ScenarioEditor({
                 aria-label={strings.undo}
                 className={BUTTON_GHOST_CLASS}
               >
-                <FaRotateLeft className="size-3" />
+                <RotateCcw className="size-3" />
               </button>
               <button
                 type="button"
@@ -632,7 +625,7 @@ export function ScenarioEditor({
                 aria-label={strings.redo}
                 className={BUTTON_GHOST_CLASS}
               >
-                <FaRotateRight className="size-3" />
+                <RotateCw className="size-3" />
               </button>
 
               <button
@@ -649,7 +642,7 @@ export function ScenarioEditor({
                 }
                 className="inline-flex h-7 items-center gap-1 rounded bg-ams-accent px-2.5 text-[11px] font-medium text-ams-accent-fg hover:bg-ams-accent-hover disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ams-accent"
               >
-                <FaFloppyDisk className="size-3" />
+                <Save className="size-3" />
                 {saving ? strings.saving : strings.save}
               </button>
 
@@ -775,7 +768,7 @@ export function ScenarioEditor({
                       : 'text-ams-text-secondary hover:bg-ams-surface-hover',
                   )}
                 >
-                  <FaListCheck className="size-3" aria-hidden="true" />
+                  <ListChecks className="size-3" aria-hidden="true" />
                   {strings.inspectorTab}
                 </button>
                 <button
@@ -791,7 +784,7 @@ export function ScenarioEditor({
                       : 'text-ams-text-secondary hover:bg-ams-surface-hover',
                   )}
                 >
-                  <FaListUl className="size-3" aria-hidden="true" />
+                  <List className="size-3" aria-hidden="true" />
                   {strings.schemaTab}
                 </button>
                 <button
@@ -807,7 +800,7 @@ export function ScenarioEditor({
                       : 'text-ams-text-secondary hover:bg-ams-surface-hover',
                   )}
                 >
-                  <FaCode className="size-3" aria-hidden="true" />
+                  <Code className="size-3" aria-hidden="true" />
                   {strings.jsonTab}
                 </button>
               </div>

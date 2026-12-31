@@ -1,4 +1,4 @@
-import type { IconType } from 'react-icons';
+import type { LucideIcon } from 'lucide-react';
 import type { DrawTool } from '@/core/fsm/editorMachine';
 import type { WorkspaceMode, WorkspaceViewActionId } from '@/core/workspaceViews';
 import type { TranslationKey } from '@/i18n';
@@ -66,7 +66,7 @@ export interface ActionDef {
   category: ActionCategory;
   shortcut?: string;
   keybinding?: KeyBinding;
-  icon?: IconType;
+  icon?: LucideIcon;
   inCommandPalette: boolean;
   menu?: ActionMenuId;
   menuOrder?: number;

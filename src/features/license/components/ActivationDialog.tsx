@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, type RefObject } from 'react';
-import { FaXmark, FaCopy, FaCheck, FaCircleExclamation } from 'react-icons/fa6';
+import { X, Copy, Check, CircleAlert } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { useModalDialog } from '@/hooks/useModalDialog';
 import { licenseBridge, type LicenseState } from '@/api/license-bridge';
@@ -259,7 +259,7 @@ function ActivationHeader({
         aria-label={t('license.activation.close')}
         data-testid="activation-close"
       >
-        <FaXmark className="size-4" />
+        <X className="size-4" />
       </button>
     </div>
   );
@@ -292,7 +292,7 @@ function MachineCodeSection({
           onClick={onCopy}
           className="inline-flex w-fit shrink-0 items-center gap-1 rounded border border-border px-3 py-2 text-xs text-fg hover:bg-surface-active sm:w-auto"
         >
-          {copied ? <FaCheck className="size-3" /> : <FaCopy className="size-3" />}
+          {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
           {copied ? t('common.copied') : t('common.copy')}
         </button>
       </div>
@@ -367,7 +367,7 @@ function ActivationCodeSection({
 function ActivationError({ error }: { error: string }) {
   return (
     <div className="flex items-start gap-2 px-3 py-2 bg-danger/10 border border-danger/30 rounded text-xs text-danger">
-      <FaCircleExclamation className="size-3.5 mt-0.5 shrink-0" />
+      <CircleAlert className="size-3.5 mt-0.5 shrink-0" />
       <span>{error}</span>
     </div>
   );

@@ -1,13 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  FaBookOpen,
-  FaCheck,
-  FaCopy,
-  FaKey,
-  FaShield,
-  FaTriangleExclamation,
-  FaXmark,
-} from 'react-icons/fa6';
+import { BookOpen, Check, Copy, KeyRound, Shield, TriangleAlert, X } from 'lucide-react';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { appBridge, type AppRuntimeInfo } from '@/api/app-bridge';
 import {
@@ -100,7 +92,7 @@ function LicenseDetails() {
   const now = useNow();
   const [copied, setCopied] = useState(false);
   const blocked = !state.canEdit;
-  const StatusIcon = blocked ? FaTriangleExclamation : FaShield;
+  const StatusIcon = blocked ? TriangleAlert : Shield;
   const summary = formatLicenseExpirySummary(state, now);
 
   const copyMachineCode = async () => {
@@ -131,7 +123,7 @@ function LicenseDetails() {
             onClick={promptActivation}
             className="inline-flex shrink-0 items-center gap-1.5 rounded border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs text-primary hover:bg-primary/20"
           >
-            <FaKey className="size-3" />
+            <KeyRound className="size-3" />
             {state.status === 'activated'
               ? t('dialogs.about.manageLicense')
               : t('dialogs.about.activate')}
@@ -191,7 +183,7 @@ function LicenseDetails() {
               data-testid="about-copy-device-code"
               className="inline-flex w-fit items-center gap-1 rounded border border-border px-2 py-1 text-[11px] text-fg hover:bg-surface-active disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
             >
-              {copied ? <FaCheck className="size-3" /> : <FaCopy className="size-3" />}
+              {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
               {copied ? t('common.copied') : t('common.copy')}
             </button>
           </div>
@@ -239,7 +231,7 @@ function AboutFooter({ onClose }: Pick<AboutDialogProps, 'onClose'>) {
         className="px-3 py-1.5 text-xs rounded border border-border text-fg hover:bg-surface-active inline-flex items-center gap-2"
         data-testid="about-help"
       >
-        <FaBookOpen className="size-3" />
+        <BookOpen className="size-3" />
         {t('dialogs.about.help')}
       </button>
       <button
@@ -321,7 +313,7 @@ export function AboutDialog({ open, onClose }: AboutDialogProps) {
             aria-label={t('common.close')}
             data-testid="about-close-header"
           >
-            <FaXmark className="size-4" />
+            <X className="size-4" />
           </button>
         </header>
 

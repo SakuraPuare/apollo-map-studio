@@ -1,4 +1,4 @@
-import { FaPlus, FaTrash } from 'react-icons/fa6';
+import { Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import type { SchemaArrayNode } from '@/io/scenario/schema';
 import { formatPath, initialValueFor } from './model';
@@ -43,7 +43,7 @@ export function ScenarioArrayEditor({
                 onClick={() => handlers.onDeleteValue(itemPath)}
                 className="rounded p-0.5 text-fg-muted hover:bg-danger/15 hover:text-danger"
               >
-                <FaTrash className="size-2.5" />
+                <Trash2 className="size-2.5" />
               </button>
             </div>
             <ScenarioNodeEditor
@@ -66,7 +66,7 @@ export function ScenarioArrayEditor({
         }
         className="flex items-center gap-1 rounded bg-surface-hover px-2 py-0.5 text-[10px] text-fg hover:bg-surface-active"
       >
-        <FaPlus className="size-2.5" />
+        <Plus className="size-2.5" />
         {t('scenario.editor.add')}
       </button>
     </div>

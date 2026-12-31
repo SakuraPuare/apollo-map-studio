@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { FaChevronDown, FaChevronUp, FaMagnifyingGlass } from 'react-icons/fa6';
+import { ChevronDown, ChevronUp, Search } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { isRecord } from '@/io/scenario/detect';
 import { APOLLO_SCENARIO_FILE_SCHEMA, APOLLO_SCENARIO_REGISTRY } from '@/io/scenario/schema';
@@ -162,7 +162,7 @@ function ScenarioPropertiesToolbar({
   return (
     <div data-testid="scenario-properties-toolbar" className="flex items-center gap-1.5 pt-1">
       <div className="relative min-w-0 flex-1">
-        <FaMagnifyingGlass
+        <Search
           className="pointer-events-none absolute left-1.5 top-1/2 size-2.5 -translate-y-1/2 text-fg-muted"
           aria-hidden="true"
         />
@@ -184,7 +184,7 @@ function ScenarioPropertiesToolbar({
         onClick={onExpandAll}
         className="rounded border border-border p-1 text-fg-secondary hover:bg-surface-hover hover:text-fg"
       >
-        <FaChevronDown className="size-2.5" aria-hidden="true" />
+        <ChevronDown className="size-2.5" aria-hidden="true" />
       </button>
       <button
         type="button"
@@ -194,7 +194,7 @@ function ScenarioPropertiesToolbar({
         onClick={onCollapseAll}
         className="rounded border border-border p-1 text-fg-secondary hover:bg-surface-hover hover:text-fg"
       >
-        <FaChevronUp className="size-2.5" aria-hidden="true" />
+        <ChevronUp className="size-2.5" aria-hidden="true" />
       </button>
     </div>
   );

@@ -1,5 +1,5 @@
 import { useRef, useState, useLayoutEffect, useMemo, memo } from 'react';
-import { FaPlay, FaPause, FaStop, FaBackwardStep, FaForwardStep } from 'react-icons/fa6';
+import { Play, Pause, Square, SkipBack, SkipForward } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useTranslation } from '@/i18n';
 import { usePlaybackStore } from '@/stores/playbackStore';
@@ -232,7 +232,7 @@ function TransportControls({ duration }: TransportControlsProps) {
         ariaLabel={t('panels.timeline.transport.stepBack')}
         onClick={() => skipPlaybackBy(-1)}
       >
-        <FaBackwardStep className="size-4" />
+        <SkipBack className="size-4" />
       </IconButton>
       <IconButton
         ariaLabel={
@@ -241,16 +241,16 @@ function TransportControls({ duration }: TransportControlsProps) {
         onClick={toggle}
         prominent
       >
-        {isPlaying ? <FaPause className="size-4" /> : <FaPlay className="size-4" />}
+        {isPlaying ? <Pause className="size-4" /> : <Play className="size-4" />}
       </IconButton>
       <IconButton ariaLabel={t('panels.timeline.transport.stop')} onClick={stop}>
-        <FaStop className="size-4" />
+        <Square className="size-4" />
       </IconButton>
       <IconButton
         ariaLabel={t('panels.timeline.transport.stepForward')}
         onClick={() => skipPlaybackBy(1)}
       >
-        <FaForwardStep className="size-4" />
+        <SkipForward className="size-4" />
       </IconButton>
 
       <div className="w-px h-4 shrink-0 bg-surface-active mx-1" />

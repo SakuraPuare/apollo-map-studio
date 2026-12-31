@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { FaPlus, FaTrash } from 'react-icons/fa6';
+import { Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { isRecord } from '@/io/scenario/detect';
 import {
@@ -190,7 +190,7 @@ function GradingMetricRow({
         onClick={() => handlers.onDeleteValue(itemPath)}
         className="rounded p-0.5 text-fg-muted hover:bg-danger/15 hover:text-danger"
       >
-        <FaTrash className="size-2.5" aria-hidden="true" />
+        <Trash2 className="size-2.5" aria-hidden="true" />
       </button>
     </div>
   );
@@ -232,7 +232,7 @@ function GradingMetricAddControls({
           onClick={() => onAdd(GRADING_QUICK_DESELECT_METRIC)}
           className="flex items-center gap-1 rounded bg-surface-hover px-2 py-0.5 text-[10px] text-fg hover:bg-surface-active"
         >
-          <FaPlus className="size-2.5" aria-hidden="true" />
+          <Plus className="size-2.5" aria-hidden="true" />
           {t('scenario.editor.add')} {GRADING_QUICK_DESELECT_METRIC}
         </button>
       )}

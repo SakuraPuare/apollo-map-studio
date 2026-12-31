@@ -82,7 +82,7 @@ When `open=false` it returns `null` — the modal is removed from the DOM.
       )}
       <Section title="Paste activation code">
         <textarea ref={textareaRef} … />
-        {error && <ErrorBox icon={FaCircleExclamation}>{error}</ErrorBox>}
+        {error && <ErrorBox icon={CircleAlert}>{error}</ErrorBox>}
       </Section>
       {state.status === 'tampered' && <p className="text-amber">…re-activation required after correcting system clock…</p>}
     </div>

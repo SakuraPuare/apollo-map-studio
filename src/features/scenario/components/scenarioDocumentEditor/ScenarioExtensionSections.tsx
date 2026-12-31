@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { FaChevronRight, FaPlus, FaTrash } from 'react-icons/fa6';
+import { ChevronRight, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { isRecord } from '@/io/scenario/detect';
 import type { SchemaObjectNode } from '@/io/scenario/schema';
@@ -183,7 +183,7 @@ function SpawnPointsEditor({ blockNode, record, showAll, handlers }: SpawnPoints
         onClick={addPoint}
         className="flex items-center gap-1 rounded bg-surface-hover px-2 py-0.5 text-[10px] text-fg hover:bg-surface-active"
       >
-        <FaPlus className="size-2.5" aria-hidden="true" />
+        <Plus className="size-2.5" aria-hidden="true" />
         {t('scenario.editor.add')} spawnPoint
       </button>
     </div>
@@ -221,7 +221,7 @@ function SpawnPointItem({
       className="group rounded border border-border-subtle bg-surface-hover"
     >
       <summary className="flex cursor-pointer select-none items-center gap-1 px-1.5 py-1 text-[10px] text-fg-secondary">
-        <FaChevronRight
+        <ChevronRight
           className="size-2.5 shrink-0 transition-transform group-open:rotate-90"
           aria-hidden="true"
         />
@@ -237,7 +237,7 @@ function SpawnPointItem({
           }}
           className="rounded p-0.5 text-fg-muted hover:bg-danger/15 hover:text-danger"
         >
-          <FaTrash className="size-2.5" aria-hidden="true" />
+          <Trash2 className="size-2.5" aria-hidden="true" />
         </button>
       </summary>
       <div className="border-t border-border-subtle p-1.5">

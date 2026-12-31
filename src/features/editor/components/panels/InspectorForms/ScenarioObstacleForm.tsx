@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { FaTrash } from 'react-icons/fa6';
+import { Trash2 } from 'lucide-react';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { useScenarioStore } from '@/stores/scenarioStore';
 import type { ObstacleKind, ScenarioObstacle, TriggerType, WorldPoint } from '@/types/scenario';
@@ -242,7 +242,7 @@ export function ScenarioObstacleForm({ obstacle }: { obstacle: ScenarioObstacle 
         onClick={() => removeObstacle(obstacle.uid)}
         className="m-3 flex items-center gap-1.5 rounded bg-danger/15 px-2 py-1 text-[11px] text-danger hover:bg-danger/25"
       >
-        <FaTrash className="size-3" />
+        <Trash2 className="size-3" />
         {t('scenario.obstacle.delete')}
       </button>
     </div>

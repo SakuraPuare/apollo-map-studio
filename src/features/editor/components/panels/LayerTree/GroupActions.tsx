@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react';
-import { FaEye, FaEyeSlash, FaLock, FaLockOpen } from 'react-icons/fa6';
+import { Eye, EyeOff, Lock, LockOpen } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 
 export function GroupActions({
@@ -23,9 +23,9 @@ export function GroupActions({
         title={isVisible ? t('tree.hideLayer') : t('tree.showLayer')}
       >
         {isVisible ? (
-          <FaEye className="size-3 text-fg-muted" />
+          <Eye className="size-3 text-fg-muted" />
         ) : (
-          <FaEyeSlash className="size-3 text-fg-disabled" />
+          <EyeOff className="size-3 text-fg-disabled" />
         )}
       </button>
       <button
@@ -35,9 +35,9 @@ export function GroupActions({
         title={isLocked ? t('tree.unlockLayer') : t('tree.lockLayer')}
       >
         {isLocked ? (
-          <FaLock className="size-3 text-warning" />
+          <Lock className="size-3 text-warning" />
         ) : (
-          <FaLockOpen className="size-3 text-fg-disabled" />
+          <LockOpen className="size-3 text-fg-disabled" />
         )}
       </button>
     </>

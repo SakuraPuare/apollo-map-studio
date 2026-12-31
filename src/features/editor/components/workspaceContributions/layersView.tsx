@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react';
-import { FaLayerGroup } from 'react-icons/fa6';
+import { Layers } from 'lucide-react';
 import { registerSidebarView, type SidebarViewRenderProps } from '@/core/workspaceViewRegistry';
 import { duplicate, PanelFallback } from './shared';
 
@@ -15,7 +15,7 @@ export function registerWorkspaceContribution(): void {
     {
       id: 'layers',
       labelKey: 'workspace.view.layers',
-      icon: FaLayerGroup,
+      icon: Layers,
       placement: 'top',
       order: 20,
       kind: 'panel',

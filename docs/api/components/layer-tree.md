@@ -106,7 +106,7 @@ react-arborist 在拖动过程中调用此函数判定能否 drop。逻辑：
 ```jsx
 <div ref={dragHandle} onClick={…} className={…}>
   <Chevron />
-  <Icon /> {/* group: FaLayerGroup; section: §; entity: emoji */}
+  <Icon /> {/* group: Layers; section: §; entity: emoji */}
   <span>{name}</span>
   {(group||section) && <span>{children.length}</span>}
   <ActionButtons /> {/* 悬停可见 */}
@@ -122,8 +122,8 @@ react-arborist 在拖动过程中调用此函数判定能否 drop。逻辑：
 ```jsx
 <div className="h-full flex flex-col">
   <div className="flex items-center gap-1 px-2 py-1 border-b border-zinc-800/60">
-    <button onClick={createRoad}><FaPlus />Road</button>
-    <button onClick={createRSU}><FaPlus />RSU</button>
+    <button onClick={createRoad}><Plus />Road</button>
+    <button onClick={createRSU}><Plus />RSU</button>
   </div>
   {treeData.length === 0 ? <Empty /> : (
     <Tree<TreeNode> ref={treeRef} data={treeData} … >{Node}</Tree>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FaExpand } from 'react-icons/fa6';
+import { Maximize2 } from 'lucide-react';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import type { ScenarioFormat } from '@/types/scenario';
 import { JsonCodeEditor } from './JsonCodeEditor';
@@ -93,7 +93,7 @@ export function ScenarioRawJsonEditor({ raw, onApply }: ScenarioRawJsonEditorPro
           title={t('scenario.editor.raw.expand')}
           className={`${BUTTON_CLASS} flex shrink-0 items-center gap-1`}
         >
-          <FaExpand className="size-2.5" aria-hidden="true" />
+          <Maximize2 className="size-2.5" aria-hidden="true" />
           {t('scenario.editor.raw.expand')}
         </button>
         <button

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FaCode, FaListUl } from 'react-icons/fa6';
+import { Code, List } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useTranslation } from '@/i18n';
 import { scenarioDurationPath } from '@/io/scenario/scenarioDurationPath';
@@ -55,7 +55,7 @@ function EditorModeToggle({
             : 'text-fg-secondary hover:bg-surface-hover',
         )}
       >
-        <FaListUl className="size-2.5" aria-hidden="true" />
+        <List className="size-2.5" aria-hidden="true" />
         {t('scenario.editor.mode.form')}
       </button>
       <button
@@ -69,7 +69,7 @@ function EditorModeToggle({
             : 'text-fg-secondary hover:bg-surface-hover',
         )}
       >
-        <FaCode className="size-2.5" aria-hidden="true" />
+        <Code className="size-2.5" aria-hidden="true" />
         {t('scenario.editor.mode.raw')}
       </button>
     </div>

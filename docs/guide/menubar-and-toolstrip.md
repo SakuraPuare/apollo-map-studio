@@ -167,7 +167,7 @@ sequenceDiagram
   category: 'edit',                     // 影响 CommandPalette 分组
   shortcut: '⌥M',                       // 显示给用户
   keybinding: { key: 'm', alt: true },  // 全局键位匹配
-  icon: FaWandMagicSparkles,            // react-icons/fa6
+  icon: WandSparkles,                   // lucide-react
   inCommandPalette: true,
   menu: 'Edit',                         // 自动出现在哪个菜单
   menuOrder: 30,
@@ -228,7 +228,7 @@ MenuBar / ToolStrip 本身不持久化；toggle 状态来自 `uiStore`（运行�
 | `id`               | `ActionId` (literal union) | 是   | 唯一标识，全项目静态校验                                                     |
 | `label`            | string                     | 是   | 显示给用户                                                                   |
 | `category`         | `ActionCategory`           | 是   | `'file' / 'edit' / 'view' / 'tool' / 'selection'` — 决定 CommandPalette 分组 |
-| `icon`             | `IconType`                 | 推荐 | react-icons/fa6 组件                                                         |
+| `icon`             | `LucideIcon`               | 推荐 | lucide-react 组件                                                            |
 | `shortcut`         | string                     | 可选 | 显示用，如 `'⌘S'`，由 `formatShortcut` 渲染                                  |
 | `keybinding`       | `KeyBinding`               | 可选 | 实际匹配规则                                                                 |
 | `inCommandPalette` | boolean                    | 是   | 是否在 `⌘K` 面板出现                                                         |

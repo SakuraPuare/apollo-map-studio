@@ -1,4 +1,4 @@
-import type { IconType } from 'react-icons';
+import type { LucideIcon } from 'lucide-react';
 import type { TranslationKey } from '@/i18n';
 import type { EnumCategory } from '@/utils/enumLabels';
 import type { SettingsActions, SettingsState } from '@/stores/settingsStore';
@@ -8,7 +8,7 @@ export type SettingsStoreSnapshot = SettingsState & SettingsActions;
 export interface SettingsTabDef {
   id: string;
   labelKey: TranslationKey;
-  icon: IconType;
+  icon: LucideIcon;
   sections: readonly SettingsSectionDef[];
 }
 

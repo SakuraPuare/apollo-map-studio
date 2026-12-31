@@ -1,4 +1,4 @@
-import { FaTrash, FaPlus } from 'react-icons/fa6';
+import { Plus, Trash2 } from 'lucide-react';
 import { useTranslation, type TranslationKey } from '@/i18n';
 import { useScenarioStore } from '@/stores/scenarioStore';
 import type {
@@ -134,7 +134,7 @@ export function ScenarioTrafficLightForm({ light }: { light: ScenarioTrafficLigh
         onClick={() => removeTrafficLight(light.uid)}
         className="m-3 flex items-center gap-1.5 rounded bg-danger/15 px-2 py-1 text-[11px] text-danger hover:bg-danger/25"
       >
-        <FaTrash className="size-3" />
+        <Trash2 className="size-3" />
         {t('scenario.trafficLight.delete')}
       </button>
     </div>
@@ -204,7 +204,7 @@ function StateGroupEditor({
               onClick={() => removeState(i)}
               className="shrink-0 rounded p-1 text-danger/70 hover:bg-danger/15 hover:text-danger"
             >
-              <FaTrash className="size-2.5" />
+              <Trash2 className="size-2.5" />
             </button>
           </div>
         </Row>
@@ -214,7 +214,7 @@ function StateGroupEditor({
         onClick={addState}
         className="mt-1 flex items-center gap-1 rounded bg-surface-hover px-2 py-1 text-[11px] text-fg hover:bg-surface-active"
       >
-        <FaPlus className="size-2.5" />
+        <Plus className="size-2.5" />
         {t('scenario.timing.addPhase')}
       </button>
     </>

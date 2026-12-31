@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, useCallback, useMemo } from 'react';
 import { Command } from 'cmdk';
-import { FaMagnifyingGlass } from 'react-icons/fa6';
+import { Search } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   formatShortcut,
@@ -90,7 +90,7 @@ export function CommandPalette({
         loop
       >
         <div className="flex items-center border-b border-border px-3 sm:px-4">
-          <FaMagnifyingGlass className="size-4 shrink-0 text-fg-muted mr-2 sm:mr-3" />
+          <Search className="size-4 shrink-0 text-fg-muted mr-2 sm:mr-3" />
           <Command.Input
             ref={inputRef}
             value={search}
@@ -191,7 +191,7 @@ function CommandActionItem({
 }) {
   const { t } = useTranslation();
   const label = t(action.labelKey);
-  const Icon = action.icon ?? FaMagnifyingGlass;
+  const Icon = action.icon ?? Search;
   return (
     // Base text-fg has no background; the primary background only applies
     // when aria-selected, where text becomes white. Gray text never sits on

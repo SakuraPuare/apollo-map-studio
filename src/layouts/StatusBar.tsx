@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
 import {
-  FaMapPin,
-  FaMagnifyingGlassPlus,
-  FaTableCells,
-  FaMagnet,
-  FaMap,
-  FaShield,
-  FaTriangleExclamation,
-  FaDesktop,
-  FaCarTunnel,
-  FaXmark,
-} from 'react-icons/fa6';
+  Grid3x3,
+  Magnet,
+  Map,
+  MapPin,
+  Monitor,
+  Shield,
+  TrainFrontTunnel,
+  TriangleAlert,
+  X,
+  ZoomIn,
+} from 'lucide-react';
 import { useDesktopWindowState } from '@/hooks/useDesktopWindowState';
 import { isDesktopRuntime } from '@/api/app-bridge';
 import { useUIStore } from '@/stores/uiStore';
@@ -191,7 +191,7 @@ function StatusNoticePill() {
         data-testid="status-notice-dismiss"
         className="shrink-0 rounded p-0.5 opacity-80 hover:bg-surface-active hover:opacity-100"
       >
-        <FaXmark className="size-2.5" />
+        <X className="size-2.5" />
       </button>
     </div>
   );
@@ -210,7 +210,7 @@ function ApolloErrorNotice() {
       title={lastError}
       className="flex min-w-0 shrink items-center gap-1 rounded border border-danger/40 bg-danger/10 px-1.5 py-0.5 text-[10px] text-danger"
     >
-      <FaTriangleExclamation className="size-3 shrink-0" />
+      <TriangleAlert className="size-3 shrink-0" />
       <span className="max-w-[160px] truncate sm:max-w-[320px]">{lastError}</span>
       <button
         type="button"
@@ -219,7 +219,7 @@ function ApolloErrorNotice() {
         data-testid="status-last-error-dismiss"
         className="shrink-0 rounded p-0.5 text-danger/80 hover:bg-surface-active hover:text-danger"
       >
-        <FaXmark className="size-2.5" />
+        <X className="size-2.5" />
       </button>
     </div>
   );
@@ -234,7 +234,7 @@ function ScenarioStatus() {
       <>
         <div className="w-px h-3 bg-ams-border-strong" />
         <div className="flex items-center gap-1.5" data-testid="status-active-scenario">
-          <FaCarTunnel className="size-3 text-ams-text-disabled" />
+          <TrainFrontTunnel className="size-3 text-ams-text-disabled" />
           <span className="text-ams-text-disabled">{t('layout.status.noScenario')}</span>
         </div>
       </>
@@ -249,7 +249,7 @@ function ScenarioStatus() {
         data-testid="status-active-scenario"
         title={entry.filename}
       >
-        <FaCarTunnel className="size-3 shrink-0 text-primary" />
+        <TrainFrontTunnel className="size-3 shrink-0 text-primary" />
         <span
           className="max-w-[120px] sm:max-w-[220px] truncate text-ams-text-secondary"
           data-testid="status-scenario-filename"
@@ -298,7 +298,7 @@ function ApolloMapStatus({ info }: { info: ApolloMapImportInfo }) {
         data-testid="status-apollo-map"
         title={t('layout.status.projTooltip', { proj: info.projString })}
       >
-        <FaMap className="size-3 shrink-0 text-ams-accent" />
+        <Map className="size-3 shrink-0 text-ams-accent" />
         <span
           className="max-w-[100px] sm:max-w-[180px] lg:max-w-[260px] truncate text-ams-text-secondary"
           data-testid="status-apollo-filename"
@@ -346,7 +346,7 @@ function StatusRight({
     <div className="flex items-center gap-2 sm:gap-4 min-w-0 shrink-0">
       {isDesktopRuntime() && windowState ? (
         <div className="hidden lg:flex items-center gap-1 text-ams-text-secondary">
-          <FaDesktop className="size-3" />
+          <Monitor className="size-3" />
           <span className="font-mono">{windowState.platform}</span>
           {windowState.isMaximized ? (
             <span className="text-ams-text-disabled">{t('layout.status.maximizedShort')}</span>
@@ -358,20 +358,20 @@ function StatusRight({
         <StatusToggle
           id="grid"
           enabled={gridEnabled}
-          icon={FaTableCells}
+          icon={Grid3x3}
           label={t('layout.status.grid')}
         />
         <StatusToggle
           id="snap"
           enabled={snapEnabled}
-          icon={FaMagnet}
+          icon={Magnet}
           label={t('layout.status.snap')}
         />
       </div>
 
       {cursorLngLat && (
         <div className="hidden md:flex items-center gap-1">
-          <FaMapPin className="size-3 text-ams-text-disabled" />
+          <MapPin className="size-3 text-ams-text-disabled" />
           <span className="font-mono">
             {cursorLngLat[0].toFixed(6)}, {cursorLngLat[1].toFixed(6)}
           </span>
@@ -379,7 +379,7 @@ function StatusRight({
       )}
 
       <div className="flex items-center gap-1">
-        <FaMagnifyingGlassPlus className="size-3 text-ams-text-disabled" />
+        <ZoomIn className="size-3 text-ams-text-disabled" />
         <span className="font-mono text-ams-text-secondary">{currentZoom.toFixed(1)}x</span>
       </div>
     </div>
@@ -389,7 +389,7 @@ function StatusRight({
 function LicenseStatusPill({ state }: { state: LicenseState }) {
   useTranslation();
   const ok = state.canEdit;
-  const Icon = ok ? FaShield : FaTriangleExclamation;
+  const Icon = ok ? Shield : TriangleAlert;
   return (
     <div
       className={`flex shrink-0 items-center gap-1 rounded border px-1.5 sm:px-2 py-0.5 text-[10px] ${

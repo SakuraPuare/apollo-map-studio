@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react';
-import { FaMagnifyingGlass } from 'react-icons/fa6';
+import { Search } from 'lucide-react';
 import { registerSidebarView, type SidebarViewRenderProps } from '@/core/workspaceViewRegistry';
 import { duplicate, PanelFallback } from './shared';
 
@@ -15,7 +15,7 @@ export function registerWorkspaceContribution(): void {
     {
       id: 'search',
       labelKey: 'workspace.view.search',
-      icon: FaMagnifyingGlass,
+      icon: Search,
       placement: 'top',
       order: 30,
       kind: 'panel',

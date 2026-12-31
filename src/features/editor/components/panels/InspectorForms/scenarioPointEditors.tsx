@@ -1,4 +1,4 @@
-import { FaTrash, FaPlus } from 'react-icons/fa6';
+import { Plus, Trash2 } from 'lucide-react';
 import { useTranslation, type TranslateFn } from '@/i18n';
 import { useScenarioStore } from '@/stores/scenarioStore';
 import type { ScenarioObstacle, ScenarioEgo, WorldPoint } from '@/types/scenario';
@@ -105,7 +105,7 @@ function PointRow({
           onClick={onRemove}
           className="shrink-0 rounded p-1 text-danger/70 hover:bg-danger/15 hover:text-danger"
         >
-          <FaTrash className="size-2.5" />
+          <Trash2 className="size-2.5" />
         </button>
       </div>
     </Row>
@@ -119,7 +119,7 @@ function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
       onClick={onClick}
       className="mt-1 flex items-center gap-1 rounded bg-surface-hover px-2 py-1 text-[11px] text-fg hover:bg-surface-active"
     >
-      <FaPlus className="size-2.5" />
+      <Plus className="size-2.5" />
       {label}
     </button>
   );

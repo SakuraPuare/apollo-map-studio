@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { FaTrash } from 'react-icons/fa6';
+import { Trash2 } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { formatPath } from './model';
 import type { ScenarioPath } from './types';
@@ -56,7 +56,7 @@ export function ScenarioFieldRow({
             onClick={onRemove}
             className="ml-auto rounded p-0.5 text-fg-muted hover:bg-danger/15 hover:text-danger"
           >
-            <FaTrash className="size-2.5" />
+            <Trash2 className="size-2.5" />
           </button>
         )}
       </div>

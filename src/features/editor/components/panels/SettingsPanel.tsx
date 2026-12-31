@@ -1,5 +1,5 @@
 import { memo, useState } from 'react';
-import { FaXmark } from 'react-icons/fa6';
+import { X } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useTranslation } from '@/i18n';
 import { useModalDialog } from '@/hooks/useModalDialog';
@@ -353,7 +353,7 @@ const SettingsPanelHeader = memo(function SettingsPanelHeader({
         className="rounded p-1 text-fg-muted transition-colors hover:bg-surface-active hover:text-fg"
         aria-label={t('settings.close')}
       >
-        <FaXmark className="size-4" />
+        <X className="size-4" />
       </button>
     </div>
   );

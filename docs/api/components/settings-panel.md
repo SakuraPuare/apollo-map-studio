@@ -44,7 +44,7 @@ export function SettingsPanel(props: SettingsPanelProps): JSX.Element | null;
 export interface SettingsTabDef {
   id: string;
   labelKey: TranslationKey;
-  icon: IconType;
+  icon: LucideIcon;
   sections: readonly SettingsSectionDef[];
 }
 export interface SettingsSectionDef {

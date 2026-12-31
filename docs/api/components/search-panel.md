@@ -77,7 +77,7 @@ return out;
 <div className="h-full flex flex-col">
   <div className="px-2 py-2 border-b border-white/[0.07] shrink-0">
     <div className="relative">
-      <FaMagnifyingGlass className="absolute …" />
+      <Search className="absolute …" />
       <input type="search" value={searchQuery} onChange={…} placeholder="Search id or type…" autoFocus />
     </div>
     <div className="text-[10px] text-zinc-600 mt-1 px-1">

@@ -1,4 +1,4 @@
-import { FaGear, FaLocationCrosshairs, FaMap, FaRoad } from 'react-icons/fa6';
+import { LocateFixed, Map, Road, Settings } from 'lucide-react';
 import {
   LOCALE_LABELS,
   SUPPORTED_LOCALES,
@@ -91,7 +91,7 @@ function registerGeneralSettingsTab() {
   registerSettingsTab({
     id: 'general',
     labelKey: 'settings.tab.general',
-    icon: FaGear,
+    icon: Settings,
     sections: [
       {
         id: 'interface',
@@ -146,7 +146,7 @@ function registerMapSettingsTab() {
   registerSettingsTab({
     id: 'map',
     labelKey: 'settings.tab.map',
-    icon: FaMap,
+    icon: Map,
     sections: [
       {
         id: 'viewport',
@@ -254,7 +254,7 @@ function registerEditingSettingsTab() {
   registerSettingsTab({
     id: 'editing',
     labelKey: 'settings.tab.editing',
-    icon: FaRoad,
+    icon: Road,
     sections: [
       drawingSection(),
       laneDefaultsSection(),
@@ -376,7 +376,7 @@ function registerRenderingSettingsTab() {
   registerSettingsTab({
     id: 'rendering',
     labelKey: 'settings.tab.rendering',
-    icon: FaLocationCrosshairs,
+    icon: LocateFixed,
     sections: [
       {
         id: 'lane-symbols',

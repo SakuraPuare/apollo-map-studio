@@ -1,28 +1,28 @@
 ---
-title: mapIcons — react-icons → MapLibre 图标桥
-description: 把 react-icons 组件栅格化成 ImageData 并 addImage 到 MapLibre；6 个标准 HD 地图图标。
+title: mapIcons — lucide-react → MapLibre 图标桥
+description: 把 lucide-react 组件栅格化成 ImageData 并 addImage 到 MapLibre；6 个标准 HD 地图图标。
 ---
 
-# `mapIcons` — react-icons → MapLibre 图标桥
+# `mapIcons` — lucide-react → MapLibre 图标桥
 
-> 源码：`src/lib/mapIcons.ts` · 93 行
+> 源码：`src/features/map/lib/mapIcons.ts` · 93 行
 
 ## 用途
 
-MapLibre 的 `symbol` 层在 WebGL canvas 内部渲染，React DOM 进不去。要在地图上显示 react-icons 提供的 SVG 图标（停车位、信号灯、停车标志...），必须先把 SVG 栅格化成 `ImageData`，再 `map.addImage(id, data)` 注册。
+MapLibre 的 `symbol` 层在 WebGL canvas 内部渲染，React DOM 进不去。要在地图上显示 lucide-react 提供的 SVG 图标（停车位、信号灯、停车标志...），必须先把 SVG 栅格化成 `ImageData`，再 `map.addImage(id, data)` 注册。
 
-`mapIcons` 把这件事自动化：维护一份 `id → react-icons 组件` 注册表，启动时一次性把所有图标注册到地图。
+`mapIcons` 把这件事自动化：维护一份 `id → lucide-react 组件` 注册表，启动时一次性把所有图标注册到地图。
 
 ## 注册的图标
 
-| `id`（GeoJSON `icon` 属性） | react-icons 组件       | 用途       |
-| --------------------------- | ---------------------- | ---------- |
-| `icon-parking`              | `FaSquareParking`      | 车位 P     |
-| `icon-signal`               | `FaTrafficLight`       | 信号灯     |
-| `icon-barrier`              | `FaRoadBarrier`        | 道闸       |
-| `icon-stop`                 | `BsSignStop`           | 停车标志   |
-| `icon-yield`                | `BsSignYieldFill`      | 让行标志   |
-| `icon-speed-bump`           | `PiWarningDiamondFill` | 减速带警告 |
+| `id`（GeoJSON `icon` 属性） | lucide-react 组件 | 用途       |
+| --------------------------- | ----------------- | ---------- |
+| `icon-parking`              | `SquareParking`   | 车位 P     |
+| `icon-signal`               | `TrafficCone`     | 信号灯     |
+| `icon-barrier`              | `Construction`    | 道闸       |
+| `icon-stop`                 | `OctagonX`        | 停车标志   |
+| `icon-yield`                | `Triangle`        | 让行标志   |
+| `icon-speed-bump`           | `TriangleAlert`   | 减速带警告 |
 
 GeoJSON Feature 的 `properties.icon` 字段填上对应 id，maplibre symbol layer 的 `icon-image: ['get', 'icon']` 就能正确渲染。
 
@@ -69,7 +69,7 @@ export async function registerMapIcons(map: MapIconRegistry): Promise<void> {
 async function rasterize(Icon: ComponentType<IconProps>): Promise<ImageData> {
   const node: ReactElement = createElement(Icon, { size: ICON_PX, color: ICON_COLOR });
   const inner = renderToStaticMarkup(node);
-  // react-icons 输出的 <svg> 默认无 xmlns；补上以便 Image 能加载
+  // lucide-react 输出的 <svg> 已自带 xmlns；仍保留补全守卫以防未来变体
   const svg = inner.includes('xmlns=')
     ? inner
     : inner.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
@@ -101,7 +101,7 @@ async function rasterize(Icon: ComponentType<IconProps>): Promise<ImageData> {
 
 1. `createElement(Icon, { size, color })` —— React 元素
 2. `renderToStaticMarkup` —— 转成 SVG 字符串
-3. 补 `xmlns="http://www.w3.org/2000/svg"`（react-icons 默认不带）
+3. 补 `xmlns="http://www.w3.org/2000/svg"`（lucide-react 的 `<svg>` 已带，这里是防未来变体的守卫）
 4. 经 Blob URL → `<img>` → `<canvas>` 路径栅格化
 5. `getImageData` 取 RGBA 数据
 
@@ -114,18 +114,18 @@ const ICON_PX = 64;
 const ICON_COLOR = '#ffffff';
 ```
 
-64×64 像素是 maplibre symbol layer 在常规 zoom 下的合理尺寸；白色让 paint property（`icon-color`）可在 GeoJSON 上覆写——这是 maplibre 处理 SDF 图标的惯例（虽然这里不是 SDF，但白色作为基底）。
+64×64 像素是 maplibre symbol layer 在常规 zoom 下的合理尺寸；白色让 paint property（`icon-color`）可在 GeoJSON 上覆写——这是 maplibre 处理 SDF 图标的惯例（虽然这里不是 SDF，但白色作为基底）。lucide-react 输出的是描边（stroke）SVG：`fill="none"`、`stroke` 由传入的 `color` prop 决定（这里即 `#ffffff`），`stroke-width="2"`、`stroke-linecap="round"`。
 
 ### 内部 `REGISTRY`
 
 ```ts
 const REGISTRY: Record<string, ComponentType<IconProps>> = {
-  'icon-parking': FaSquareParking,
-  'icon-signal': FaTrafficLight,
-  'icon-barrier': FaRoadBarrier,
-  'icon-stop': BsSignStop,
-  'icon-yield': BsSignYieldFill,
-  'icon-speed-bump': PiWarningDiamondFill,
+  'icon-parking': SquareParking,
+  'icon-signal': TrafficCone,
+  'icon-barrier': Construction,
+  'icon-stop': OctagonX,
+  'icon-yield': Triangle,
+  'icon-speed-bump': TriangleAlert,
 };
 ```
 
@@ -152,9 +152,9 @@ const REGISTRY: Record<string, ComponentType<IconProps>> = {
 
 ## 设计取舍
 
-为什么不在构建时预栅格化？因为切换 react-icons 库时所有 PNG 都要重出，且无法响应主题色。运行时栅格化代价很小（~10ms × 一次 = 不可见），换来设计自由度。
+为什么不在构建时预栅格化？因为切换图标库时所有 PNG 都要重出，且无法响应主题色。运行时栅格化代价很小（~10ms × 一次 = 不可见），换来设计自由度。
 
-为什么不用 SDF？SDF 支持任意 zoom 不糊，但生成需要外部工具链；react-icons 默认输出是 fill 路径而非笔画，转 SDF 失真严重。当前 64px 在常用 zoom 下足够清晰。
+为什么不用 SDF？SDF 支持任意 zoom 不糊，但生成需要外部工具链；lucide-react 输出是 stroke 描边的 SVG（`fill="none"`）而非填充路径，当前流程直接栅格化为位图，未做 SDF 转换。当前 64px 在常用 zoom 下足够清晰。
 
 ## 源码索引
 
@@ -238,27 +238,27 @@ console.error('[mapIcons] failed to register icon-stop', err);
 
 ## 源码索引（更详细）
 
-| 行    | 内容                                              |
-| ----- | ------------------------------------------------- |
-| 17–22 | imports（react / react-dom/server / react-icons） |
-| 24–27 | `ICON_PX` / `ICON_COLOR` 常量                     |
-| 29–37 | `REGISTRY` 6 项                                   |
-| 38    | `MAP_ICON_PX` 导出                                |
-| 39    | `MapIconRegistry` 类型                            |
-| 46    | `rasterize` async 函数                            |
-| 47    | `createElement(Icon, ...)`                        |
-| 48    | `renderToStaticMarkup`                            |
-| 51–54 | xmlns 注入                                        |
-| 56–57 | Blob URL                                          |
-| 58–63 | `<img>` load                                      |
-| 64–69 | `<canvas>` raster                                 |
-| 70    | `getImageData`                                    |
-| 72–73 | `revokeObjectURL`（finally）                      |
-| 80–92 | `registerMapIcons`                                |
+| 行    | 内容                                               |
+| ----- | -------------------------------------------------- |
+| 17–22 | imports（react / react-dom/server / lucide-react） |
+| 24–27 | `ICON_PX` / `ICON_COLOR` 常量                      |
+| 29–37 | `REGISTRY` 6 项                                    |
+| 38    | `MAP_ICON_PX` 导出                                 |
+| 39    | `MapIconRegistry` 类型                             |
+| 46    | `rasterize` async 函数                             |
+| 47    | `createElement(Icon, ...)`                         |
+| 48    | `renderToStaticMarkup`                             |
+| 51–54 | xmlns 注入                                         |
+| 56–57 | Blob URL                                           |
+| 58–63 | `<img>` load                                       |
+| 64–69 | `<canvas>` raster                                  |
+| 70    | `getImageData`                                     |
+| 72–73 | `revokeObjectURL`（finally）                       |
+| 80–92 | `registerMapIcons`                                 |
 
 ## 参见
 
 - `src/components/map/MapCanvas.tsx` —— 调用方 / map style 配置
 - `core/elements/derive` —— 决定 `properties.icon` 字段值
 - maplibre-gl 的 `addImage` 文档
-- `react-icons` 库（fa6 / bs / pi）
+- `lucide-react` 库（stroke 描边 SVG 图标组件）

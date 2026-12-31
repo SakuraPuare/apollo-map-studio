@@ -82,7 +82,8 @@ describe('entityRegistry', () => {
     const fallbackIcon = getEntityIcon('not-a-real-entity');
 
     expect(getEntityEntry('not-a-real-entity')).toBeUndefined();
-    expect(typeof fallbackIcon).toBe('function');
+    expect(['function', 'object']).toContain(typeof fallbackIcon);
+    expect(fallbackIcon).toBeTruthy();
     expect(getEntityLabel('not-a-real-entity')).toBe('not-a-real-entity');
     expect(getEntityPluralLabel('not-a-real-entity')).toBe('not-a-real-entity');
     expect(getEntityColor('not-a-real-entity')).toBeUndefined();

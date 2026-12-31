@@ -1,4 +1,4 @@
-import { FaTableColumns } from 'react-icons/fa6';
+import { Columns3 } from 'lucide-react';
 import { registerWorkspacePanelView } from '@/core/workspaceViewRegistry';
 
 const duplicate = { duplicate: 'ignore' } as const;
@@ -11,7 +11,7 @@ export function registerWorkspaceContribution(): void {
       id: 'inspector',
       actionId: 'view:inspector',
       labelKey: 'workspace.view.inspector',
-      icon: FaTableColumns,
+      icon: Columns3,
       menuOrder: 24,
       panelId: 'inspector',
     },

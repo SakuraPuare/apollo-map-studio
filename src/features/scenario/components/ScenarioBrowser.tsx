@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { FaCarSide, FaTrafficLight, FaMap, FaXmark } from 'react-icons/fa6';
+import { Car, TrafficCone, Map, X } from 'lucide-react';
 import { clsx } from 'clsx';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useTranslation } from '@/i18n';
@@ -105,7 +105,7 @@ function ReferenceMapBar() {
       data-reference-map-status={status}
     >
       <div className="flex min-w-0 flex-1 items-center gap-x-1.5">
-        <FaMap className="size-3 shrink-0 text-primary/80" aria-hidden="true" />
+        <Map className="size-3 shrink-0 text-primary/80" aria-hidden="true" />
         {mapName ? (
           <>
             <span className="shrink-0 text-fg-muted">
@@ -234,11 +234,11 @@ function ScenarioSummary({ entry, onClose }: { entry: ScenarioSession; onClose: 
           </div>
           <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-fg-secondary">
             <span className="flex items-center gap-1">
-              <FaCarSide className="size-2.5" aria-hidden="true" />
+              <Car className="size-2.5" aria-hidden="true" />
               {t('panels.scenarioBrowser.summary.obstacles')} {entry.doc.obstacles.length}
             </span>
             <span className="flex items-center gap-1">
-              <FaTrafficLight className="size-2.5" aria-hidden="true" />
+              <TrafficCone className="size-2.5" aria-hidden="true" />
               {t('panels.scenarioBrowser.summary.trafficLights')} {entry.doc.trafficLights.length}
             </span>
             {entry.dirty && (
@@ -253,7 +253,7 @@ function ScenarioSummary({ entry, onClose }: { entry: ScenarioSession; onClose: 
           title={t('panels.scenarioBrowser.summary.closeScenario')}
           className="shrink-0 rounded p-1 text-fg-muted hover:bg-danger/15 hover:text-danger"
         >
-          <FaXmark className="size-3" />
+          <X className="size-3" />
         </button>
       </div>
     </section>

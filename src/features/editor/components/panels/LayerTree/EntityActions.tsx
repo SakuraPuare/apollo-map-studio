@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react';
-import { FaLink, FaTrash } from 'react-icons/fa6';
+import { Link, Trash2 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useTranslation } from '@/i18n';
 
@@ -25,7 +25,7 @@ export function EntityActions({
         )}
         title={disabled ? t('tree.layerLocked') : t('tree.detachFromParent')}
       >
-        <FaLink
+        <Link
           className={clsx(
             'size-3',
             disabled ? 'text-fg-disabled' : 'text-fg-disabled hover:text-warning',
@@ -39,7 +39,7 @@ export function EntityActions({
         className={clsx('p-0.5 rounded', disabled ? 'cursor-not-allowed' : 'hover:bg-danger/20')}
         title={disabled ? t('tree.layerLocked') : t('tree.deleteEntity')}
       >
-        <FaTrash
+        <Trash2
           className={clsx(
             'size-3',
             disabled ? 'text-fg-disabled' : 'text-fg-disabled hover:text-danger',

@@ -1,61 +1,60 @@
-import { FaTriangleExclamation, FaShield, FaClock, FaKey } from 'react-icons/fa6';
+import { TriangleAlert, Shield, Clock, KeyRound } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { t, useTranslation } from '@/i18n';
 import { useLicenseStore } from '@/stores/licenseStore';
 import type { LicenseState } from '@/api/license-bridge';
 
-const STATUS_TONE: Record<
-  string,
-  { bg: string; border: string; text: string; icon: typeof FaShield }
-> = {
-  activated: {
-    bg: 'bg-success/10',
-    border: 'border-success/30',
-    text: 'text-success',
-    icon: FaShield,
-  },
-  trial: {
-    bg: 'bg-primary/10',
-    border: 'border-primary/30',
-    text: 'text-primary',
-    icon: FaClock,
-  },
-  expired_trial: {
-    bg: 'bg-warning/15',
-    border: 'border-warning/40',
-    text: 'text-warning',
-    icon: FaTriangleExclamation,
-  },
-  expired_license: {
-    bg: 'bg-warning/15',
-    border: 'border-warning/40',
-    text: 'text-warning',
-    icon: FaTriangleExclamation,
-  },
-  tampered: {
-    bg: 'bg-danger/15',
-    border: 'border-danger/40',
-    text: 'text-danger',
-    icon: FaTriangleExclamation,
-  },
-  machine_mismatch: {
-    bg: 'bg-danger/15',
-    border: 'border-danger/40',
-    text: 'text-danger',
-    icon: FaTriangleExclamation,
-  },
-  invalid: {
-    bg: 'bg-danger/15',
-    border: 'border-danger/40',
-    text: 'text-danger',
-    icon: FaTriangleExclamation,
-  },
-  not_started: {
-    bg: 'bg-surface-active',
-    border: 'border-border',
-    text: 'text-fg',
-    icon: FaClock,
-  },
-};
+const STATUS_TONE: Record<string, { bg: string; border: string; text: string; icon: LucideIcon }> =
+  {
+    activated: {
+      bg: 'bg-success/10',
+      border: 'border-success/30',
+      text: 'text-success',
+      icon: Shield,
+    },
+    trial: {
+      bg: 'bg-primary/10',
+      border: 'border-primary/30',
+      text: 'text-primary',
+      icon: Clock,
+    },
+    expired_trial: {
+      bg: 'bg-warning/15',
+      border: 'border-warning/40',
+      text: 'text-warning',
+      icon: TriangleAlert,
+    },
+    expired_license: {
+      bg: 'bg-warning/15',
+      border: 'border-warning/40',
+      text: 'text-warning',
+      icon: TriangleAlert,
+    },
+    tampered: {
+      bg: 'bg-danger/15',
+      border: 'border-danger/40',
+      text: 'text-danger',
+      icon: TriangleAlert,
+    },
+    machine_mismatch: {
+      bg: 'bg-danger/15',
+      border: 'border-danger/40',
+      text: 'text-danger',
+      icon: TriangleAlert,
+    },
+    invalid: {
+      bg: 'bg-danger/15',
+      border: 'border-danger/40',
+      text: 'text-danger',
+      icon: TriangleAlert,
+    },
+    not_started: {
+      bg: 'bg-surface-active',
+      border: 'border-border',
+      text: 'text-fg',
+      icon: Clock,
+    },
+  };
 
 /**
  * Top-of-window banner. Trial mode shows quietly only when remaining time
@@ -131,7 +130,7 @@ export function LicenseBanner() {
           onClick={() => promptActivation()}
           className="inline-flex shrink-0 items-center gap-1 px-2 py-0.5 text-[11px] rounded border border-border-strong hover:bg-surface-active"
         >
-          <FaKey className="size-3" />
+          <KeyRound className="size-3" />
           {state.status === 'activated'
             ? t('license.banner.manageLicense')
             : t('license.banner.activate')}
