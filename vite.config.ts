@@ -159,10 +159,10 @@ export default defineConfig(({ command, mode }) => {
       setupFiles: ['src/test/setup.ts'],
       server: {
         deps: {
-          // @apollo-frontend/map-geo ships extensionless relative ESM imports
-          // (`export * from './projection'`), which Node's ESM resolver rejects
-          // when Vitest externalizes the package. Inline it so Vite resolves it.
-          inline: ['@apollo-frontend/map-geo'],
+          // @apollo-frontend packages ship extensionless/directory relative ESM
+          // imports (`export * from './utils'`), which Node's ESM resolver
+          // rejects when Vitest externalizes them. Inline them so Vite resolves.
+          inline: ['@apollo-frontend/map-geo', '@apollo-frontend/ui'],
         },
       },
       exclude: [

@@ -103,7 +103,7 @@ async function retraceMapFromBlank(page: Page, recipeName: string): Promise<void
 
   // 文档截图：把图层树滚回顶部，保持图层树可见。
   const tree = page.getByTestId('layer-tree');
-  const list = tree.locator('.ams-scrollbar');
+  const list = tree.locator('.apollo-scrollbar');
   if ((await list.count()) > 0) {
     await list.evaluate((element) => {
       element.scrollTop = 0;

@@ -39,9 +39,9 @@ src/
   stores/         ← Zustand stores (mapStore, uiStore, settingsStore,
                     scenarioStore, playbackStore, …) + zundo undo middleware
                     + React state contexts (stores/context/)
-  styles/         ← global CSS entry + `ams-*` Tailwind 4 design tokens
+  styles/         ← global CSS entry + shared `@apollo-frontend/ui` token import
   types/          ← shared domain types (apollo, entities, scenario, …)
-  utils/          ← pure helpers (cn, geo, geoJsonHelpers, idGenerator,
+  utils/          ← pure helpers (geo, geoJsonHelpers, idGenerator,
                     chunking, schemas, enumLabels, textEditingTarget)
 
   # Retained domain-engine layers (not UI; kept top-level by design)
@@ -248,36 +248,42 @@ on changed CSS, `prettier --write` on JSON/MD/YAML).
 | Perf budget script   | `scripts/check-bench-budget.mjs`                                   |
 | CI workflow          | `.github/workflows/ci.yml`                                         |
 
-## Design tokens (ams-\*)
+## Design tokens (ams-\* / shared @apollo-frontend/ui)
 
-Visual styling routes through semantic Tailwind 4 tokens defined in
-`src/styles/index.css` under `@theme`. The PoC catalogue (11 tokens) covers
-backgrounds, surfaces, borders, four text tiers, and the cyan accent.
-Tokens are emitted as `--color-ams-{semantic}`, which Tailwind 4
-automatically exposes as utility classes — `bg-ams-bg-base`,
-`text-ams-text-primary`, `border-ams-border-subtle`, etc.
+Visual styling routes through semantic Tailwind 4 tokens owned by
+`@apollo-frontend/ui/tokens.css`, imported at the top of
+`src/styles/index.css`. The shared catalogue covers backgrounds, surfaces,
+borders, text tiers, status colors, accent, shape, elevation, and type.
+Map Studio is dark-only: `index.html` and `src/main.tsx` set
+`data-theme="dark"` on `<html>`, selecting the shared dark palette. The
+legacy `ams-*` aliases (`bg-ams-bg-base`, `text-ams-text-primary`,
+`border-ams-border-subtle`, ...) remain mapped in the shared `@theme inline`
+block; new code SHOULD prefer the canonical shared utilities
+(`bg-bg`, `bg-surface`, `text-fg`, `text-fg-secondary`, ...).
 
-**Add a token**: append a `--color-ams-{semantic}: <value>;` line inside
-the `@theme` block in `src/styles/index.css`. Update the catalogue comment at
-the top of that file with the new entry. Keep names _semantic_
-(`surface-hover`, `text-muted`) rather than _hue-based_ (`zinc-700`,
+**Add or change a token**: edit `packages/ui/styles/tokens.css` in
+`@apollo-frontend/ui`, release a new package version, and bump the vendored
+tarball under `vendor/apollo-frontend/`. Keep names _semantic_
+(`surface-hover`, `fg-muted`) rather than _hue-based_ (`zinc-700`,
 `gray-400`) so future palette swaps don't ripple into component code.
 
-**Use a token**: replace raw Tailwind colour classes with their `ams-*`
-equivalent — `bg-zinc-950` → `bg-ams-bg-base`, `text-cyan-400` →
-`text-ams-accent`. When in doubt, prefer the closest semantic match
-(e.g. inactive icons → `text-ams-text-disabled`). Reach for a new token
-only when an existing one cannot honestly describe the intent.
+**Use a token**: replace raw Tailwind colour classes with a semantic
+token — `bg-zinc-950` → `bg-bg` (legacy alias `bg-ams-bg-base`),
+`text-cyan-400` → `text-primary` (legacy alias `text-ams-accent`). When in
+doubt, prefer the closest semantic match (e.g. inactive icons →
+`text-fg-disabled`). Reach for a new token only when an existing one cannot
+honestly describe the intent.
+
+**Shared helpers**: import `cn` and `scrollAreaClassName` from
+`@apollo-frontend/ui` instead of defining local duplicates.
 
 **Migration policy**: tokens are introduced incrementally. New
-components SHOULD use `ams-*` classes from day one. Existing components
-get migrated opportunistically (when otherwise touched) or via dedicated
-PRs — `StatusBar` and `ActivityBar` are the reference migrations. Avoid
-bulk grep-and-replace passes that touch hundreds of files in one go;
+components SHOULD use semantic token classes from day one. Existing
+components get migrated opportunistically (when otherwise touched) or via
+dedicated PRs — `StatusBar` and `ActivityBar` are the reference migrations.
+Avoid bulk grep-and-replace passes that touch hundreds of files in one go;
 prefer one component family at a time so visual review stays tractable.
 
-**Out of scope (future work)**: typography tokens (`font-heading`,
-`font-mono` overrides), elevation/shadow tokens, motion tokens, and
-the long-promised oklch palette swap. None of these are needed for the
-current PoC; introduce them when a real component requires the
-distinction.
+**Out of scope (future work)**: motion tokens and the long-promised oklch
+palette swap. None of these are needed for the current PoC; introduce them
+when a real component requires the distinction.

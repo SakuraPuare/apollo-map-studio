@@ -3,8 +3,8 @@ import { FaXmark } from 'react-icons/fa6';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useTranslation } from '@/i18n';
 import { useModalDialog } from '@/hooks/useModalDialog';
+import { cn } from '@apollo-frontend/ui';
 import { getEnumLabel } from '@/utils/enumLabels';
-import { cn } from '@/utils/cn';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { registerBuiltinSettingsTabs } from './builtinSettingsTabs';
 import {

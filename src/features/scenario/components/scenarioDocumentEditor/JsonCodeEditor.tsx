@@ -21,7 +21,7 @@ import {
   lineNumbers,
 } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
-import { cn } from '@/utils/cn';
+import { cn } from '@apollo-frontend/ui';
 
 interface JsonCodeEditorProps {
   value: string;

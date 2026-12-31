@@ -467,7 +467,9 @@ async function frameLane(page: Page, lane: RecipeLane): Promise<void> {
 
 async function scrollLayerTreeTop(page: Page): Promise<void> {
   await page.evaluate(async () => {
-    const list = document.querySelector<HTMLElement>('[data-testid="layer-tree"] .ams-scrollbar');
+    const list = document.querySelector<HTMLElement>(
+      '[data-testid="layer-tree"] .apollo-scrollbar',
+    );
     if (!list) throw new Error('LayerTree scroll container is not mounted');
     list.scrollTop = 0;
     for (let frame = 0; frame < 3; frame += 1) {

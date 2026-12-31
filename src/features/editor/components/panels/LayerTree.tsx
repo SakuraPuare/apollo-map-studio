@@ -10,7 +10,7 @@ import {
 import { Tree, type NodeApi, type TreeApi } from 'react-arborist';
 import { FaPlus } from 'react-icons/fa6';
 import { clsx } from 'clsx';
-import { scrollAreaClassName } from '@/components/ui/scroll-area-classes';
+import { scrollAreaClassName } from '@apollo-frontend/ui';
 import { getEntityLabel } from '@/core/entityRegistry';
 import { useMapStore } from '@/stores/mapStore';
 import { isEntityTypeLocked, useUIStore } from '@/stores/uiStore';

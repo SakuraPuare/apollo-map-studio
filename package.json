@@ -72,6 +72,7 @@
   },
   "dependencies": {
     "@apollo-frontend/map-geo": "file:vendor/apollo-frontend/apollo-frontend-map-geo-0.3.1.tgz",
+    "@apollo-frontend/ui": "file:vendor/apollo-frontend/apollo-frontend-ui-0.3.3.tgz",
     "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.11.2",
     "@codemirror/lang-json": "^6.0.2",
@@ -102,7 +103,6 @@
     "react-hook-form": "^7.94.0",
     "react-i18next": "^18.0.4",
     "react-icons": "^5.7.0",
-    "tailwind-merge": "^3.7.3",
     "xstate": "^5.33.5",
     "zod": "^4.6.7",
     "zundo": "^2.3.0",

@@ -9,6 +9,9 @@ import '@/i18n';
 import App from './App';
 import './styles/index.css';
 
+// Map Studio is dark-only: shared @apollo-frontend/ui tokens key off this attribute.
+document.documentElement.dataset.theme = 'dark';
+
 registerBuiltinWorkspaceContributions();
 
 createRoot(document.getElementById('root')!).render(

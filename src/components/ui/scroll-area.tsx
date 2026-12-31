@@ -1,7 +1,6 @@
 import * as ScrollAreaPrimitive from '@radix-ui/react-scroll-area';
 import type { ComponentPropsWithoutRef } from 'react';
-import { cn } from '@/utils/cn';
-import { type ScrollAreaOrientation } from './scroll-area-classes';
+import { cn, type ScrollAreaOrientation } from '@apollo-frontend/ui';
 
 interface ScrollAreaProps extends ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root> {
   orientation?: ScrollAreaOrientation;

@@ -484,7 +484,9 @@ async function assertSectionCount(
     await expect(countLabel).toHaveText(String(expectedCount), { timeout: 2_500 });
   } catch (error) {
     const snapshot = await page.evaluate(() => {
-      const list = document.querySelector<HTMLElement>('[data-testid="layer-tree"] .ams-scrollbar');
+      const list = document.querySelector<HTMLElement>(
+        '[data-testid="layer-tree"] .apollo-scrollbar',
+      );
       return {
         scrollTop: list?.scrollTop,
         rows: Array.from(
@@ -530,7 +532,9 @@ async function scrollLayerTreeToRow(
 ): Promise<ScreenPointLike> {
   return page.evaluate(
     async ({ index, placement, rowHeight }) => {
-      const list = document.querySelector<HTMLElement>('[data-testid="layer-tree"] .ams-scrollbar');
+      const list = document.querySelector<HTMLElement>(
+        '[data-testid="layer-tree"] .apollo-scrollbar',
+      );
       if (!list) throw new Error('LayerTree scroll container is not mounted');
       const maxScroll = Math.max(0, list.scrollHeight - list.clientHeight);
       const centered = index * rowHeight + rowHeight / 2 - list.clientHeight / 2;
@@ -582,7 +586,7 @@ async function waitForHitTest(
             }
             if (ok) return null;
             const list = document.querySelector<HTMLElement>(
-              '[data-testid="layer-tree"] .ams-scrollbar',
+              '[data-testid="layer-tree"] .apollo-scrollbar',
             );
             const rect = hit.getBoundingClientRect();
             return (
@@ -605,7 +609,9 @@ async function waitForHitTest(
 /** 图层树滚动容器中心（拖拽时把指针停在这里，避免贴近边缘触发 dnd-kit 自动滚动）。 */
 async function layerTreeCenter(page: Page): Promise<ScreenPointLike> {
   return page.evaluate(() => {
-    const list = document.querySelector<HTMLElement>('[data-testid="layer-tree"] .ams-scrollbar');
+    const list = document.querySelector<HTMLElement>(
+      '[data-testid="layer-tree"] .apollo-scrollbar',
+    );
     if (!list) throw new Error('LayerTree scroll container is not mounted');
     const rect = list.getBoundingClientRect();
     return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
@@ -656,7 +662,7 @@ async function dragLaneToSection(page: Page, tree: Locator, target: LaneDragTarg
       const diagnostics = await page.evaluate(
         ({ laneId, sourceRowIndex, targetRowIndex, startX, startY }) => {
           const list = document.querySelector<HTMLElement>(
-            '[data-testid="layer-tree"] .ams-scrollbar',
+            '[data-testid="layer-tree"] .apollo-scrollbar',
           );
           const rows = Array.from(
             document.querySelectorAll<HTMLElement>('[role="treeitem"][aria-level]'),
