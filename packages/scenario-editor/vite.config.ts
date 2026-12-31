@@ -21,6 +21,7 @@ function insideKeyframes(rule: postcss.Rule): boolean {
 
 function scopeSelectors(selectors: readonly string[]): string[] {
   const out: string[] = [];
+  const rootOrSelf = `:is(${ROOT_SELECTOR}, ${ROOT_SELECTOR} *)`;
   for (const raw of selectors) {
     const selector = raw.trim();
     if (!selector) continue;
@@ -37,6 +38,10 @@ function scopeSelectors(selectors: readonly string[]): string[] {
       selector.startsWith('.apollo-scenario-editor')
     ) {
       scoped = selector;
+    } else if (selector.startsWith('.')) {
+      // Class selectors (Tailwind utilities, component classes) may target the root
+      // element itself as well as any descendant of it.
+      scoped = `${rootOrSelf}${selector}`;
     } else {
       scoped = `${ROOT_SELECTOR} ${selector}`;
     }

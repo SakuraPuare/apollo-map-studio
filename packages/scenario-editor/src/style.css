@@ -24,80 +24,23 @@
   --color-ams-text-disabled: #52525b;
 
   --color-ams-accent: #22d3ee;
+
+  --font-ams-editor:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial,
+    sans-serif;
+  --text-ams-editor: 13px;
+  --text-ams-editor--line-height: 1.5;
 }
 
 /*
- * Editor shell. Everything emitted by this package is scoped under
- * `[data-testid="apollo-scenario-editor"]` by the Vite CSS scoping plugin so
+ * All editor styling lives as Tailwind utilities on the components; the package's
+ * CSS scoping plugin scopes every emitted selector under
+ * `[data-testid="apollo-scenario-editor"]` (including the root element itself) so
  * the host application's global styles are untouched.
  */
-@layer base {
-  .apollo-scenario-editor {
-    position: relative;
-    display: flex;
-    width: 100%;
-    height: 100%;
-    min-height: 560px;
-    min-width: 0;
-    box-sizing: border-box;
-    color-scheme: dark;
-    background-color: #09090b;
-    color: #e4e4e7;
-    font-family:
-      -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial,
-      sans-serif;
-    font-size: 13px;
-    line-height: 1.5;
-    -webkit-user-select: none;
-    user-select: none;
-    isolation: isolate;
-  }
 
-  .apollo-scenario-editor
-    :where(
-      input,
-      textarea,
-      [contenteditable=''],
-      [contenteditable='true'],
-      [contenteditable='plaintext-only'],
-      [role='textbox'],
-      .select-text,
-      [data-selectable='text']
-    ) {
-    -webkit-user-select: text;
-    user-select: text;
-  }
-
-  .apollo-scenario-editor .ams-scrollbar {
-    scrollbar-color: rgba(113, 113, 122, 0.45) transparent;
-    scrollbar-width: thin;
-  }
-
-  .apollo-scenario-editor .ams-scrollbar::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-
-  .apollo-scenario-editor .ams-scrollbar::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  .apollo-scenario-editor .ams-scrollbar::-webkit-scrollbar-thumb {
-    background-color: rgba(113, 113, 122, 0.35);
-    background-clip: padding-box;
-    border: 2px solid transparent;
-    border-radius: 999px;
-  }
-
-  .apollo-scenario-editor .ams-scrollbar::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(161, 161, 170, 0.55);
-  }
-
-  .apollo-scenario-editor .ams-scrollbar::-webkit-scrollbar-corner {
-    background: transparent;
-  }
-}
-
+/* Consumed by the `animate-[ams-indeterminate_...]` utility Tailwind emits from the
+   scanned app sources (e.g. TaskProgressOverlay). */
 @keyframes ams-indeterminate {
   0% {
     transform: translateX(-110%);

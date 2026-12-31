@@ -64,6 +64,38 @@ const KEY_TO_TOOL: Record<string, SceneTool> = {
 
 const BUTTON_GHOST_CLASS =
   'inline-flex h-7 items-center justify-center gap-1 rounded border border-white/10 px-2 text-[11px] text-zinc-300 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400/60';
+/* Editor root shell. Lives on the root element as utilities; the package's CSS scoping plugin
+   scopes class selectors to the root element itself as well as its descendants. */
+const EDITOR_SHELL_CLASS =
+  'relative isolate box-border flex h-full min-h-[560px] w-full min-w-0 select-none bg-ams-bg-base font-ams-editor text-ams-editor text-ams-text-primary scheme-dark';
+/* Re-enable text selection only for actual edit/copy surfaces inside the editor shell. */
+const SELECTABLE_TEXT_CLASS = [
+  '[&_input]:select-text',
+  '[&_textarea]:select-text',
+  "[&_[contenteditable='']]:select-text",
+  "[&_[contenteditable='true']]:select-text",
+  "[&_[contenteditable='plaintext-only']]:select-text",
+  "[&_[role='textbox']]:select-text",
+  '[&_.select-text]:select-text',
+  "[&_[data-selectable='text']]:select-text",
+].join(' ');
+/* Shared scrollbar hook used by components rendered inside the editor (e.g. InspectorPanel and
+   src/features/scenario/components/TimelinePanel.tsx). */
+const SCROLLBAR_HOOK_CLASS = [
+  '[&_.ams-scrollbar]:[scrollbar-color:rgba(113,113,122,0.45)_transparent]',
+  '[&_.ams-scrollbar]:[scrollbar-width:thin]',
+  '[&_.ams-scrollbar::-webkit-scrollbar]:h-[8px]',
+  '[&_.ams-scrollbar::-webkit-scrollbar]:w-[8px]',
+  '[&_.ams-scrollbar::-webkit-scrollbar-track]:bg-transparent',
+  '[&_.ams-scrollbar::-webkit-scrollbar-thumb]:rounded-[999px]',
+  '[&_.ams-scrollbar::-webkit-scrollbar-thumb]:border-2',
+  '[&_.ams-scrollbar::-webkit-scrollbar-thumb]:border-solid',
+  '[&_.ams-scrollbar::-webkit-scrollbar-thumb]:border-transparent',
+  '[&_.ams-scrollbar::-webkit-scrollbar-thumb]:bg-clip-padding',
+  '[&_.ams-scrollbar::-webkit-scrollbar-thumb]:bg-[rgba(113,113,122,0.35)]',
+  '[&_.ams-scrollbar::-webkit-scrollbar-thumb:hover]:bg-[rgba(161,161,170,0.55)]',
+  '[&_.ams-scrollbar::-webkit-scrollbar-corner]:bg-transparent',
+].join(' ');
 const TAB_BUTTON_CLASS =
   'inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400/60';
 
@@ -484,7 +516,13 @@ export function ScenarioEditor({
   return (
     <EditorProvider actorRef={actorRef}>
       <div
-        className={clsx('apollo-scenario-editor', className)}
+        className={clsx(
+          'apollo-scenario-editor',
+          EDITOR_SHELL_CLASS,
+          SELECTABLE_TEXT_CLASS,
+          SCROLLBAR_HOOK_CLASS,
+          className,
+        )}
         data-testid="apollo-scenario-editor"
         data-readonly={readOnly ? 'true' : 'false'}
         data-dirty={dirty ? 'true' : 'false'}

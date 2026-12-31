@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT_SELECTOR = '[data-testid="apollo-scenario-editor"]';
 const distDir = path.join(packageDir, 'dist');
 const failures = [];
 
@@ -81,8 +82,8 @@ if (styleCss) {
   if (/(^|\})\s*(html|body|:root)\s*[,{]/m.test(css)) {
     failures.push('dist/style.css contains unscoped html/body/:root selectors');
   }
-  if (!css.includes('.apollo-scenario-editor')) {
-    failures.push('dist/style.css is missing editor root rules');
+  if (!css.includes(`:is(${ROOT_SELECTOR}, ${ROOT_SELECTOR} *)`)) {
+    failures.push('dist/style.css is missing root-matching editor utilities');
   }
   if (/@layer\b/.test(css)) {
     failures.push(
