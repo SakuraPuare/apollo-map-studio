@@ -63,7 +63,7 @@ const KEY_TO_TOOL: Record<string, SceneTool> = {
 };
 
 const BUTTON_GHOST_CLASS =
-  'inline-flex h-7 items-center justify-center gap-1 rounded border border-white/10 px-2 text-[11px] text-zinc-300 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400/60';
+  'inline-flex h-7 items-center justify-center gap-1 rounded border border-ams-border-strong px-2 text-[11px] text-ams-text-primary hover:bg-ams-surface-active disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ams-accent/60';
 /* Editor root shell. Lives on the root element as utilities; the package's CSS scoping plugin
    scopes class selectors to the root element itself as well as its descendants. */
 const EDITOR_SHELL_CLASS =
@@ -97,7 +97,7 @@ const SCROLLBAR_HOOK_CLASS = [
   '[&_.ams-scrollbar::-webkit-scrollbar-corner]:bg-transparent',
 ].join(' ');
 const TAB_BUTTON_CLASS =
-  'inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400/60';
+  'inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ams-accent/60';
 
 function useScenarioHistory(readOnly: boolean) {
   const subscribe = useCallback(
@@ -530,10 +530,10 @@ export function ScenarioEditor({
         data-view-3d={view3D ? 'true' : 'false'}
         data-traffic-flow={trafficFlow ? 'true' : 'false'}
       >
-        <div className="apollo-scenario-editor__surface flex h-full min-h-0 w-full flex-col bg-zinc-950 text-zinc-100">
-          <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-white/10 bg-zinc-900/90 px-3 py-2">
-            <div className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-zinc-100">
-              <span aria-hidden className="size-2 rounded-full bg-cyan-400" />
+        <div className="apollo-scenario-editor__surface flex h-full min-h-0 w-full flex-col bg-ams-bg-base text-ams-text-primary">
+          <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-ams-border-strong bg-ams-bg-elevated/90 px-3 py-2">
+            <div className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-ams-text-primary">
+              <span aria-hidden className="size-2 rounded-full bg-ams-accent" />
               <span>{strings.title}</span>
             </div>
 
@@ -549,7 +549,7 @@ export function ScenarioEditor({
                   placeholder={strings.namePlaceholder}
                   aria-label={strings.nameLabel}
                   title={strings.nameLabel}
-                  className="h-7 min-w-0 w-full rounded border border-white/10 bg-zinc-950 px-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-cyan-400/50 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                  className="h-7 min-w-0 w-full rounded border border-ams-border-strong bg-ams-bg-base px-2 text-xs text-ams-text-primary placeholder:text-ams-text-disabled focus:border-ams-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                 />
               </label>
               <label className="flex min-w-[150px] flex-1 items-center">
@@ -563,14 +563,14 @@ export function ScenarioEditor({
                   placeholder={strings.descriptionPlaceholder}
                   aria-label={strings.descriptionLabel}
                   title={strings.descriptionLabel}
-                  className="h-7 min-w-0 w-full rounded border border-white/10 bg-zinc-950 px-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-cyan-400/50 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                  className="h-7 min-w-0 w-full rounded border border-ams-border-strong bg-ams-bg-base px-2 text-xs text-ams-text-primary placeholder:text-ams-text-disabled focus:border-ams-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                 />
               </label>
             </div>
 
             <div className="flex shrink-0 flex-wrap items-center gap-1.5">
               {canSwitchFormat ? (
-                <label className="flex items-center gap-1 text-[10px] text-zinc-500">
+                <label className="flex items-center gap-1 text-[10px] text-ams-text-muted">
                   <span>{strings.formatLabel}</span>
                   <select
                     data-testid="apollo-scenario-format"
@@ -578,7 +578,7 @@ export function ScenarioEditor({
                     disabled={!hasCurrent}
                     onChange={(event) => handleFormatChange(event.target.value)}
                     aria-label={strings.formatLabel}
-                    className="h-7 rounded border border-white/10 bg-zinc-950 px-1.5 text-[11px] text-zinc-200 focus:border-cyan-400/50 focus:outline-none disabled:opacity-50"
+                    className="h-7 rounded border border-ams-border-strong bg-ams-bg-base px-1.5 text-[11px] text-ams-text-primary focus:border-ams-accent focus:outline-none disabled:opacity-50"
                   >
                     <option value="openscenario">{strings.formatOpenScenario}</option>
                     <option value="classic">{strings.formatClassic}</option>
@@ -588,7 +588,7 @@ export function ScenarioEditor({
                 <span
                   data-testid="apollo-scenario-format"
                   data-format={formatValue}
-                  className="rounded border border-white/10 px-1.5 py-0.5 text-[10px] text-zinc-400"
+                  className="rounded border border-ams-border-strong px-1.5 py-0.5 text-[10px] text-ams-text-secondary"
                 >
                   {formatLabel}
                 </span>
@@ -597,7 +597,7 @@ export function ScenarioEditor({
               {readOnly && (
                 <span
                   data-testid="apollo-scenario-readonly-badge"
-                  className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-300"
+                  className="rounded bg-ams-warning/15 px-1.5 py-0.5 text-[10px] text-ams-warning"
                 >
                   {strings.readOnly}
                 </span>
@@ -605,9 +605,9 @@ export function ScenarioEditor({
               {dirty && (
                 <span
                   data-testid="apollo-scenario-dirty"
-                  className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-300"
+                  className="inline-flex items-center gap-1 rounded bg-ams-warning/15 px-1.5 py-0.5 text-[10px] text-ams-warning"
                 >
-                  <span aria-hidden className="size-1.5 rounded-full bg-amber-400" />
+                  <span aria-hidden className="size-1.5 rounded-full bg-ams-warning" />
                   {strings.unsaved}
                 </span>
               )}
@@ -647,7 +647,7 @@ export function ScenarioEditor({
                       : strings.saveUnavailable
                     : strings.saveUnavailable
                 }
-                className="inline-flex h-7 items-center gap-1 rounded bg-cyan-600 px-2.5 text-[11px] font-medium text-white hover:bg-cyan-500 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-300"
+                className="inline-flex h-7 items-center gap-1 rounded bg-ams-accent px-2.5 text-[11px] font-medium text-ams-accent-fg hover:bg-ams-accent-hover disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ams-accent"
               >
                 <FaFloppyDisk className="size-3" />
                 {saving ? strings.saving : strings.save}
@@ -661,7 +661,7 @@ export function ScenarioEditor({
             <div
               role="alert"
               data-testid="apollo-scenario-error"
-              className="shrink-0 border-b border-red-500/20 bg-red-500/10 px-3 py-1.5 text-[11px] text-red-300"
+              className="shrink-0 border-b border-ams-danger/20 bg-ams-danger/10 px-3 py-1.5 text-[11px] text-ams-danger"
             >
               {activeError}
             </div>
@@ -671,7 +671,7 @@ export function ScenarioEditor({
               role="status"
               aria-live="polite"
               data-testid="apollo-scenario-status"
-              className="shrink-0 border-b border-emerald-500/20 bg-emerald-500/10 px-3 py-1.5 text-[11px] text-emerald-300"
+              className="shrink-0 border-b border-ams-success/20 bg-ams-success/10 px-3 py-1.5 text-[11px] text-ams-success"
             >
               {saveMessage}
             </div>
@@ -680,7 +680,7 @@ export function ScenarioEditor({
             <div
               role="status"
               data-testid="apollo-scenario-readonly-notice"
-              className="shrink-0 border-b border-amber-500/20 bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-200"
+              className="shrink-0 border-b border-ams-warning/20 bg-ams-warning/10 px-3 py-1.5 text-[11px] text-ams-warning"
             >
               {strings.readOnlyNotice}
             </div>
@@ -688,7 +688,7 @@ export function ScenarioEditor({
 
           <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
             <aside
-              className="flex w-[280px] shrink-0 flex-col border-r border-white/10 bg-zinc-950/60 sm:w-[320px]"
+              className="flex w-[280px] shrink-0 flex-col border-r border-ams-border-strong bg-ams-bg-base/60 sm:w-[320px]"
               aria-label={strings.sidebarAria}
               inert={readOnly}
             >
@@ -700,17 +700,17 @@ export function ScenarioEditor({
             <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
               <SceneToolbar strings={strings} readOnly={readOnly} />
               <div
-                className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-zinc-950"
+                className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-ams-bg-base"
                 data-testid="apollo-scenario-map-area"
                 aria-label={strings.mapAria}
               >
                 {mapState === 'loading' && (
                   <div
                     data-testid="apollo-scenario-loading"
-                    className="flex h-full w-full flex-col items-center justify-center gap-2 text-xs text-zinc-400"
+                    className="flex h-full w-full flex-col items-center justify-center gap-2 text-xs text-ams-text-secondary"
                   >
                     <span>{strings.loadingMap}</span>
-                    <span className="text-[10px] text-zinc-600">
+                    <span className="text-[10px] text-ams-text-disabled">
                       {Math.round(mapProgress * 100)}%
                     </span>
                   </div>
@@ -719,7 +719,7 @@ export function ScenarioEditor({
                   <div
                     role="alert"
                     data-testid="apollo-scenario-map-error"
-                    className="flex h-full w-full flex-col items-center justify-center gap-3 p-4 text-center text-xs text-red-300"
+                    className="flex h-full w-full flex-col items-center justify-center gap-3 p-4 text-center text-xs text-ams-danger"
                   >
                     <span>
                       {strings.mapLoadFailed}: {mapError}
@@ -744,7 +744,7 @@ export function ScenarioEditor({
                 )}
               </div>
               <div
-                className="h-44 shrink-0 border-t border-white/10 bg-zinc-950"
+                className="h-44 shrink-0 border-t border-ams-border-strong bg-ams-bg-base"
                 data-testid="apollo-scenario-timeline"
                 aria-label="Timeline"
               >
@@ -753,12 +753,12 @@ export function ScenarioEditor({
             </main>
 
             <aside
-              className="flex w-[300px] shrink-0 flex-col border-l border-white/10 bg-zinc-950/60 sm:w-[340px]"
+              className="flex w-[300px] shrink-0 flex-col border-l border-ams-border-strong bg-ams-bg-base/60 sm:w-[340px]"
               aria-label={strings.inspectorTab}
               inert={readOnly}
             >
               <div
-                className="flex shrink-0 items-center gap-0.5 border-b border-white/10 px-2 py-1.5"
+                className="flex shrink-0 items-center gap-0.5 border-b border-ams-border-strong px-2 py-1.5"
                 role="tablist"
                 aria-label={strings.inspectorTab}
               >
@@ -771,8 +771,8 @@ export function ScenarioEditor({
                   className={clsx(
                     TAB_BUTTON_CLASS,
                     rightTab === 'inspector'
-                      ? 'bg-cyan-500/20 text-cyan-200'
-                      : 'text-zinc-400 hover:bg-white/5',
+                      ? 'bg-ams-accent/20 text-ams-accent'
+                      : 'text-ams-text-secondary hover:bg-ams-surface-hover',
                   )}
                 >
                   <FaListCheck className="size-3" aria-hidden="true" />
@@ -787,8 +787,8 @@ export function ScenarioEditor({
                   className={clsx(
                     TAB_BUTTON_CLASS,
                     rightTab === 'schema'
-                      ? 'bg-cyan-500/20 text-cyan-200'
-                      : 'text-zinc-400 hover:bg-white/5',
+                      ? 'bg-ams-accent/20 text-ams-accent'
+                      : 'text-ams-text-secondary hover:bg-ams-surface-hover',
                   )}
                 >
                   <FaListUl className="size-3" aria-hidden="true" />
@@ -803,8 +803,8 @@ export function ScenarioEditor({
                   className={clsx(
                     TAB_BUTTON_CLASS,
                     rightTab === 'json'
-                      ? 'bg-cyan-500/20 text-cyan-200'
-                      : 'text-zinc-400 hover:bg-white/5',
+                      ? 'bg-ams-accent/20 text-ams-accent'
+                      : 'text-ams-text-secondary hover:bg-ams-surface-hover',
                   )}
                 >
                   <FaCode className="size-3" aria-hidden="true" />

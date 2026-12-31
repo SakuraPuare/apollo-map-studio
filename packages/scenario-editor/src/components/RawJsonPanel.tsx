@@ -8,7 +8,7 @@ import { useScenarioStore } from '@/stores/scenarioStore';
 import type { EditorStrings } from '../strings';
 
 const BUTTON_CLASS =
-  'rounded border border-white/10 px-2 py-0.5 text-[10px] text-zinc-200 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40';
+  'rounded border border-ams-border-strong px-2 py-0.5 text-[10px] text-ams-text-primary hover:bg-ams-surface-active disabled:cursor-not-allowed disabled:opacity-40';
 
 /** Dedicated raw JSON panel (apply replaces the whole scenario document). */
 export function RawJsonPanel({ strings, readOnly }: { strings: EditorStrings; readOnly: boolean }) {
@@ -60,9 +60,9 @@ export function RawJsonPanel({ strings, readOnly }: { strings: EditorStrings; re
       className="flex h-full min-w-0 flex-col gap-2 overflow-hidden p-2"
       data-testid="apollo-scenario-raw-json-panel"
     >
-      <div className="flex shrink-0 flex-wrap items-center gap-2 text-[10px] text-zinc-500">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 text-[10px] text-ams-text-muted">
         <span className="min-w-0 flex-1 basis-32">{strings.rawHint}</span>
-        {dirty && <span className="shrink-0 text-amber-300">{strings.rawDirty}</span>}
+        {dirty && <span className="shrink-0 text-ams-warning">{strings.rawDirty}</span>}
         <button type="button" className={BUTTON_CLASS} onClick={formatDraft} disabled={readOnly}>
           {strings.rawFormat}
         </button>
@@ -81,7 +81,7 @@ export function RawJsonPanel({ strings, readOnly }: { strings: EditorStrings; re
         <button
           type="button"
           data-testid="apollo-scenario-raw-json-apply"
-          className="shrink-0 rounded bg-cyan-600/80 px-2 py-0.5 text-[10px] font-medium text-white hover:bg-cyan-600 disabled:cursor-not-allowed disabled:opacity-40"
+          className="shrink-0 rounded bg-ams-accent/80 px-2 py-0.5 text-[10px] font-medium text-ams-accent-fg hover:bg-ams-accent disabled:cursor-not-allowed disabled:opacity-40"
           onClick={apply}
           disabled={!dirty || readOnly}
         >
@@ -92,12 +92,12 @@ export function RawJsonPanel({ strings, readOnly }: { strings: EditorStrings; re
         <div
           role="alert"
           data-testid="apollo-scenario-raw-json-error"
-          className="rounded border border-red-500/30 bg-red-500/10 px-2 py-1 text-[10px] text-red-300"
+          className="rounded border border-ams-danger/30 bg-ams-danger/10 px-2 py-1 text-[10px] text-ams-danger"
         >
           {error}
         </div>
       )}
-      <div className="min-h-0 min-w-0 flex-1 overflow-hidden rounded border border-white/10 bg-zinc-950">
+      <div className="min-h-0 min-w-0 flex-1 overflow-hidden rounded border border-ams-border-strong bg-ams-bg-base">
         <JsonCodeEditor
           value={draft}
           ariaLabel="Scenario JSON"

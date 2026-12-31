@@ -109,11 +109,12 @@ const TOOL_GROUPS: ToolDef[][] = [
 ];
 
 const TOOL_BUTTON_CLASS =
-  'inline-flex h-7 min-w-7 items-center justify-center gap-1 rounded px-1.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400/60';
-const ACTIVE_TOOL_CLASS = 'bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-400/40';
-const IDLE_TOOL_CLASS = 'text-zinc-400 hover:bg-white/10 hover:text-zinc-100';
+  'inline-flex h-7 min-w-7 items-center justify-center gap-1 rounded px-1.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ams-accent/60';
+const ACTIVE_TOOL_CLASS = 'bg-ams-accent/20 text-ams-accent ring-1 ring-ams-accent/40';
+const IDLE_TOOL_CLASS =
+  'text-ams-text-secondary hover:bg-ams-surface-active hover:text-ams-text-primary';
 const SMALL_BUTTON_CLASS =
-  'rounded border border-white/10 px-2 py-0.5 text-[10px] text-zinc-200 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40';
+  'rounded border border-ams-border-strong px-2 py-0.5 text-[10px] text-ams-text-primary hover:bg-ams-surface-active disabled:cursor-not-allowed disabled:opacity-40';
 
 export function SceneToolbar({ strings, readOnly }: { strings: EditorStrings; readOnly: boolean }) {
   const tool = useSceneToolStore((s) => s.tool);
@@ -135,14 +136,14 @@ export function SceneToolbar({ strings, readOnly }: { strings: EditorStrings; re
 
   return (
     <div
-      className="flex min-w-0 flex-wrap items-center gap-1 border-b border-white/10 bg-zinc-900/80 px-2 py-1.5"
+      className="flex min-w-0 flex-wrap items-center gap-1 border-b border-ams-border-strong bg-ams-bg-elevated/80 px-2 py-1.5"
       role="toolbar"
       aria-label={strings.title}
       data-testid="apollo-scenario-toolbar"
     >
       {TOOL_GROUPS.map((group, groupIndex) => (
         <div key={group[0]!.tool} className="flex items-center gap-0.5">
-          {groupIndex > 0 && <span aria-hidden className="mx-1 h-4 w-px bg-white/10" />}
+          {groupIndex > 0 && <span aria-hidden className="mx-1 h-4 w-px bg-ams-surface-active" />}
           {group.map((def) => {
             const Icon = def.icon;
             const label = def.label(strings);
@@ -171,9 +172,9 @@ export function SceneToolbar({ strings, readOnly }: { strings: EditorStrings; re
       ))}
 
       <div className="flex items-center gap-0.5">
-        <span aria-hidden className="mx-1 h-4 w-px bg-white/10" />
+        <span aria-hidden className="mx-1 h-4 w-px bg-ams-surface-active" />
         <label
-          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded px-1.5 text-[11px] text-zinc-300 hover:bg-white/10 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded px-1.5 text-[11px] text-ams-text-primary hover:bg-ams-surface-active aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
           data-testid="apollo-scenario-traffic-flow-control"
           aria-disabled={disabled || undefined}
           title={strings.trafficFlowLabel}
@@ -185,7 +186,7 @@ export function SceneToolbar({ strings, readOnly }: { strings: EditorStrings; re
             disabled={disabled}
             onChange={(event) => useScenarioStore.getState().setTrafficFlow(event.target.checked)}
             aria-label={strings.trafficFlowLabel}
-            className="size-3.5 shrink-0 accent-cyan-500 disabled:cursor-not-allowed"
+            className="size-3.5 shrink-0 accent-ams-accent disabled:cursor-not-allowed"
           />
           <span>{strings.trafficFlowLabel}</span>
         </label>
@@ -207,7 +208,7 @@ export function SceneToolbar({ strings, readOnly }: { strings: EditorStrings; re
       <div className="ml-auto flex min-w-0 items-center gap-1">
         {tool === 'drawTrajectory' && !readOnly && (
           <>
-            <span className="shrink-0 text-[10px] text-amber-300">
+            <span className="shrink-0 text-[10px] text-ams-warning">
               {draftCount} pts · {strings.drawTrajectoryHint}
             </span>
             <button

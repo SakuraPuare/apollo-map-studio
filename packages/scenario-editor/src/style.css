@@ -24,6 +24,11 @@
   --color-ams-text-disabled: #52525b;
 
   --color-ams-accent: #22d3ee;
+  --color-ams-accent-hover: #06b6d4;
+  --color-ams-accent-fg: #09090b;
+  --color-ams-danger: #f87171;
+  --color-ams-warning: #f59e0b;
+  --color-ams-success: #22c55e;
 
   --font-ams-editor:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial,

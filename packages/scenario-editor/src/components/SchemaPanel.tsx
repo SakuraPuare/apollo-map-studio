@@ -15,7 +15,7 @@ export function SchemaPanel({ strings }: { strings: EditorStrings }) {
       className="flex h-full min-w-0 flex-col overflow-hidden"
       data-testid="apollo-scenario-schema-panel"
     >
-      <div className="shrink-0 border-b border-white/10 p-2">
+      <div className="shrink-0 border-b border-ams-border-strong p-2">
         <input
           type="search"
           value={searchQuery}
@@ -23,7 +23,7 @@ export function SchemaPanel({ strings }: { strings: EditorStrings }) {
           placeholder={`${strings.schemaTab}…`}
           aria-label={`${strings.schemaTab} search`}
           data-testid="apollo-scenario-schema-search"
-          className="h-7 w-full rounded border border-white/10 bg-zinc-950 px-2 text-[11px] text-zinc-200 placeholder:text-zinc-600 focus:border-cyan-400/50 focus:outline-none"
+          className="h-7 w-full rounded border border-ams-border-strong bg-ams-bg-base px-2 text-[11px] text-ams-text-primary placeholder:text-ams-text-disabled focus:border-ams-accent focus:outline-none"
         />
       </div>
       <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
@@ -35,7 +35,9 @@ export function SchemaPanel({ strings }: { strings: EditorStrings }) {
             searchQuery={searchQuery}
           />
         ) : (
-          <div className="p-3 text-center text-xs text-zinc-600">{strings.noSelection}</div>
+          <div className="p-3 text-center text-xs text-ams-text-disabled">
+            {strings.noSelection}
+          </div>
         )}
       </div>
     </div>

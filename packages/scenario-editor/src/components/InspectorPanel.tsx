@@ -24,11 +24,13 @@ export function InspectorPanel({ strings }: { strings: EditorStrings }) {
 
   return (
     <div
-      className="h-full min-w-0 overflow-auto bg-zinc-900/50 p-2 sm:p-3 ams-scrollbar"
+      className="h-full min-w-0 overflow-auto bg-ams-bg-elevated/50 p-2 sm:p-3 ams-scrollbar"
       data-testid="apollo-scenario-inspector"
     >
       {body ?? (
-        <div className="py-8 px-3 text-center text-xs text-zinc-600">{strings.noSelection}</div>
+        <div className="py-8 px-3 text-center text-xs text-ams-text-disabled">
+          {strings.noSelection}
+        </div>
       )}
     </div>
   );
