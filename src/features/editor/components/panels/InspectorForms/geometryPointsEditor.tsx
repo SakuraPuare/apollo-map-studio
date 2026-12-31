@@ -108,7 +108,7 @@ function GeometryPointRow({
           aria-label={t('scenario.points.remove', { index: index + 1 })}
           disabled={!canRemove}
           onClick={() => onRemove(index)}
-          className="shrink-0 rounded p-1 text-red-300/70 hover:bg-red-500/15 hover:text-red-200 disabled:cursor-not-allowed disabled:opacity-30"
+          className="shrink-0 rounded p-1 text-danger/70 hover:bg-danger/15 hover:text-danger disabled:cursor-not-allowed disabled:opacity-30"
         >
           <FaTrash className="size-2.5" />
         </button>
@@ -147,9 +147,9 @@ export function GeometryPointsEditor({
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
       data-testid={`${testIdPrefix}-points`}
-      className="min-w-0 border-b border-white/[0.07] px-2 py-2 @min-[240px]:px-3"
+      className="min-w-0 border-b border-border-subtle px-2 py-2 @min-[240px]:px-3"
     >
-      <summary className="flex cursor-pointer select-none items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+      <summary className="flex cursor-pointer select-none items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-fg-muted">
         {summaryLabel} ({view.points.length})
       </summary>
       <div className="mt-1 min-w-0">
@@ -165,13 +165,13 @@ export function GeometryPointsEditor({
           />
         ))}
         {view.points.length === 0 && (
-          <div className="py-1 text-[10px] italic text-zinc-600">{t('common.none')}</div>
+          <div className="py-1 text-[10px] italic text-fg-disabled">{t('common.none')}</div>
         )}
         <button
           type="button"
           data-testid={`${testIdPrefix}-add-point`}
           onClick={onAddPoint}
-          className="mt-1 flex items-center gap-1 rounded bg-white/5 px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/10"
+          className="mt-1 flex items-center gap-1 rounded bg-surface-hover px-2 py-1 text-[11px] text-fg hover:bg-surface-active"
         >
           <FaPlus className="size-2.5" />
           {t('scenario.points.addVertex')}
@@ -208,14 +208,14 @@ export function CurveListEditor({
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
       data-testid={`${testIdPrefix}-list`}
-      className="min-w-0 border-b border-white/[0.07] px-2 py-2 @min-[240px]:px-3"
+      className="min-w-0 border-b border-border-subtle px-2 py-2 @min-[240px]:px-3"
     >
-      <summary className="flex cursor-pointer select-none items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+      <summary className="flex cursor-pointer select-none items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-fg-muted">
         {label} ({curves.length})
       </summary>
       <div className="mt-1 min-w-0">
         {curves.length === 0 && (
-          <div className="py-1 text-[10px] italic text-zinc-600">{t('common.none')}</div>
+          <div className="py-1 text-[10px] italic text-fg-disabled">{t('common.none')}</div>
         )}
         {curves.map((curve, curveIndex) => {
           const points = curvePoints(curve);
@@ -231,17 +231,17 @@ export function CurveListEditor({
             <div
               key={`${testIdPrefix}-curve-${curveIndex}`}
               data-testid={`${testIdPrefix}-curve-${curveIndex}`}
-              className="mb-1 min-w-0 rounded border border-white/5 bg-zinc-900/30"
+              className="mb-1 min-w-0 rounded border border-border-subtle bg-surface/30"
             >
               <div className="flex items-center gap-2 px-2 pt-1">
-                <span className="min-w-0 flex-1 text-[11px] text-zinc-400 tabular-nums">
+                <span className="min-w-0 flex-1 text-[11px] text-fg-secondary tabular-nums">
                   #{curveIndex} · {points.length} · {length.toFixed(1)} m
                 </span>
                 <button
                   type="button"
                   data-testid={`${testIdPrefix}-remove-curve-${curveIndex}`}
                   onClick={() => onRemoveCurve(curveIndex)}
-                  className="shrink-0 text-[10px] text-zinc-400 hover:text-red-400"
+                  className="shrink-0 text-[10px] text-fg-secondary hover:text-danger"
                 >
                   {t('common.remove')}
                 </button>
@@ -274,7 +274,7 @@ export function CurveListEditor({
           type="button"
           data-testid={`${testIdPrefix}-add-curve`}
           onClick={onAddCurve}
-          className="mt-1 flex items-center gap-1 rounded bg-white/5 px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/10"
+          className="mt-1 flex items-center gap-1 rounded bg-surface-hover px-2 py-1 text-[11px] text-fg hover:bg-surface-active"
         >
           <FaPlus className="size-2.5" />
           {t('common.add')}
@@ -494,9 +494,9 @@ function LaneSampleSection({
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
       data-testid={config.testId}
-      className="min-w-0 border-b border-white/[0.07] px-2 py-2 @min-[240px]:px-3"
+      className="min-w-0 border-b border-border-subtle px-2 py-2 @min-[240px]:px-3"
     >
-      <summary className="flex cursor-pointer select-none items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+      <summary className="flex cursor-pointer select-none items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-fg-muted">
         {t(config.labelKey)} ({samples.length})
       </summary>
       <div className="mt-1 min-w-0">
@@ -522,7 +522,7 @@ function LaneSampleSection({
                 data-testid={`${config.testId}-remove-${index}`}
                 aria-label={t('inspector.lane.removeSample', { index: index + 1 })}
                 onClick={() => removeSample(index)}
-                className="shrink-0 rounded p-1 text-red-300/70 hover:bg-red-500/15 hover:text-red-200"
+                className="shrink-0 rounded p-1 text-danger/70 hover:bg-danger/15 hover:text-danger"
               >
                 <FaTrash className="size-2.5" />
               </button>
@@ -530,13 +530,13 @@ function LaneSampleSection({
           </Row>
         ))}
         {samples.length === 0 && (
-          <div className="py-1 text-[10px] italic text-zinc-600">{t('common.none')}</div>
+          <div className="py-1 text-[10px] italic text-fg-disabled">{t('common.none')}</div>
         )}
         <button
           type="button"
           data-testid={`${config.testId}-add`}
           onClick={addSample}
-          className="mt-1 flex items-center gap-1 rounded bg-white/5 px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/10"
+          className="mt-1 flex items-center gap-1 rounded bg-surface-hover px-2 py-1 text-[11px] text-fg hover:bg-surface-active"
         >
           <FaPlus className="size-2.5" />
           {t('inspector.lane.addSample')}

@@ -89,7 +89,7 @@ function GradingBaseConfigInput({
     typeof value === 'string' ? value : value === undefined || value === null ? '' : String(value);
   return (
     <label data-testid={`scenario-field-${BASE_CONFIG_KEY}`} className="block rounded px-1 py-0.5">
-      <span className="block text-[11px] text-zinc-400">baseGradeConfigFile</span>
+      <span className="block text-[11px] text-fg-secondary">baseGradeConfigFile</span>
       <input
         type="text"
         list={GRADING_BASE_CONFIG_LIST_ID}
@@ -138,10 +138,10 @@ function GradingMetricList({
 
   return (
     <div data-testid={`scenario-field-${DESELECT_KEY}`} className="rounded px-1 py-0.5">
-      <span className="block text-[11px] text-zinc-400">deselectDefaultMetric</span>
+      <span className="block text-[11px] text-fg-secondary">deselectDefaultMetric</span>
       <div data-testid="scenario-grading-deselect-list" className="space-y-1">
         {items.length === 0 && (
-          <div className="text-[10px] text-zinc-600">{t('scenario.editor.emptyArray')}</div>
+          <div className="text-[10px] text-fg-disabled">{t('scenario.editor.emptyArray')}</div>
         )}
         {items.map((_, index) => (
           <GradingMetricRow
@@ -188,7 +188,7 @@ function GradingMetricRow({
         aria-label={t('scenario.editor.removeItem', { index: index + 1 })}
         data-testid={`scenario-array-remove-${DESELECT_KEY}-${index}`}
         onClick={() => handlers.onDeleteValue(itemPath)}
-        className="rounded p-0.5 text-zinc-500 hover:bg-red-500/15 hover:text-red-300"
+        className="rounded p-0.5 text-fg-muted hover:bg-danger/15 hover:text-danger"
       >
         <FaTrash className="size-2.5" aria-hidden="true" />
       </button>
@@ -230,7 +230,7 @@ function GradingMetricAddControls({
           type="button"
           data-testid="scenario-grading-add-checkpoint"
           onClick={() => onAdd(GRADING_QUICK_DESELECT_METRIC)}
-          className="flex items-center gap-1 rounded bg-white/5 px-2 py-0.5 text-[10px] text-zinc-300 hover:bg-white/10"
+          className="flex items-center gap-1 rounded bg-surface-hover px-2 py-0.5 text-[10px] text-fg hover:bg-surface-active"
         >
           <FaPlus className="size-2.5" aria-hidden="true" />
           {t('scenario.editor.add')} {GRADING_QUICK_DESELECT_METRIC}

@@ -132,10 +132,10 @@ function OverlapObjectRow({
   return (
     <div
       data-testid={`overlap-object-${index}`}
-      className="mb-1 min-w-0 rounded border border-white/5 bg-zinc-900/30 p-1.5"
+      className="mb-1 min-w-0 rounded border border-border-subtle bg-surface/30 p-1.5"
     >
       <div className="flex min-w-0 items-center gap-1">
-        <span className="w-5 shrink-0 text-[11px] text-zinc-500">#{index}</span>
+        <span className="w-5 shrink-0 text-[11px] text-fg-muted">#{index}</span>
         <select
           data-testid={`overlap-object-${index}-type`}
           value={object.objectType}
@@ -143,10 +143,10 @@ function OverlapObjectRow({
             const nextType = event.target.value as OverlapObjectType;
             mutate((live) => changeOverlapObjectType(live, index, nextType));
           }}
-          className="min-w-0 flex-1 rounded border border-white/10 bg-zinc-800/50 px-1 py-0.5 text-[10px] text-zinc-300"
+          className="min-w-0 flex-1 rounded border border-border bg-surface-hover px-1 py-0.5 text-[10px] text-fg"
         >
           {overlapObjectTypeOptions.map((type) => (
-            <option key={type} value={type} className="bg-zinc-900">
+            <option key={type} value={type} className="bg-surface">
               {type}
             </option>
           ))}
@@ -156,12 +156,12 @@ function OverlapObjectRow({
           data-testid={`overlap-object-${index}-remove`}
           onClick={() => mutate((live) => removeOverlapObject(live, index))}
           aria-label={t('inspector.overlap.removeObject')}
-          className="shrink-0 rounded p-1 text-red-300/70 hover:bg-red-500/15 hover:text-red-200"
+          className="shrink-0 rounded p-1 text-danger/70 hover:bg-danger/15 hover:text-danger"
         >
           <FaTrash className="size-2.5" />
         </button>
       </div>
-      <div className="mt-1 truncate text-[10px] text-zinc-500" title={describeObject(object)}>
+      <div className="mt-1 truncate text-[10px] text-fg-muted" title={describeObject(object)}>
         {describeObject(object)}
       </div>
       <Row label={t('inspector.overlap.objectId')}>
@@ -208,7 +208,7 @@ function OverlapObjectRow({
             />
           </Row>
           <Row label={t('inspector.overlap.isMerge')}>
-            <label className="flex items-center gap-1 text-[11px] text-zinc-300">
+            <label className="flex items-center gap-1 text-[11px] text-fg">
               <input
                 type="checkbox"
                 data-testid={`overlap-object-${index}-is-merge`}
@@ -255,7 +255,7 @@ function ParticipantsSection({ entity, mutate }: { entity: OverlapEntity; mutate
   return (
     <Section title={t('inspector.overlap.participants')}>
       {entity.objects.length === 0 && (
-        <div className="py-1 text-[10px] text-zinc-600 italic">
+        <div className="py-1 text-[10px] text-fg-disabled italic">
           {t('inspector.overlap.noObjects')}
         </div>
       )}
@@ -266,7 +266,7 @@ function ParticipantsSection({ entity, mutate }: { entity: OverlapEntity; mutate
         type="button"
         data-testid="overlap-add-object"
         onClick={() => mutate(addOverlapObject)}
-        className="mt-1 flex items-center gap-1 rounded bg-white/5 px-2 py-1 text-[10px] text-zinc-300 hover:bg-white/10"
+        className="mt-1 flex items-center gap-1 rounded bg-surface-hover px-2 py-1 text-[10px] text-fg hover:bg-surface-active"
       >
         <FaPlus className="size-2.5" />
         {t('inspector.overlap.addObject')}
@@ -298,10 +298,10 @@ function LaneSemanticsSection({
           key={`merge-${o.objectId}`}
           className="flex items-center gap-2 py-1 @max-[220px]:flex-wrap"
         >
-          <span className="min-w-0 w-20 shrink-0 text-[11px] text-zinc-500 @min-[240px]:w-24">
+          <span className="min-w-0 w-20 shrink-0 text-[11px] text-fg-muted @min-[240px]:w-24">
             {t('inspector.overlap.laneMergeLabel', { index: i })}
           </span>
-          <label className="flex items-center gap-1 text-[11px] text-zinc-300 cursor-pointer">
+          <label className="flex items-center gap-1 text-[11px] text-fg cursor-pointer">
             <input
               type="checkbox"
               checked={!!o.laneOverlapInfo.isMerge}
@@ -318,13 +318,15 @@ function LaneSemanticsSection({
             <button
               type="button"
               onClick={() => onUnpin(i)}
-              className="text-[10px] text-cyan-300 hover:text-red-400 px-1.5 py-0.5 rounded border border-cyan-500/20 hover:border-red-400/40"
+              className="text-[10px] text-primary hover:text-danger px-1.5 py-0.5 rounded border border-primary/20 hover:border-danger/40"
               title={t('inspector.overlap.releasePinLaneTitle')}
             >
               {t('inspector.overlap.pinnedRelease')}
             </button>
           ) : (
-            <span className="text-[10px] text-zinc-600 italic">{t('inspector.overlap.auto')}</span>
+            <span className="text-[10px] text-fg-disabled italic">
+              {t('inspector.overlap.auto')}
+            </span>
           )}
         </div>
       ))}
@@ -362,9 +364,12 @@ function RegionPolygonEditor({
   };
   const prefix = `overlap-region-${regionIndex}-polygon-${polygonIndex}`;
   return (
-    <div data-testid={prefix} className="mb-1 min-w-0 rounded border border-white/5 bg-zinc-900/30">
+    <div
+      data-testid={prefix}
+      className="mb-1 min-w-0 rounded border border-border-subtle bg-surface/30"
+    >
       <div className="flex items-center gap-2 px-2 pt-1">
-        <span className="min-w-0 flex-1 text-[10px] text-zinc-500">
+        <span className="min-w-0 flex-1 text-[10px] text-fg-muted">
           {t('inspector.overlap.polygonLabel', { index: polygonIndex + 1 })}
         </span>
         <button
@@ -372,7 +377,7 @@ function RegionPolygonEditor({
           data-testid={`${prefix}-remove`}
           onClick={() => mutate((live) => removeRegionPolygon(live, regionIndex, polygonIndex))}
           aria-label={t('inspector.overlap.removePolygon')}
-          className="shrink-0 rounded p-1 text-red-300/70 hover:bg-red-500/15 hover:text-red-200"
+          className="shrink-0 rounded p-1 text-danger/70 hover:bg-danger/15 hover:text-danger"
         >
           <FaTrash className="size-2.5" />
         </button>
@@ -423,16 +428,16 @@ function RegionOverlapsSection({ entity, onPin, onUnpin, mutate }: RegionOverlap
   return (
     <Section title={t('inspector.overlap.regionOverlaps')}>
       <div className="flex items-center gap-2 py-1 @max-[220px]:flex-wrap">
-        <span className="min-w-0 w-20 shrink-0 text-[11px] text-zinc-500 @min-[240px]:w-24">
+        <span className="min-w-0 w-20 shrink-0 text-[11px] text-fg-muted @min-[240px]:w-24">
           {t('inspector.overlap.geometry')}
         </span>
         {pinned ? (
           <>
-            <span className="text-[11px] text-cyan-300">{t('inspector.overlap.pinned')}</span>
+            <span className="text-[11px] text-primary">{t('inspector.overlap.pinned')}</span>
             <button
               type="button"
               onClick={onUnpin}
-              className="text-[10px] text-cyan-300 hover:text-red-400 px-1.5 py-0.5 rounded border border-cyan-500/20 hover:border-red-400/40"
+              className="text-[10px] text-primary hover:text-danger px-1.5 py-0.5 rounded border border-primary/20 hover:border-danger/40"
               title={t('inspector.overlap.releasePinRegionTitle')}
             >
               {t('inspector.overlap.pinnedRelease')}
@@ -440,11 +445,11 @@ function RegionOverlapsSection({ entity, onPin, onUnpin, mutate }: RegionOverlap
           </>
         ) : (
           <>
-            <span className="text-[11px] text-zinc-300">{t('inspector.overlap.autoDerived')}</span>
+            <span className="text-[11px] text-fg">{t('inspector.overlap.autoDerived')}</span>
             <button
               type="button"
               onClick={onPin}
-              className="text-[10px] text-zinc-400 hover:text-cyan-300 px-1.5 py-0.5 rounded border border-zinc-700 hover:border-cyan-500/40"
+              className="text-[10px] text-fg-secondary hover:text-primary px-1.5 py-0.5 rounded border border-border-strong hover:border-primary/40"
               title={t('inspector.overlap.pinRegionTitle')}
             >
               {t('inspector.overlap.pin')}
@@ -459,7 +464,7 @@ function RegionOverlapsSection({ entity, onPin, onUnpin, mutate }: RegionOverlap
           <div
             key={`region-${i}`}
             data-testid={`overlap-region-${i}`}
-            className="mb-1 min-w-0 rounded border border-white/10 bg-zinc-900/30 p-1.5"
+            className="mb-1 min-w-0 rounded border border-border bg-surface/30 p-1.5"
           >
             <Value
               label={`#${i}`}
@@ -483,7 +488,7 @@ function RegionOverlapsSection({ entity, onPin, onUnpin, mutate }: RegionOverlap
                   data-testid={`overlap-region-${i}-remove`}
                   onClick={() => mutate((live) => removeRegionOverlap(live, i))}
                   aria-label={t('inspector.overlap.removeRegion')}
-                  className="shrink-0 rounded p-1 text-red-300/70 hover:bg-red-500/15 hover:text-red-200"
+                  className="shrink-0 rounded p-1 text-danger/70 hover:bg-danger/15 hover:text-danger"
                 >
                   <FaTrash className="size-2.5" />
                 </button>
@@ -502,7 +507,7 @@ function RegionOverlapsSection({ entity, onPin, onUnpin, mutate }: RegionOverlap
               type="button"
               data-testid={`overlap-region-${i}-add-polygon`}
               onClick={() => mutate((live) => addRegionPolygon(live, i))}
-              className="mt-1 flex items-center gap-1 rounded bg-white/5 px-2 py-1 text-[10px] text-zinc-300 hover:bg-white/10"
+              className="mt-1 flex items-center gap-1 rounded bg-surface-hover px-2 py-1 text-[10px] text-fg hover:bg-surface-active"
             >
               <FaPlus className="size-2.5" />
               {t('inspector.overlap.addPolygon')}
@@ -514,7 +519,7 @@ function RegionOverlapsSection({ entity, onPin, onUnpin, mutate }: RegionOverlap
         type="button"
         data-testid="overlap-add-region"
         onClick={() => mutate(addRegionOverlap)}
-        className="mt-1 flex items-center gap-1 rounded bg-white/5 px-2 py-1 text-[10px] text-zinc-300 hover:bg-white/10"
+        className="mt-1 flex items-center gap-1 rounded bg-surface-hover px-2 py-1 text-[10px] text-fg hover:bg-surface-active"
       >
         <FaPlus className="size-2.5" />
         {t('inspector.overlap.addRegion')}

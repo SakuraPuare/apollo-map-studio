@@ -27,7 +27,7 @@ function ElectronE2EMapHarness() {
   const { t } = useTranslation();
   return (
     <div
-      className="w-full h-full min-w-0 min-h-0 bg-zinc-950"
+      className="w-full h-full min-w-0 min-h-0 bg-bg"
       data-testid="map-canvas"
       aria-label={t('layout.mapCanvas.aria')}
     >

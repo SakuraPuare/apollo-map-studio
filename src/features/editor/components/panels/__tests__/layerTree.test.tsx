@@ -368,7 +368,7 @@ describe('LayerTree Node SSR rendering', () => {
     };
 
     const unlockedHtml = renderNode(entityNode, { selected: true });
-    expect(unlockedHtml).toContain('bg-cyan-500/15');
+    expect(unlockedHtml).toContain('bg-primary/15');
     expect(unlockedHtml).toContain('title="Detach from parent"');
     expect(unlockedHtml).toContain('title="Delete entity"');
     expect(unlockedHtml).not.toContain('disabled=""');
@@ -394,7 +394,7 @@ describe('LayerTree Node SSR rendering', () => {
     );
 
     expect(html).toContain('Section s-a');
-    expect(html).toContain('text-zinc-400 font-mono italic');
+    expect(html).toContain('text-fg-secondary font-mono italic');
     expect(html).toContain('>1</span>');
     expect(html).not.toContain('Detach from parent');
     expect(html).not.toContain('Hide layer');

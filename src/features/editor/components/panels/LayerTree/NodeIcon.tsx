@@ -9,11 +9,11 @@ export function NodeIcon({ data }: { data: TreeNode }) {
     <span className="text-xs shrink-0 w-4 text-center">
       {data.kind === 'group' &&
         entityIcon &&
-        createElement(entityIcon, { className: 'size-3.5 text-zinc-500 inline' })}
-      {data.kind === 'section' && <span className="text-zinc-500">§</span>}
+        createElement(entityIcon, { className: 'size-3.5 text-fg-muted inline' })}
+      {data.kind === 'section' && <span className="text-fg-muted">§</span>}
       {data.kind === 'entity' &&
         entityIcon &&
-        createElement(entityIcon, { className: 'size-3.5 text-zinc-500 inline' })}
+        createElement(entityIcon, { className: 'size-3.5 text-fg-muted inline' })}
     </span>
   );
 }

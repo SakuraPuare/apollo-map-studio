@@ -59,7 +59,7 @@ export function ScenarioTrafficLightForm({ light }: { light: ScenarioTrafficLigh
   }));
 
   return (
-    <div className="min-w-0 text-xs text-zinc-300">
+    <div className="min-w-0 text-xs text-fg">
       <Section title={t('scenario.section.identity')}>
         <TextRow
           label={t('scenario.field.signalId')}
@@ -132,7 +132,7 @@ export function ScenarioTrafficLightForm({ light }: { light: ScenarioTrafficLigh
       <button
         type="button"
         onClick={() => removeTrafficLight(light.uid)}
-        className="m-3 flex items-center gap-1.5 rounded bg-red-500/15 px-2 py-1 text-[11px] text-red-300 hover:bg-red-500/25"
+        className="m-3 flex items-center gap-1.5 rounded bg-danger/15 px-2 py-1 text-[11px] text-danger hover:bg-danger/25"
       >
         <FaTrash className="size-3" />
         {t('scenario.trafficLight.delete')}
@@ -195,14 +195,14 @@ function StateGroupEditor({
               aria-label={t('scenario.timing.phaseBlinkAria', { index: i + 1 })}
               checked={st.blink === true}
               onChange={(e) => patchState(i, { blink: e.target.checked })}
-              className="size-3.5 shrink-0 rounded border-white/20 bg-zinc-800 accent-cyan-500"
+              className="size-3.5 shrink-0 rounded border-border-strong bg-surface-hover accent-primary"
               title={t('scenario.field.blink')}
             />
             <button
               type="button"
               aria-label={t('scenario.timing.removePhase', { index: i + 1 })}
               onClick={() => removeState(i)}
-              className="shrink-0 rounded p-1 text-red-300/70 hover:bg-red-500/15 hover:text-red-200"
+              className="shrink-0 rounded p-1 text-danger/70 hover:bg-danger/15 hover:text-danger"
             >
               <FaTrash className="size-2.5" />
             </button>
@@ -212,7 +212,7 @@ function StateGroupEditor({
       <button
         type="button"
         onClick={addState}
-        className="mt-1 flex items-center gap-1 rounded bg-white/5 px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/10"
+        className="mt-1 flex items-center gap-1 rounded bg-surface-hover px-2 py-1 text-[11px] text-fg hover:bg-surface-active"
       >
         <FaPlus className="size-2.5" />
         {t('scenario.timing.addPhase')}

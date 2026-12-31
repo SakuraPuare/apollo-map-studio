@@ -334,7 +334,7 @@ function assertLayerTree(entity: PolygonApolloEntity, testCase: PolygonElementCa
   expect(entityHtml).toContain(`data-entity-id="${entity.id}"`);
   expect(entityHtml).toContain(`data-entity-type="${testCase.element}"`);
   expect(entityHtml).toContain(entity.id);
-  expect(entityHtml).toContain('bg-cyan-500/15');
+  expect(entityHtml).toContain('bg-primary/15');
 }
 
 async function assertInspector(

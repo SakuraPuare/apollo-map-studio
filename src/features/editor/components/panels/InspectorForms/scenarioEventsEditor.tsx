@@ -133,7 +133,7 @@ export function EventsEditor({ obstacle }: { obstacle: ScenarioObstacle }) {
       <button
         type="button"
         onClick={() => addEvent(obstacle.uid, makeEvent())}
-        className="mt-1 flex items-center gap-1 rounded bg-white/5 px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/10"
+        className="mt-1 flex items-center gap-1 rounded bg-surface-hover px-2 py-1 text-[11px] text-fg hover:bg-surface-active"
       >
         <FaPlus className="size-2.5" />
         {t('scenario.events.add')}
@@ -194,16 +194,16 @@ function EventCard({
   const actions = eventActions(ev);
 
   return (
-    <div className="min-w-0 mb-2 rounded border border-white/[0.07] p-1.5">
+    <div className="min-w-0 mb-2 rounded border border-border-subtle p-1.5">
       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[10px] uppercase tracking-wider text-zinc-500">
+        <span className="text-[10px] uppercase tracking-wider text-fg-muted">
           {t('scenario.events.cardTitle', { index: index + 1 })}
         </span>
         <button
           type="button"
           aria-label={t('scenario.events.remove', { index: index + 1 })}
           onClick={onRemove}
-          className="rounded p-1 text-red-300/70 hover:bg-red-500/15 hover:text-red-200"
+          className="rounded p-1 text-danger/70 hover:bg-danger/15 hover:text-danger"
         >
           <FaTrash className="size-2.5" />
         </button>
@@ -219,9 +219,9 @@ function EventCard({
       </Row>
       <TriggerRows ev={ev} patch={patch} actorName={actorName} obstacleNames={obstacleNames} />
       {actions.map((action, actionIndex) => (
-        <div key={actionIndex} className="mt-1 border-t border-white/[0.05] pt-1">
+        <div key={actionIndex} className="mt-1 border-t border-border-subtle pt-1">
           {actionIndex > 0 && (
-            <div className="mb-1 text-[10px] uppercase tracking-wider text-zinc-500">
+            <div className="mb-1 text-[10px] uppercase tracking-wider text-fg-muted">
               {t('scenario.events.actionTitle', { index: actionIndex + 1 })}
             </div>
           )}
@@ -249,7 +249,7 @@ function EventCard({
         onClick={() =>
           patch((live) => ({ actions: [...eventActions(live), defaultAction('speed')] }))
         }
-        className="mt-1 flex items-center gap-1 rounded bg-white/5 px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/10"
+        className="mt-1 flex items-center gap-1 rounded bg-surface-hover px-2 py-1 text-[11px] text-fg hover:bg-surface-active"
       >
         <FaPlus className="size-2.5" />
         {t('scenario.events.addAction')}
@@ -459,7 +459,7 @@ function TriggerRows({
               {triggeringEntityOptions(obstacleNames, triggeringRefs).map((option) => (
                 <label
                   key={option.value}
-                  className="flex items-center gap-1 rounded bg-white/5 px-1.5 py-0.5 text-[11px] text-zinc-300"
+                  className="flex items-center gap-1 rounded bg-surface-hover px-1.5 py-0.5 text-[11px] text-fg"
                 >
                   <input
                     type="checkbox"
@@ -475,7 +475,7 @@ function TriggerRows({
                         ),
                       }))
                     }
-                    className="size-3 rounded border-white/20 bg-zinc-800 accent-cyan-500"
+                    className="size-3 rounded border-border-strong bg-surface-hover accent-primary"
                   />
                   {option.label}
                 </label>
@@ -789,7 +789,7 @@ function ActionRows({
           type="button"
           aria-label={t('scenario.events.removeAction', { index: actionIndex + 1 })}
           onClick={onRemove}
-          className="mt-1 rounded bg-red-500/15 px-2 py-1 text-[11px] text-red-300 hover:bg-red-500/25"
+          className="mt-1 rounded bg-danger/15 px-2 py-1 text-[11px] text-danger hover:bg-danger/25"
         >
           <FaTrash className="mr-1 inline size-2.5" />
           {t('scenario.events.removeAction', { index: actionIndex + 1 })}

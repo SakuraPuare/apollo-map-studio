@@ -94,7 +94,7 @@ export function ScenarioPropertiesEditorView({
   return (
     <div
       data-testid="scenario-properties-form"
-      className="min-w-0 space-y-2 px-2 pb-2 text-xs text-zinc-300"
+      className="min-w-0 space-y-2 px-2 pb-2 text-xs text-fg"
     >
       <ScenarioPropertiesToolbar
         searchQuery={searchQuery}
@@ -163,7 +163,7 @@ function ScenarioPropertiesToolbar({
     <div data-testid="scenario-properties-toolbar" className="flex items-center gap-1.5 pt-1">
       <div className="relative min-w-0 flex-1">
         <FaMagnifyingGlass
-          className="pointer-events-none absolute left-1.5 top-1/2 size-2.5 -translate-y-1/2 text-zinc-500"
+          className="pointer-events-none absolute left-1.5 top-1/2 size-2.5 -translate-y-1/2 text-fg-muted"
           aria-hidden="true"
         />
         <input
@@ -182,7 +182,7 @@ function ScenarioPropertiesToolbar({
         aria-label={t('scenario.editor.expandAll')}
         title={t('scenario.editor.expandAll')}
         onClick={onExpandAll}
-        className="rounded border border-white/10 p-1 text-zinc-400 hover:bg-white/5 hover:text-zinc-200"
+        className="rounded border border-border p-1 text-fg-secondary hover:bg-surface-hover hover:text-fg"
       >
         <FaChevronDown className="size-2.5" aria-hidden="true" />
       </button>
@@ -192,7 +192,7 @@ function ScenarioPropertiesToolbar({
         aria-label={t('scenario.editor.collapseAll')}
         title={t('scenario.editor.collapseAll')}
         onClick={onCollapseAll}
-        className="rounded border border-white/10 p-1 text-zinc-400 hover:bg-white/5 hover:text-zinc-200"
+        className="rounded border border-border p-1 text-fg-secondary hover:bg-surface-hover hover:text-fg"
       >
         <FaChevronUp className="size-2.5" aria-hidden="true" />
       </button>
@@ -209,7 +209,7 @@ function ScenarioDurationInput({
 }) {
   const { t } = useTranslation();
   return (
-    <label className="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400">
+    <label className="flex flex-wrap items-center gap-2 text-[11px] text-fg-secondary">
       <span className="w-20 shrink-0 @min-[240px]:w-24">{t('scenario.editor.duration')}</span>
       <input
         type="number"
@@ -221,7 +221,7 @@ function ScenarioDurationInput({
           const value = Number(event.target.value);
           if (Number.isFinite(value) && value >= 0) onSetDuration(value);
         }}
-        className="w-24 min-w-0 max-w-full rounded border border-white/10 bg-zinc-800/50 px-1.5 py-0.5 font-mono text-[11px] text-zinc-200 focus:border-cyan-500/50 focus:outline-none"
+        className="w-24 min-w-0 max-w-full rounded border border-border bg-surface-hover px-1.5 py-0.5 font-mono text-[11px] text-fg focus:border-primary focus:outline-none"
       />
     </label>
   );

@@ -176,6 +176,6 @@ describe('SettingsPanel SSR registry rendering', () => {
     expect(html).toMatch(/<select[^>]*id="setting-customSelect"/);
 
     expect(html).toContain('Map Editor');
-    expect(html).toContain('border-red-400/20');
+    expect(html).toContain('border-danger/20');
   });
 });

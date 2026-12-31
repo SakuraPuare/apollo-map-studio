@@ -120,7 +120,7 @@ export function ScenarioObstacleForm({ obstacle }: { obstacle: ScenarioObstacle 
   }));
 
   return (
-    <div className="min-w-0 text-xs text-zinc-300">
+    <div className="min-w-0 text-xs text-fg">
       <Section title={t('scenario.section.identity')}>
         {isClassic ? (
           <ReadRow label={t('common.name')} value={obstacle.name} />
@@ -240,7 +240,7 @@ export function ScenarioObstacleForm({ obstacle }: { obstacle: ScenarioObstacle 
       <button
         type="button"
         onClick={() => removeObstacle(obstacle.uid)}
-        className="m-3 flex items-center gap-1.5 rounded bg-red-500/15 px-2 py-1 text-[11px] text-red-300 hover:bg-red-500/25"
+        className="m-3 flex items-center gap-1.5 rounded bg-danger/15 px-2 py-1 text-[11px] text-danger hover:bg-danger/25"
       >
         <FaTrash className="size-3" />
         {t('scenario.obstacle.delete')}

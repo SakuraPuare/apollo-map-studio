@@ -23,7 +23,7 @@ export function ScenarioArrayEditor({
   return (
     <div data-testid={`scenario-array-${pathKey}`} className="space-y-1">
       {items.length === 0 && (
-        <div className="text-[10px] text-zinc-600">{t('scenario.editor.emptyArray')}</div>
+        <div className="text-[10px] text-fg-disabled">{t('scenario.editor.emptyArray')}</div>
       )}
       {items.map((item, index) => {
         const itemPath = [...path, index];
@@ -32,16 +32,16 @@ export function ScenarioArrayEditor({
           <div
             key={itemKey}
             data-testid={`scenario-array-item-${pathKey}-${index}`}
-            className="min-w-0 rounded border border-white/[0.07] bg-white/[0.02] p-1"
+            className="min-w-0 rounded border border-border-subtle bg-surface-hover p-1"
           >
             <div className="mb-0.5 flex items-center justify-between">
-              <span className="text-[9px] text-zinc-600">#{index + 1}</span>
+              <span className="text-[9px] text-fg-disabled">#{index + 1}</span>
               <button
                 type="button"
                 aria-label={t('scenario.editor.removeItem', { index: index + 1 })}
                 data-testid={`scenario-array-remove-${pathKey}-${index}`}
                 onClick={() => handlers.onDeleteValue(itemPath)}
-                className="rounded p-0.5 text-zinc-500 hover:bg-red-500/15 hover:text-red-300"
+                className="rounded p-0.5 text-fg-muted hover:bg-danger/15 hover:text-danger"
               >
                 <FaTrash className="size-2.5" />
               </button>
@@ -64,7 +64,7 @@ export function ScenarioArrayEditor({
         onClick={() =>
           handlers.onSetValue(path, [...items, initialValueFor(node.items, handlers.registry)])
         }
-        className="flex items-center gap-1 rounded bg-white/5 px-2 py-0.5 text-[10px] text-zinc-300 hover:bg-white/10"
+        className="flex items-center gap-1 rounded bg-surface-hover px-2 py-0.5 text-[10px] text-fg hover:bg-surface-active"
       >
         <FaPlus className="size-2.5" />
         {t('scenario.editor.add')}

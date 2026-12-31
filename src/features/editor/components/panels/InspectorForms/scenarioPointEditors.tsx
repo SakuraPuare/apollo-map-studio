@@ -103,7 +103,7 @@ function PointRow({
           type="button"
           aria-label={t('scenario.points.remove', { index: index + 1 })}
           onClick={onRemove}
-          className="shrink-0 rounded p-1 text-red-300/70 hover:bg-red-500/15 hover:text-red-200"
+          className="shrink-0 rounded p-1 text-danger/70 hover:bg-danger/15 hover:text-danger"
         >
           <FaTrash className="size-2.5" />
         </button>
@@ -117,7 +117,7 @@ function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="mt-1 flex items-center gap-1 rounded bg-white/5 px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/10"
+      className="mt-1 flex items-center gap-1 rounded bg-surface-hover px-2 py-1 text-[11px] text-fg hover:bg-surface-active"
     >
       <FaPlus className="size-2.5" />
       {label}

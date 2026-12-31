@@ -215,7 +215,7 @@ function WorkspaceLayoutInner() {
 
   return (
     <div
-      className="h-dvh w-screen overflow-hidden flex flex-col bg-zinc-950 text-zinc-100"
+      className="h-dvh w-screen overflow-hidden flex flex-col bg-bg text-fg"
       data-testid="workspace-layout"
       data-layout-class={layoutClass}
       aria-label={t('layout.workspace.ariaLabel')}

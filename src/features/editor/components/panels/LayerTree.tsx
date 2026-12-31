@@ -146,7 +146,7 @@ const LayerTreeActions = memo(function LayerTreeActions({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-1 px-2 py-1 border-b border-zinc-800/60">
+    <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-1 px-2 py-1 border-b border-border-subtle">
       <button
         type="button"
         disabled={roadLocked}
@@ -175,15 +175,15 @@ function createButtonClass(disabled: boolean) {
   return clsx(
     'flex min-w-0 max-w-full items-center gap-1 text-[11px] px-1.5 py-0.5 rounded',
     disabled
-      ? 'cursor-not-allowed text-zinc-600'
-      : 'text-zinc-300 hover:text-white hover:bg-white/5',
+      ? 'cursor-not-allowed text-fg-disabled'
+      : 'text-fg-secondary hover:text-fg hover:bg-surface-hover',
   );
 }
 
 const LayerTreeEmpty = memo(function LayerTreeEmpty() {
   const { t } = useTranslation();
   return (
-    <div className="flex items-center justify-center h-32 text-zinc-600 text-xs">
+    <div className="flex items-center justify-center h-32 text-fg-disabled text-xs">
       {t('tree.empty')}
     </div>
   );

@@ -68,7 +68,7 @@ export function ScenarioEgoForm({ ego }: { ego: ScenarioEgo }) {
   };
 
   return (
-    <div className="min-w-0 text-xs text-zinc-300">
+    <div className="min-w-0 text-xs text-fg">
       <Section title={t('scenario.section.start')}>
         <NumRow
           label={t('scenario.field.x')}
@@ -160,7 +160,7 @@ export function ScenarioEgoForm({ ego }: { ego: ScenarioEgo }) {
               type="button"
               aria-label={t('scenario.points.removeParkingPoint')}
               onClick={() => updateEgo({ parkingPoint: undefined })}
-              className="mt-1 rounded bg-red-500/15 px-2 py-1 text-[11px] text-red-300 hover:bg-red-500/25"
+              className="mt-1 rounded bg-danger/15 px-2 py-1 text-[11px] text-danger hover:bg-danger/25"
             >
               {t('scenario.points.removeParkingPoint')}
             </button>
@@ -173,7 +173,7 @@ export function ScenarioEgoForm({ ego }: { ego: ScenarioEgo }) {
               const anchor = ego.end ?? ego.start;
               if (anchor) updateEgo({ parkingPoint: { x: anchor.x, y: anchor.y } });
             }}
-            className="flex items-center gap-1 rounded bg-white/5 px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/10"
+            className="flex items-center gap-1 rounded bg-surface-hover px-2 py-1 text-[11px] text-fg hover:bg-surface-active"
           >
             {t('scenario.points.addParkingPoint')}
           </button>
@@ -185,12 +185,12 @@ export function ScenarioEgoForm({ ego }: { ego: ScenarioEgo }) {
           type="button"
           disabled={!ego.start || !ego.end}
           onClick={handlePlanRoute}
-          className="mb-1 w-full rounded border border-cyan-500/30 bg-cyan-500/10 px-2 py-1 text-[11px] text-cyan-200 hover:bg-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+          className="mb-1 w-full rounded border border-primary/30 bg-primary/10 px-2 py-1 text-[11px] text-primary hover:bg-primary/20 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {t('scenario.points.planRoute')}
         </button>
         {planKind && (
-          <div role="status" className="mb-1 text-[10px] text-zinc-400">
+          <div role="status" className="mb-1 text-[10px] text-fg-secondary">
             {planKind === 'lanes'
               ? t('scenario.points.routePlanned')
               : t('scenario.points.routeStraight')}

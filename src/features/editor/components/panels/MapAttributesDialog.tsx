@@ -116,18 +116,15 @@ function MapAttributesDialogBody() {
         onClick={closeDialog}
         aria-label={t('panels.toolbox.attributes.cancel')}
       />
-      <div className="relative flex max-h-[88dvh] w-[calc(100%-1rem)] max-w-2xl flex-col overflow-hidden rounded-xl border border-white/10 bg-zinc-900 shadow-2xl">
-        <div className="border-b border-white/10 px-4 py-3">
-          <h2 id="map-attributes-dialog-title" className="text-sm font-semibold text-zinc-100">
+      <div className="relative flex max-h-[88dvh] w-[calc(100%-1rem)] max-w-2xl flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-2xl">
+        <div className="border-b border-border px-4 py-3">
+          <h2 id="map-attributes-dialog-title" className="text-sm font-semibold text-fg">
             {t('panels.toolbox.attributes.title')}
           </h2>
-          <p className="mt-0.5 text-xs text-zinc-400">{t('panels.toolbox.attributes.hint')}</p>
+          <p className="mt-0.5 text-xs text-fg-secondary">{t('panels.toolbox.attributes.hint')}</p>
         </div>
         <div className="flex flex-col gap-2 p-4">
-          <label
-            htmlFor="map-attributes-type-select"
-            className="text-[11px] font-medium text-zinc-300"
-          >
+          <label htmlFor="map-attributes-type-select" className="text-[11px] font-medium text-fg">
             {t('panels.toolbox.attributes.type')}
           </label>
           <select
@@ -138,7 +135,7 @@ function MapAttributesDialogBody() {
               const next = event.target.value;
               if (isMapAttributesType(next)) setType(next);
             }}
-            className="w-full rounded border border-white/10 bg-zinc-950 px-2 py-1.5 text-xs text-zinc-200"
+            className="w-full rounded border border-border bg-bg px-2 py-1.5 text-xs text-fg"
           >
             {MAP_ATTRIBUTES_TYPES.map((option) => (
               <option key={option} value={option}>
@@ -148,14 +145,11 @@ function MapAttributesDialogBody() {
           </select>
           <label
             htmlFor="map-attributes-input"
-            className="mt-1 break-all font-mono text-[11px] text-zinc-500"
+            className="mt-1 break-all font-mono text-[11px] text-fg-muted"
           >
             {hint}
           </label>
-          <label
-            className="text-[11px] font-medium text-zinc-300"
-            htmlFor="map-attributes-file-input"
-          >
+          <label className="text-[11px] font-medium text-fg" htmlFor="map-attributes-file-input">
             {t('panels.toolbox.attributes.file')}
           </label>
           <input
@@ -171,12 +165,12 @@ function MapAttributesDialogBody() {
                 useMapAttributesDialogStore.getState().setError(null);
               });
             }}
-            className="w-full text-[11px] text-zinc-300 file:mr-2 file:rounded file:border-0 file:bg-white/10 file:px-2 file:py-1 file:text-[11px] file:text-zinc-200"
+            className="w-full text-[11px] text-fg file:mr-2 file:rounded file:border-0 file:bg-surface-active file:px-2 file:py-1 file:text-[11px] file:text-fg"
           />
           {loadedFile && (
             <div
               data-testid="map-attributes-file-name"
-              className="break-all font-mono text-[10px] text-zinc-400"
+              className="break-all font-mono text-[10px] text-fg-secondary"
             >
               {loadedFile.name}
             </div>
@@ -192,13 +186,13 @@ function MapAttributesDialogBody() {
             rows={10}
             spellCheck={false}
             placeholder={hint}
-            className="w-full resize-y rounded border border-white/10 bg-zinc-950 px-2 py-1.5 font-mono text-[11px] leading-4 text-zinc-200 placeholder:text-zinc-600"
+            className="w-full resize-y rounded border border-border bg-bg px-2 py-1.5 font-mono text-[11px] leading-4 text-fg placeholder:text-fg-disabled"
           />
           {error && (
             <div
               role="alert"
               data-testid="map-attributes-error"
-              className="break-words rounded border border-red-400/20 bg-red-400/10 px-2.5 py-1.5 text-[11px] leading-4 text-red-200"
+              className="break-words rounded border border-danger/20 bg-danger/10 px-2.5 py-1.5 text-[11px] leading-4 text-danger"
             >
               <div>{t('panels.toolbox.attributes.error')}</div>
               <div className="mt-0.5 font-mono">{error}</div>
@@ -208,18 +202,18 @@ function MapAttributesDialogBody() {
             <div
               role="status"
               data-testid="map-attributes-status"
-              className="break-words rounded border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1.5 text-[11px] leading-4 text-emerald-200"
+              className="break-words rounded border border-success/20 bg-success/10 px-2.5 py-1.5 text-[11px] leading-4 text-success"
             >
               {status}
             </div>
           )}
         </div>
-        <div className="flex justify-end gap-2 border-t border-white/10 px-4 py-3">
+        <div className="flex justify-end gap-2 border-t border-border px-4 py-3">
           <button
             type="button"
             onClick={closeDialog}
             data-testid="map-attributes-cancel"
-            className="rounded border border-white/10 px-3 py-1.5 text-xs text-zinc-300 hover:bg-white/10"
+            className="rounded border border-border px-3 py-1.5 text-xs text-fg hover:bg-surface-active"
           >
             {t('panels.toolbox.attributes.cancel')}
           </button>
@@ -227,7 +221,7 @@ function MapAttributesDialogBody() {
             type="button"
             onClick={apply}
             data-testid="map-attributes-apply"
-            className="rounded bg-cyan-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-cyan-500"
+            className="rounded bg-primary px-3 py-1.5 text-xs font-medium text-primary-fg hover:bg-primary-hover"
           >
             {t('panels.toolbox.attributes.apply')}
           </button>

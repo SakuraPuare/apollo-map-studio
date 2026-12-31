@@ -24,7 +24,7 @@ export function LaneRefList({ ids, short = true }: LaneRefListProps) {
   const { t } = useTranslation();
 
   if (!ids || ids.length === 0) {
-    return <span className="text-zinc-500">{t('common.none')}</span>;
+    return <span className="text-fg-muted">{t('common.none')}</span>;
   }
 
   const handleClick = (id: string) => {
@@ -47,8 +47,8 @@ export function LaneRefList({ ids, short = true }: LaneRefListProps) {
               'min-w-0 max-w-full truncate px-1.5 py-0.5 rounded font-mono text-[10px] leading-none',
               'border transition-colors',
               exists
-                ? 'border-cyan-500/40 bg-cyan-500/10 text-cyan-300 hover:bg-cyan-500/20 cursor-pointer'
-                : 'border-white/5 bg-zinc-800/40 text-zinc-500 cursor-not-allowed line-through',
+                ? 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 cursor-pointer'
+                : 'border-border-subtle bg-surface-hover text-fg-muted cursor-not-allowed line-through',
             )}
           >
             {display}
@@ -66,6 +66,6 @@ export function LaneRefList({ ids, short = true }: LaneRefListProps) {
  */
 export function LaneRef({ id }: { id: string | null | undefined }) {
   const { t } = useTranslation();
-  if (!id) return <span className="text-zinc-500">{t('common.none')}</span>;
+  if (!id) return <span className="text-fg-muted">{t('common.none')}</span>;
   return <LaneRefList ids={[id]} />;
 }

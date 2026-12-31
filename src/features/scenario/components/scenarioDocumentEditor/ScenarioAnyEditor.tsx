@@ -54,7 +54,7 @@ export function ScenarioAnyEditor({
         className={`${INPUT_CLASS} font-mono text-[10px]`}
       />
       {error && (
-        <div data-testid={`scenario-any-error-${pathKey}`} className="text-[10px] text-red-300">
+        <div data-testid={`scenario-any-error-${pathKey}`} className="text-[10px] text-danger">
           {t('scenario.editor.invalidJson', { error })}
         </div>
       )}

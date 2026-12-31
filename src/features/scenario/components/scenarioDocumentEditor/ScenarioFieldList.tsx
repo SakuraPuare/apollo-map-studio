@@ -115,7 +115,7 @@ export function ScenarioFieldList({
                 onClick={() =>
                   handlers.onSetValue(fieldPath, initialValueFor(node, handlers.registry))
                 }
-                className="rounded bg-cyan-600/70 px-2 py-0.5 text-[10px] text-white hover:bg-cyan-600"
+                className="rounded bg-primary/70 px-2 py-0.5 text-[10px] text-primary-fg hover:bg-primary"
               >
                 {t('scenario.editor.initialize', { field: key })}
               </button>
@@ -157,8 +157,8 @@ export function ScenarioFieldList({
       )}
 
       {unknownKeys.length > 0 && (
-        <div className="mt-1 space-y-1 border-t border-white/[0.07] pt-1">
-          <div className="text-[10px] uppercase tracking-wider text-zinc-600">
+        <div className="mt-1 space-y-1 border-t border-border-subtle pt-1">
+          <div className="text-[10px] uppercase tracking-wider text-fg-disabled">
             {t('scenario.editor.unrecognizedFields')}
           </div>
           {unknownKeys.map((key) => {
@@ -193,7 +193,7 @@ export function ScenarioFieldList({
         rendered.length === 0 &&
         unknownKeys.length === 0 &&
         !handlers.suppressEmptySearchNotice && (
-          <div className="py-2 text-center text-[10px] text-zinc-600">
+          <div className="py-2 text-center text-[10px] text-fg-disabled">
             {t('scenario.editor.noMatches')}
           </div>
         )}

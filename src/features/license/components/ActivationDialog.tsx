@@ -217,7 +217,7 @@ function DialogFrame({ children, onClose }: { children: React.ReactNode; onClose
         onClick={onClose}
         aria-label={t('license.activation.closeDialog')}
       />
-      <div className="relative flex max-h-[88dvh] w-[calc(100%-1rem)] max-w-xl flex-col overflow-hidden rounded-xl border border-white/10 bg-zinc-900 shadow-2xl">
+      <div className="relative flex max-h-[88dvh] w-[calc(100%-1rem)] max-w-xl flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-2xl">
         {children}
       </div>
     </dialog>
@@ -235,14 +235,14 @@ function ActivationHeader({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex shrink-0 items-center justify-between gap-2 px-4 py-3 border-b border-white/10 sm:px-5">
+    <div className="flex shrink-0 items-center justify-between gap-2 px-4 py-3 border-b border-border sm:px-5">
       <div className="min-w-0">
-        <h2 id="activation-dialog-title" className="truncate text-sm font-medium text-zinc-200">
+        <h2 id="activation-dialog-title" className="truncate text-sm font-medium text-fg">
           {t('license.activation.title')}
         </h2>
         <p
           id="activation-dialog-status"
-          className="text-zinc-500 text-[11px] font-normal"
+          className="text-fg-muted text-[11px] font-normal"
           data-testid="activation-status"
         >
           {t('license.activation.statusLine', {
@@ -254,7 +254,7 @@ function ActivationHeader({
       <button
         type="button"
         onClick={onClose}
-        className="shrink-0 p-1 hover:bg-white/10 rounded text-zinc-500 hover:text-zinc-300"
+        className="shrink-0 p-1 hover:bg-surface-active rounded text-fg-muted hover:text-fg"
         disabled={busy}
         aria-label={t('license.activation.close')}
         data-testid="activation-close"
@@ -277,12 +277,12 @@ function MachineCodeSection({
   const { t } = useTranslation();
   return (
     <section className="space-y-2">
-      <span className="block text-xs uppercase tracking-wider text-zinc-500">
+      <span className="block text-xs uppercase tracking-wider text-fg-muted">
         {t('license.activation.machineSection')}
       </span>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <code
-          className="min-w-0 flex-1 break-all rounded border border-white/10 bg-zinc-950 px-3 py-2 font-mono text-sm text-cyan-300 select-all"
+          className="min-w-0 flex-1 break-all rounded border border-border bg-bg px-3 py-2 font-mono text-sm text-primary select-all"
           data-testid="activation-machine-code"
         >
           {machineCode || '...'}
@@ -290,13 +290,13 @@ function MachineCodeSection({
         <button
           type="button"
           onClick={onCopy}
-          className="inline-flex w-fit shrink-0 items-center gap-1 rounded border border-white/10 px-3 py-2 text-xs text-zinc-300 hover:bg-white/10 sm:w-auto"
+          className="inline-flex w-fit shrink-0 items-center gap-1 rounded border border-border px-3 py-2 text-xs text-fg hover:bg-surface-active sm:w-auto"
         >
           {copied ? <FaCheck className="size-3" /> : <FaCopy className="size-3" />}
           {copied ? t('common.copied') : t('common.copy')}
         </button>
       </div>
-      <p className="text-[11px] text-zinc-500">{t('license.activation.machineHint')}</p>
+      <p className="text-[11px] text-fg-muted">{t('license.activation.machineHint')}</p>
     </section>
   );
 }
@@ -304,13 +304,13 @@ function MachineCodeSection({
 function ActivatedLicenseSection({ license }: { license: LicenseInfo }) {
   const { t } = useTranslation();
   return (
-    <section className="space-y-1 px-3 py-2 bg-emerald-500/10 border border-emerald-500/30 rounded">
-      <p className="text-xs text-emerald-300">
+    <section className="space-y-1 px-3 py-2 bg-success/10 border border-success/30 rounded">
+      <p className="text-xs text-success">
         {t('license.activation.activated', {
           name: license.name || t('license.activation.unnamedLicense'),
         })}
       </p>
-      <p className="break-all font-mono text-[11px] text-emerald-300/70" suppressHydrationWarning>
+      <p className="break-all font-mono text-[11px] text-success/70" suppressHydrationWarning>
         {t('license.activation.meta', {
           id: license.id,
           expires:
@@ -341,7 +341,7 @@ function ActivationCodeSection({
     <section className="space-y-2">
       <label
         htmlFor="activation-code-input"
-        className="block text-xs uppercase tracking-wider text-zinc-500"
+        className="block text-xs uppercase tracking-wider text-fg-muted"
       >
         {t('license.activation.pasteLabel')}
       </label>
@@ -354,7 +354,7 @@ function ActivationCodeSection({
         autoCorrect="off"
         autoCapitalize="off"
         rows={5}
-        className="w-full px-3 py-2 bg-zinc-950 border border-white/10 rounded font-mono text-xs text-zinc-200 placeholder:text-zinc-600 focus:border-cyan-500/50 focus:outline-none resize-none"
+        className="w-full px-3 py-2 bg-bg border border-border rounded font-mono text-xs text-fg placeholder:text-fg-disabled focus:border-primary focus:outline-none resize-none"
         placeholder="APMS1.eyJ2IjoxLCJsaWMiOiIuLi4ifQ...."
         disabled={busy}
         data-testid="activation-code-input"
@@ -366,7 +366,7 @@ function ActivationCodeSection({
 
 function ActivationError({ error }: { error: string }) {
   return (
-    <div className="flex items-start gap-2 px-3 py-2 bg-rose-500/10 border border-rose-500/30 rounded text-xs text-rose-300">
+    <div className="flex items-start gap-2 px-3 py-2 bg-danger/10 border border-danger/30 rounded text-xs text-danger">
       <FaCircleExclamation className="size-3.5 mt-0.5 shrink-0" />
       <span>{error}</span>
     </div>
@@ -377,7 +377,7 @@ function TamperNotice({ status }: { status: LicenseState['status'] }) {
   const { t } = useTranslation();
   if (status !== 'tampered') return null;
   return (
-    <p className="text-[11px] text-amber-300/80 leading-relaxed">
+    <p className="text-[11px] text-warning/80 leading-relaxed">
       {t('license.activation.tamperNotice')}
     </p>
   );
@@ -396,11 +396,11 @@ function ActivationFooter({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-white/10 bg-zinc-950/50 px-4 py-3 sm:px-5">
+    <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border bg-bg/50 px-4 py-3 sm:px-5">
       <button
         type="button"
         onClick={onClose}
-        className="shrink-0 px-3 py-1.5 text-xs rounded border border-white/10 text-zinc-300 hover:bg-white/10"
+        className="shrink-0 px-3 py-1.5 text-xs rounded border border-border text-fg hover:bg-surface-active"
         disabled={busy}
       >
         {t('common.close')}
@@ -409,7 +409,7 @@ function ActivationFooter({
         type="button"
         onClick={onActivate}
         disabled={busy || !canActivate}
-        className="shrink-0 px-4 py-1.5 text-xs rounded bg-cyan-500/20 text-cyan-200 border border-cyan-500/40 hover:bg-cyan-500/30 disabled:opacity-50 disabled:cursor-not-allowed"
+        className="shrink-0 px-4 py-1.5 text-xs rounded bg-primary/20 text-primary border border-primary/40 hover:bg-primary/30 disabled:opacity-50 disabled:cursor-not-allowed"
         data-testid="activation-submit"
       >
         {busy ? t('license.activation.verifying') : t('license.activation.activate')}

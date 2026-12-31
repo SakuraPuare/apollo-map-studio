@@ -46,10 +46,10 @@ const Playhead = function Playhead({ zoom }: { zoom: number }) {
 
   return (
     <div
-      className="absolute top-0 bottom-0 w-px bg-cyan-400 z-20 pointer-events-none"
+      className="absolute top-0 bottom-0 w-px bg-primary z-20 pointer-events-none"
       style={{ left: `${left}px` }}
     >
-      <div className="absolute -top-1 -translate-x-1/2 size-3 bg-cyan-400 rounded-full" />
+      <div className="absolute -top-1 -translate-x-1/2 size-3 bg-primary rounded-full" />
     </div>
   );
 };
@@ -84,15 +84,15 @@ const TimeRuler = memo(function TimeRuler({ duration, zoom }: { duration: number
   const marks = useMemo(() => buildRulerMarks(duration, zoom), [duration, zoom]);
 
   return (
-    <div className="relative h-6 bg-zinc-900/50 border-b border-white/[0.07]">
+    <div className="relative h-6 bg-surface/50 border-b border-border-subtle">
       {marks.map((t) => (
         <div
           key={t}
           className="absolute top-0 h-full flex flex-col items-center"
           style={{ left: `${t * zoom}px` }}
         >
-          <div className="w-px h-2 bg-zinc-700" />
-          <span className="text-[9px] font-mono text-zinc-600 mt-0.5">
+          <div className="w-px h-2 bg-border-strong" />
+          <span className="text-[9px] font-mono text-fg-disabled mt-0.5">
             {t.toFixed(t % 1 === 0 ? 0 : 1)}s
           </span>
         </div>
@@ -155,7 +155,7 @@ function ScrubKeyboardTarget({ duration }: { duration: number }) {
       aria-valuenow={Number(currentTime.toFixed(2))}
       aria-valuetext={formatTime(currentTime)}
       onKeyDown={handleKeyDown}
-      className="absolute inset-0 z-30 cursor-ew-resize touch-none focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-cyan-400/60"
+      className="absolute inset-0 z-30 cursor-ew-resize touch-none focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary/60"
     />
   );
 }
@@ -204,7 +204,7 @@ function formatTime(t: number) {
 function PlaybackTimeLabel() {
   const currentTime = usePlaybackStore((s) => s.currentTime);
   return (
-    <span className="shrink-0 font-mono text-xs text-cyan-400 w-24 @max-[420px]:w-auto">
+    <span className="shrink-0 font-mono text-xs text-primary w-24 @max-[420px]:w-auto">
       {formatTime(currentTime)}
     </span>
   );
@@ -227,7 +227,7 @@ function TransportControls({ duration }: TransportControlsProps) {
   const { toggle, stop, setSpeed } = usePlaybackStore.getState();
 
   return (
-    <div className="min-h-9 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1 border-b border-white/[0.07] shrink-0">
+    <div className="min-h-9 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1 border-b border-border-subtle shrink-0">
       <IconButton
         ariaLabel={t('panels.timeline.transport.stepBack')}
         onClick={() => skipPlaybackBy(-1)}
@@ -253,17 +253,17 @@ function TransportControls({ duration }: TransportControlsProps) {
         <FaForwardStep className="size-4" />
       </IconButton>
 
-      <div className="w-px h-4 shrink-0 bg-white/10 mx-1" />
+      <div className="w-px h-4 shrink-0 bg-surface-active mx-1" />
       <PlaybackTimeLabel />
-      <span className="shrink-0 text-zinc-600 text-xs">/</span>
-      <span className="shrink-0 font-mono text-xs text-zinc-500 w-24 @max-[420px]:w-auto">
+      <span className="shrink-0 text-fg-disabled text-xs">/</span>
+      <span className="shrink-0 font-mono text-xs text-fg-muted w-24 @max-[420px]:w-auto">
         {formatTime(duration)}
       </span>
 
       <select
         value={speed}
         onChange={(e) => setSpeed(Number(e.target.value))}
-        className="ml-auto shrink-0 bg-zinc-800 text-xs text-zinc-300 rounded px-1.5 py-0.5 border border-white/10 focus:outline-none"
+        className="ml-auto shrink-0 bg-surface-hover text-xs text-fg rounded px-1.5 py-0.5 border border-border focus:outline-none"
         title={t('panels.timeline.transport.speed')}
       >
         {PLAYBACK_SPEEDS.map((s) => (
@@ -295,7 +295,7 @@ function IconButton({
       onClick={onClick}
       className={clsx(
         prominent ? 'p-1.5' : 'p-1',
-        'shrink-0 hover:bg-white/10 rounded text-zinc-400 hover:text-zinc-200',
+        'shrink-0 hover:bg-surface-active rounded text-fg-secondary hover:text-fg',
       )}
     >
       {children}
@@ -320,11 +320,11 @@ const TrackHeaders = memo(function TrackHeaders({
       ref={scrollRef}
       onWheel={onWheel}
       className={clsx(
-        'shrink-0 flex flex-col overflow-hidden border-r border-white/[0.07] bg-zinc-900/30',
+        'shrink-0 flex flex-col overflow-hidden border-r border-border-subtle bg-surface/30',
         TRACK_HEADER_WIDTH_CLASS,
       )}
     >
-      <div className="h-6 shrink-0 border-b border-white/[0.07]" />
+      <div className="h-6 shrink-0 border-b border-border-subtle" />
       {tracks.map((track) => (
         <TrackHeader key={track.id} track={track} />
       ))}
@@ -340,10 +340,10 @@ const TrackHeader = memo(function TrackHeader({ track }: { track: TimelineTrack 
       type="button"
       title={track.name}
       onClick={() => activateScenarioTarget(track.target)}
-      className="flex min-w-0 w-full shrink-0 items-center gap-1.5 px-2 h-8 border-b border-white/[0.05] text-left hover:bg-white/[0.04] focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-cyan-400/60"
+      className="flex min-w-0 w-full shrink-0 items-center gap-1.5 px-2 h-8 border-b border-border-subtle text-left hover:bg-surface-hover focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary/60"
     >
       <div className="size-2 rounded-full shrink-0" style={{ backgroundColor: track.color }} />
-      <span className="min-w-0 flex-1 text-[11px] text-zinc-400 truncate">{track.name}</span>
+      <span className="min-w-0 flex-1 text-[11px] text-fg-secondary truncate">{track.name}</span>
     </button>
   );
 });
@@ -470,7 +470,7 @@ const KeyframeTrack = memo(function KeyframeTrack({
   return (
     <div
       data-timeline-track-index={trackIndex}
-      className="relative h-8 border-b border-white/[0.05]"
+      className="relative h-8 border-b border-border-subtle"
     >
       {track.startTime !== undefined &&
         track.endTime !== undefined &&
@@ -504,7 +504,7 @@ const KeyframeTrack = memo(function KeyframeTrack({
               store.setCurrentTime(kf.time);
               activateScenarioTarget(track.target);
             }}
-            className="absolute top-1/2 size-3 rounded-sm border-0 p-0 cursor-pointer hover:scale-125 transition-transform focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
+            className="absolute top-1/2 size-3 rounded-sm border-0 p-0 cursor-pointer hover:scale-125 transition-transform focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
             style={{
               left: `${kf.time * zoom}px`,
               backgroundColor: track.color,
@@ -557,7 +557,7 @@ export function TimelinePanel() {
   };
 
   return (
-    <div className="h-full min-w-0 flex flex-col bg-zinc-950 @container">
+    <div className="h-full min-w-0 flex flex-col bg-bg @container">
       <TransportControls duration={duration} />
       <div className="flex-1 min-w-0 flex overflow-hidden">
         <TrackHeaders

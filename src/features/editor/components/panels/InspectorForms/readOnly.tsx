@@ -230,7 +230,7 @@ export function SpeedControlForm({ entity }: { entity: SpeedControlEntity }) {
               if (live.speedLimit === next) return;
               updateEntity(live.id, { ...live, speedLimit: next });
             }}
-            className="w-full min-w-0 rounded border border-white/10 bg-zinc-800/50 px-2 py-1 text-xs text-zinc-200 focus:border-cyan-500/50 focus:outline-none"
+            className="w-full min-w-0 rounded border border-border bg-surface-hover px-2 py-1 text-xs text-fg focus:border-primary focus:outline-none"
           />
         </Row>
         <Value label={t('common.vertices')} value={entity.polygon.points.length || '—'} />

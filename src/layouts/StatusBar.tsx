@@ -171,8 +171,8 @@ function StatusNoticePill() {
 
   const toneClass =
     notice.tone === 'warn'
-      ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
-      : 'border-sky-500/40 bg-sky-500/10 text-sky-200';
+      ? 'border-warning/40 bg-warning/10 text-warning'
+      : 'border-info/40 bg-info/10 text-info';
 
   return (
     <div
@@ -189,7 +189,7 @@ function StatusNoticePill() {
         onClick={() => clearStatusNotice(notice.id)}
         aria-label={t('layout.status.dismissNotice')}
         data-testid="status-notice-dismiss"
-        className="shrink-0 rounded p-0.5 opacity-80 hover:bg-white/10 hover:opacity-100"
+        className="shrink-0 rounded p-0.5 opacity-80 hover:bg-surface-active hover:opacity-100"
       >
         <FaXmark className="size-2.5" />
       </button>
@@ -208,7 +208,7 @@ function ApolloErrorNotice() {
       role="alert"
       data-testid="status-last-error"
       title={lastError}
-      className="flex min-w-0 shrink items-center gap-1 rounded border border-red-500/40 bg-red-500/10 px-1.5 py-0.5 text-[10px] text-red-200"
+      className="flex min-w-0 shrink items-center gap-1 rounded border border-danger/40 bg-danger/10 px-1.5 py-0.5 text-[10px] text-danger"
     >
       <FaTriangleExclamation className="size-3 shrink-0" />
       <span className="max-w-[160px] truncate sm:max-w-[320px]">{lastError}</span>
@@ -217,7 +217,7 @@ function ApolloErrorNotice() {
         onClick={() => setError(null)}
         aria-label={t('layout.status.dismissError')}
         data-testid="status-last-error-dismiss"
-        className="shrink-0 rounded p-0.5 text-red-200/80 hover:bg-white/10 hover:text-red-100"
+        className="shrink-0 rounded p-0.5 text-danger/80 hover:bg-surface-active hover:text-danger"
       >
         <FaXmark className="size-2.5" />
       </button>
@@ -249,7 +249,7 @@ function ScenarioStatus() {
         data-testid="status-active-scenario"
         title={entry.filename}
       >
-        <FaCarTunnel className="size-3 shrink-0 text-cyan-300" />
+        <FaCarTunnel className="size-3 shrink-0 text-primary" />
         <span
           className="max-w-[120px] sm:max-w-[220px] truncate text-ams-text-secondary"
           data-testid="status-scenario-filename"
@@ -264,7 +264,7 @@ function ScenarioStatus() {
         </span>
         {entry.dirty && (
           <span
-            className="shrink-0 rounded bg-amber-500/15 px-1 text-amber-300"
+            className="shrink-0 rounded bg-warning/15 px-1 text-warning"
             data-testid="status-scenario-dirty"
             title={t('layout.status.unsaved')}
           >
@@ -317,7 +317,7 @@ function ApolloMapStatus({ info }: { info: ApolloMapImportInfo }) {
           disabled={switching}
           title={t('layout.status.projSwitch', { proj: info.projString })}
           data-testid="status-switch-projection"
-          className="shrink-0 rounded border border-white/10 px-1 py-0 font-mono text-[9px] text-cyan-300 hover:bg-white/10 disabled:opacity-40"
+          className="shrink-0 rounded border border-border px-1 py-0 font-mono text-[9px] text-primary hover:bg-surface-active disabled:opacity-40"
         >
           {describeProjection(info.projString)}
         </button>
@@ -393,7 +393,7 @@ function LicenseStatusPill({ state }: { state: LicenseState }) {
   return (
     <div
       className={`flex shrink-0 items-center gap-1 rounded border px-1.5 sm:px-2 py-0.5 text-[10px] ${
-        ok ? 'border-emerald-500/20 text-emerald-300' : 'border-amber-500/30 text-amber-200'
+        ok ? 'border-success/20 text-success' : 'border-warning/30 text-warning'
       }`}
       data-testid="license-status"
       aria-label={getLicenseStatusLabel(state)}

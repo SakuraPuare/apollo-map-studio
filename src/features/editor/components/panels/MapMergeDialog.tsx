@@ -118,15 +118,15 @@ function MapMergeDialogBody() {
         onClick={close}
         aria-label={t('panels.toolbox.merge.cancel')}
       />
-      <div className="relative flex max-h-[88dvh] w-[calc(100%-1rem)] max-w-2xl flex-col overflow-hidden rounded-xl border border-white/10 bg-zinc-900 shadow-2xl">
-        <div className="border-b border-white/10 px-4 py-3">
-          <h2 id="map-merge-dialog-title" className="text-sm font-semibold text-zinc-100">
+      <div className="relative flex max-h-[88dvh] w-[calc(100%-1rem)] max-w-2xl flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-2xl">
+        <div className="border-b border-border px-4 py-3">
+          <h2 id="map-merge-dialog-title" className="text-sm font-semibold text-fg">
             {t('panels.toolbox.merge.title')}
           </h2>
-          <p className="mt-0.5 text-xs text-zinc-400">{t('panels.toolbox.merge.hint')}</p>
+          <p className="mt-0.5 text-xs text-fg-secondary">{t('panels.toolbox.merge.hint')}</p>
         </div>
         <div className="flex flex-col gap-2 p-4">
-          <label htmlFor="map-merge-files-input" className="text-[11px] font-medium text-zinc-300">
+          <label htmlFor="map-merge-files-input" className="text-[11px] font-medium text-fg">
             {t('panels.toolbox.merge.files')}
           </label>
           <input
@@ -139,14 +139,14 @@ function MapMergeDialogBody() {
             onChange={(event) => {
               useMapMergeDialogStore.getState().setFiles(Array.from(event.target.files ?? []));
             }}
-            className="w-full rounded border border-white/10 bg-zinc-950 px-2 py-1.5 text-xs text-zinc-200 file:mr-2 file:rounded file:border-0 file:bg-cyan-500/20 file:px-2 file:py-1 file:text-cyan-200"
+            className="w-full rounded border border-border bg-bg px-2 py-1.5 text-xs text-fg file:mr-2 file:rounded file:border-0 file:bg-primary/20 file:px-2 file:py-1 file:text-primary"
           />
           {files.length > 0 && (
             <div
               data-testid="map-merge-file-list"
-              className="break-all rounded border border-white/[0.07] bg-white/[0.03] px-2.5 py-1.5 text-[11px] leading-4 text-zinc-400"
+              className="break-all rounded border border-border-subtle bg-surface-hover px-2.5 py-1.5 text-[11px] leading-4 text-fg-secondary"
             >
-              <div className="mb-1 text-zinc-300">
+              <div className="mb-1 text-fg">
                 {t('panels.toolbox.merge.selected', { count: files.length })}
               </div>
               {files.map((file, index) => (
@@ -160,7 +160,7 @@ function MapMergeDialogBody() {
             <div
               role="alert"
               data-testid="map-merge-error"
-              className="break-words rounded border border-red-400/20 bg-red-400/10 px-2.5 py-1.5 text-[11px] leading-4 text-red-200"
+              className="break-words rounded border border-danger/20 bg-danger/10 px-2.5 py-1.5 text-[11px] leading-4 text-danger"
             >
               <div>{t('panels.toolbox.merge.error')}</div>
               <div className="mt-0.5 font-mono">{error}</div>
@@ -170,19 +170,19 @@ function MapMergeDialogBody() {
             <div
               role="status"
               data-testid="map-merge-status"
-              className="break-words rounded border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1.5 text-[11px] leading-4 text-emerald-200"
+              className="break-words rounded border border-success/20 bg-success/10 px-2.5 py-1.5 text-[11px] leading-4 text-success"
             >
               {status}
             </div>
           )}
         </div>
-        <div className="flex justify-end gap-2 border-t border-white/10 px-4 py-3">
+        <div className="flex justify-end gap-2 border-t border-border px-4 py-3">
           <button
             type="button"
             onClick={close}
             disabled={busy}
             data-testid="map-merge-cancel"
-            className="rounded border border-white/10 px-3 py-1.5 text-xs text-zinc-300 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded border border-border px-3 py-1.5 text-xs text-fg hover:bg-surface-active disabled:cursor-not-allowed disabled:opacity-50"
           >
             {t('panels.toolbox.merge.cancel')}
           </button>
@@ -191,7 +191,7 @@ function MapMergeDialogBody() {
             onClick={() => void apply()}
             disabled={busy || files.length === 0}
             data-testid="map-merge-apply"
-            className="rounded bg-cyan-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-cyan-500 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded bg-primary px-3 py-1.5 text-xs font-medium text-primary-fg hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             {t('panels.toolbox.merge.apply')}
           </button>

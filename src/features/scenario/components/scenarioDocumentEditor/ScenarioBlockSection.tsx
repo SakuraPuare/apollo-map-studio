@@ -123,7 +123,7 @@ export function ScenarioBlockSection({
           showAll={showAll}
         />
       ) : (
-        <div className="text-[10px] text-red-300">{t('scenario.editor.unresolvedNode')}</div>
+        <div className="text-[10px] text-danger">{t('scenario.editor.unresolvedNode')}</div>
       )}
     </BlockDetails>
   );
@@ -147,9 +147,9 @@ function BlockDetails({
     <details
       open={defaultOpen}
       data-testid={`scenario-section-${pathKey}`}
-      className="group rounded border border-white/[0.07] bg-white/[0.02]"
+      className="group rounded border border-border-subtle bg-surface-hover"
     >
-      <summary className="flex cursor-pointer select-none items-center gap-1 px-1.5 py-1 text-[10px] uppercase tracking-wider text-zinc-500">
+      <summary className="flex cursor-pointer select-none items-center gap-1 px-1.5 py-1 text-[10px] uppercase tracking-wider text-fg-muted">
         <FaChevronRight
           className="size-2.5 shrink-0 transition-transform group-open:rotate-90"
           aria-hidden="true"
@@ -164,12 +164,12 @@ function BlockDetails({
             event.stopPropagation();
             onRemove();
           }}
-          className="rounded p-0.5 text-zinc-500 hover:bg-red-500/15 hover:text-red-300"
+          className="rounded p-0.5 text-fg-muted hover:bg-danger/15 hover:text-danger"
         >
           <FaTrash className="size-2.5" aria-hidden="true" />
         </button>
       </summary>
-      <div className="border-t border-white/[0.07] p-1.5">{children}</div>
+      <div className="border-t border-border-subtle p-1.5">{children}</div>
     </details>
   );
 }
@@ -187,17 +187,17 @@ function BlockAddRow({
   return (
     <div
       data-testid={`scenario-section-${pathKey}`}
-      className="rounded border border-dashed border-white/[0.07] px-1.5 py-1"
+      className="rounded border border-dashed border-border-subtle px-1.5 py-1"
     >
       <div className="flex items-center gap-1">
-        <span className="min-w-0 flex-1 truncate text-[10px] uppercase tracking-wider text-zinc-500">
+        <span className="min-w-0 flex-1 truncate text-[10px] uppercase tracking-wider text-fg-muted">
           {blockKey}
         </span>
         <button
           type="button"
           data-testid={`scenario-block-add-${pathKey}`}
           onClick={onAdd}
-          className="flex shrink-0 items-center gap-1 rounded bg-white/5 px-2 py-0.5 text-[10px] text-zinc-300 hover:bg-white/10"
+          className="flex shrink-0 items-center gap-1 rounded bg-surface-hover px-2 py-0.5 text-[10px] text-fg hover:bg-surface-active"
         >
           <FaPlus className="size-2.5" aria-hidden="true" />
           {t('scenario.editor.add')} {blockKey}

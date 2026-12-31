@@ -109,10 +109,10 @@ function boundsRows(header: CanonicalHeader): MetadataRow[] {
 function MetadataValue({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5 py-1 @min-[200px]:flex-row @min-[200px]:items-center @min-[200px]:gap-2">
-      <span className="min-w-0 break-words text-[11px] text-zinc-500 @min-[200px]:w-24 @min-[200px]:shrink-0">
+      <span className="min-w-0 break-words text-[11px] text-fg-muted @min-[200px]:w-24 @min-[200px]:shrink-0">
         {label}
       </span>
-      <span className="min-w-0 flex-1 break-all font-mono text-[11px] text-zinc-400 select-text">
+      <span className="min-w-0 flex-1 break-all font-mono text-[11px] text-fg-secondary select-text">
         {value}
       </span>
     </div>
@@ -189,7 +189,7 @@ function HeaderNumberInput({
 
   return (
     <label className="mb-1 flex min-w-0 flex-col gap-1 text-[11px] @min-[200px]:flex-row @min-[200px]:items-center @min-[200px]:justify-between @min-[200px]:gap-2">
-      <span className="min-w-0 break-words text-zinc-500">{label}</span>
+      <span className="min-w-0 break-words text-fg-muted">{label}</span>
       <input
         type="number"
         step="any"
@@ -212,7 +212,7 @@ function HeaderNumberInput({
           if (trimmed === '') return;
           if (!Number.isFinite(Number(trimmed))) setDraft(value == null ? '' : String(value));
         }}
-        className="w-full min-w-0 max-w-40 rounded border border-zinc-700 bg-zinc-900 px-1 py-0.5 text-right text-[11px] text-zinc-200 @min-[200px]:w-40"
+        className="w-full min-w-0 max-w-40 rounded border border-border-strong bg-surface px-1 py-0.5 text-right text-[11px] text-fg @min-[200px]:w-40"
       />
     </label>
   );
@@ -223,14 +223,14 @@ function IncludeEditorMetaToggle() {
   const includeEditorMeta = useApolloMapStore((s) => s.includeEditorMeta);
   const setIncludeEditorMeta = useApolloMapStore((s) => s.setIncludeEditorMeta);
   return (
-    <label className="mt-1 flex cursor-pointer items-center gap-2 py-1 text-[11px] text-zinc-300">
+    <label className="mt-1 flex cursor-pointer items-center gap-2 py-1 text-[11px] text-fg">
       <input
         type="checkbox"
         data-testid="metadata-include-editor-meta"
         aria-label={t('inspector.metadata.includeEditorMeta')}
         checked={includeEditorMeta}
         onChange={(event) => setIncludeEditorMeta(event.target.checked)}
-        className="accent-cyan-500"
+        className="accent-primary"
       />
       <span>{t('inspector.metadata.includeEditorMeta')}</span>
     </label>
@@ -255,13 +255,13 @@ function HeaderEditSection({
           key={field}
           className="mb-1 flex min-w-0 flex-col gap-1 text-[11px] @min-[200px]:flex-row @min-[200px]:items-center @min-[200px]:justify-between @min-[200px]:gap-2"
         >
-          <span className="min-w-0 break-words text-zinc-500">{t(labelKey)}</span>
+          <span className="min-w-0 break-words text-fg-muted">{t(labelKey)}</span>
           <input
             aria-label={t(labelKey)}
             data-testid={`metadata-header-${field}`}
             value={header[valueKey] ?? ''}
             onChange={(event) => onUpdate(field, event.target.value)}
-            className="w-full min-w-0 max-w-40 rounded border border-zinc-700 bg-zinc-900 px-1 py-0.5 text-right text-[11px] text-zinc-200 @min-[200px]:w-40"
+            className="w-full min-w-0 max-w-40 rounded border border-border-strong bg-surface px-1 py-0.5 text-right text-[11px] text-fg @min-[200px]:w-40"
           />
         </label>
       ))}
@@ -296,7 +296,7 @@ function BoundsEditSection({
 function NoMetadataNotice() {
   const { t } = useTranslation();
   return (
-    <div className="min-w-0 break-words px-3 py-4 text-[11px] text-zinc-500 italic">
+    <div className="min-w-0 break-words px-3 py-4 text-[11px] text-fg-muted italic">
       {t('panels.metadata.noMetadata')}
     </div>
   );
@@ -347,14 +347,14 @@ export function MapMetadataForm() {
                 type="button"
                 onClick={() => void switchMapProjection()}
                 data-testid="metadata-edit-projection"
-                className="shrink-0 rounded border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 font-sans text-[10px] text-cyan-300 hover:bg-cyan-500/20"
+                className="shrink-0 rounded border border-primary/30 bg-primary/10 px-1.5 py-0.5 font-sans text-[10px] text-primary hover:bg-primary/20"
               >
                 {t('panels.metadata.editProjection')}
               </button>
             </span>
           }
         />
-        <p className="mt-1 text-[10px] leading-snug text-zinc-600">
+        <p className="mt-1 text-[10px] leading-snug text-fg-disabled">
           {t('panels.metadata.reimportHint')}
         </p>
       </Section>

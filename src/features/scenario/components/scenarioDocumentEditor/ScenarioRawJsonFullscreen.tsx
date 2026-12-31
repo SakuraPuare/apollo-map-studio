@@ -15,7 +15,7 @@ interface ScenarioRawJsonFullscreenProps {
 }
 
 const TOOLBAR_BUTTON_CLASS =
-  'rounded border border-white/10 px-2.5 py-1 text-[11px] text-zinc-300 hover:bg-white/10 disabled:opacity-40';
+  'rounded border border-border px-2.5 py-1 text-[11px] text-fg hover:bg-surface-active disabled:opacity-40';
 
 /** 全窗口 JSON 编辑器：与面板内草稿共享状态，应用成功后关闭。 */
 export function ScenarioRawJsonFullscreen({
@@ -36,23 +36,23 @@ export function ScenarioRawJsonFullscreen({
       ref={dialogRef}
       aria-labelledby="scenario-raw-fullscreen-title"
       data-testid="scenario-raw-fullscreen"
-      className="hidden open:flex fixed inset-0 m-0 h-full w-full max-w-none max-h-none flex-col border-0 bg-zinc-950 p-0 text-inherit backdrop:bg-transparent"
+      className="hidden open:flex fixed inset-0 m-0 h-full w-full max-w-none max-h-none flex-col border-0 bg-bg p-0 text-inherit backdrop:bg-transparent"
       onCancel={(event) => {
         event.preventDefault();
         onClose();
       }}
     >
       <div className="flex min-h-0 flex-1 flex-col">
-        <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-white/10 bg-zinc-900/70 px-3 py-2">
-          <FaCode className="size-3.5 shrink-0 text-cyan-300" aria-hidden="true" />
+        <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border bg-surface/70 px-3 py-2">
+          <FaCode className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
           <h2
             id="scenario-raw-fullscreen-title"
-            className="min-w-0 truncate text-xs font-medium text-zinc-100"
+            className="min-w-0 truncate text-xs font-medium text-fg"
           >
             {t('scenario.editor.dialogTitle')}
           </h2>
           {dirty && (
-            <span className="shrink-0 text-[10px] text-amber-300">
+            <span className="shrink-0 text-[10px] text-warning">
               {t('scenario.editor.raw.dirty')}
             </span>
           )}
@@ -73,7 +73,7 @@ export function ScenarioRawJsonFullscreen({
             type="button"
             onClick={onClose}
             data-testid="scenario-raw-fullscreen-close"
-            className="rounded px-2.5 py-1 text-[11px] text-zinc-400 hover:bg-white/10 hover:text-zinc-200"
+            className="rounded px-2.5 py-1 text-[11px] text-fg-secondary hover:bg-surface-active hover:text-fg"
           >
             {t('scenario.editor.close')}
           </button>
@@ -84,7 +84,7 @@ export function ScenarioRawJsonFullscreen({
               if (onApply()) onClose();
             }}
             disabled={!dirty}
-            className="shrink-0 rounded bg-cyan-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-cyan-500 disabled:opacity-40"
+            className="shrink-0 rounded bg-primary px-2.5 py-1 text-[11px] font-medium text-primary-fg hover:bg-primary-hover disabled:opacity-40"
           >
             {t('scenario.editor.raw.apply')}
           </button>
@@ -93,7 +93,7 @@ export function ScenarioRawJsonFullscreen({
           <div
             role="alert"
             data-testid="scenario-raw-fullscreen-error"
-            className="shrink-0 border-b border-red-500/30 bg-red-500/10 px-3 py-1.5 text-[11px] text-red-300"
+            className="shrink-0 border-b border-danger/30 bg-danger/10 px-3 py-1.5 text-[11px] text-danger"
           >
             {error}
           </div>
@@ -107,7 +107,7 @@ export function ScenarioRawJsonFullscreen({
           autoFocus
           className="min-h-0 flex-1 rounded-none border-0 bg-transparent focus-within:border-transparent"
         />
-        <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-white/10 bg-zinc-900/70 px-3 py-1 text-[10px] text-zinc-500">
+        <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-border bg-surface/70 px-3 py-1 text-[10px] text-fg-muted">
           <span className="min-w-0 truncate">{t('scenario.editor.raw.modalHint')}</span>
           <span className="shrink-0">{t('scenario.editor.mode.raw')}</span>
         </footer>

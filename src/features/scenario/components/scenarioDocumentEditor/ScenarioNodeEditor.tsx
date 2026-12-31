@@ -27,7 +27,7 @@ function ScenarioNodeEditorInner({
     return (
       <div
         data-testid={`scenario-unresolved-${formatPath(path)}`}
-        className="rounded border border-red-500/30 bg-red-500/10 px-2 py-1 text-[10px] text-red-300"
+        className="rounded border border-danger/30 bg-danger/10 px-2 py-1 text-[10px] text-danger"
       >
         {t('scenario.editor.unresolvedNode')}
       </div>

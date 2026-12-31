@@ -18,7 +18,7 @@ export function ScenarioBooleanEditor({
       title={node.description}
       checked={value === true}
       onChange={(event) => handlers.onSetValue(path, event.target.checked)}
-      className="size-3 accent-cyan-500"
+      className="size-3 accent-primary"
     />
   );
 }

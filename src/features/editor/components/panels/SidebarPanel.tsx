@@ -61,7 +61,7 @@ export function SidebarPanelContent({ onOpenSettings }: SidebarPanelContentProps
   }, [activeView, setActiveTab]);
 
   return (
-    <div className="h-full min-w-0 bg-zinc-900/50 overflow-hidden flex flex-col @container">
+    <div className="h-full min-w-0 bg-surface/50 overflow-hidden flex flex-col @container">
       <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
         {activeView?.render?.({
           onSelect: handleSelect,

@@ -12,7 +12,7 @@ interface ScenarioRawJsonEditorProps {
 }
 
 const BUTTON_CLASS =
-  'rounded border border-white/10 px-2 py-0.5 text-[10px] text-zinc-300 hover:bg-white/10 disabled:opacity-40';
+  'rounded border border-border px-2 py-0.5 text-[10px] text-fg hover:bg-surface-active disabled:opacity-40';
 
 /** 整份场景 JSON 的直接编辑模式：本地草稿 + 显式“应用”，避免每次按键写回整个文档。 */
 export function ScenarioRawJsonEditor({ raw, onApply }: ScenarioRawJsonEditorProps) {
@@ -77,9 +77,9 @@ export function ScenarioRawJsonEditor({ raw, onApply }: ScenarioRawJsonEditorPro
 
   return (
     <div data-testid="scenario-raw-editor" className="flex min-w-0 flex-col gap-2 p-2 sm:p-3">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 text-[10px] text-zinc-500">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 text-[10px] text-fg-muted">
         <span className="min-w-0 flex-1 basis-32">{t('scenario.editor.raw.hint')}</span>
-        {dirty && <span className="shrink-0 text-amber-300">{t('scenario.editor.raw.dirty')}</span>}
+        {dirty && <span className="shrink-0 text-warning">{t('scenario.editor.raw.dirty')}</span>}
         <button type="button" onClick={handleFormat} className={BUTTON_CLASS}>
           {t('scenario.editor.raw.format')}
         </button>
@@ -101,7 +101,7 @@ export function ScenarioRawJsonEditor({ raw, onApply }: ScenarioRawJsonEditorPro
           data-testid="scenario-raw-apply"
           onClick={() => applyParsed(parseRawScenarioDraft(draft))}
           disabled={!dirty}
-          className="shrink-0 rounded bg-cyan-600/80 px-2 py-0.5 text-[10px] font-medium text-white hover:bg-cyan-600 disabled:opacity-40"
+          className="shrink-0 rounded bg-primary/80 px-2 py-0.5 text-[10px] font-medium text-primary-fg hover:bg-primary disabled:opacity-40"
         >
           {t('scenario.editor.raw.apply')}
         </button>
@@ -110,7 +110,7 @@ export function ScenarioRawJsonEditor({ raw, onApply }: ScenarioRawJsonEditorPro
         <div
           role="alert"
           data-testid="scenario-raw-error"
-          className="rounded border border-red-500/30 bg-red-500/10 px-2 py-1 text-[10px] text-red-300"
+          className="rounded border border-danger/30 bg-danger/10 px-2 py-1 text-[10px] text-danger"
         >
           {error}
         </div>

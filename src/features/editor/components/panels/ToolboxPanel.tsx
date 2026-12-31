@@ -104,14 +104,14 @@ export function ToolboxPanelView({
   const disabled = busyTool !== null || editLock !== null;
 
   return (
-    <ScrollArea className="h-full min-w-0 bg-zinc-950/60 text-xs text-zinc-300 @container">
+    <ScrollArea className="h-full min-w-0 bg-bg/60 text-xs text-fg @container">
       <ToolboxStatsHeader stats={stats} />
       {editLock && <ToolboxEditLockNotice editLock={editLock} />}
 
       <ToolSection title={t('panels.toolbox.section.simplify')}>
         <div className="grid grid-cols-[minmax(0,1fr)_5.5rem] items-end gap-2 @max-[260px]:grid-cols-1">
           <label className="min-w-0">
-            <span className="mb-1 block text-[10px] text-zinc-500">
+            <span className="mb-1 block text-[10px] text-fg-muted">
               {t('panels.toolbox.tolerance.label')}
             </span>
             <input
@@ -122,7 +122,7 @@ export function ToolboxPanelView({
               value={toleranceValid ? parsedTolerance : 0.25}
               disabled={disabled}
               onChange={(event) => onToleranceMetersChange(event.target.value)}
-              className="w-full min-w-0 accent-cyan-400"
+              className="w-full min-w-0 accent-primary"
             />
           </label>
           <input
@@ -134,7 +134,7 @@ export function ToolboxPanelView({
             value={toleranceMeters}
             disabled={disabled}
             onChange={(event) => onToleranceMetersChange(event.target.value)}
-            className="h-7 w-full min-w-0 rounded border border-white/10 bg-zinc-900 px-2 text-right font-mono text-[11px] text-zinc-200 outline-none focus:border-cyan-400/60"
+            className="h-7 w-full min-w-0 rounded border border-border bg-surface px-2 text-right font-mono text-[11px] text-fg outline-none focus:border-primary"
           />
         </div>
         <ToolButton
@@ -206,7 +206,7 @@ export function ToolboxPanelView({
 function ToolboxEditLockNotice({ editLock }: { editLock: Exclude<EditLock, null> }) {
   const { t } = useTranslation();
   return (
-    <div className="mx-3 mb-2 min-w-0 break-words rounded border border-amber-400/20 bg-amber-400/10 px-2.5 py-1.5 text-[10px] leading-4 text-amber-200/90">
+    <div className="mx-3 mb-2 min-w-0 break-words rounded border border-warning/20 bg-warning/10 px-2.5 py-1.5 text-[10px] leading-4 text-warning/90">
       {t(
         editLock === 'rendering'
           ? 'panels.toolbox.notice.rendering'
@@ -219,8 +219,8 @@ function ToolboxEditLockNotice({ editLock }: { editLock: Exclude<EditLock, null>
 function ToolboxStatsHeader({ stats }: { stats: ToolboxPanelViewProps['stats'] }) {
   const { t } = useTranslation();
   return (
-    <div className="min-w-0 border-b border-white/[0.07] p-3">
-      <div className="mb-2 flex min-w-0 items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+    <div className="min-w-0 border-b border-border-subtle p-3">
+      <div className="mb-2 flex min-w-0 items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-fg-muted">
         <FaChartSimple className="size-3.5 shrink-0" />
         <span className="min-w-0 truncate">{t('panels.toolbox.title')}</span>
       </div>
@@ -236,9 +236,9 @@ function ToolboxStatsHeader({ stats }: { stats: ToolboxPanelViewProps['stats'] }
 function Metric({ label, value }: { label: string; value: number }) {
   useTranslation();
   return (
-    <div className="min-w-0 rounded border border-white/[0.07] bg-white/[0.03] px-2 py-1.5">
-      <div className="mb-1 truncate text-[10px] leading-none text-zinc-500">{label}</div>
-      <div className="truncate font-mono text-sm leading-none text-cyan-300">
+    <div className="min-w-0 rounded border border-border-subtle bg-surface-hover px-2 py-1.5">
+      <div className="mb-1 truncate text-[10px] leading-none text-fg-muted">{label}</div>
+      <div className="truncate font-mono text-sm leading-none text-primary">
         {formatNumber(value)}
       </div>
     </div>
@@ -248,8 +248,8 @@ function Metric({ label, value }: { label: string; value: number }) {
 function ToolSection({ title, children }: { title: string; children: React.ReactNode }) {
   useTranslation();
   return (
-    <section className="min-w-0 border-b border-white/[0.07] p-3">
-      <div className="mb-2 break-words text-[10px] font-mono uppercase tracking-widest text-zinc-500">
+    <section className="min-w-0 border-b border-border-subtle p-3">
+      <div className="mb-2 break-words text-[10px] font-mono uppercase tracking-widest text-fg-muted">
         {title}
       </div>
       <div className="min-w-0 space-y-2">{children}</div>
@@ -281,7 +281,7 @@ function ToolButton({
       disabled={disabled}
       onClick={onClick}
       data-testid={testId}
-      className="flex h-8 w-full min-w-0 items-center justify-center gap-2 rounded border border-cyan-400/20 bg-cyan-400/10 px-2 text-[11px] font-medium text-cyan-200 transition-colors hover:border-cyan-300/40 hover:bg-cyan-400/15 disabled:cursor-not-allowed disabled:border-white/10 disabled:bg-white/[0.03] disabled:text-zinc-600"
+      className="flex h-8 w-full min-w-0 items-center justify-center gap-2 rounded border border-primary/20 bg-primary/10 px-2 text-[11px] font-medium text-primary transition-colors hover:border-primary/40 hover:bg-primary/15 disabled:cursor-not-allowed disabled:border-border disabled:bg-surface-hover disabled:text-fg-disabled"
     >
       {icon}
       <span className="min-w-0 truncate">{label}</span>
@@ -293,10 +293,10 @@ function ResultStrip({ message }: { message: ToolResultMessage }) {
   useTranslation();
   const toneClass =
     message.tone === 'error'
-      ? 'border-red-400/20 bg-red-400/10 text-red-200'
+      ? 'border-danger/20 bg-danger/10 text-danger'
       : message.tone === 'warn'
-        ? 'border-amber-400/20 bg-amber-400/10 text-amber-200'
-        : 'border-emerald-400/20 bg-emerald-400/10 text-emerald-200';
+        ? 'border-warning/20 bg-warning/10 text-warning'
+        : 'border-success/20 bg-success/10 text-success';
 
   return (
     <div className={`min-w-0 break-words rounded border px-3 py-2 ${toneClass}`}>
@@ -304,7 +304,9 @@ function ResultStrip({ message }: { message: ToolResultMessage }) {
         {message.tone !== 'ok' && <FaTriangleExclamation className="size-3.5 shrink-0" />}
         <span className="min-w-0 break-words">{message.title}</span>
       </div>
-      <div className="mt-1 break-words text-[11px] leading-4 text-zinc-400">{message.detail}</div>
+      <div className="mt-1 break-words text-[11px] leading-4 text-fg-secondary">
+        {message.detail}
+      </div>
     </div>
   );
 }

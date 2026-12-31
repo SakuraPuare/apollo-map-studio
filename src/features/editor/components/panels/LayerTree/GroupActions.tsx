@@ -19,25 +19,25 @@ export function GroupActions({
       <button
         type="button"
         onClick={onVisibilityToggle}
-        className="p-0.5 hover:bg-white/10 rounded"
+        className="p-0.5 hover:bg-surface-active rounded"
         title={isVisible ? t('tree.hideLayer') : t('tree.showLayer')}
       >
         {isVisible ? (
-          <FaEye className="size-3 text-zinc-500" />
+          <FaEye className="size-3 text-fg-muted" />
         ) : (
-          <FaEyeSlash className="size-3 text-zinc-600" />
+          <FaEyeSlash className="size-3 text-fg-disabled" />
         )}
       </button>
       <button
         type="button"
         onClick={onLockToggle}
-        className="p-0.5 hover:bg-white/10 rounded"
+        className="p-0.5 hover:bg-surface-active rounded"
         title={isLocked ? t('tree.unlockLayer') : t('tree.lockLayer')}
       >
         {isLocked ? (
-          <FaLock className="size-3 text-amber-500" />
+          <FaLock className="size-3 text-warning" />
         ) : (
-          <FaLockOpen className="size-3 text-zinc-600" />
+          <FaLockOpen className="size-3 text-fg-disabled" />
         )}
       </button>
     </>

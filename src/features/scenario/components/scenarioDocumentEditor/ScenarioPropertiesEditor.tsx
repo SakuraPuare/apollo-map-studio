@@ -42,7 +42,7 @@ function EditorModeToggle({
     <div
       role="group"
       aria-label={t('scenario.editor.modeAria')}
-      className="flex shrink-0 items-center overflow-hidden rounded border border-white/10 text-[10px]"
+      className="flex shrink-0 items-center overflow-hidden rounded border border-border text-[10px]"
     >
       <button
         type="button"
@@ -50,7 +50,9 @@ function EditorModeToggle({
         onClick={() => onChange('form')}
         className={clsx(
           'flex items-center gap-1 px-1.5 py-0.5',
-          mode === 'form' ? 'bg-cyan-500/20 text-cyan-200' : 'text-zinc-400 hover:bg-white/5',
+          mode === 'form'
+            ? 'bg-primary/20 text-primary'
+            : 'text-fg-secondary hover:bg-surface-hover',
         )}
       >
         <FaListUl className="size-2.5" aria-hidden="true" />
@@ -61,8 +63,10 @@ function EditorModeToggle({
         aria-pressed={mode === 'raw'}
         onClick={() => onChange('raw')}
         className={clsx(
-          'flex items-center gap-1 border-l border-white/10 px-1.5 py-0.5',
-          mode === 'raw' ? 'bg-cyan-500/20 text-cyan-200' : 'text-zinc-400 hover:bg-white/5',
+          'flex items-center gap-1 border-l border-border px-1.5 py-0.5',
+          mode === 'raw'
+            ? 'bg-primary/20 text-primary'
+            : 'text-fg-secondary hover:bg-surface-hover',
         )}
       >
         <FaCode className="size-2.5" aria-hidden="true" />
@@ -97,9 +101,9 @@ export function ScenarioPropertiesEditor() {
   };
 
   return (
-    <section data-testid="scenario-properties" className="min-w-0 border-b border-white/[0.07]">
+    <section data-testid="scenario-properties" className="min-w-0 border-b border-border-subtle">
       <header className="flex flex-wrap items-center gap-2 px-3 py-1.5">
-        <span className="min-w-0 flex-1 truncate text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+        <span className="min-w-0 flex-1 truncate text-[10px] font-medium uppercase tracking-wider text-fg-muted">
           {t('scenario.editor.propertiesTitle')}
         </span>
         <EditorModeToggle mode={mode} onChange={setMode} />

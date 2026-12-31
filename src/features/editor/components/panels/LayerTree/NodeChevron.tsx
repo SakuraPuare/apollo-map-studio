@@ -7,7 +7,7 @@ export function NodeChevron({ isInternal, isOpen }: { isInternal: boolean; isOpe
   return (
     <FaChevronRight
       className={clsx(
-        'size-3.5 text-zinc-600 transition-transform shrink-0',
+        'size-3.5 text-fg-disabled transition-transform shrink-0',
         isOpen && 'rotate-90',
       )}
     />

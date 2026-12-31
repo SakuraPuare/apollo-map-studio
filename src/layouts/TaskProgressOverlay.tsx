@@ -81,15 +81,15 @@ export function TaskProgressOverlay() {
       aria-live="polite"
     >
       <div
-        className="pointer-events-none rounded-lg border border-white/10 bg-zinc-950/95 p-2.5 sm:p-3 shadow-2xl backdrop-blur-sm"
+        className="pointer-events-none rounded-lg border border-border bg-bg/95 p-2.5 sm:p-3 shadow-2xl backdrop-blur-sm"
         data-testid="task-progress-card"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="truncate text-sm font-medium text-zinc-100">{activeTask.label}</div>
+            <div className="truncate text-sm font-medium text-fg">{activeTask.label}</div>
             {stageLabel && (
               <div
-                className="mt-0.5 truncate text-[11px] text-cyan-300/90"
+                className="mt-0.5 truncate text-[11px] text-primary/90"
                 data-testid="task-progress-stage"
               >
                 {stageLabel}
@@ -97,7 +97,7 @@ export function TaskProgressOverlay() {
             )}
             {activeTask.detail && (
               <div
-                className="mt-0.5 truncate text-[11px] text-zinc-500"
+                className="mt-0.5 truncate text-[11px] text-fg-muted"
                 data-testid="task-progress-detail"
               >
                 {activeTask.detail}
@@ -106,12 +106,15 @@ export function TaskProgressOverlay() {
           </div>
           <div className="flex shrink-0 flex-col items-end gap-0.5">
             {pct !== null && (
-              <div className="font-mono text-xs text-cyan-300" data-testid="task-progress-percent">
+              <div className="font-mono text-xs text-primary" data-testid="task-progress-percent">
                 {pct}%
               </div>
             )}
             {eta !== undefined && eta > 0 && progress !== null && progress < 1 && (
-              <div className="font-mono text-[10px] text-zinc-400" data-testid="task-progress-eta">
+              <div
+                className="font-mono text-[10px] text-fg-secondary"
+                data-testid="task-progress-eta"
+              >
                 {t('editor.progress.eta', { seconds: eta })}
               </div>
             )}
@@ -120,7 +123,7 @@ export function TaskProgressOverlay() {
 
         {hasCounts && (
           <div
-            className="mt-1 font-mono text-[10px] text-zinc-400"
+            className="mt-1 font-mono text-[10px] text-fg-secondary"
             data-testid="task-progress-counts"
           >
             {t('editor.progress.counts', {
@@ -131,19 +134,19 @@ export function TaskProgressOverlay() {
           </div>
         )}
 
-        <div className="mt-2 h-1.5 overflow-hidden rounded bg-zinc-800">
+        <div className="mt-2 h-1.5 overflow-hidden rounded bg-surface-hover">
           {pct === null ? (
-            <div className="h-full w-1/3 animate-[ams-indeterminate_1.1s_ease-in-out_infinite] rounded bg-cyan-400" />
+            <div className="h-full w-1/3 animate-[ams-indeterminate_1.1s_ease-in-out_infinite] rounded bg-primary" />
           ) : (
             <div
-              className="h-full rounded bg-cyan-400 transition-[width] duration-200"
+              className="h-full rounded bg-primary transition-[width] duration-200"
               style={{ width: `${pct}%` }}
             />
           )}
         </div>
 
         {activeTask.blocksEditing && (
-          <div className="mt-1.5 text-[10px] text-zinc-500">{t('editor.progress.viewOnly')}</div>
+          <div className="mt-1.5 text-[10px] text-fg-muted">{t('editor.progress.viewOnly')}</div>
         )}
       </div>
     </div>

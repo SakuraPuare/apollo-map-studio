@@ -8,51 +8,51 @@ const STATUS_TONE: Record<
   { bg: string; border: string; text: string; icon: typeof FaShield }
 > = {
   activated: {
-    bg: 'bg-emerald-500/10',
-    border: 'border-emerald-500/30',
-    text: 'text-emerald-200',
+    bg: 'bg-success/10',
+    border: 'border-success/30',
+    text: 'text-success',
     icon: FaShield,
   },
   trial: {
-    bg: 'bg-cyan-500/10',
-    border: 'border-cyan-500/30',
-    text: 'text-cyan-200',
+    bg: 'bg-primary/10',
+    border: 'border-primary/30',
+    text: 'text-primary',
     icon: FaClock,
   },
   expired_trial: {
-    bg: 'bg-amber-500/15',
-    border: 'border-amber-500/40',
-    text: 'text-amber-200',
+    bg: 'bg-warning/15',
+    border: 'border-warning/40',
+    text: 'text-warning',
     icon: FaTriangleExclamation,
   },
   expired_license: {
-    bg: 'bg-amber-500/15',
-    border: 'border-amber-500/40',
-    text: 'text-amber-200',
+    bg: 'bg-warning/15',
+    border: 'border-warning/40',
+    text: 'text-warning',
     icon: FaTriangleExclamation,
   },
   tampered: {
-    bg: 'bg-rose-500/15',
-    border: 'border-rose-500/40',
-    text: 'text-rose-200',
+    bg: 'bg-danger/15',
+    border: 'border-danger/40',
+    text: 'text-danger',
     icon: FaTriangleExclamation,
   },
   machine_mismatch: {
-    bg: 'bg-rose-500/15',
-    border: 'border-rose-500/40',
-    text: 'text-rose-200',
+    bg: 'bg-danger/15',
+    border: 'border-danger/40',
+    text: 'text-danger',
     icon: FaTriangleExclamation,
   },
   invalid: {
-    bg: 'bg-rose-500/15',
-    border: 'border-rose-500/40',
-    text: 'text-rose-200',
+    bg: 'bg-danger/15',
+    border: 'border-danger/40',
+    text: 'text-danger',
     icon: FaTriangleExclamation,
   },
   not_started: {
-    bg: 'bg-zinc-700/30',
-    border: 'border-white/10',
-    text: 'text-zinc-300',
+    bg: 'bg-surface-active',
+    border: 'border-border',
+    text: 'text-fg',
     icon: FaClock,
   },
 };
@@ -129,7 +129,7 @@ export function LicenseBanner() {
         <button
           type="button"
           onClick={() => promptActivation()}
-          className="inline-flex shrink-0 items-center gap-1 px-2 py-0.5 text-[11px] rounded border border-white/20 hover:bg-white/10"
+          className="inline-flex shrink-0 items-center gap-1 px-2 py-0.5 text-[11px] rounded border border-border-strong hover:bg-surface-active"
         >
           <FaKey className="size-3" />
           {state.status === 'activated'

@@ -67,19 +67,19 @@ function Menu({
         data-testid={`menu-${menuId}`}
         className={`shrink-0 whitespace-nowrap px-2 sm:px-3 py-1 text-xs transition-colors rounded ${
           isOpen
-            ? 'text-zinc-200 bg-white/10'
-            : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'
+            ? 'text-fg bg-surface-active'
+            : 'text-fg-secondary hover:text-fg hover:bg-surface-hover'
         }`}
       >
         {label}
       </button>
       {isOpen && (
-        <div className="absolute top-full left-0 mt-1 py-1 min-w-[180px] w-max max-w-[calc(100vw-1rem)] bg-zinc-900 border border-white/10 rounded-md shadow-xl z-50">
+        <div className="absolute top-full left-0 mt-1 py-1 min-w-[180px] w-max max-w-[calc(100vw-1rem)] bg-surface border border-border rounded-md shadow-xl z-50">
           {itemsWithDividers.map((item, i) =>
             item === 'divider' ? (
               <div
                 key={`div-before-${(itemsWithDividers[i + 1] as ActionDef)?.id ?? i}`}
-                className="my-1 border-t border-white/10"
+                className="my-1 border-t border-border"
               />
             ) : (
               <button
@@ -91,9 +91,9 @@ function Menu({
                   onExecute(item.id);
                   onClose();
                 }}
-                className="grid w-full grid-cols-[10px_minmax(0,1fr)_max-content] items-center gap-x-1 p-1.5 text-left text-xs whitespace-nowrap text-zinc-400 hover:text-zinc-200 hover:bg-white/10"
+                className="grid w-full grid-cols-[10px_minmax(0,1fr)_max-content] items-center gap-x-1 p-1.5 text-left text-xs whitespace-nowrap text-fg-secondary hover:text-fg hover:bg-surface-active"
               >
-                <span className="text-center text-[11px] leading-none text-zinc-300">
+                <span className="text-center text-[11px] leading-none text-fg">
                   {item.isToggle && getToggleState(item.id) ? '✓' : ''}
                 </span>
                 <span>{t(item.labelKey)}</span>
@@ -118,7 +118,7 @@ function MenuShortcut({ shortcut }: { shortcut?: string }) {
     return (
       <span
         aria-label={display}
-        className="grid min-w-[3.9rem] grid-cols-[0.65rem_0.65rem_0.65rem_0.65rem_0.9rem] items-center justify-end pl-5 text-right text-[12px] leading-none text-zinc-500/85"
+        className="grid min-w-[3.9rem] grid-cols-[0.65rem_0.65rem_0.65rem_0.65rem_0.9rem] items-center justify-end pl-5 text-right text-[12px] leading-none text-fg-muted/85"
       >
         {MAC_MODIFIER_ORDER.map((mod, idx) => (
           <span key={mod}>{modifiers[idx]}</span>
@@ -129,7 +129,7 @@ function MenuShortcut({ shortcut }: { shortcut?: string }) {
   }
 
   return (
-    <span className="min-w-[4.75rem] pl-5 text-right text-[11px] leading-none text-zinc-500/80">
+    <span className="min-w-[4.75rem] pl-5 text-right text-[11px] leading-none text-fg-muted/80">
       {display}
     </span>
   );
@@ -189,13 +189,13 @@ function ModeToggle() {
   const makeBtnClass = (mode: AppMode) =>
     `flex shrink-0 items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1 text-[11px] font-medium transition-colors ${
       appMode === mode
-        ? 'bg-cyan-500/20 text-cyan-300'
-        : 'text-zinc-500 hover:text-zinc-300 hover:bg-white/5'
+        ? 'bg-primary/20 text-primary'
+        : 'text-fg-muted hover:text-fg hover:bg-surface-hover'
     }`;
 
   return (
     <div
-      className="flex shrink-0 items-center rounded border border-white/10 overflow-hidden mr-1 sm:mr-2"
+      className="flex shrink-0 items-center rounded border border-border overflow-hidden mr-1 sm:mr-2"
       aria-label={t('layout.mode.pipelineAria')}
       data-testid="stage-switcher"
     >
@@ -212,9 +212,7 @@ function ModeToggle() {
           aria-hidden="true"
           className={clsx(
             'flex size-4 items-center justify-center rounded font-mono text-[9px]',
-            appMode === 'drawing'
-              ? 'bg-cyan-500/30 text-cyan-200'
-              : 'bg-white/[0.06] text-zinc-500',
+            appMode === 'drawing' ? 'bg-primary/30 text-primary' : 'bg-surface-hover text-fg-muted',
           )}
         >
           1
@@ -224,10 +222,10 @@ function ModeToggle() {
         <span
           aria-hidden="true"
           title={hasMap ? t('layout.mode.hasMap') : t('layout.mode.emptyStage')}
-          className={clsx('size-1.5 rounded-full', hasMap ? 'bg-emerald-400' : 'bg-zinc-700')}
+          className={clsx('size-1.5 rounded-full', hasMap ? 'bg-success' : 'bg-fg-disabled')}
         />
       </button>
-      <div aria-hidden="true" className="w-px h-4 bg-white/10" />
+      <div aria-hidden="true" className="w-px h-4 bg-surface-active" />
       <button
         type="button"
         onClick={() => setAppMode('scene')}
@@ -241,7 +239,7 @@ function ModeToggle() {
           aria-hidden="true"
           className={clsx(
             'flex size-4 items-center justify-center rounded font-mono text-[9px]',
-            appMode === 'scene' ? 'bg-cyan-500/30 text-cyan-200' : 'bg-white/[0.06] text-zinc-500',
+            appMode === 'scene' ? 'bg-primary/30 text-primary' : 'bg-surface-hover text-fg-muted',
           )}
         >
           2
@@ -251,7 +249,7 @@ function ModeToggle() {
         <span
           aria-hidden="true"
           title={hasScenario ? t('layout.mode.hasScenario') : t('layout.mode.emptyStage')}
-          className={clsx('size-1.5 rounded-full', hasScenario ? 'bg-emerald-400' : 'bg-zinc-700')}
+          className={clsx('size-1.5 rounded-full', hasScenario ? 'bg-success' : 'bg-fg-disabled')}
         />
       </button>
     </div>
@@ -266,11 +264,11 @@ export function MenuBar({ onExecute, getToggleState, showBrand = true }: MenuBar
   const menuNames = getMenuNames();
 
   return (
-    <div className="h-8 min-w-0 bg-zinc-950 border-b border-white/[0.07] flex items-center px-1.5 sm:px-2 shrink-0">
+    <div className="h-8 min-w-0 bg-bg border-b border-border-subtle flex items-center px-1.5 sm:px-2 shrink-0">
       {showBrand ? (
         <div className="hidden md:flex items-center gap-2 mr-4 shrink-0">
           <img src={logoUrl} alt="" className="size-4 rounded-[3px] shrink-0" aria-hidden="true" />
-          <span className="text-xs font-medium text-zinc-300 tracking-wide whitespace-nowrap">
+          <span className="text-xs font-medium text-fg tracking-wide whitespace-nowrap">
             Apollo Map Studio
           </span>
         </div>

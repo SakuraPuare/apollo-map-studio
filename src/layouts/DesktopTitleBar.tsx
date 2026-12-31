@@ -41,8 +41,8 @@ function LicenseChip() {
       data-testid="license-chip"
       className={`nodrag inline-flex h-5 sm:h-6 shrink-0 items-center gap-1 sm:gap-1.5 rounded border px-1.5 sm:px-2 text-[10px] sm:text-[11px] ${
         ok
-          ? 'border-white/10 text-zinc-400 hover:bg-white/5 hover:text-zinc-200'
-          : 'border-amber-500/40 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20'
+          ? 'border-border text-fg-secondary hover:bg-surface-hover hover:text-fg'
+          : 'border-warning/40 bg-warning/10 text-warning hover:bg-warning/20'
       }`}
       title={state.reason}
     >
@@ -57,7 +57,7 @@ function WindowControls({ state }: { state: DesktopWindowState }) {
   if (state.platform === 'darwin') return <div className="w-[78px] shrink-0" />;
 
   const buttonClass =
-    'nodrag inline-flex h-8 w-10 items-center justify-center text-zinc-500 hover:bg-white/10 hover:text-zinc-200';
+    'nodrag inline-flex h-8 w-10 items-center justify-center text-fg-muted hover:bg-surface-active hover:text-fg';
 
   return (
     <div className="ml-2 flex h-8 items-center">
@@ -85,7 +85,7 @@ function WindowControls({ state }: { state: DesktopWindowState }) {
       </button>
       <button
         type="button"
-        className={`${buttonClass} hover:bg-red-500/80 hover:text-white`}
+        className={`${buttonClass} hover:bg-danger/80 hover:text-danger-fg`}
         title={t('layout.titlebar.close')}
         aria-label={t('layout.titlebar.close')}
         data-testid="window-close"
@@ -107,7 +107,7 @@ export function DesktopTitleBar({ windowState }: DesktopTitleBarProps) {
 
   return (
     <div
-      className={`drag h-9 shrink-0 border-b border-white/[0.07] bg-zinc-950/95 text-zinc-400 ${
+      className={`drag h-9 shrink-0 border-b border-border-subtle bg-bg/95 text-fg-secondary ${
         windowState?.isFocused === false ? 'opacity-80' : ''
       }`}
       data-testid="desktop-titlebar"
@@ -116,18 +116,18 @@ export function DesktopTitleBar({ windowState }: DesktopTitleBarProps) {
         {platform === 'darwin' ? <div className="w-[68px] shrink-0" /> : null}
         <div className="flex min-w-0 items-center gap-2">
           <img src={logoUrl} alt="" className="size-4 rounded-[3px] shrink-0" aria-hidden="true" />
-          <span className="truncate text-xs font-medium tracking-wide text-zinc-200">
+          <span className="truncate text-xs font-medium tracking-wide text-fg">
             Apollo Map Studio
           </span>
         </div>
 
         <div className="flex min-w-0 flex-1 items-center gap-2 text-[11px]">
-          <span className="hidden md:inline-flex items-center gap-1 rounded border border-white/10 px-2 py-0.5 text-zinc-500">
+          <span className="hidden md:inline-flex items-center gap-1 rounded border border-border px-2 py-0.5 text-fg-muted">
             <PlatformIcon className="size-3" />
             {platformLabel(platform, t)}
           </span>
           {windowState?.isFullscreen ? (
-            <span className="hidden sm:inline rounded border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-cyan-200">
+            <span className="hidden sm:inline rounded border border-primary/30 bg-primary/10 px-2 py-0.5 text-primary">
               {t('layout.titlebar.fullscreen')}
             </span>
           ) : null}

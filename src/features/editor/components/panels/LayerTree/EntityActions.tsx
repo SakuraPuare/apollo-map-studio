@@ -19,13 +19,16 @@ export function EntityActions({
         type="button"
         disabled={disabled}
         onClick={onUnparent}
-        className={clsx('p-0.5 rounded', disabled ? 'cursor-not-allowed' : 'hover:bg-white/10')}
+        className={clsx(
+          'p-0.5 rounded',
+          disabled ? 'cursor-not-allowed' : 'hover:bg-surface-active',
+        )}
         title={disabled ? t('tree.layerLocked') : t('tree.detachFromParent')}
       >
         <FaLink
           className={clsx(
             'size-3',
-            disabled ? 'text-zinc-700' : 'text-zinc-600 hover:text-amber-400',
+            disabled ? 'text-fg-disabled' : 'text-fg-disabled hover:text-warning',
           )}
         />
       </button>
@@ -33,13 +36,13 @@ export function EntityActions({
         type="button"
         disabled={disabled}
         onClick={onDelete}
-        className={clsx('p-0.5 rounded', disabled ? 'cursor-not-allowed' : 'hover:bg-red-500/20')}
+        className={clsx('p-0.5 rounded', disabled ? 'cursor-not-allowed' : 'hover:bg-danger/20')}
         title={disabled ? t('tree.layerLocked') : t('tree.deleteEntity')}
       >
         <FaTrash
           className={clsx(
             'size-3',
-            disabled ? 'text-zinc-700' : 'text-zinc-600 hover:text-red-400',
+            disabled ? 'text-fg-disabled' : 'text-fg-disabled hover:text-danger',
           )}
         />
       </button>

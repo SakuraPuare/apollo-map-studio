@@ -74,18 +74,18 @@ function RoadBoundaryEdgeEditor({
   return (
     <div
       data-testid={`${prefix}-edge`}
-      className="mb-1 min-w-0 rounded border border-white/5 bg-zinc-900/30"
+      className="mb-1 min-w-0 rounded border border-border-subtle bg-surface/30"
     >
       <div className="flex items-center gap-2 px-2 pt-1">
-        <span className="text-[10px] text-zinc-500">{t('inspector.road.edgeType')}</span>
+        <span className="text-[10px] text-fg-muted">{t('inspector.road.edgeType')}</span>
         <select
           data-testid={`${prefix}-type`}
           value={edge.type}
           onChange={(event) => onTypeChange(event.target.value as RoadEdgeType)}
-          className="min-w-0 flex-1 rounded border border-white/10 bg-zinc-800/50 px-1 py-0.5 text-[10px] text-zinc-300"
+          className="min-w-0 flex-1 rounded border border-border bg-surface-hover px-1 py-0.5 text-[10px] text-fg"
         >
           {roadEdgeTypeOptions.map((type) => (
-            <option key={type} value={type} className="bg-zinc-900">
+            <option key={type} value={type} className="bg-surface">
               {type}
             </option>
           ))}
@@ -95,7 +95,7 @@ function RoadBoundaryEdgeEditor({
           data-testid={`${prefix}-remove`}
           onClick={onRemove}
           aria-label={t('inspector.road.removeEdge')}
-          className="shrink-0 rounded p-1 text-red-300/70 hover:bg-red-500/15 hover:text-red-200"
+          className="shrink-0 rounded p-1 text-danger/70 hover:bg-danger/15 hover:text-danger"
         >
           <FaTrash className="size-2.5" />
         </button>
@@ -144,7 +144,7 @@ function RoadSectionBoundaryEditor({
           type="button"
           data-testid={`road-section-${sectionIndex}-add-boundary`}
           onClick={() => mutate((live) => addRoadOuterEdge(live, sectionIndex))}
-          className="w-full rounded border border-dashed border-white/10 px-2 py-1 text-left text-[10px] text-zinc-400 hover:border-cyan-500/40 hover:text-cyan-300"
+          className="w-full rounded border border-dashed border-border px-2 py-1 text-left text-[10px] text-fg-secondary hover:border-primary/40 hover:text-primary"
         >
           + {t('inspector.road.addBoundary')}
         </button>
@@ -160,23 +160,23 @@ function RoadSectionBoundaryEditor({
   return (
     <div
       data-testid={`road-boundary-${sectionIndex}`}
-      className="mt-2 min-w-0 rounded border border-white/10 bg-zinc-900/20 p-1.5"
+      className="mt-2 min-w-0 rounded border border-border bg-surface/20 p-1.5"
     >
       <div className="mb-1 flex items-center gap-2">
-        <span className="min-w-0 flex-1 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+        <span className="min-w-0 flex-1 text-[10px] font-medium uppercase tracking-wider text-fg-muted">
           {t('inspector.road.boundary')}
         </span>
         <button
           type="button"
           data-testid={`road-section-${sectionIndex}-remove-boundary`}
           onClick={() => mutate((live) => removeRoadSectionBoundary(live, sectionIndex))}
-          className="text-[10px] text-zinc-500 hover:text-red-400"
+          className="text-[10px] text-fg-muted hover:text-danger"
         >
           {t('common.remove')}
         </button>
       </div>
 
-      <div className="text-[10px] text-zinc-500">{t('inspector.road.outerEdges')}</div>
+      <div className="text-[10px] text-fg-muted">{t('inspector.road.outerEdges')}</div>
       {boundary.outerPolygon.edges.map((edge, edgeIndex) => (
         <RoadBoundaryEdgeEditor
           key={`${sectionIndex}-outer-${edgeIndex}`}
@@ -195,21 +195,21 @@ function RoadSectionBoundaryEditor({
         type="button"
         data-testid={`road-boundary-${sectionIndex}-add-outer-edge`}
         onClick={() => mutate((live) => addRoadOuterEdge(live, sectionIndex))}
-        className="mb-1 flex items-center gap-1 rounded bg-white/5 px-2 py-1 text-[10px] text-zinc-300 hover:bg-white/10"
+        className="mb-1 flex items-center gap-1 rounded bg-surface-hover px-2 py-1 text-[10px] text-fg hover:bg-surface-active"
       >
         <FaPlus className="size-2.5" />
         {t('inspector.road.addEdge')}
       </button>
 
       <div className="mt-1 flex items-center gap-2">
-        <span className="min-w-0 flex-1 text-[10px] text-zinc-500">
+        <span className="min-w-0 flex-1 text-[10px] text-fg-muted">
           {t('inspector.road.holes')}
         </span>
         <button
           type="button"
           data-testid={`road-boundary-${sectionIndex}-add-hole`}
           onClick={() => mutate((live) => addRoadHole(live, sectionIndex))}
-          className="rounded bg-white/5 px-1.5 py-0.5 text-[10px] text-zinc-300 hover:bg-white/10"
+          className="rounded bg-surface-hover px-1.5 py-0.5 text-[10px] text-fg hover:bg-surface-active"
         >
           + {t('inspector.road.addHole')}
         </button>
@@ -218,15 +218,15 @@ function RoadSectionBoundaryEditor({
         <div
           key={`${sectionIndex}-hole-${holeIndex}`}
           data-testid={`road-boundary-${sectionIndex}-hole-${holeIndex}`}
-          className="mt-1 min-w-0 rounded border border-white/5 bg-zinc-900/20 p-1"
+          className="mt-1 min-w-0 rounded border border-border-subtle bg-surface/20 p-1"
         >
           <div className="mb-1 flex items-center gap-2">
-            <span className="min-w-0 flex-1 text-[10px] text-zinc-500">#{holeIndex}</span>
+            <span className="min-w-0 flex-1 text-[10px] text-fg-muted">#{holeIndex}</span>
             <button
               type="button"
               data-testid={`road-boundary-${sectionIndex}-remove-hole-${holeIndex}`}
               onClick={() => mutate((live) => removeRoadHole(live, sectionIndex, holeIndex))}
-              className="text-[10px] text-zinc-500 hover:text-red-400"
+              className="text-[10px] text-fg-muted hover:text-danger"
             >
               {t('common.remove')}
             </button>
@@ -255,7 +255,7 @@ function RoadSectionBoundaryEditor({
             type="button"
             data-testid={`road-boundary-${sectionIndex}-hole-${holeIndex}-add-edge`}
             onClick={() => mutate((live) => addRoadHoleEdge(live, sectionIndex, holeIndex))}
-            className="flex items-center gap-1 rounded bg-white/5 px-2 py-1 text-[10px] text-zinc-300 hover:bg-white/10"
+            className="flex items-center gap-1 rounded bg-surface-hover px-2 py-1 text-[10px] text-fg hover:bg-surface-active"
           >
             <FaPlus className="size-2.5" />
             {t('inspector.road.addEdge')}
@@ -283,10 +283,10 @@ function RoadSectionsEditor({
         <div
           key={sectionIndex}
           data-testid={`road-section-${sectionIndex}`}
-          className="mt-2 min-w-0 rounded border border-white/10 bg-zinc-900/30 p-1.5"
+          className="mt-2 min-w-0 rounded border border-border bg-surface/30 p-1.5"
         >
           <div className="flex min-w-0 items-center gap-1">
-            <span className="shrink-0 text-[10px] text-zinc-500">
+            <span className="shrink-0 text-[10px] text-fg-muted">
               {t('inspector.road.sectionId')}
             </span>
             <DraftTextField
@@ -301,12 +301,12 @@ function RoadSectionsEditor({
               data-testid={`road-section-${sectionIndex}-remove`}
               onClick={() => mutate((live) => removeRoadSection(live, sectionIndex))}
               aria-label={t('inspector.road.removeSection')}
-              className="shrink-0 rounded p-1 text-red-300/70 hover:bg-red-500/15 hover:text-red-200"
+              className="shrink-0 rounded p-1 text-danger/70 hover:bg-danger/15 hover:text-danger"
             >
               <FaTrash className="size-2.5" />
             </button>
           </div>
-          <div className="mt-1 text-[10px] text-zinc-500">
+          <div className="mt-1 text-[10px] text-fg-muted">
             {t('inspector.road.sectionLanes', {
               id: section.id,
               count: section.laneIds.length,
@@ -334,7 +334,7 @@ function RoadSectionsEditor({
                     mutate((live) => removeRoadSectionLane(live, sectionIndex, laneIndex))
                   }
                   aria-label={t('inspector.road.removeLane', { id: laneId || laneIndex + 1 })}
-                  className="shrink-0 rounded p-1 text-red-300/70 hover:bg-red-500/15 hover:text-red-200"
+                  className="shrink-0 rounded p-1 text-danger/70 hover:bg-danger/15 hover:text-danger"
                 >
                   <FaTrash className="size-2.5" />
                 </button>
@@ -345,7 +345,7 @@ function RoadSectionsEditor({
             type="button"
             data-testid={`road-section-${sectionIndex}-add-lane`}
             onClick={() => mutate((live) => addRoadSectionLane(live, sectionIndex))}
-            className="mt-1 flex items-center gap-1 rounded bg-white/5 px-2 py-1 text-[10px] text-zinc-300 hover:bg-white/10"
+            className="mt-1 flex items-center gap-1 rounded bg-surface-hover px-2 py-1 text-[10px] text-fg hover:bg-surface-active"
           >
             <FaPlus className="size-2.5" />
             {t('inspector.road.addLane')}
@@ -357,7 +357,7 @@ function RoadSectionsEditor({
         type="button"
         data-testid="road-add-section"
         onClick={() => mutate((live) => addRoadSection(live))}
-        className="mt-1 w-full rounded border border-cyan-700/40 py-1 text-[11px] text-cyan-300 hover:border-cyan-500/60 hover:bg-cyan-900/20"
+        className="mt-1 w-full rounded border border-primary/40 py-1 text-[11px] text-primary hover:border-primary/60 hover:bg-primary/10"
       >
         {t('inspector.road.addSection')}
       </button>

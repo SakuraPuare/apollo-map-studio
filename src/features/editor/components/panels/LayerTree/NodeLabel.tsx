@@ -16,9 +16,9 @@ export function NodeLabel({
     <span
       className={clsx(
         'min-w-0 flex-1 text-xs truncate',
-        isGroup && 'text-zinc-300 font-medium',
-        isSection && 'text-zinc-400 font-mono italic',
-        isEntity && 'text-zinc-400 font-mono',
+        isGroup && 'text-fg font-medium',
+        isSection && 'text-fg-secondary font-mono italic',
+        isEntity && 'text-fg-secondary font-mono',
       )}
       title={isEntity ? data.entityId : data.name}
     >

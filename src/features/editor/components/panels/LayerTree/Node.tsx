@@ -109,9 +109,9 @@ function nodeRowClass({
 }) {
   return clsx(
     'flex min-w-0 items-center gap-1 px-2 py-0.5 cursor-pointer select-none group',
-    'hover:bg-white/5 rounded',
-    selected && 'bg-cyan-500/15',
+    'hover:bg-surface-hover rounded',
+    selected && 'bg-primary/15',
     dimmed && 'opacity-50',
-    willReceiveDrop && 'bg-cyan-500/10 ring-1 ring-cyan-500/30',
+    willReceiveDrop && 'bg-primary/10 ring-1 ring-primary/30',
   );
 }

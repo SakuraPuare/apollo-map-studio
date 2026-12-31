@@ -176,7 +176,7 @@ function SubsignalLocationInputs({
           className={inputCls}
         />
       ))}
-      <span className="w-14 shrink-0 text-right text-[10px] text-zinc-500 tabular-nums">
+      <span className="w-14 shrink-0 text-right text-[10px] text-fg-muted tabular-nums">
         z={location?.z?.toFixed(2) ?? '—'}
       </span>
     </div>
@@ -194,29 +194,29 @@ function SubsignalsSection({
   return (
     <Section title={t('inspector.signal.subsignals', { count: entity.subsignals.length })}>
       {entity.subsignals.length === 0 ? (
-        <div className="py-1 text-[11px] text-zinc-500">{t('inspector.signal.noBulbs')}</div>
+        <div className="py-1 text-[11px] text-fg-muted">{t('inspector.signal.noBulbs')}</div>
       ) : (
         entity.subsignals.map((sub, i) => (
           <div
             key={i}
             data-testid={`signal-subsignal-${i}`}
-            className="min-w-0 rounded border border-white/5 bg-zinc-900/20 mb-1"
+            className="min-w-0 rounded border border-border-subtle bg-surface/20 mb-1"
           >
             <div className="flex flex-wrap items-center gap-2 px-1 pt-1">
-              <span className="w-6 shrink-0 text-[11px] text-zinc-500">#{i}</span>
+              <span className="w-6 shrink-0 text-[11px] text-fg-muted">#{i}</span>
               <DraftTextField
                 ariaLabel={t('inspector.signal.subsignalId')}
                 testId={`signal-subsignal-${i}-id`}
                 syncKey={`${entity.id}:${i}:subsignal`}
                 value={sub.id}
                 onCommit={(id) => onIdChange(i, id)}
-                className="min-w-0 flex-1 rounded border border-zinc-700 bg-zinc-800/50 px-1.5 py-0.5 text-[11px] text-zinc-200"
+                className="min-w-0 flex-1 rounded border border-border-strong bg-surface-hover px-1.5 py-0.5 text-[11px] text-fg"
               />
               <select
                 data-testid={`signal-subsignal-${i}-type`}
                 value={sub.type}
                 onChange={(e) => onTypeChange(i, e.target.value as SubsignalType)}
-                className="min-w-0 flex-1 bg-zinc-800 text-zinc-200 text-[11px] px-1.5 py-0.5 rounded border border-zinc-700 hover:border-cyan-700 focus:border-cyan-500 focus:outline-none"
+                className="min-w-0 flex-1 bg-surface-hover text-fg text-[11px] px-1.5 py-0.5 rounded border border-border-strong hover:border-primary focus:border-primary focus:outline-none"
               >
                 {subsignalTypeOptions.map((option) => (
                   <option key={option} value={option}>
@@ -236,7 +236,7 @@ function SubsignalsSection({
       <button
         type="button"
         onClick={onRegenerate}
-        className="mt-2 w-full text-[11px] text-cyan-300 border border-cyan-700/40 rounded py-1 hover:bg-cyan-900/20 hover:border-cyan-500/60 transition-colors"
+        className="mt-2 w-full text-[11px] text-primary border border-primary/40 rounded py-1 hover:bg-primary/10 hover:border-primary/60 transition-colors"
       >
         {t('inspector.signal.regenerate')}
       </button>
@@ -257,13 +257,13 @@ function SignInfoSection({
       {signInfoTypeOptions.map((flag) => (
         <label
           key={flag}
-          className="flex min-w-0 items-center gap-2 py-1 cursor-pointer text-[11px] text-zinc-300 hover:text-cyan-300"
+          className="flex min-w-0 items-center gap-2 py-1 cursor-pointer text-[11px] text-fg hover:text-primary"
         >
           <input
             type="checkbox"
             checked={selected.includes(flag)}
             onChange={(e) => onToggle(flag, e.target.checked)}
-            className="accent-cyan-500"
+            className="accent-primary"
           />
           <span>{getEnumLabel('signInfoType', flag)}</span>
         </label>

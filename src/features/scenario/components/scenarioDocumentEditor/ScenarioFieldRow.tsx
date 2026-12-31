@@ -29,19 +29,22 @@ export function ScenarioFieldRow({
   return (
     <div
       data-testid={`scenario-field-${pathKey}`}
-      className="rounded px-1 py-0.5 hover:bg-white/[0.02]"
+      className="rounded px-1 py-0.5 hover:bg-surface-hover"
     >
       <div className="flex min-w-0 items-center gap-1">
-        <span className="min-w-0 truncate text-[11px] text-zinc-400" title={tooltip}>
+        <span className="min-w-0 truncate text-[11px] text-fg-secondary" title={tooltip}>
           {label}
         </span>
         {required && (
-          <span className="text-[10px] text-red-400" title={t('scenario.editor.required')}>
+          <span className="text-[10px] text-danger" title={t('scenario.editor.required')}>
             *
           </span>
         )}
         {protoName && protoName !== label && (
-          <span className="min-w-0 truncate text-[9px] text-zinc-600" title={`proto: ${protoName}`}>
+          <span
+            className="min-w-0 truncate text-[9px] text-fg-disabled"
+            title={`proto: ${protoName}`}
+          >
             {protoName}
           </span>
         )}
@@ -51,7 +54,7 @@ export function ScenarioFieldRow({
             aria-label={t('scenario.editor.remove', { field: label })}
             data-testid={`scenario-remove-${pathKey}`}
             onClick={onRemove}
-            className="ml-auto rounded p-0.5 text-zinc-500 hover:bg-red-500/15 hover:text-red-300"
+            className="ml-auto rounded p-0.5 text-fg-muted hover:bg-danger/15 hover:text-danger"
           >
             <FaTrash className="size-2.5" />
           </button>

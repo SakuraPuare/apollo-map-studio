@@ -461,11 +461,11 @@ describe('ToolboxPanel SSR rendering', () => {
       }),
     );
 
-    expect(ok).toContain('border-emerald-400/20');
+    expect(ok).toContain('border-success/20');
     expect(ok).toContain('Road point simplification');
-    expect(warn).toContain('border-amber-400/20');
+    expect(warn).toContain('border-warning/20');
     expect(warn).toContain('The current map has no entities');
-    expect(error).toContain('border-red-400/20');
+    expect(error).toContain('border-danger/20');
     expect(error).toContain('worker unavailable');
   });
 
@@ -558,7 +558,7 @@ describe('SearchPanel SSR rendering', () => {
     expect(html).toContain(`title="${longLaneId}"`);
     expect(html).toContain(`…${longLaneId.slice(-18)}`);
     expect(html).toContain('lane-short');
-    expect(html).toContain('bg-cyan-500/15');
+    expect(html).toContain('bg-primary/15');
   });
 
   it('renders no-match state for a populated map query with no results', () => {
@@ -570,6 +570,6 @@ describe('SearchPanel SSR rendering', () => {
     expect(html).toContain('value="traffic-light"');
     expect(html).toContain('0 matches');
     expect(html).toContain('No matches');
-    expect(html).not.toContain('bg-cyan-500/15');
+    expect(html).not.toContain('bg-primary/15');
   });
 });

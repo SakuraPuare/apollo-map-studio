@@ -161,9 +161,9 @@ function SpawnPointsEditor({ blockNode, record, showAll, handlers }: SpawnPoints
 
   return (
     <div data-testid="scenario-spawn-points" className="space-y-1">
-      <div className="text-[10px] uppercase tracking-wider text-zinc-500">spawnPoints</div>
+      <div className="text-[10px] uppercase tracking-wider text-fg-muted">spawnPoints</div>
       {points.length === 0 && (
-        <div className="text-[10px] text-zinc-600">{t('scenario.editor.emptyArray')}</div>
+        <div className="text-[10px] text-fg-disabled">{t('scenario.editor.emptyArray')}</div>
       )}
       {points.map((point, index) => (
         <SpawnPointItem
@@ -181,7 +181,7 @@ function SpawnPointsEditor({ blockNode, record, showAll, handlers }: SpawnPoints
         data-testid={`scenario-array-add-${SPAWN_POINTS_KEY}`}
         aria-label={t('scenario.editor.addItem', { path: SPAWN_POINTS_KEY })}
         onClick={addPoint}
-        className="flex items-center gap-1 rounded bg-white/5 px-2 py-0.5 text-[10px] text-zinc-300 hover:bg-white/10"
+        className="flex items-center gap-1 rounded bg-surface-hover px-2 py-0.5 text-[10px] text-fg hover:bg-surface-active"
       >
         <FaPlus className="size-2.5" aria-hidden="true" />
         {t('scenario.editor.add')} spawnPoint
@@ -218,9 +218,9 @@ function SpawnPointItem({
     <details
       open={open}
       data-testid={`scenario-spawn-point-${index}`}
-      className="group rounded border border-white/[0.07] bg-white/[0.02]"
+      className="group rounded border border-border-subtle bg-surface-hover"
     >
-      <summary className="flex cursor-pointer select-none items-center gap-1 px-1.5 py-1 text-[10px] text-zinc-400">
+      <summary className="flex cursor-pointer select-none items-center gap-1 px-1.5 py-1 text-[10px] text-fg-secondary">
         <FaChevronRight
           className="size-2.5 shrink-0 transition-transform group-open:rotate-90"
           aria-hidden="true"
@@ -235,12 +235,12 @@ function SpawnPointItem({
             event.stopPropagation();
             handlers.onDeleteValue(itemPath);
           }}
-          className="rounded p-0.5 text-zinc-500 hover:bg-red-500/15 hover:text-red-300"
+          className="rounded p-0.5 text-fg-muted hover:bg-danger/15 hover:text-danger"
         >
           <FaTrash className="size-2.5" aria-hidden="true" />
         </button>
       </summary>
-      <div className="border-t border-white/[0.07] p-1.5">
+      <div className="border-t border-border-subtle p-1.5">
         {itemObject ? (
           <ScenarioFieldList
             fields={itemObject.fields}
@@ -251,7 +251,7 @@ function SpawnPointItem({
             showAll={showAll}
           />
         ) : (
-          <div className="text-[10px] text-red-300">{t('scenario.editor.unresolvedNode')}</div>
+          <div className="text-[10px] text-danger">{t('scenario.editor.unresolvedNode')}</div>
         )}
       </div>
     </details>

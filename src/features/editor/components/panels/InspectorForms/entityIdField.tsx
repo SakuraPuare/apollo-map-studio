@@ -76,10 +76,10 @@ export function EntityIdField({ entityId }: { entityId: string }) {
             setError(null);
           }
         }}
-        className="w-full min-w-0 px-1.5 py-0.5 rounded text-[11px] font-mono bg-zinc-800/50 border border-white/10 text-zinc-200 focus:border-cyan-500/50 focus:outline-none transition-colors"
+        className="w-full min-w-0 px-1.5 py-0.5 rounded text-[11px] font-mono bg-surface-hover border border-border text-fg focus:border-primary focus:outline-none transition-colors"
       />
       {error && (
-        <span role="alert" className="mt-0.5 text-[10px] text-red-400">
+        <span role="alert" className="mt-0.5 text-[10px] text-danger">
           {error}
         </span>
       )}

@@ -79,7 +79,7 @@ const LazyScenarioTrafficLightForm = lazy(async () => {
 
 function PanelFallback({ label }: { label: string }) {
   return (
-    <div className="h-full w-full min-w-0 flex items-center justify-center p-2 text-center text-xs text-zinc-500">
+    <div className="h-full w-full min-w-0 flex items-center justify-center p-2 text-center text-xs text-fg-muted">
       {label}
     </div>
   );
@@ -87,7 +87,7 @@ function PanelFallback({ label }: { label: string }) {
 
 export function OverlayFallback({ label }: { label: string }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 text-xs text-zinc-300">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 text-xs text-fg">
       {label}
     </div>
   );
@@ -147,15 +147,15 @@ function ScenarioInspectorContent() {
 
   if (!body) {
     return (
-      <ScrollArea className="h-full min-w-0 bg-zinc-900/50">
-        <div className="py-8 px-3 text-center text-zinc-600 text-xs">
+      <ScrollArea className="h-full min-w-0 bg-surface/50">
+        <div className="py-8 px-3 text-center text-fg-disabled text-xs">
           {t('layout.inspector.scenarioEmpty')}
         </div>
       </ScrollArea>
     );
   }
   return (
-    <ScrollArea className="h-full min-w-0 bg-zinc-900/50">
+    <ScrollArea className="h-full min-w-0 bg-surface/50">
       <div className="mx-auto w-full min-w-0">
         <Suspense fallback={<PanelFallback label={t('workspace.loading.inspector')} />}>
           {body}
@@ -190,19 +190,19 @@ function MapEntityInspectorContent() {
   }, [selectedEntities, selectedId]);
 
   return (
-    <ScrollArea className="h-full min-w-0 bg-zinc-900/50">
+    <ScrollArea className="h-full min-w-0 bg-surface/50">
       <div className="mx-auto w-full min-w-0 p-2 sm:p-3" data-testid="inspector-panel">
         {selectedEntities.length > 1 && primary ? (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-3 pb-2 border-b border-white/10">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-3 pb-2 border-b border-border">
               <span
-                className="min-w-0 truncate font-medium text-sm text-cyan-400"
+                className="min-w-0 truncate font-medium text-sm text-primary"
                 data-testid="inspector-title"
               >
                 {getEntityLabel(primary.entityType)}
               </span>
               <span
-                className="shrink-0 text-[10px] font-mono text-cyan-300/80"
+                className="shrink-0 text-[10px] font-mono text-primary/80"
                 data-testid="inspector-multi-count"
               >
                 {t('inspector.multi.selectedCount', { count: selectedEntities.length })}
@@ -214,15 +214,15 @@ function MapEntityInspectorContent() {
           </>
         ) : primary ? (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-3 pb-2 border-b border-white/10">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-3 pb-2 border-b border-border">
               <span
-                className="min-w-0 truncate font-medium text-sm text-cyan-400"
+                className="min-w-0 truncate font-medium text-sm text-primary"
                 data-testid="inspector-title"
               >
                 {getEntityLabel(primary.entityType)}
               </span>
               <span
-                className="min-w-0 max-w-full truncate text-[10px] font-mono text-zinc-600"
+                className="min-w-0 max-w-full truncate text-[10px] font-mono text-fg-disabled"
                 title={primary.id}
                 data-testid="inspector-entity-id"
               >
@@ -234,7 +234,7 @@ function MapEntityInspectorContent() {
             </Suspense>
           </>
         ) : (
-          <div className="py-8 px-2 text-center text-zinc-600 text-xs">
+          <div className="py-8 px-2 text-center text-fg-disabled text-xs">
             {t('layout.inspector.selectEntity')}
           </div>
         )}

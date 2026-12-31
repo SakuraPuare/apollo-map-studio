@@ -20,7 +20,7 @@ export function ScenarioUnknownFieldForm({ pathKey, onAdd }: ScenarioUnknownFiel
     <form
       data-testid={`scenario-unknown-form-${pathKey}`}
       onSubmit={submit}
-      className="mt-1 flex items-center gap-1 border-t border-white/[0.07] pt-1"
+      className="mt-1 flex items-center gap-1 border-t border-border-subtle pt-1"
     >
       <input
         type="text"
@@ -36,7 +36,7 @@ export function ScenarioUnknownFieldForm({ pathKey, onAdd }: ScenarioUnknownFiel
         type="submit"
         data-testid={`scenario-unknown-add-${pathKey}`}
         aria-label={t('scenario.editor.addUnknownFieldAria', { path: pathKey })}
-        className="shrink-0 rounded bg-white/5 px-2 py-0.5 text-[10px] text-zinc-300 hover:bg-white/10"
+        className="shrink-0 rounded bg-surface-hover px-2 py-0.5 text-[10px] text-fg hover:bg-surface-active"
       >
         {t('scenario.editor.add')}
       </button>

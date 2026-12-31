@@ -50,19 +50,19 @@ function SelectedRefChips({
   return (
     <>
       {currentIds.length === 0 && (
-        <span className="text-[10px] text-zinc-600 italic">{t('common.none')}</span>
+        <span className="text-[10px] text-fg-disabled italic">{t('common.none')}</span>
       )}
       {currentIds.map((id) => (
         <span
           key={id}
-          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 text-[10px] font-mono border border-cyan-500/20"
+          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-primary/15 text-primary text-[10px] font-mono border border-primary/20"
           title={id}
         >
           {shortId(id)}
           <button
             type="button"
             onClick={() => onChange(currentIds.filter((x) => x !== id))}
-            className="hover:text-red-400 leading-none"
+            className="hover:text-danger leading-none"
             aria-label={t('inspector.pnc.removeRef', { id })}
           >
             ×
@@ -90,7 +90,7 @@ function RefChoiceMenu({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="absolute left-0 z-20 mt-1 w-64 max-w-[min(16rem,calc(100vw-2rem))] rounded border border-white/10 bg-zinc-900 p-1 shadow-xl">
+    <div className="absolute left-0 z-20 mt-1 w-64 max-w-[min(16rem,calc(100vw-2rem))] rounded border border-border bg-surface p-1 shadow-xl">
       <ul
         id={listId}
         aria-label={t('inspector.pnc.refListAria', { label })}
@@ -102,7 +102,7 @@ function RefChoiceMenu({
               type="button"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => onAdd(id)}
-              className="block w-full truncate rounded px-1.5 py-0.5 text-left font-mono text-[10px] text-zinc-300 hover:bg-white/10 hover:text-cyan-200"
+              className="block w-full truncate rounded px-1.5 py-0.5 text-left font-mono text-[10px] text-fg hover:bg-surface-active hover:text-primary"
               title={id}
             >
               {shortId(id)}
@@ -111,17 +111,17 @@ function RefChoiceMenu({
         ))}
       </ul>
       {total > visible.length && (
-        <div className="px-1.5 py-1 text-[10px] text-zinc-500">
+        <div className="px-1.5 py-1 text-[10px] text-fg-muted">
           {t('inspector.pnc.showingRefs', { visible: visible.length, total })}
         </div>
       )}
       {total === 0 && query.trim().length > 0 && (
-        <div className="px-1.5 py-1 text-[10px] text-zinc-500">
+        <div className="px-1.5 py-1 text-[10px] text-fg-muted">
           {t('inspector.pnc.enterToAdd', { query: query.trim() })}
         </div>
       )}
       {total === 0 && query.trim().length === 0 && (
-        <div className="px-1.5 py-1 text-[10px] text-zinc-600 italic">
+        <div className="px-1.5 py-1 text-[10px] text-fg-disabled italic">
           {t('inspector.pnc.noRefs')}
         </div>
       )}
@@ -156,7 +156,7 @@ function IdMultiSelect({ label, currentIds, availableIds, onChange }: IdMultiSel
 
   return (
     <div className="flex flex-col gap-1 py-1 @min-[220px]:flex-row @min-[220px]:items-start @min-[220px]:gap-2">
-      <span className="text-[10px] text-zinc-500 @min-[220px]:w-16 @min-[220px]:shrink-0 @min-[220px]:mt-1">
+      <span className="text-[10px] text-fg-muted @min-[220px]:w-16 @min-[220px]:shrink-0 @min-[220px]:mt-1">
         {label}
       </span>
       <div className="flex-1 min-w-0 flex flex-wrap gap-1 items-center">
@@ -184,7 +184,7 @@ function IdMultiSelect({ label, currentIds, availableIds, onChange }: IdMultiSel
                 setQuery('');
               }
             }}
-            className="w-28 min-w-0 max-w-full rounded border border-white/10 bg-zinc-800/50 px-1.5 py-0.5 text-[10px] text-zinc-300 placeholder:text-zinc-600 hover:border-cyan-500/30 focus:border-cyan-500/50 focus:outline-none"
+            className="w-28 min-w-0 max-w-full rounded border border-border bg-surface-hover px-1.5 py-0.5 text-[10px] text-fg placeholder:text-fg-disabled hover:border-primary/30 focus:border-primary focus:outline-none"
           />
           {open && (
             <RefChoiceMenu
@@ -223,7 +223,7 @@ function PassageBlock({
 }: PassageBlockProps) {
   const { t } = useTranslation();
   return (
-    <div className="min-w-0 border border-white/5 rounded p-2 mb-2 bg-zinc-900/30">
+    <div className="min-w-0 border border-border-subtle rounded p-2 mb-2 bg-surface/30">
       <div className="flex flex-wrap items-center gap-2 mb-1">
         <DraftTextField
           ariaLabel={t('common.id')}
@@ -231,15 +231,15 @@ function PassageBlock({
           syncKey={`${entityId}:${groupIndex}:${passageIndex}:passage`}
           value={passage.id}
           onCommit={(id) => onChange({ ...passage, id })}
-          className="min-w-0 flex-1 rounded border border-white/10 bg-zinc-800/50 px-1 py-0.5 font-mono text-[10px] text-zinc-400 focus:border-cyan-500/50 focus:outline-none"
+          className="min-w-0 flex-1 rounded border border-border bg-surface-hover px-1 py-0.5 font-mono text-[10px] text-fg-secondary focus:border-primary focus:outline-none"
         />
         <select
           value={passage.type}
           onChange={(e) => onChange({ ...passage, type: e.target.value as PassageType })}
-          className="text-[10px] bg-zinc-800/50 border border-white/10 rounded px-1 py-0.5 text-zinc-300 cursor-pointer focus:border-cyan-500/50 focus:outline-none"
+          className="text-[10px] bg-surface-hover border border-border rounded px-1 py-0.5 text-fg cursor-pointer focus:border-primary focus:outline-none"
         >
           {PASSAGE_TYPES.map((t) => (
-            <option key={t} value={t} className="bg-zinc-900">
+            <option key={t} value={t} className="bg-surface">
               {getEnumLabel('passageType', t)}
             </option>
           ))}
@@ -247,7 +247,7 @@ function PassageBlock({
         <button
           type="button"
           onClick={onRemove}
-          className="text-[11px] text-zinc-600 hover:text-red-400 px-1"
+          className="text-[11px] text-fg-disabled hover:text-danger px-1"
           title={t('inspector.pnc.deletePassage')}
         >
           ×
@@ -314,12 +314,14 @@ function PassageGroupsSection({
   return (
     <Section title={t('inspector.pnc.passageGroups')}>
       {groups.length === 0 && (
-        <div className="text-[10px] text-zinc-600 italic py-1">{t('inspector.pnc.noGroups')}</div>
+        <div className="text-[10px] text-fg-disabled italic py-1">
+          {t('inspector.pnc.noGroups')}
+        </div>
       )}
       {groups.map((group, groupIndex) => (
         <div
           key={groupIndex}
-          className="min-w-0 border border-white/10 rounded p-2 mb-2 bg-zinc-900/40"
+          className="min-w-0 border border-border rounded p-2 mb-2 bg-surface/40"
         >
           <PassageGroupHeader
             group={group}
@@ -343,7 +345,7 @@ function PassageGroupsSection({
           <button
             type="button"
             onClick={() => addPassage(groupIndex)}
-            className="text-[10px] text-zinc-400 hover:text-cyan-300 px-2 py-0.5 rounded hover:bg-white/5 w-full text-left"
+            className="text-[10px] text-fg-secondary hover:text-primary px-2 py-0.5 rounded hover:bg-surface-hover w-full text-left"
           >
             {t('inspector.pnc.addPassage')}
           </button>
@@ -352,7 +354,7 @@ function PassageGroupsSection({
       <button
         type="button"
         onClick={() => onGroupsChange(addPassageGroup(groups))}
-        className="text-[11px] text-zinc-300 hover:text-cyan-300 px-2 py-1 rounded hover:bg-white/5 w-full text-left border border-dashed border-white/10"
+        className="text-[11px] text-fg hover:text-primary px-2 py-1 rounded hover:bg-surface-hover w-full text-left border border-dashed border-border"
       >
         {t('inspector.pnc.addPassageGroup')}
       </button>
@@ -376,7 +378,7 @@ function PassageGroupHeader({
   const { t } = useTranslation();
   return (
     <div className="flex flex-wrap items-center gap-2 mb-2">
-      <span className="text-[10px] font-mono text-zinc-400 shrink-0" title={group.id}>
+      <span className="text-[10px] font-mono text-fg-secondary shrink-0" title={group.id}>
         {t('inspector.pnc.group', { id: shortId(group.id) })}
       </span>
       <DraftTextField
@@ -385,13 +387,13 @@ function PassageGroupHeader({
         syncKey={`${entityId}:${groupIndex}:group`}
         value={group.id}
         onCommit={(id) => onRename(id)}
-        className="min-w-0 flex-1 rounded border border-white/10 bg-zinc-800/50 px-1 py-0.5 font-mono text-[10px] text-zinc-400 focus:border-cyan-500/50 focus:outline-none"
+        className="min-w-0 flex-1 rounded border border-border bg-surface-hover px-1 py-0.5 font-mono text-[10px] text-fg-secondary focus:border-primary focus:outline-none"
       />
-      <span className="text-[10px] text-zinc-600">{group.passages.length}</span>
+      <span className="text-[10px] text-fg-disabled">{group.passages.length}</span>
       <button
         type="button"
         onClick={onRemove}
-        className="text-[11px] text-zinc-600 hover:text-red-400 px-1"
+        className="text-[11px] text-fg-disabled hover:text-danger px-1"
         title={t('inspector.pnc.deleteGroup')}
       >
         ×

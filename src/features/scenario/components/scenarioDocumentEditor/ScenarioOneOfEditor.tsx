@@ -50,7 +50,7 @@ export function ScenarioOneOfEditor({
       </select>
 
       {node.fields && baseFieldCount > 0 && (
-        <div className="rounded border border-white/[0.07] p-1">
+        <div className="rounded border border-border-subtle p-1">
           <ScenarioFieldList
             fields={node.fields}
             value={value}
@@ -73,7 +73,7 @@ export function ScenarioOneOfEditor({
           showAll,
         })
       ) : (
-        <div className="text-[10px] text-zinc-600">{t('scenario.editor.selectVariant')}</div>
+        <div className="text-[10px] text-fg-disabled">{t('scenario.editor.selectVariant')}</div>
       )}
     </div>
   );

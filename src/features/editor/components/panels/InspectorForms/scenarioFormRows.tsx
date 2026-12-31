@@ -9,8 +9,8 @@ import { parseNumberInput } from '@/features/scenario/components/scenarioDocumen
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="min-w-0 border-b border-white/[0.07] px-2 py-2 @min-[240px]:px-3">
-      <div className="mb-1 truncate text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+    <div className="min-w-0 border-b border-border-subtle px-2 py-2 @min-[240px]:px-3">
+      <div className="mb-1 truncate text-[10px] font-medium uppercase tracking-wider text-fg-muted">
         {title}
       </div>
       {children}
@@ -31,7 +31,7 @@ export function Row({
     <div className="flex flex-col gap-0.5 py-0.5 @min-[190px]:flex-row @min-[190px]:items-center @min-[190px]:gap-2">
       <label
         htmlFor={htmlFor}
-        className="min-w-0 text-[11px] text-zinc-500 @min-[190px]:w-20 @min-[190px]:shrink-0"
+        className="min-w-0 text-[11px] text-fg-muted @min-[190px]:w-20 @min-[190px]:shrink-0"
       >
         {label}
       </label>
@@ -41,7 +41,7 @@ export function Row({
 }
 
 export const inputCls =
-  'w-full min-w-0 rounded border border-white/10 bg-zinc-800/50 px-2 py-1 text-xs text-zinc-200 focus:border-cyan-500/50 focus:outline-none';
+  'w-full min-w-0 rounded border border-border bg-surface-hover px-2 py-1 text-xs text-fg focus:border-primary focus:outline-none';
 
 interface UseDraftNumberOptions {
   value: number | undefined;
@@ -274,7 +274,7 @@ export function CheckboxRow({
         aria-label={label}
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        className="size-3.5 rounded border-white/20 bg-zinc-800 accent-cyan-500"
+        className="size-3.5 rounded border-border-strong bg-surface-hover accent-primary"
       />
     </Row>
   );
@@ -344,7 +344,7 @@ export function SelectRow({
 export function ReadRow({ label, value }: { label: string; value: string | number }) {
   return (
     <Row label={label}>
-      <span className="text-[11px] text-zinc-400">{value}</span>
+      <span className="text-[11px] text-fg-secondary">{value}</span>
     </Row>
   );
 }

@@ -192,7 +192,7 @@ export function JsonCodeEditor({
       ref={hostRef}
       data-testid={testId}
       className={cn(
-        'min-w-0 overflow-hidden rounded border border-white/10 bg-zinc-950/70 focus-within:border-cyan-500/50',
+        'min-w-0 overflow-hidden rounded border border-border bg-bg/70 focus-within:border-primary',
         className ?? 'h-[min(65vh,40rem)] min-h-[22rem]',
       )}
     />
