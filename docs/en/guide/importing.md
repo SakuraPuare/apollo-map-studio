@@ -33,17 +33,17 @@ sequenceDiagram
 
 ## Source files
 
-| Concern            | File                                                                               |
-| ------------------ | ---------------------------------------------------------------------------------- |
-| Top-level entry    | `pickAndImportApollo` in `src/io/mapIO.ts:54`                                      |
-| File picker        | `pickFile` in `src/io/fileIO.ts:8`                                                 |
-| Worker bridge      | `src/io/apolloIOBridge.ts`                                                         |
-| Worker pipeline    | `src/io/apolloIO.worker.ts`                                                        |
-| Worker protocol    | `src/io/apolloIOProtocol.ts`                                                       |
-| Proto runtime      | `src/io/proto/loader.ts`                                                           |
-| Projection         | `src/io/proto/projection.ts`                                                       |
-| Map metadata store | `src/store/apolloMapStore.ts`                                                      |
-| Progress overlay   | `src/components/layout/TaskProgressOverlay.tsx` + `src/store/taskProgressStore.ts` |
+| Concern            | File                                                                     |
+| ------------------ | ------------------------------------------------------------------------ |
+| Top-level entry    | `pickAndImportApollo` in `src/io/mapIO.ts:54`                            |
+| File picker        | `pickFile` in `src/io/fileIO.ts:8`                                       |
+| Worker bridge      | `src/io/apolloIOBridge.ts`                                               |
+| Worker pipeline    | `src/io/apolloIO.worker.ts`                                              |
+| Worker protocol    | `src/io/apolloIOProtocol.ts`                                             |
+| Proto runtime      | `src/io/proto/loader.ts`                                                 |
+| Projection         | `src/io/proto/projection.ts`                                             |
+| Map metadata store | `src/store/apolloMapStore.ts`                                            |
+| Progress overlay   | `src/layouts/TaskProgressOverlay.tsx` + `src/store/taskProgressStore.ts` |
 
 ## Steps
 
@@ -78,7 +78,7 @@ The top-level message is `apollo.hdmap.Map`. Binary uses `Type.decode(bytes)`; t
 2. Builds two proj4 transformers: source→WGS84 and WGS84→source.
 3. Editor stores lon/lat (degrees) internally. Export uses `fromLonLat` to revert to the source CRS (UTM metres).
 
-If `header.projection.proj` is absent, the worker emits `NEEDS_PROJECTION` and the UI opens `ProjPickerDialog` (`src/components/dialogs/ProjPickerDialog.tsx:1-231`):
+If `header.projection.proj` is absent, the worker emits `NEEDS_PROJECTION` and the UI opens `ProjPickerDialog` (`src/features/editor/components/dialogs/ProjPickerDialog.tsx:1-231`):
 
 | Mode          | Input                         | When                             |
 | ------------- | ----------------------------- | -------------------------------- |
@@ -162,7 +162,7 @@ On export:
 - `src/io/apolloIO.worker.ts`
 - `src/io/proto/loader.ts:18-50`
 - `src/io/proto/projection.ts:1-81`
-- `src/components/dialogs/ProjPickerDialog.tsx:1-231`
+- `src/features/editor/components/dialogs/ProjPickerDialog.tsx:1-231`
 - `src/store/apolloMapStore.ts`
 - `src/store/taskProgressStore.ts`
 

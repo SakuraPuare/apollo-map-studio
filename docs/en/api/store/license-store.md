@@ -145,9 +145,9 @@ No dedicated unit test. The end-to-end license flow is covered in main-process t
 ## Consumers
 
 - `src/components/license/LicenseProvider.tsx` — wires `onChange` + calls `hydrate`
-- `src/components/license/LicenseBanner.tsx` — `useLicenseStore(selectStatus, ...)`
-- `src/components/license/ActivationDialog.tsx` — calls `registerPromptActivation`
-- `src/lib/editable-guard.ts` — `useLicenseStore.getState()` reads `canEdit`
+- `src/features/license/components/LicenseBanner.tsx` — `useLicenseStore(selectStatus, ...)`
+- `src/features/license/components/ActivationDialog.tsx` — calls `registerPromptActivation`
+- `src/stores/editableGuard.ts` — `useLicenseStore.getState()` reads `canEdit`
 - `src/store/mapStore.ts` — guards mutators with `if (!isEditable()) return;`
 
 ## Source map
@@ -182,7 +182,7 @@ Mount near the root of the React tree (inside `App.tsx`). `hydrate()` triggers a
 ## ActivationDialog registration pattern
 
 ```tsx
-// src/components/license/ActivationDialog.tsx
+// src/features/license/components/ActivationDialog.tsx
 export function ActivationDialog() {
   const [open, setOpen] = useState(false);
 
@@ -236,4 +236,4 @@ function Banner() {
 - [`electron/license-manager`](../electron/license-manager.md) — main-process state machine
 - [`preload.cts`](../electron/preload.md) — exposes `apolloMapStudioLicense`
 - `src/components/license/LicenseProvider.tsx` — integration site
-- `src/components/license/ActivationDialog.tsx` — modal
+- `src/features/license/components/ActivationDialog.tsx` — modal

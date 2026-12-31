@@ -5,7 +5,7 @@ description: Haversine distance, polyline length, metres ↔ degrees conversion.
 
 # `geo` — lng/lat geographic measurement helpers
 
-> Source: `src/lib/geo.ts` · 58 lines · zero deps · pure functions
+> Source: `src/utils/geo.ts` · 58 lines · zero deps · pure functions
 
 ## Purpose
 
@@ -120,7 +120,7 @@ Used for tiny local shapes (< 100 m) like the `signalTemplate` boxes — a full 
 
 ## Test coverage
 
-`src/lib/__tests__/geo.test.ts`:
+`src/utils/__tests__/geo.test.ts`:
 
 - Known-pair haversine (Beijing → Shanghai ≈ 1067 km, < 0.5 % error)
 - `polylineLengthMeters` returns 0 for empty / single-point arrays
@@ -227,4 +227,4 @@ it('60°N 1 m ≈ 1.79e-5° longitude', () => {
 - `core/elements/derive/lane` — actual `lane.length` derive rule
 - [`entities` types](../types/entities.md) — `GeoPoint` definition
 - `core/geometry/signalTemplate` — m↔deg consumer
-- `src/lib/__tests__/geo.test.ts` — unit tests
+- `src/utils/__tests__/geo.test.ts` — unit tests

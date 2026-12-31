@@ -230,7 +230,7 @@ UI 入口务必走 `useActionDispatcher` 的 `undo/redo` —— dispatcher 会�
 
 `src/store/__tests__/mapStore.test.ts` 覆盖 R1 undo cancel、incremental
 reconcile drift、cascadeDeleteRefs corner case 等；批量属性测试位于
-`src/components/layout/panels/__tests__/mapAttributesDialog.model.test.tsx`。
+`src/features/editor/components/panels/__tests__/mapAttributesDialog.model.test.tsx`。
 
 ## 相关页面
 

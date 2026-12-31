@@ -158,13 +158,13 @@ and exceed the limit configured by `settingsStore.historyLimit`.
 
 ## 5. Top-level public surface
 
-| Entry             | File                                            | Role                                                |
-| ----------------- | ----------------------------------------------- | --------------------------------------------------- |
-| `WorkspaceLayout` | `src/components/layout/WorkspaceLayout.tsx:186` | Root layout — Dockview, FSM provider, license hooks |
-| `editorMachine`   | `src/core/fsm/editorMachine.ts:130`             | XState 5 machine definition                         |
-| `ACTION_DEFS`     | `src/core/actions/registry/definitions.ts:22`   | Global action table                                 |
-| `useMapStore`     | `src/store/mapStore.ts:86`                      | Entity store + zundo undo                           |
-| `entityOps`       | `src/lib/entityOps.ts:1`                        | Apollo anti-corruption facade                       |
+| Entry             | File                                          | Role                                                |
+| ----------------- | --------------------------------------------- | --------------------------------------------------- |
+| `WorkspaceLayout` | `src/layouts/WorkspaceLayout.tsx:186`         | Root layout — Dockview, FSM provider, license hooks |
+| `editorMachine`   | `src/core/fsm/editorMachine.ts:130`           | XState 5 machine definition                         |
+| `ACTION_DEFS`     | `src/core/actions/registry/definitions.ts:22` | Global action table                                 |
+| `useMapStore`     | `src/store/mapStore.ts:86`                    | Entity store + zundo undo                           |
+| `entityOps`       | `src/core/entityOps.ts:1`                     | Apollo anti-corruption facade                       |
 
 ## 6. Cross-subsystem interaction
 
@@ -269,14 +269,14 @@ the producer never enter the history stack.
 
 ## 10. Source map (file:line refs)
 
-- `src/components/layout/WorkspaceLayout.tsx:186` — `WorkspaceLayout` entry
+- `src/layouts/WorkspaceLayout.tsx:186` — `WorkspaceLayout` entry
 - `src/core/fsm/editorMachine.ts:130` — `setup({...}).createMachine` body
 - `src/core/fsm/editorMachine.ts:18-25` — `DRAW_STATES` single source of truth
 - `src/core/actions/registry.ts:1-22` — `ACTION_DEFS` re-export
 - `src/store/mapStore.ts:86-263` — `useMapStore` + zundo middleware
 - `src/store/mapStore.ts:184-198` — `batchImport` single transaction
-- `src/lib/entityOps.ts:12-39` — entityOps facade exports
-- `src/lib/entityOps/edit.ts:76-85` — `createEntity` + applyDerive
+- `src/core/entityOps.ts:12-39` — entityOps facade exports
+- `src/core/entityOps/edit.ts:76-85` — `createEntity` + applyDerive
 - `src/hooks/useActionDispatcher.ts:76-82` — R1 CANCEL closure
 - `ARCHITECTURE.md` — single-page authoritative summary
 
@@ -284,12 +284,12 @@ the producer never enter the history stack.
 
 | Surface | Entry                                                         | License                                                                                           | File I/O                                                     | Process boundary                                     |
 | ------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------- |
-| Web     | `index.html` → `src/main.tsx`                                 | none — `licenseBridge` falls back to a permissive trial state (`src/lib/license-bridge.ts:62-75`) | browser File API + downloads                                 | single renderer + workers                            |
+| Web     | `index.html` → `src/main.tsx`                                 | none — `licenseBridge` falls back to a permissive trial state (`src/api/license-bridge.ts:62-75`) | browser File API + downloads                                 | single renderer + workers                            |
 | Desktop | Electron `BrowserWindow` boots from `electron/main.cts:18-54` | `LicenseManager` enforces Ed25519 + machine binding (`electron/license/manager.cts:31-313`)       | same browser-style API; main process never touches user maps | renderer + workers + Electron main + license process |
 
 The renderer code is **identical in both modes**. The single seam is
 `window.apolloMapStudioLicense`, wired in `electron/preload.cts:13-47` and
-read by `src/lib/license-bridge.ts:77-101`. When the bridge is absent
+read by `src/api/license-bridge.ts:77-101`. When the bridge is absent
 (`isDesktopBuild() === false`), every license call resolves to the
 permissive `fallbackState()`.
 

@@ -8,7 +8,7 @@ description: AMS Desktop 的离线激活流程、机器码生成、Ed25519 签�
 > AMS 桌面端 (Electron) 内置一套**离线激活**机制：本机生成机器码 → 你把机器码发给厂商 → 厂商返回一段绑定本机的激活码 → 桌面端做 Ed25519 验签并落盘。整个过程**无需联网**。
 
 ::: info 仅限 Desktop / Desktop only
-浏览器预览版（`pnpm dev`）会跳过激活，永远显示 `trial`，且 `canEdit=true`。生产桌面包才会真正强制激活——这是为了让前端贡献者依然可以本地开发。详见 `src/lib/license-bridge.ts:62-75`。
+浏览器预览版（`pnpm dev`）会跳过激活，永远显示 `trial`，且 `canEdit=true`。生产桌面包才会真正强制激活——这是为了让前端贡献者依然可以本地开发。详见 `src/api/license-bridge.ts:62-75`。
 :::
 
 ## 概览 / Overview
@@ -60,7 +60,7 @@ stateDiagram-v2
 
 ### LicenseBanner（顶部条）
 
-`src/components/license/LicenseBanner.tsx:106-129` 渲染。展示规则：
+`src/features/license/components/LicenseBanner.tsx:106-129` 渲染。展示规则：
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -75,7 +75,7 @@ stateDiagram-v2
 
 ### ActivationDialog（激活对话框）
 
-`src/components/license/ActivationDialog.tsx:103-213`：
+`src/features/license/components/ActivationDialog.tsx:103-213`：
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
@@ -213,9 +213,9 @@ sequenceDiagram
 
 ## 相关源码 / Source
 
-- `src/components/license/ActivationDialog.tsx` — UI 对话框
-- `src/components/license/LicenseBanner.tsx` — 顶部状态条
-- `src/lib/license-bridge.ts` — renderer ↔ main IPC bridge
+- `src/features/license/components/ActivationDialog.tsx` — UI 对话框
+- `src/features/license/components/LicenseBanner.tsx` — 顶部状态条
+- `src/api/license-bridge.ts` — renderer ↔ main IPC bridge
 - `src/store/licenseStore.ts` — Zustand store（mirror main 状态）
 - `src/hooks/useLicense.ts` — `useLicenseSync` 注入 `WorkspaceLayout`
 - `electron/main/license/` — 主进程验签 + 落盘逻辑
@@ -223,7 +223,7 @@ sequenceDiagram
 
 ## LicenseState 字段全表 / LicenseState Glossary
 
-`src/lib/license-bridge.ts:21-32`：
+`src/api/license-bridge.ts:21-32`：
 
 | 字段             | 类型                                    | 含义                                  |
 | ---------------- | --------------------------------------- | ------------------------------------- |

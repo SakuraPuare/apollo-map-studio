@@ -7,21 +7,21 @@ description: '场景文档属性编辑器——基于 Apollo 场景 schema 的�
 
 > 源码：
 >
-> - `src/components/layout/panels/scenarioDocumentEditor/ScenarioPropertiesEditor.tsx`
-> - `src/components/layout/panels/scenarioDocumentEditor/ScenarioPropertiesEditorView.tsx`
-> - `src/components/layout/panels/scenarioDocumentEditor/ScenarioNodeEditor.tsx`
-> - `src/components/layout/panels/scenarioDocumentEditor/ScenarioFieldList.tsx`
-> - `src/components/layout/panels/scenarioDocumentEditor/ScenarioFieldRow.tsx`
-> - `src/components/layout/panels/scenarioDocumentEditor/ScenarioAnyEditor.tsx`
-> - `src/components/layout/panels/scenarioDocumentEditor/ScenarioObjectEditor.tsx`
-> - `src/components/layout/panels/scenarioDocumentEditor/ScenarioArrayEditor.tsx`
-> - `src/components/layout/panels/scenarioDocumentEditor/ScenarioOneOfEditor.tsx`
-> - `src/components/layout/panels/scenarioDocumentEditor/ScenarioExtensionSections.tsx`
-> - `src/components/layout/panels/scenarioDocumentEditor/ScenarioGradingSection.tsx`
-> - `src/components/layout/panels/scenarioDocumentEditor/ScenarioValidationSection.tsx`
-> - `src/components/layout/panels/scenarioDocumentEditor/ScenarioRawJsonEditor.tsx`
-> - `src/components/layout/panels/scenarioDocumentEditor/ScenarioUnknownFieldForm.tsx`
-> - `src/components/layout/panels/scenarioDocumentEditor/model.ts`
+> - `src/features/scenario/components/scenarioDocumentEditor/ScenarioPropertiesEditor.tsx`
+> - `src/features/scenario/components/scenarioDocumentEditor/ScenarioPropertiesEditorView.tsx`
+> - `src/features/scenario/components/scenarioDocumentEditor/ScenarioNodeEditor.tsx`
+> - `src/features/scenario/components/scenarioDocumentEditor/ScenarioFieldList.tsx`
+> - `src/features/scenario/components/scenarioDocumentEditor/ScenarioFieldRow.tsx`
+> - `src/features/scenario/components/scenarioDocumentEditor/ScenarioAnyEditor.tsx`
+> - `src/features/scenario/components/scenarioDocumentEditor/ScenarioObjectEditor.tsx`
+> - `src/features/scenario/components/scenarioDocumentEditor/ScenarioArrayEditor.tsx`
+> - `src/features/scenario/components/scenarioDocumentEditor/ScenarioOneOfEditor.tsx`
+> - `src/features/scenario/components/scenarioDocumentEditor/ScenarioExtensionSections.tsx`
+> - `src/features/scenario/components/scenarioDocumentEditor/ScenarioGradingSection.tsx`
+> - `src/features/scenario/components/scenarioDocumentEditor/ScenarioValidationSection.tsx`
+> - `src/features/scenario/components/scenarioDocumentEditor/ScenarioRawJsonEditor.tsx`
+> - `src/features/scenario/components/scenarioDocumentEditor/ScenarioUnknownFieldForm.tsx`
+> - `src/features/scenario/components/scenarioDocumentEditor/model.ts`
 
 ## 用途
 
@@ -309,10 +309,10 @@ export function scenarioJsonEqual(expected: unknown, actual: unknown): boolean;
 
 ## 测试
 
-| 文件                                                                                                  | 覆盖                                                                             |
-| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `src/components/layout/panels/__tests__/scenarioPropertiesEditor.ssr.test.tsx`                        | 包装字段/场景字段渲染、时长写入路径、扩展与评分配置区块、搜索过滤、展开/收起模式 |
-| `src/components/layout/panels/__tests__/scenarioDocumentEditor.ssr.test.tsx`                          | 通用 schema 树节点控件、oneOf/数组/对象编辑                                      |
-| `src/components/layout/panels/__tests__/scenarioDocumentEditorGrading.ssr.test.tsx`                   | OpenSCENARIO gradingConfigInfo 独立区块                                          |
-| `src/components/layout/panels/scenarioDocumentEditor/__tests__/scenarioFieldListUnknown.ssr.test.tsx` | 未知字段 key 校验（保留键/已有键拒绝）、受控新增表单、逐字段 JSON 编辑与删除     |
-| `tests/e2e/helpers/__tests__/scenarioReplayFormPlan.test.ts`                                          | `scenarioPathKey`、`scenarioJsonEqual`、`planNextScenarioFormOp` 表单规划逻辑    |
+| 文件                                                                                                      | 覆盖                                                                             |
+| --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `src/features/scenario/components/__tests__/scenarioPropertiesEditor.ssr.test.tsx`                        | 包装字段/场景字段渲染、时长写入路径、扩展与评分配置区块、搜索过滤、展开/收起模式 |
+| `src/features/scenario/components/__tests__/scenarioDocumentEditor.ssr.test.tsx`                          | 通用 schema 树节点控件、oneOf/数组/对象编辑                                      |
+| `src/features/scenario/components/__tests__/scenarioDocumentEditorGrading.ssr.test.tsx`                   | OpenSCENARIO gradingConfigInfo 独立区块                                          |
+| `src/features/scenario/components/scenarioDocumentEditor/__tests__/scenarioFieldListUnknown.ssr.test.tsx` | 未知字段 key 校验（保留键/已有键拒绝）、受控新增表单、逐字段 JSON 编辑与删除     |
+| `tests/e2e/helpers/__tests__/scenarioReplayFormPlan.test.ts`                                              | `scenarioPathKey`、`scenarioJsonEqual`、`planNextScenarioFormOp` 表单规划逻辑    |

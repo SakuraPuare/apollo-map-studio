@@ -176,7 +176,7 @@ const unsub = useUIStore.subscribe((s, prev) => {
 ## 调用点
 
 ```tsx
-// src/components/map/MapCanvas.tsx:37
+// src/features/map/components/MapCanvas.tsx:37
 useOverlayLayer(mapRef, mapLoadedRef, actorRef);
 ```
 

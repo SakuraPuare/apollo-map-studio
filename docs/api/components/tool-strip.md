@@ -5,7 +5,7 @@ description: 36px 高度的工具条——默认/连接模式按钮 + 11 个元�
 
 # ToolStrip
 
-> 源码：`src/components/layout/ToolStrip.tsx`
+> 源码：`src/layouts/ToolStrip.tsx`
 
 ## 用途与 UX 角色
 

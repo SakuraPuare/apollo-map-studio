@@ -201,10 +201,10 @@ Only the five `AreaType` strings round-trip; unrecognised values fall back to `D
 
 - `src/core/elements.ts:49-158`
 - `src/types/apollo.ts:118-538`
-- `src/components/layout/panels/InspectorForms.tsx`
-- `src/components/layout/panels/LayerTree.tsx`
-- `src/components/layout/panels/LayerTree/treeBuilder.ts`
-- `src/components/layout/panels/MapOutline.tsx`
+- `src/features/editor/components/panels/InspectorForms.tsx`
+- `src/features/editor/components/panels/LayerTree.tsx`
+- `src/features/editor/components/panels/LayerTree/treeBuilder.ts`
+- `src/features/editor/components/panels/MapOutline.tsx`
 
 ## See also
 

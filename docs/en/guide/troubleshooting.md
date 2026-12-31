@@ -349,7 +349,7 @@ Keys you may need to nuke when debugging:
 - `src/io/proto/projection.ts` — PROJ.4 parsing
 - `src/hooks/useActionDispatcher.ts:76-82` — Undo R1 closure
 - `electron/main/license/` — main-process license
-- `src/components/layout/WorkspaceLayout/dockviewLayout.ts` — layout persistence
+- `src/layouts/WorkspaceLayout/dockviewLayout.ts` — layout persistence
 
 ## See also
 

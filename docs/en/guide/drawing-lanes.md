@@ -24,7 +24,7 @@ flowchart LR
 
 - `centralCurve.segments[].lineSegment.points` — lon/lat WGS84
 - `leftBoundary` / `rightBoundary` offset perpendicular by `laneHalfWidth` (default 1.5 m)
-- `length` via haversine (`src/lib/geo.ts:35-42`)
+- `length` via haversine (`src/utils/geo.ts:35-42`)
 - defaults: `type=CITY_DRIVING`, `turn=NO_TURN`, `direction=FORWARD`
 
 ## Steps
@@ -136,11 +136,11 @@ Editor uses haversine (sphere). Lane-scale error < 0.5 %. External GIS may use e
 
 - `src/core/elements.ts:50-58`
 - `src/types/apollo.ts:74-164`
-- `src/lib/entityOps.ts`
+- `src/core/entityOps.ts`
 - `src/core/geometry/laneOffset.ts`
 - `src/core/geometry/laneJunctions.ts`
 - `src/core/elements/derive/`
-- `src/lib/geo.ts:22-42`
+- `src/utils/geo.ts:22-42`
 
 ## See also
 

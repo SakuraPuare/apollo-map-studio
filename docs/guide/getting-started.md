@@ -26,15 +26,15 @@ description: 在五分钟内启动 Apollo Map Studio，导入第一份 Apollo �
 
 ## 系统能力速览 / Capability Snapshot
 
-| 模块 / Module      | 能力 / Capability                                                                              | 关键文件 / Key file                                           |
-| ------------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| 渲染 / Render      | MapLibre GL 5.x，cold/hot 双图层                                                               | `src/components/map/MapCanvas.tsx`                            |
-| 状态机 / FSM       | XState 5，drawPolyline / drawBezier / drawArc / drawRotatedRect / drawPolygon / drawCatmullRom | `src/core/fsm/editorMachine.ts`                               |
-| 数据中心 / Store   | Zustand + zundo 撤销/重做（`partialize: { entities }`）                                        | `src/store/mapStore.ts`                                       |
-| 投影 / Projection  | proj4，Apollo `+lat_0={37.4}` 模板自动 sanitize，UTM 1–60 + 自定义 PROJ.4                      | `src/io/proto/projection.ts`                                  |
-| Proto / Codec      | protobufjs，`apollo.hdmap.Map`，`.bin` + 文本格式                                              | `src/io/proto/loader.ts`                                      |
-| 工具栏 / ToolStrip | 注册表驱动（Action Registry），元素 → 工具二级联动                                             | `src/components/layout/ToolStrip.tsx`、`src/core/elements.ts` |
-| 图层树 / LayerTree | react-arborist 拖拽，校验 `canReparent`                                                        | `src/components/layout/panels/LayerTree.tsx`                  |
+| 模块 / Module      | 能力 / Capability                                                                              | 关键文件 / Key file                                   |
+| ------------------ | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| 渲染 / Render      | MapLibre GL 5.x，cold/hot 双图层                                                               | `src/features/map/components/MapCanvas.tsx`           |
+| 状态机 / FSM       | XState 5，drawPolyline / drawBezier / drawArc / drawRotatedRect / drawPolygon / drawCatmullRom | `src/core/fsm/editorMachine.ts`                       |
+| 数据中心 / Store   | Zustand + zundo 撤销/重做（`partialize: { entities }`）                                        | `src/store/mapStore.ts`                               |
+| 投影 / Projection  | proj4，Apollo `+lat_0={37.4}` 模板自动 sanitize，UTM 1–60 + 自定义 PROJ.4                      | `src/io/proto/projection.ts`                          |
+| Proto / Codec      | protobufjs，`apollo.hdmap.Map`，`.bin` + 文本格式                                              | `src/io/proto/loader.ts`                              |
+| 工具栏 / ToolStrip | 注册表驱动（Action Registry），元素 → 工具二级联动                                             | `src/layouts/ToolStrip.tsx`、`src/core/elements.ts`   |
+| 图层树 / LayerTree | react-arborist 拖拽，校验 `canReparent`                                                        | `src/features/editor/components/panels/LayerTree.tsx` |
 
 ## 操作步骤 / Steps
 
@@ -156,7 +156,7 @@ ToolStrip 的核心是「先选元素，再选工具」。`ElementBar` 列出 12
 
 ### Q2. 投影对话框反复弹出
 
-只有 `header.projection.proj` 缺失时才弹（见 `src/io/proto/projection.ts` + `src/components/dialogs/ProjPickerDialog.tsx`）。点 OK 之后系统会把选定的 PROJ 字符串写回 header；如果再次导入同一文件却又弹出，说明导出时没把 header 写回——见 [导入深入](./importing.md#header-保留)。
+只有 `header.projection.proj` 缺失时才弹（见 `src/io/proto/projection.ts` + `src/features/editor/components/dialogs/ProjPickerDialog.tsx`）。点 OK 之后系统会把选定的 PROJ 字符串写回 header；如果再次导入同一文件却又弹出，说明导出时没把 header 写回——见 [导入深入](./importing.md#header-保留)。
 
 ### Q3. `⌘Z` 把整张图都吞掉了
 
@@ -170,10 +170,10 @@ zundo 的 `partialize` 只跟踪 `entities`。如果你刚导入完一份 5 万�
 
 - 启动脚本：`package.json:9-22`
 - 元素定义：`src/core/elements.ts:49-158`
-- ToolStrip：`src/components/layout/ToolStrip.tsx`
+- ToolStrip：`src/layouts/ToolStrip.tsx`
 - 动作注册：`src/core/actions/registry/definitions.ts`
 - FSM：`src/core/fsm/editorMachine.ts`
-- 投影 picker：`src/components/dialogs/ProjPickerDialog.tsx`
+- 投影 picker：`src/features/editor/components/dialogs/ProjPickerDialog.tsx`
 - proto loader：`src/io/proto/loader.ts`
 
 ## 相关文档 / See also

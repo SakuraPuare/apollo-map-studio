@@ -7,12 +7,12 @@ description: 'Toolbox 批量实体属性对话框——按实体类型粘贴 TSV
 
 > 源码：
 >
-> - `src/components/layout/panels/MapAttributesDialog.tsx`（对话框与 store；从 core spec 读取类型/列常量）
+> - `src/features/editor/components/panels/MapAttributesDialog.tsx`（对话框与 store；从 core spec 读取类型/列常量）
 > - `src/core/elements/attributes/spec.ts`（实体类型、列常量、按类型列适用性）
 > - `src/core/elements/attributes/types.ts`（解析行类型）
 > - `src/core/elements/attributes/parser.ts`（TSV 解析）
 > - `src/core/elements/attributes/apply.ts`（纯应用逻辑）
-> - `src/components/layout/panels/ToolboxPanel.tsx`（入口按钮与挂载）
+> - `src/features/editor/components/panels/ToolboxPanel.tsx`（入口按钮与挂载）
 
 > 大批量属性表（例如整张地图的 Overlap 表）通过 `map-attributes-file` 文件选择加载：组件用 `File.text()` 读取后保存在本地状态，`Apply` 优先使用文件文本；文本框保持非受控，避免在每次输入时把大字符串写入 store 或触发重渲染。
 
@@ -211,7 +211,7 @@ export type AttributeMutationResult =
 - 错误消息统一形如 `Line N: …`；解析错误不修改 store。
 - 列表字段（如 `predecessorIds`、`overlapIds`）使用逗号分隔，空单元格解析为空列表。
 - `lane` / `road` / `overlap` / `signal` 表头必须是各自核心列的有序前缀，可选尾列按顺序接在后面。
-- 其他类型的表头必须包含 `id`，其余列只能取自该类型的适用列（顺序任意、可为子集、不得重复）。枚举值来自 `src/lib/schemas.ts` 的 option 数组（`laneTypeOptions` / `laneTurnOptions` / `laneDirectionOptions` / `boundaryTypeOptions` / `roadTypeOptions` / `signalTypeOptions` / `signInfoTypeOptions` / `subsignalTypeOptions` / `stopSignTypeOptions` / `junctionTypeOptions` / `barrierGateTypeOptions` / `areaTypeOptions`）。
+- 其他类型的表头必须包含 `id`，其余列只能取自该类型的适用列（顺序任意、可为子集、不得重复）。枚举值来自 `src/utils/schemas.ts` 的 option 数组（`laneTypeOptions` / `laneTurnOptions` / `laneDirectionOptions` / `boundaryTypeOptions` / `roadTypeOptions` / `signalTypeOptions` / `signInfoTypeOptions` / `subsignalTypeOptions` / `stopSignTypeOptions` / `junctionTypeOptions` / `barrierGateTypeOptions` / `areaTypeOptions`）。
 
 ## 各类型 TSV 格式
 
@@ -376,7 +376,7 @@ Line 1: column "heading" is not applicable to stopSign (allowed columns: id, typ
 
 ## 测试
 
-| 文件                                                                        | 覆盖                                                                                                                       |
-| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `src/components/layout/panels/__tests__/mapAttributesDialog.model.test.tsx` | TSV 解析、列适用性拒绝、全部类型格式（含 rename-only 与 `signInfo` 约束）、应用语义、swap/chain 重命名、原子失败、只读拦截 |
-| `src/components/layout/panels/__tests__/mapAttributesDialog.ssr.test.tsx`   | 对话框 SSR 输出、testid、打开/关闭、应用成功/错误状态与只读路径                                                            |
+| 文件                                                                                 | 覆盖                                                                                                                       |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `src/features/editor/components/panels/__tests__/mapAttributesDialog.model.test.tsx` | TSV 解析、列适用性拒绝、全部类型格式（含 rename-only 与 `signInfo` 约束）、应用语义、swap/chain 重命名、原子失败、只读拦截 |
+| `src/features/editor/components/panels/__tests__/mapAttributesDialog.ssr.test.tsx`   | 对话框 SSR 输出、testid、打开/关闭、应用成功/错误状态与只读路径                                                            |

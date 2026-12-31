@@ -147,9 +147,9 @@ zundo 把导入也算一次快照（实际是「entities 清空 + 替换」）�
 - Worker：`src/io/apolloIO.worker.ts`
 - proto loader：`src/io/proto/loader.ts`
 - 投影：`src/io/proto/projection.ts`
-- 投影 picker：`src/components/dialogs/ProjPickerDialog.tsx`
+- 投影 picker：`src/features/editor/components/dialogs/ProjPickerDialog.tsx`
 - 进度浮层：`src/store/taskProgressStore.ts`
-- 大纲健康检查：`src/components/layout/panels/MapOutline.tsx`
+- 大纲健康检查：`src/features/editor/components/panels/MapOutline.tsx`
 
 ## 相关文档 / See also
 

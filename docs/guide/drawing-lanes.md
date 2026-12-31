@@ -24,7 +24,7 @@ flowchart LR
 
 - 中心线：`centralCurve.segments[].lineSegment.points`（lon/lat）
 - 左/右边界：以 `laneHalfWidth` 米沿 perpendicular 偏移生成（默认 1.5 m，见 `settingsStore.laneHalfWidth`）
-- `length` 由 `polylineLengthMeters`（haversine）算得（`src/lib/geo.ts:35-42`）
+- `length` 由 `polylineLengthMeters`（haversine）算得（`src/utils/geo.ts:35-42`）
 - 默认属性：`type=CITY_DRIVING`、`turn=NO_TURN`、`direction=FORWARD`
 
 ## 操作步骤 / Steps
@@ -149,16 +149,16 @@ flowchart LR
 
 ### Q5. lane.length 与 GIS 工具计算的米数不一样
 
-本工程用 haversine（球面近似），车道尺度误差 < 0.5%（`src/lib/geo.ts:14-15`）。GIS 工具可能用 ellipsoidal geodesic（精确），会有几十厘米差。
+本工程用 haversine（球面近似），车道尺度误差 < 0.5%（`src/utils/geo.ts:14-15`）。GIS 工具可能用 ellipsoidal geodesic（精确），会有几十厘米差。
 
 ## 相关源码 / Source links
 
 - 元素 → 工具：`src/core/elements.ts:50-58`
 - LaneEntity 类型：`src/types/apollo.ts:118-164`
-- 半宽 / 偏移：`src/lib/entityOps.ts`、`src/core/geometry/laneOffset.ts`
+- 半宽 / 偏移：`src/core/entityOps.ts`、`src/core/geometry/laneOffset.ts`
 - 缝合：`src/core/geometry/laneJunctions.ts`
 - 拓扑重算：`src/core/elements/derive/`
-- haversine：`src/lib/geo.ts:22-42`
+- haversine：`src/utils/geo.ts:22-42`
 
 ## 相关文档 / See also
 

@@ -271,13 +271,13 @@ export function applyFormValuesToEntity(schema, entity, values): TEntity {
 
 ## 测试覆盖
 
-集成在 `src/components/layout/panels/__tests__/SchemaForm.test.tsx`（如果存在）—— 验证 Lane schema 与旧 LaneForm 的行为一致。
+集成在 `src/features/editor/components/panels/__tests__/schemaForm.ssr.test.tsx`（如果存在）—— 验证 Lane schema 与旧 LaneForm 的行为一致。
 
 ## 调用方
 
-- `src/components/layout/panels/SchemaForm.tsx` —— 通用渲染器
-- `src/components/layout/panels/InspectorForms.tsx` + `src/components/layout/panels/InspectorForms/` —— 在 `entityType === 'lane'` 时渲染 SchemaForm with LaneInspectorSchema
-- `src/components/layout/WorkspaceLayout.tsx` + `src/components/layout/WorkspaceLayout/lazyPanels.tsx` —— Dockview 容器与 lazy panel 装配
+- `src/features/editor/components/panels/SchemaForm.tsx` —— 通用渲染器
+- `src/features/editor/components/panels/InspectorForms.tsx` + `src/features/editor/components/panels/InspectorForms/` —— 在 `entityType === 'lane'` 时渲染 SchemaForm with LaneInspectorSchema
+- `src/layouts/WorkspaceLayout.tsx` + `src/layouts/WorkspaceLayout/lazyPanels.tsx` —— Dockview 容器与 lazy panel 装配
 
 ## 源码索引
 
@@ -303,6 +303,6 @@ export function applyFormValuesToEntity(schema, entity, values): TEntity {
 - [`entities`](./entities.md) —— `MapEntity` / `LaneEntity`
 - [`apollo`](./apollo.md) —— Lane 类型源
 - [`enumLabels`](../lib/enum-labels.md) —— `enumCategory` 消费方
-- `src/lib/schemas.ts` —— `laneSchema` / `LaneFormValues` / `*Options` 数组
+- `src/utils/schemas.ts` —— `laneSchema` / `LaneFormValues` / `*Options` 数组
 - `core/elements/derive` —— `markUserOverride`
-- `src/components/layout/panels/SchemaForm.tsx` —— 实际渲染器
+- `src/features/editor/components/panels/SchemaForm.tsx` —— 实际渲染器

@@ -5,7 +5,7 @@ description: 全屏 modal 进度条——长任务（导入/导出、Spatial wor
 
 # TaskProgressOverlay
 
-> 源码：`src/components/layout/TaskProgressOverlay.tsx`
+> 源码：`src/layouts/TaskProgressOverlay.tsx`
 
 ## 用途与 UX 角色
 

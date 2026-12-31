@@ -7,8 +7,8 @@ description: 结构概要面板——按 Apollo 实体类型逐项计数，做�
 
 > 源码：
 >
-> - `src/components/layout/panels/MapOutline.tsx`
-> - `src/components/layout/panels/MapMetadataForm.tsx`（嵌入在底部）
+> - `src/features/editor/components/panels/MapOutline.tsx`
+> - `src/features/editor/components/panels/MapMetadataForm.tsx`（嵌入在底部）
 
 ## 用途与 UX 角色
 
@@ -116,12 +116,12 @@ export function MapOutline(): JSX.Element;
 
 ## 源码索引
 
-| 关注点         | 文件位置                                                              |
-| -------------- | --------------------------------------------------------------------- |
-| 组件主体       | `MapOutline.tsx`                                                      |
-| `computeStats` | `MapOutline.tsx` / `panelData.ts`                                     |
-| 元数据表单     | `MapMetadataForm.tsx`                                                 |
-| 测试           | `src/components/layout/panels/__tests__/mapMetadataForm.ssr.test.tsx` |
+| 关注点         | 文件位置                                                                       |
+| -------------- | ------------------------------------------------------------------------------ |
+| 组件主体       | `MapOutline.tsx`                                                               |
+| `computeStats` | `MapOutline.tsx` / `panelData.ts`                                              |
+| 元数据表单     | `MapMetadataForm.tsx`                                                          |
+| 测试           | `src/features/editor/components/panels/__tests__/mapMetadataForm.ssr.test.tsx` |
 
 ## 跨页参考
 

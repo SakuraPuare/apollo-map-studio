@@ -199,7 +199,7 @@ don't double-write the last point.
 ## Call site
 
 ```tsx
-// src/components/map/MapCanvas.tsx:35
+// src/features/map/components/MapCanvas.tsx:35
 useDrawCommit(actorRef);
 ```
 

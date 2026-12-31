@@ -260,7 +260,7 @@ panels with stable layout.
 ```
 src/index.css                ← @theme + dockview bridge
 src/components/ui/           ← shadcn-style primitives consume ams-*
-src/components/layout/       ← StatusBar / ActivityBar reference migrations
+src/layouts/       ← StatusBar / ActivityBar reference migrations
 docs/reference/color-palette ← visual reference (screenshots)
 ```
 

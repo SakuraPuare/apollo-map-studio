@@ -5,7 +5,7 @@ description: MapLibre GL 容器组件——挂载 spatial worker bridge，并按
 
 # MapCanvas
 
-> 源码：`src/components/map/MapCanvas.tsx`，配套 `src/components/map/coldLayerConfig.ts`、`src/components/map/entityMutations.ts`
+> 源码：`src/features/map/components/MapCanvas.tsx`，配套 `src/features/map/components/coldLayerConfig.ts`、`src/features/map/components/entityMutations.ts`
 
 ## 用途与 UX 角色
 
@@ -127,17 +127,17 @@ sequenceDiagram
 
 ## 源码索引
 
-| 关注点                            | 文件位置                                |
-| --------------------------------- | --------------------------------------- |
-| 组件主体                          | `MapCanvas.tsx:20-46`                   |
-| Worker bridge 生命周期            | `MapCanvas.tsx:24-31`                   |
-| Hook 栈                           | `MapCanvas.tsx:33-43`                   |
-| 冷层 worker 入口                  | `src/core/workers/spatial.worker.ts`    |
-| Cold layer hook                   | `src/hooks/useColdLayer.ts`             |
-| Hot layer hook                    | `src/hooks/useHotLayer.ts`              |
-| Map event router (dblclick dedup) | `src/hooks/useMapEventRouter.ts`        |
-| 实体改写器                        | `src/components/map/entityMutations.ts` |
-| 冷层图层样式                      | `src/components/map/coldLayerConfig.ts` |
+| 关注点                            | 文件位置                                         |
+| --------------------------------- | ------------------------------------------------ |
+| 组件主体                          | `MapCanvas.tsx:20-46`                            |
+| Worker bridge 生命周期            | `MapCanvas.tsx:24-31`                            |
+| Hook 栈                           | `MapCanvas.tsx:33-43`                            |
+| 冷层 worker 入口                  | `src/core/workers/spatial.worker.ts`             |
+| Cold layer hook                   | `src/hooks/useColdLayer.ts`                      |
+| Hot layer hook                    | `src/hooks/useHotLayer.ts`                       |
+| Map event router (dblclick dedup) | `src/hooks/useMapEventRouter.ts`                 |
+| 实体改写器                        | `src/features/map/components/entityMutations.ts` |
+| 冷层图层样式                      | `src/features/map/components/coldLayerConfig.ts` |
 
 ## 跨页参考
 

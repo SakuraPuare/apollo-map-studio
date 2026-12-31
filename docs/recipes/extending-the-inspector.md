@@ -29,7 +29,7 @@ Lane 已采用 schema-driven 方案。Junction / Parking / Signal / StopSign
 - 已阅读 [新增地图元素](./adding-a-new-element)。
 - 了解 zod schema 与 react-hook-form 的协作方式。
 - 熟悉 InspectorSchema 的 read/write adapter 模式（见
-  `src/components/layout/panels/inspectorSchema.ts` 注释）。
+  `src/features/editor/components/panels/inspectorSchema.ts` 注释）。
 
 ## Schema 渲染流程
 
@@ -55,7 +55,7 @@ sequenceDiagram
 ### 1. 扩 zod form schema
 
 ```ts
-// src/lib/schemas.ts
+// src/utils/schemas.ts
 import { z } from 'zod';
 
 export const laneSchema = z.object({
@@ -79,7 +79,7 @@ export interface LaneEntity {
 ### 3. 在 InspectorSchema 加 FieldDef
 
 ```ts
-// src/components/layout/panels/inspectorSchema.ts
+// src/features/editor/components/panels/inspectorSchema.ts
 import { laneSchema, type LaneFormValues } from '@/lib/schemas';
 import type { LaneEntity } from '@/types/apollo';
 
@@ -110,13 +110,13 @@ export const laneInspectorSchema: EntitySchema<LaneEntity, LaneFormValues> = {
 
 ### 4. 在 SchemaForm 检查 section 渲染
 
-`src/components/layout/panels/SchemaForm.tsx` 自动按 `section` 分组渲染。
+`src/features/editor/components/panels/SchemaForm.tsx` 自动按 `section` 分组渲染。
 "驾驶建议" 是新 section，会变成新的 `<fieldset>`。无需改组件。
 
 ### 5. 写校验
 
 ```ts
-// src/lib/schemas.ts
+// src/utils/schemas.ts
 export const laneSchema = z
   .object({
     recommendedFollowDistance: z.number().min(0).max(200),
@@ -137,7 +137,7 @@ export const laneSchema = z
 ### 6. 写测试
 
 ```ts
-// src/components/layout/panels/__tests__/inspectorSchema.test.ts
+// src/features/editor/components/panels/__tests__/inspectorSchema.branches.test.ts
 import { laneInspectorSchema } from '../inspectorSchema';
 import { createLane } from '@/core/elements/lane';
 
@@ -199,13 +199,13 @@ case 'color':
 
 ## 修改的文件 (Files modified)
 
-| 文件                                                             | 改动                |
-| ---------------------------------------------------------------- | ------------------- |
-| `src/types/apollo.ts`                                            | 新 optional 字段    |
-| `src/lib/schemas.ts`                                             | zod schema 扩展     |
-| `src/components/layout/panels/inspectorSchema.ts`                | 新 FieldDef         |
-| `src/components/layout/panels/__tests__/inspectorSchema.test.ts` | read/write 单测     |
-| `src/io/proto/entityBridge.ts`                                   | proto entity bridge |
+| 文件                                                                               | 改动                |
+| ---------------------------------------------------------------------------------- | ------------------- |
+| `src/types/apollo.ts`                                                              | 新 optional 字段    |
+| `src/utils/schemas.ts`                                                             | zod schema 扩展     |
+| `src/features/editor/components/panels/inspectorSchema.ts`                         | 新 FieldDef         |
+| `src/features/editor/components/panels/__tests__/inspectorSchema.branches.test.ts` | read/write 单测     |
+| `src/io/proto/entityBridge.ts`                                                     | proto entity bridge |
 
 ## 测试清单 (Testing checklist)
 
@@ -247,11 +247,11 @@ UI 显示 km/h，底层存储 m/s。`read` 执行 ÷3.6，`write` 执行 ×3.6�
 
 ## 相关源码 (Source links)
 
-- [`src/components/layout/panels/inspectorSchema.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/components/layout/panels/inspectorSchema.ts) — 接口与 lane 试点
-- [`src/lib/schemas.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/lib/schemas.ts) — zod 表单 schema
-- [`src/components/layout/panels/SchemaForm.tsx`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/components/layout/panels/SchemaForm.tsx)
-- [`src/components/layout/panels/InspectorForms/lane.tsx`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/components/layout/panels/InspectorForms/lane.tsx) — 旧 bespoke form 参考
-- [`src/components/layout/panels/InspectorForms/pncJunction.tsx`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/components/layout/panels/InspectorForms/pncJunction.tsx)
+- [`src/features/editor/components/panels/inspectorSchema.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/features/editor/components/panels/inspectorSchema.ts) — 接口与 lane 试点
+- [`src/utils/schemas.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/utils/schemas.ts) — zod 表单 schema
+- [`src/features/editor/components/panels/SchemaForm.tsx`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/features/editor/components/panels/SchemaForm.tsx)
+- [`src/features/editor/components/panels/InspectorForms/lane.tsx`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/features/editor/components/panels/InspectorForms/lane.tsx) — 旧 bespoke form 参考
+- [`src/features/editor/components/panels/InspectorForms/pncJunction.tsx`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/features/editor/components/panels/InspectorForms/pncJunction.tsx)
 
 ## 进阶 (Advanced)
 

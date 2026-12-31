@@ -173,7 +173,7 @@ flowchart LR
    - `src/core/geometry/apolloCompile/factory.ts`：`FACTORY_MAP` 加新工厂
    - `src/core/geometry/apolloCompile/features.ts`：`RENDERERS` 加新渲染器
    - `src/core/elements/overlap/pairTable.ts`：如需参与 overlap 重算，加 PairRule
-   - `src/components/layout/panels/InspectorForms.tsx`：表单
+   - `src/features/editor/components/panels/InspectorForms.tsx`：表单
 4. 跑 `apolloCompile.label.test.ts` —— 它会断言 12 → 13 类被 `MAP_ELEMENTS` /
    `FACTORY_MAP` / `RENDERERS` 都处理到。
 

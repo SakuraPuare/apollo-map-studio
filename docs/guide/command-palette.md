@@ -14,14 +14,14 @@ description: ⌘K 命令面板的使用、与 Action Registry 的关系、cmdk �
 
 ## 概览 / Overview
 
-| 维度   | 说明                                                   |
-| ------ | ------------------------------------------------------ |
-| 唤起   | `⌘K` / `Ctrl+K`（任意焦点）                            |
-| 实现库 | [cmdk](https://github.com/pacocoursey/cmdk)            |
-| 数据源 | `getCommandPaletteActions()` (`registry/helpers.ts`)   |
-| 渲染   | `src/components/layout/panels/CommandPalette.tsx`      |
-| 加载   | lazy via `LazyCommandPalette` (`lazyPanels.tsx:21-24`) |
-| 关闭   | `ESC`、点击背景、点选条目                              |
+| 维度   | 说明                                                       |
+| ------ | ---------------------------------------------------------- |
+| 唤起   | `⌘K` / `Ctrl+K`（任意焦点）                                |
+| 实现库 | [cmdk](https://github.com/pacocoursey/cmdk)                |
+| 数据源 | `getCommandPaletteActions()` (`registry/helpers.ts`)       |
+| 渲染   | `src/features/editor/components/panels/CommandPalette.tsx` |
+| 加载   | lazy via `LazyCommandPalette` (`lazyPanels.tsx:21-24`)     |
+| 关闭   | `ESC`、点击背景、点选条目                                  |
 
 ## 界面导览 / UI Tour
 
@@ -200,9 +200,9 @@ case 'reformatGeometry':
 
 ## 相关源码 / Source
 
-- `src/components/layout/panels/CommandPalette.tsx:22-139` — 主组件
-- `src/components/layout/WorkspaceLayout/lazyPanels.tsx:21-24` — 惰性加载
-- `src/components/layout/WorkspaceLayout.tsx:50-77,151-161` — 状态 + 唤起
+- `src/features/editor/components/panels/CommandPalette.tsx:22-139` — 主组件
+- `src/layouts/WorkspaceLayout/lazyPanels.tsx:21-24` — 惰性加载
+- `src/layouts/WorkspaceLayout.tsx:50-77,151-161` — 状态 + 唤起
 - `src/core/actions/registry/helpers.ts` — `getCommandPaletteActions` / `formatShortcut` / `isMacPlatform`
 - `src/core/actions/registry/definitions.ts` — 全部条目
 - `src/hooks/useActionDispatcher.ts` — `onExecute` / `getToggleState`

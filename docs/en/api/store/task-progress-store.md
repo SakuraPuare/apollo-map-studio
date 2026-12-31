@@ -125,7 +125,7 @@ No dedicated test file; covered indirectly by IO end-to-end tests that assert ac
 ## Consumers
 
 - `src/io/mapIO.ts` — import / export progress callbacks
-- `src/components/layout/StatusBar.tsx` — renders the progress chip
+- `src/layouts/StatusBar.tsx` — renders the progress chip
 - `src/hooks/useColdLayer.ts` — large rebuilds briefly occupy the slot
 
 ## Source map

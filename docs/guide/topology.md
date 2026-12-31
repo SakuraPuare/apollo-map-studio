@@ -101,7 +101,7 @@ sequenceDiagram
 
 ### 3. Inspector 中显示
 
-选中 lane 后右侧 Inspector 列出所有拓扑列表，点击列表项可跳转到对应 lane（参见 `src/components/layout/panels/LaneRefList.tsx`）。
+选中 lane 后右侧 Inspector 列出所有拓扑列表，点击列表项可跳转到对应 lane（参见 `src/features/editor/components/panels/LaneRefList.tsx`）。
 
 ## 选项与参数表 / Options Table
 
@@ -154,7 +154,7 @@ sequenceDiagram
 - 派生 rules：`src/core/elements/derive/`
 - incremental reconcile：`src/core/elements/derive/index.ts`
 - worker 全量：`src/io/apolloIO.worker.ts`
-- LayerTree references：`src/components/layout/panels/LaneRefList.tsx`
+- LayerTree references：`src/features/editor/components/panels/LaneRefList.tsx`
 - Connect 模式：`src/hooks/mapEventRouter/connectMode.ts`
 
 ## 相关文档 / See also

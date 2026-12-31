@@ -142,7 +142,7 @@ Path strings must match exactly (e.g. `"objects.0.laneOverlapInfo.isMerge"`).
 - `src/core/elements/overlap/`
 - `src/core/elements/overlap/overridePaths.ts`
 - `src/core/elements/derive/rules/`
-- `src/components/layout/panels/InspectorForms.tsx`
+- `src/features/editor/components/panels/InspectorForms.tsx`
 - `src/types/apollo.ts:166-194` (junction), `:402-424` (pncJunction), `:347-398` (overlap)
 
 ## See also

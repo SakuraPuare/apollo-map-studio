@@ -26,15 +26,15 @@ This page answers four questions:
 
 ## Capability snapshot
 
-| Module      | Capability                                                                                            | Key file                                                      |
-| ----------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Render      | MapLibre GL 5.x with cold/hot dual layers                                                             | `src/components/map/MapCanvas.tsx`                            |
-| FSM         | XState 5: `drawPolyline`, `drawBezier`, `drawArc`, `drawRotatedRect`, `drawPolygon`, `drawCatmullRom` | `src/core/fsm/editorMachine.ts`                               |
-| Store       | Zustand + zundo, `partialize: { entities }`                                                           | `src/store/mapStore.ts`                                       |
-| Projection  | proj4 with sanitised Apollo `+lat_0={37.4}` braces, UTM 1–60, custom PROJ.4                           | `src/io/proto/projection.ts`                                  |
-| Proto codec | protobufjs, `apollo.hdmap.Map`                                                                        | `src/io/proto/loader.ts`                                      |
-| ToolStrip   | Action-registry driven, two-tier (element → tool)                                                     | `src/components/layout/ToolStrip.tsx`, `src/core/elements.ts` |
-| Layer tree  | react-arborist drag-drop with `canReparent` validation                                                | `src/components/layout/panels/LayerTree.tsx`                  |
+| Module      | Capability                                                                                            | Key file                                              |
+| ----------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Render      | MapLibre GL 5.x with cold/hot dual layers                                                             | `src/features/map/components/MapCanvas.tsx`           |
+| FSM         | XState 5: `drawPolyline`, `drawBezier`, `drawArc`, `drawRotatedRect`, `drawPolygon`, `drawCatmullRom` | `src/core/fsm/editorMachine.ts`                       |
+| Store       | Zustand + zundo, `partialize: { entities }`                                                           | `src/store/mapStore.ts`                               |
+| Projection  | proj4 with sanitised Apollo `+lat_0={37.4}` braces, UTM 1–60, custom PROJ.4                           | `src/io/proto/projection.ts`                          |
+| Proto codec | protobufjs, `apollo.hdmap.Map`                                                                        | `src/io/proto/loader.ts`                              |
+| ToolStrip   | Action-registry driven, two-tier (element → tool)                                                     | `src/layouts/ToolStrip.tsx`, `src/core/elements.ts`   |
+| Layer tree  | react-arborist drag-drop with `canReparent` validation                                                | `src/features/editor/components/panels/LayerTree.tsx` |
 
 ## Steps
 
@@ -166,10 +166,10 @@ zundo's `partialize` only tracks `entities`. The first `⌘Z` after an import un
 
 - `package.json:9-33` — scripts
 - `src/core/elements.ts:49-158` — element/tool matrix
-- `src/components/layout/ToolStrip.tsx` — UI shell
+- `src/layouts/ToolStrip.tsx` — UI shell
 - `src/core/actions/registry/definitions.ts` — action catalogue
 - `src/core/fsm/editorMachine.ts` — FSM
-- `src/components/dialogs/ProjPickerDialog.tsx` — projection picker
+- `src/features/editor/components/dialogs/ProjPickerDialog.tsx` — projection picker
 - `src/io/proto/loader.ts` — protobufjs loader
 
 ## See also

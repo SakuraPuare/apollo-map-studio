@@ -5,7 +5,7 @@ description: Mirrors Electron main-process license state into the renderer-side 
 
 # useLicenseSync
 
-> Source: `src/hooks/useLicense.ts` · Bridge: `src/lib/license-bridge.ts`
+> Source: `src/hooks/useLicense.ts` · Bridge: `src/api/license-bridge.ts`
 
 `useLicenseSync` is the renderer entry point for the license system. On
 mount it:
@@ -191,7 +191,7 @@ they return.
 ## Call site
 
 ```tsx
-// src/components/layout/WorkspaceLayout.tsx:42
+// src/layouts/WorkspaceLayout.tsx:42
 useLicenseSync();
 ```
 
@@ -210,7 +210,7 @@ the store.
 ## Tests
 
 - `src/hooks/__tests__/useLicense.test.ts`
-- `src/lib/__tests__/license-bridge.test.ts`
+- `src/api/__tests__/license-bridge.test.ts`
 
 ## See also
 

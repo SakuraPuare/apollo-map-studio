@@ -5,7 +5,7 @@ description: Inspector 中 lane id 的可点击药丸列表——基于 SELECT_E
 
 # LaneRefList
 
-> 源码：`src/components/layout/panels/LaneRefList.tsx`
+> 源码：`src/features/editor/components/panels/LaneRefList.tsx`
 
 ## 用途与 UX 角色
 

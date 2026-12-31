@@ -5,7 +5,7 @@ description: Clickable lane-id pill list used inside the inspector — routes na
 
 # LaneRefList
 
-> Source: `src/components/layout/panels/LaneRefList.tsx`
+> Source: `src/features/editor/components/panels/LaneRefList.tsx`
 
 ## Purpose & UX role
 

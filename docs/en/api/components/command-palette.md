@@ -5,7 +5,7 @@ description: cmdk-powered ⌘K palette — groups every action whose `inCommandP
 
 # CommandPalette
 
-> Source: `src/components/layout/panels/CommandPalette.tsx`
+> Source: `src/features/editor/components/panels/CommandPalette.tsx`
 
 ## Purpose & UX role
 

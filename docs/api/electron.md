@@ -33,9 +33,9 @@ Apollo Map Studio 桌面构建基于 Electron 41。本页面汇总主进程 / �
                          ▼
 ┌──────────────────────────────────────────────────────────────┐
 │  Renderer  (Chromium)                                        │
-│  src/lib/license-bridge.ts  (window 封装 + 浏览器 fallback)  │
+│  src/api/license-bridge.ts  (window 封装 + 浏览器 fallback)  │
 │  src/store/licenseStore.ts  (Zustand 镜像)                   │
-│  src/lib/editable-guard.ts  (mutator 守卫)                   │
+│  src/stores/editableGuard.ts  (mutator 守卫)                   │
 │  React UI                                                    │
 └──────────────────────────────────────────────────────────────┘
 ```

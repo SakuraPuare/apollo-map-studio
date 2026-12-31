@@ -207,8 +207,8 @@ y = lat * DEG_TO_M
 | `utmProjString` / `utmZoneFromLon`         | 同上                           | UTM 工具                                  |
 | `UTM_PRESETS`                              | 同上                           | sunnyvale / beijing / shanghai / shenzhen |
 | `pixelsToMeters`                           | `src/core/geometry/snap.ts:87` | px → m，给 snap 半径用                    |
-| `haversineMeters` / `polylineLengthMeters` | `src/lib/geo.ts`               | WGS84 大圆距离                            |
-| `metersToDegLat` / `metersToDegLng`        | `src/lib/geo.ts`               | 米 → 度，给 signal 模板等小尺度几何用     |
+| `haversineMeters` / `polylineLengthMeters` | `src/utils/geo.ts`             | WGS84 大圆距离                            |
+| `metersToDegLat` / `metersToDegLng`        | `src/utils/geo.ts`             | 米 → 度，给 signal 模板等小尺度几何用     |
 
 ## 十、Pitfalls
 
@@ -231,7 +231,7 @@ y = lat * DEG_TO_M
 | 概念                  | 文件                           | 行      |
 | --------------------- | ------------------------------ | ------- |
 | PROJ.4 解析 / 构造    | `src/io/proto/projection.ts`   | 1-80    |
-| WGS84 距离            | `src/lib/geo.ts`               | 1-57    |
+| WGS84 距离            | `src/utils/geo.ts`             | 1-57    |
 | pixels ↔ meters       | `src/core/geometry/snap.ts`    | 87-91   |
 | Local ENU 投影        | `src/core/geometry/snap.ts`    | 256-290 |
 | Apollo IO（投影应用） | `src/io/apollo/*`（IO worker） | —       |

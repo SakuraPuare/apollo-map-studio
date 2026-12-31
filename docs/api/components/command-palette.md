@@ -5,7 +5,7 @@ description: 基于 cmdk 的 ⌘K 命令面板——按 category 分组渲染所
 
 # CommandPalette
 
-> 源码：`src/components/layout/panels/CommandPalette.tsx`
+> 源码：`src/features/editor/components/panels/CommandPalette.tsx`
 
 ## 用途与 UX 角色
 

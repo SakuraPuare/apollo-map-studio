@@ -125,7 +125,7 @@ The following principles are drawn from the project [DESIGN.md](https://github.c
 1. **Parametric-first** — control points, widths, and turn types are the data truth; GeoJSON is a render-side artifact.
 2. **Cold/hot split** — committed entities are compiled in a worker; in-flight drag previews bypass React via direct `setData()`.
 3. **Single-controller FSM** — every mouse and keyboard event crosses `editorMachine` before dispatch.
-4. **Anti-corruption adapter (R2)** — UI code never imports `apollo.proto` directly; it goes through `src/lib/entityOps.ts`.
+4. **Anti-corruption adapter (R2)** — UI code never imports `apollo.proto` directly; it goes through `src/core/entityOps.ts`.
 
 ## See also
 

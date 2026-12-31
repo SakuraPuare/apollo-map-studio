@@ -107,11 +107,11 @@ that selection state.
   `buildScenarioSelectionFeatures` (`src/io/scenario/scenarioSelectionFeatures.ts`)
   emits a cyan (`#22d3ee`) ring at the signal, or a cyan route line plus rings at
   ego start/waypoints/end. `useScenarioSelection` feeds these features into the
-  `scenario-selection-highlight` source (`src/components/map/scenarioSelectionLayerConfig.ts`).
+  `scenario-selection-highlight` source (`src/features/map/components/scenarioSelectionLayerConfig.ts`).
 
 ## 3. Handle geometry
 
-`src/components/map/handleStyle.ts` is the single source of visual tokens:
+`src/features/map/components/handleStyle.ts` is the single source of visual tokens:
 
 - `HANDLE_STYLE`: radius 5, vertex radius 7, white fill, `#ff4444` vertex fill,
   white stroke width 2, dashed connector `[3, 2]`.
@@ -119,7 +119,7 @@ that selection state.
   and its rotate handle.
 
 These tokens are consumed by the scene handle layers, the drag-preview layers
-(`src/components/map/scenarioLayerConfig.ts`), and the map editor's `hot` layers
+(`src/features/map/components/scenarioLayerConfig.ts`), and the map editor's `hot` layers
 (`src/hooks/mapLibreInit/layers.ts`).
 
 Rotate handle placement (`src/core/geometry/scenarioObstacleHandles.ts`):

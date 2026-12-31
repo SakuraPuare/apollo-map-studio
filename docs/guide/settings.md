@@ -12,7 +12,7 @@ description: SettingsPanel 模态的全部字段、范围、默认值、写入 s
 | 维度         | 说明                                                      |
 | ------------ | --------------------------------------------------------- |
 | 入口         | `File → Settings` 菜单、ActivityBar 齿轮、`⌘,` / `Ctrl+,` |
-| 实现         | `src/components/layout/panels/SettingsPanel.tsx`          |
+| 实现         | `src/features/editor/components/panels/SettingsPanel.tsx` |
 | 存储         | `src/store/settingsStore.ts` 的 `localStorage` 写入       |
 | 是否模态     | 是；`ESC` 或点击背景关闭                                  |
 | 是否撤销     | 否；不进入 zundo 栈                                       |
@@ -140,10 +140,10 @@ sequenceDiagram
 
 ## 相关源码 / Source
 
-- `src/components/layout/panels/SettingsPanel.tsx:63-240` — 主组件
+- `src/features/editor/components/panels/SettingsPanel.tsx:63-240` — 主组件
 - `src/store/settingsStore.ts:20-148` — store + 持久化
 - `src/config/mapConstants.ts` — 默认值常量
-- `src/components/layout/WorkspaceLayout.tsx:54,89-93` — Settings 触发链
+- `src/layouts/WorkspaceLayout.tsx:54,89-93` — Settings 触发链
 - `src/core/actions/registry/definitions.ts:54-64` — `settings` ActionDef
 
 ## 设置项详解 / Per-Field Deep Dive

@@ -140,9 +140,9 @@ if ((field === 'projection' || BOUNDS_FIELDS[field]) && !geometryEditable) retur
 
 - `src/application/mapIO.ts` — 导入/导出上下文与 `setImported` / `setError`
 - `src/application/mapProjection.ts` — `updateProjection`
-- `src/components/layout/StatusBar.tsx` — 读取 `info.filename`、`lastError`、`info.counts`
-- `src/components/layout/WorkspaceLayout.tsx` — 读取 `bounds` 触发 `map.fitBounds`
-- `src/components/layout/panels/MapMetadataForm.tsx` — 读取/编辑 `header`、`info`、`includeEditorMeta`
+- `src/layouts/StatusBar.tsx` — 读取 `info.filename`、`lastError`、`info.counts`
+- `src/layouts/WorkspaceLayout.tsx` — 读取 `bounds` 触发 `map.fitBounds`
+- `src/features/editor/components/panels/MapMetadataForm.tsx` — 读取/编辑 `header`、`info`、`includeEditorMeta`
 - `src/components/menu/FileMenu.tsx` — 读取 `info.filename` / `projString` 复用为导出参数
 
 ## 参见

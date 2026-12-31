@@ -1,11 +1,11 @@
 ---
 title: 枚举映射表
-description: src/lib/enumLabels.ts 中所有 proto 枚举值的数值 / 字符串 / 人类可读 label 三向映射。
+description: src/utils/enumLabels.ts 中所有 proto 枚举值的数值 / 字符串 / 人类可读 label 三向映射。
 ---
 
 # 枚举映射表
 
-本页是 `src/lib/enumLabels.ts` 中所有 Apollo 枚举的「数值 ↔ 字符串字面量 ↔
+本页是 `src/utils/enumLabels.ts` 中所有 Apollo 枚举的「数值 ↔ 字符串字面量 ↔
 人类可读 label」三向对照表。任何 inspector 表单、命令面板项、状态栏展示文本
 都通过 `getEnumLabel(category, value)` 查询，本页就是那张查表的可视化版本。
 
@@ -13,7 +13,7 @@ description: src/lib/enumLabels.ts 中所有 proto 枚举值的数值 / 字符�
 
 1. **Proto 数值**：wire 上的 varint 编码值，来源于 `src/proto/map_msgs/*.proto`。
 2. **TS 字符串字面量**：`src/types/apollo.ts` 中的 string union，例如 `'CITY_DRIVING'`。
-3. **人类可读 label**：UI 展示文本，来源于 `src/lib/enumLabels.ts:47-150`。
+3. **人类可读 label**：UI 展示文本，来源于 `src/utils/enumLabels.ts:47-150`。
 
 三者一一对应，不允许偏差；如需新增枚举值，三处都要同步修改。
 :::
@@ -21,7 +21,7 @@ description: src/lib/enumLabels.ts 中所有 proto 枚举值的数值 / 字符�
 ## 注册中心
 
 ```ts
-// src/lib/enumLabels.ts:30-43
+// src/utils/enumLabels.ts:30-43
 export type EnumCategory =
   | 'laneType'
   | 'laneTurn'
@@ -39,7 +39,7 @@ export type EnumCategory =
 ```
 
 ```ts
-// src/lib/enumLabels.ts:173-175
+// src/utils/enumLabels.ts:173-175
 export function getEnumLabel(category: EnumCategory, value: string): string {
   return REGISTRY[category][value] ?? value;
 }
@@ -53,7 +53,7 @@ export function getEnumLabel(category: EnumCategory, value: string): string {
 
 ## Lane.LaneType
 
-来源：`src/proto/map_msgs/map_lane.proto:70-78`，`src/types/apollo.ts:105-112`，`src/lib/enumLabels.ts:47-55`。
+来源：`src/proto/map_msgs/map_lane.proto:70-78`，`src/types/apollo.ts:105-112`，`src/utils/enumLabels.ts:47-55`。
 
 | Proto # | TS 字面量      | UI Label     |
 | ------- | -------------- | ------------ |
@@ -67,7 +67,7 @@ export function getEnumLabel(category: EnumCategory, value: string): string {
 
 ## Lane.LaneTurn
 
-来源：`src/proto/map_msgs/map_lane.proto:81-86`，`src/lib/enumLabels.ts:57-62`。
+来源：`src/proto/map_msgs/map_lane.proto:81-86`，`src/utils/enumLabels.ts:57-62`。
 
 | Proto # | TS 字面量    | UI Label   |
 | ------- | ------------ | ---------- |
@@ -78,7 +78,7 @@ export function getEnumLabel(category: EnumCategory, value: string): string {
 
 ## Lane.LaneDirection
 
-来源：`src/proto/map_msgs/map_lane.proto:98-102`，`src/lib/enumLabels.ts:64-68`。
+来源：`src/proto/map_msgs/map_lane.proto:98-102`，`src/utils/enumLabels.ts:64-68`。
 
 | Proto # | TS 字面量     | UI Label      |
 | ------- | ------------- | ------------- |
@@ -88,7 +88,7 @@ export function getEnumLabel(category: EnumCategory, value: string): string {
 
 ## LaneBoundaryType.Type
 
-来源：`src/proto/map_msgs/map_lane.proto:8-22`，`src/lib/enumLabels.ts:70-78`。
+来源：`src/proto/map_msgs/map_lane.proto:8-22`，`src/utils/enumLabels.ts:70-78`。
 
 | Proto # | TS 字面量       | UI Label      |
 | ------- | --------------- | ------------- |
@@ -102,7 +102,7 @@ export function getEnumLabel(category: EnumCategory, value: string): string {
 
 ## Junction.Type
 
-来源：`src/proto/map_msgs/map_junction.proto:15-22`，`src/lib/enumLabels.ts:80-87`。
+来源：`src/proto/map_msgs/map_junction.proto:15-22`，`src/utils/enumLabels.ts:80-87`。
 
 | Proto # | TS 字面量    | UI Label    |
 | ------- | ------------ | ----------- |
@@ -115,7 +115,7 @@ export function getEnumLabel(category: EnumCategory, value: string): string {
 
 ## Signal.Type
 
-来源：`src/proto/map_msgs/map_signal.proto:38-45`，`src/lib/enumLabels.ts:89-96`。
+来源：`src/proto/map_msgs/map_signal.proto:38-45`，`src/utils/enumLabels.ts:89-96`。
 
 | Proto # | TS 字面量          | UI Label           |
 | ------- | ------------------ | ------------------ |
@@ -128,7 +128,7 @@ export function getEnumLabel(category: EnumCategory, value: string): string {
 
 ## SignInfo.Type
 
-来源：`src/proto/map_msgs/map_signal.proto:28-35`，`src/lib/enumLabels.ts:98-101`。
+来源：`src/proto/map_msgs/map_signal.proto:28-35`，`src/utils/enumLabels.ts:98-101`。
 
 | Proto # | TS 字面量              | UI Label             |
 | ------- | ---------------------- | -------------------- |
@@ -137,7 +137,7 @@ export function getEnumLabel(category: EnumCategory, value: string): string {
 
 ## Subsignal.Type
 
-来源：`src/proto/map_msgs/map_signal.proto:10-19`，`src/lib/enumLabels.ts:103-112`。
+来源：`src/proto/map_msgs/map_signal.proto:10-19`，`src/utils/enumLabels.ts:103-112`。
 
 | Proto # | TS 字面量                 | UI Label            |
 | ------- | ------------------------- | ------------------- |
@@ -152,7 +152,7 @@ export function getEnumLabel(category: EnumCategory, value: string): string {
 
 ## StopSign.StopType
 
-来源：`src/proto/map_msgs/map_stop_sign.proto:17-25`，`src/lib/enumLabels.ts:114-121`。
+来源：`src/proto/map_msgs/map_stop_sign.proto:17-25`，`src/utils/enumLabels.ts:114-121`。
 
 | Proto # | TS 字面量           | UI Label  |
 | ------- | ------------------- | --------- |
@@ -165,7 +165,7 @@ export function getEnumLabel(category: EnumCategory, value: string): string {
 
 ## Road.Type
 
-来源：`src/proto/map_msgs/map_road.proto:57-63`，`src/lib/enumLabels.ts:123-128`。
+来源：`src/proto/map_msgs/map_road.proto:57-63`，`src/utils/enumLabels.ts:123-128`。
 
 | Proto # | TS 字面量      | UI Label  |
 | ------- | -------------- | --------- |
@@ -176,7 +176,7 @@ export function getEnumLabel(category: EnumCategory, value: string): string {
 
 ## Passage.Type
 
-来源：`src/proto/map_msgs/map_pnc_junction.proto:16-21`，`src/lib/enumLabels.ts:130-134`。
+来源：`src/proto/map_msgs/map_pnc_junction.proto:16-21`，`src/utils/enumLabels.ts:130-134`。
 
 | Proto # | TS 字面量         | UI Label |
 | ------- | ----------------- | -------- |
@@ -186,7 +186,7 @@ export function getEnumLabel(category: EnumCategory, value: string): string {
 
 ## Area.Type
 
-来源：`src/proto/map_msgs/map_area.proto:9-15`，`src/lib/enumLabels.ts:136-142`。
+来源：`src/proto/map_msgs/map_area.proto:9-15`，`src/utils/enumLabels.ts:136-142`。
 
 | Proto # | TS 字面量     | UI Label    |
 | ------- | ------------- | ----------- |
@@ -198,7 +198,7 @@ export function getEnumLabel(category: EnumCategory, value: string): string {
 
 ## BarrierGate.BarrierGateType
 
-来源：`src/proto/map_msgs/map_barrier_gate.proto:9-15`，`src/lib/enumLabels.ts:144-150`。
+来源：`src/proto/map_msgs/map_barrier_gate.proto:9-15`，`src/utils/enumLabels.ts:144-150`。
 
 | Proto # | TS 字面量     | UI Label    |
 | ------- | ------------- | ----------- |

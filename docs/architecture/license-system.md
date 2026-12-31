@@ -5,7 +5,7 @@ description: 离线激活、机器绑定、Ed25519 公钥验签、time-guard（�
 
 # License 系统 (License System)
 
-> 桌面专属。Web 构建走 `src/lib/license-bridge.ts` 的 fallback，永久 trial。
+> 桌面专属。Web 构建走 `src/api/license-bridge.ts` 的 fallback，永久 trial。
 > 关键文件：
 >
 > - `electron/license/manager.cts` —— 状态机 + IPC handler
@@ -15,8 +15,8 @@ description: 离线激活、机器绑定、Ed25519 公钥验签、time-guard（�
 > - `electron/license/crypto.cts` —— Ed25519 / AES-GCM / HKDF / HMAC
 > - `electron/license/public-key.cts` —— 嵌入公钥与 pepper
 > - `electron/license/types.cts` —— 共享类型定义
-> - `src/lib/license-bridge.ts` —— renderer 适配
-> - `src/lib/editable-guard.ts` —— 编辑拦截
+> - `src/api/license-bridge.ts` —— renderer 适配
+> - `src/stores/editableGuard.ts` —— 编辑拦截
 
 ## 1. 设计目标
 
@@ -276,7 +276,7 @@ sequenceDiagram
 
 ## 11. Renderer 拦截 —— `editableGuard`
 
-`src/lib/editable-guard.ts:21-36`：
+`src/stores/editableGuard.ts:21-36`：
 
 ```ts
 export function assertEditable(action = 'edit'): boolean {
@@ -305,7 +305,7 @@ export function assertEditable(action = 'edit'): boolean {
 ## 12. Public API（renderer 视角）
 
 ```ts
-// src/lib/license-bridge.ts
+// src/api/license-bridge.ts
 licenseBridge.getState():        Promise<LicenseState>
 licenseBridge.getMachineCode():  Promise<string>
 licenseBridge.activate(code):    Promise<ActivationResult>

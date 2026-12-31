@@ -197,8 +197,8 @@ Runtime shortcut remapping is not exposed yet; treat shortcuts as fixed applicat
 - `src/core/actions/registry/definitions.ts` — all ActionDefs + keybindings
 - `src/core/actions/registry/helpers.ts` — `formatShortcut` / `matchesKeybinding` / `isMacPlatform` / `getKeyBindingActions`
 - `src/hooks/useActionDispatcher.ts` — global key listener + dispatch
-- `src/components/layout/panels/CommandPalette.tsx:54-66` — palette's own `⌘K`
-- `src/components/layout/WorkspaceLayout.tsx:63-77` — backup `⌘K` listener
+- `src/features/editor/components/panels/CommandPalette.tsx:54-66` — palette's own `⌘K`
+- `src/layouts/WorkspaceLayout.tsx:63-77` — backup `⌘K` listener
 
 ## Contextual keys
 

@@ -114,8 +114,8 @@ No standalone test. Covered indirectly by `mapIO.test.ts` when exercising the no
 ## Consumers
 
 - `src/io/mapIO.ts` — `await request()` on missing projection
-- `src/components/layout/WorkspaceLayout.tsx` — `useProjDialogStore(s => s.pending)` to mount the dialog
-- `src/components/dialogs/ProjPickerDialog.tsx` — calls `resolve`
+- `src/layouts/WorkspaceLayout.tsx` — `useProjDialogStore(s => s.pending)` to mount the dialog
+- `src/features/editor/components/dialogs/ProjPickerDialog.tsx` — calls `resolve`
 
 ## Source map
 
@@ -203,5 +203,5 @@ Cost: `resolver` must not be externally mutated. Convention plus the TS shape en
 
 - [`apolloMapStore`](./apollo-map-store.md) — the chosen PROJ ends up in `info.projString`
 - `mapIO.importBaseMap` — the actual caller
-- `src/components/dialogs/ProjPickerDialog.tsx` — modal component
-- `src/components/layout/WorkspaceLayout.tsx` — mount site
+- `src/features/editor/components/dialogs/ProjPickerDialog.tsx` — modal component
+- `src/layouts/WorkspaceLayout.tsx` — mount site

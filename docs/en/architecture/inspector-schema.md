@@ -320,13 +320,13 @@ fail to skip — the user input gets clobbered by the auto-derivation.
 
 ```
 src/types/inspectorSchema.ts        ← main subject of this doc
-src/lib/schemas.ts                  ← zod schemas + options
-src/lib/enumLabels.ts               ← getEnumLabel display dictionary
-src/components/layout/panels/SchemaForm.tsx
-src/components/layout/panels/LaneRefList.tsx
-src/components/layout/panels/InspectorForms/lane.tsx
+src/utils/schemas.ts                  ← zod schemas + options
+src/utils/enumLabels.ts               ← getEnumLabel display dictionary
+src/features/editor/components/panels/SchemaForm.tsx
+src/features/editor/components/panels/LaneRefList.tsx
+src/features/editor/components/panels/InspectorForms/lane.tsx
 src/core/elements/derive.ts         ← markUserOverride
-src/components/layout/panels/__tests__/InspectorForms.test.ts
+src/features/editor/components/panels/__tests__/InspectorForms.test.ts
 ```
 
 ## 16. See also

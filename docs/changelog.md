@@ -140,16 +140,16 @@ curve / proto2 optional / overlap / map header metadata）的保真。
 
 ## 子系统职责矩阵
 
-| 子系统                | 职责角色           | 关键文件                                                                           |
-| --------------------- | ------------------ | ---------------------------------------------------------------------------------- |
-| FSM / drawing         | core engineer      | `src/core/fsm/editorMachine.ts`                                                    |
-| Anti-corruption layer | core engineer      | `src/lib/entityOps.ts`                                                             |
-| Cold/Hot 渲染         | rendering engineer | `src/hooks/useColdLayer.ts`, `src/hooks/useHotLayer.ts`                            |
-| Spatial worker        | rendering engineer | `src/core/workers/spatial.worker.ts`                                               |
-| Inspector & forms     | UI engineer        | `src/components/layout/panels/InspectorForms.tsx`, `.../panels/inspectorSchema.ts` |
-| License               | platform engineer  | `electron/license/*`, `tools/license-gen/*`                                        |
-| CI / release          | platform engineer  | `.github/workflows/ci.yml`                                                         |
-| Docs (本页)           | docs maintainer    | `docs/**`                                                                          |
+| 子系统                | 职责角色           | 关键文件                                                                                    |
+| --------------------- | ------------------ | ------------------------------------------------------------------------------------------- |
+| FSM / drawing         | core engineer      | `src/core/fsm/editorMachine.ts`                                                             |
+| Anti-corruption layer | core engineer      | `src/core/entityOps.ts`                                                                     |
+| Cold/Hot 渲染         | rendering engineer | `src/hooks/useColdLayer.ts`, `src/hooks/useHotLayer.ts`                                     |
+| Spatial worker        | rendering engineer | `src/core/workers/spatial.worker.ts`                                                        |
+| Inspector & forms     | UI engineer        | `src/features/editor/components/panels/InspectorForms.tsx`, `.../panels/inspectorSchema.ts` |
+| License               | platform engineer  | `electron/license/*`, `tools/license-gen/*`                                                 |
+| CI / release          | platform engineer  | `.github/workflows/ci.yml`                                                                  |
+| Docs (本页)           | docs maintainer    | `docs/**`                                                                                   |
 
 ## 路线图（信息性，无承诺）
 

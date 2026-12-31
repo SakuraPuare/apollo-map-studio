@@ -245,7 +245,7 @@ token 没有专门的单元测试；视觉一致性靠 Storybook（计划中）+
 ```
 src/index.css                ← @theme 定义 + dockview 桥
 src/components/ui/           ← shadcn-style primitives 使用 ams-*
-src/components/layout/       ← StatusBar / ActivityBar 参考迁移
+src/layouts/       ← StatusBar / ActivityBar 参考迁移
 docs/reference/color-palette ← 视觉参考（截图）
 ```
 

@@ -220,8 +220,8 @@ coordinates for one geometry computation.
 | `utmProjString` / `utmZoneFromLon`         | same                           | UTM helpers                                                         |
 | `UTM_PRESETS`                              | same                           | sunnyvale / beijing / shanghai / shenzhen                           |
 | `pixelsToMeters`                           | `src/core/geometry/snap.ts:87` | px → m for snap radius                                              |
-| `haversineMeters` / `polylineLengthMeters` | `src/lib/geo.ts`               | WGS84 great-circle distances                                        |
-| `metersToDegLat` / `metersToDegLng`        | `src/lib/geo.ts`               | meters → degrees, used for sub-meter geometry like signal templates |
+| `haversineMeters` / `polylineLengthMeters` | `src/utils/geo.ts`             | WGS84 great-circle distances                                        |
+| `metersToDegLat` / `metersToDegLng`        | `src/utils/geo.ts`             | meters → degrees, used for sub-meter geometry like signal templates |
 
 ## 10. Pitfalls
 
@@ -248,7 +248,7 @@ coordinates for one geometry computation.
 | Concept                            | File                          | Lines   |
 | ---------------------------------- | ----------------------------- | ------- |
 | PROJ.4 parsing / construction      | `src/io/proto/projection.ts`  | 1-80    |
-| WGS84 distances                    | `src/lib/geo.ts`              | 1-57    |
+| WGS84 distances                    | `src/utils/geo.ts`            | 1-57    |
 | pixels ↔ meters                    | `src/core/geometry/snap.ts`   | 87-91   |
 | Local ENU projection               | `src/core/geometry/snap.ts`   | 256-290 |
 | Apollo IO (projection application) | `src/io/apollo/*` (IO worker) | —       |

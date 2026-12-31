@@ -188,15 +188,15 @@ The first-paint JS only carries MenuBar + ToolStrip + ActivityBar + the dockview
 
 ## Source
 
-- `src/components/layout/ActivityBar.tsx` — 5-tab rail
-- `src/components/layout/panels/SidebarPanel.tsx` — sidebar router
-- `src/components/layout/panels/MapOutline.tsx` — Explorer panel
-- `src/components/layout/panels/LayerTree.tsx` — Layers panel
-- `src/components/layout/panels/SearchPanel.tsx` — Search panel
-- `src/components/layout/panels/TimelinePanel.tsx` — Timeline
-- `src/components/layout/WorkspaceLayout.tsx:106-115` — Dockview onReady
-- `src/components/layout/WorkspaceLayout/dockviewLayout.ts` — save/restore
-- `src/components/layout/WorkspaceLayout/lazyPanels.tsx` — lazy registry
+- `src/layouts/ActivityBar.tsx` — 5-tab rail
+- `src/features/editor/components/panels/SidebarPanel.tsx` — sidebar router
+- `src/features/editor/components/panels/MapOutline.tsx` — Explorer panel
+- `src/features/editor/components/panels/LayerTree.tsx` — Layers panel
+- `src/features/editor/components/panels/SearchPanel.tsx` — Search panel
+- `src/features/scenario/components/TimelinePanel.tsx` — Timeline
+- `src/layouts/WorkspaceLayout.tsx:106-115` — Dockview onReady
+- `src/layouts/WorkspaceLayout/dockviewLayout.ts` — save/restore
+- `src/layouts/WorkspaceLayout/lazyPanels.tsx` — lazy registry
 - `src/context/SidebarContext.tsx` — `useSidebar()` hook
 
 ## SidebarContext / tab switching

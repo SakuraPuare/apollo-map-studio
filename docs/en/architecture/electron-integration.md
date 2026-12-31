@@ -192,7 +192,7 @@ See [License System](./license-system.md) for full semantics.
 
 ## 6. Renderer-side consumer: `license-bridge.ts`
 
-`src/lib/license-bridge.ts:77-101` wraps the preload-exposed API with
+`src/api/license-bridge.ts:77-101` wraps the preload-exposed API with
 a "works in browser too" fallback:
 
 ```ts
@@ -332,7 +332,7 @@ Scripts:
 ```
 
 Types: `electron/license/types.cts` (canonical) and
-`src/lib/license-bridge.ts` (mirror).
+`src/api/license-bridge.ts` (mirror).
 
 ## 14. Tests
 
@@ -358,8 +358,8 @@ electron/
 │   └── types.cts
 └── (no third-party deps)
 
-src/lib/license-bridge.ts     ← renderer adapter
-src/lib/editable-guard.ts     ← assertEditable cross-cutting helper
+src/api/license-bridge.ts     ← renderer adapter
+src/stores/editableGuard.ts     ← assertEditable cross-cutting helper
 
 tsconfig.electron.json        ← tsc main-process config
 electron-builder.yml          ← packaging config

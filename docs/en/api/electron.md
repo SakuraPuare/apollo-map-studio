@@ -33,9 +33,9 @@ Apollo Map Studio's desktop build is on Electron 41. This page is the single-gla
                          ▼
 ┌──────────────────────────────────────────────────────────────┐
 │  Renderer  (Chromium)                                        │
-│  src/lib/license-bridge.ts  (window wrapper + browser fallback) │
+│  src/api/license-bridge.ts  (window wrapper + browser fallback) │
 │  src/store/licenseStore.ts  (Zustand mirror)                 │
-│  src/lib/editable-guard.ts  (mutator gate)                   │
+│  src/stores/editableGuard.ts  (mutator gate)                   │
 │  React UI                                                    │
 └──────────────────────────────────────────────────────────────┘
 ```

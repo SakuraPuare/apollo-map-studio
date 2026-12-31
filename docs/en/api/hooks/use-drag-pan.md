@@ -180,7 +180,7 @@ Repeated enable is safe.
 ## Call site
 
 ```tsx
-// src/components/map/MapCanvas.tsx:43
+// src/features/map/components/MapCanvas.tsx:43
 useDragPan(mapRef, actorRef);
 ```
 

@@ -7,20 +7,20 @@ description: 'Scenario document properties editor — schema-driven form tree, d
 
 > Source:
 >
-> - `src/components/layout/panels/scenarioDocumentEditor/ScenarioPropertiesEditor.tsx`
-> - `src/components/layout/panels/scenarioDocumentEditor/ScenarioPropertiesEditorView.tsx`
-> - `src/components/layout/panels/scenarioDocumentEditor/ScenarioNodeEditor.tsx`
-> - `src/components/layout/panels/scenarioDocumentEditor/ScenarioFieldList.tsx`
-> - `src/components/layout/panels/scenarioDocumentEditor/ScenarioFieldRow.tsx`
-> - `src/components/layout/panels/scenarioDocumentEditor/ScenarioAnyEditor.tsx`
-> - `src/components/layout/panels/scenarioDocumentEditor/ScenarioObjectEditor.tsx`
-> - `src/components/layout/panels/scenarioDocumentEditor/ScenarioArrayEditor.tsx`
-> - `src/components/layout/panels/scenarioDocumentEditor/ScenarioOneOfEditor.tsx`
-> - `src/components/layout/panels/scenarioDocumentEditor/ScenarioExtensionSections.tsx`
-> - `src/components/layout/panels/scenarioDocumentEditor/ScenarioGradingSection.tsx`
-> - `src/components/layout/panels/scenarioDocumentEditor/ScenarioValidationSection.tsx`
-> - `src/components/layout/panels/scenarioDocumentEditor/ScenarioRawJsonEditor.tsx`
-> - `src/components/layout/panels/scenarioDocumentEditor/model.ts`
+> - `src/features/scenario/components/scenarioDocumentEditor/ScenarioPropertiesEditor.tsx`
+> - `src/features/scenario/components/scenarioDocumentEditor/ScenarioPropertiesEditorView.tsx`
+> - `src/features/scenario/components/scenarioDocumentEditor/ScenarioNodeEditor.tsx`
+> - `src/features/scenario/components/scenarioDocumentEditor/ScenarioFieldList.tsx`
+> - `src/features/scenario/components/scenarioDocumentEditor/ScenarioFieldRow.tsx`
+> - `src/features/scenario/components/scenarioDocumentEditor/ScenarioAnyEditor.tsx`
+> - `src/features/scenario/components/scenarioDocumentEditor/ScenarioObjectEditor.tsx`
+> - `src/features/scenario/components/scenarioDocumentEditor/ScenarioArrayEditor.tsx`
+> - `src/features/scenario/components/scenarioDocumentEditor/ScenarioOneOfEditor.tsx`
+> - `src/features/scenario/components/scenarioDocumentEditor/ScenarioExtensionSections.tsx`
+> - `src/features/scenario/components/scenarioDocumentEditor/ScenarioGradingSection.tsx`
+> - `src/features/scenario/components/scenarioDocumentEditor/ScenarioValidationSection.tsx`
+> - `src/features/scenario/components/scenarioDocumentEditor/ScenarioRawJsonEditor.tsx`
+> - `src/features/scenario/components/scenarioDocumentEditor/model.ts`
 
 ## Purpose
 
@@ -301,10 +301,10 @@ export function scenarioJsonEqual(expected: unknown, actual: unknown): boolean;
 
 ## Tests
 
-| File                                                                                                  | Coverage                                                                                                                       |
-| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `src/components/layout/panels/__tests__/scenarioPropertiesEditor.ssr.test.tsx`                        | Wrapper/scenario field rendering, duration write path, extension and grading sections, search filtering, expand/collapse modes |
-| `src/components/layout/panels/__tests__/scenarioDocumentEditor.ssr.test.tsx`                          | Generic schema tree node controls, oneOf/array/object editing                                                                  |
-| `src/components/layout/panels/__tests__/scenarioDocumentEditorGrading.ssr.test.tsx`                   | OpenSCENARIO gradingConfigInfo dedicated section                                                                               |
-| `src/components/layout/panels/scenarioDocumentEditor/__tests__/scenarioFieldListUnknown.ssr.test.tsx` | Unknown field key validation (reserved/existing keys rejected), controlled add form, per-field JSON editing, and deletion      |
-| `tests/e2e/helpers/__tests__/scenarioReplayFormPlan.test.ts`                                          | `scenarioPathKey`, `scenarioJsonEqual`, and `planNextScenarioFormOp` form planning logic                                       |
+| File                                                                                                      | Coverage                                                                                                                       |
+| --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `src/features/scenario/components/__tests__/scenarioPropertiesEditor.ssr.test.tsx`                        | Wrapper/scenario field rendering, duration write path, extension and grading sections, search filtering, expand/collapse modes |
+| `src/features/scenario/components/__tests__/scenarioDocumentEditor.ssr.test.tsx`                          | Generic schema tree node controls, oneOf/array/object editing                                                                  |
+| `src/features/scenario/components/__tests__/scenarioDocumentEditorGrading.ssr.test.tsx`                   | OpenSCENARIO gradingConfigInfo dedicated section                                                                               |
+| `src/features/scenario/components/scenarioDocumentEditor/__tests__/scenarioFieldListUnknown.ssr.test.tsx` | Unknown field key validation (reserved/existing keys rejected), controlled add form, per-field JSON editing, and deletion      |
+| `tests/e2e/helpers/__tests__/scenarioReplayFormPlan.test.ts`                                              | `scenarioPathKey`, `scenarioJsonEqual`, and `planNextScenarioFormOp` form planning logic                                       |

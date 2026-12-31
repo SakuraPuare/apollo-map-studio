@@ -573,11 +573,11 @@ No standalone test; the contract with the zod / wire layer is verified by `src/i
 
 Imported by nearly every module in the project:
 
-- `src/lib/entityOps/*.ts` — types + casts
+- `src/core/entityOps/*.ts` — types + casts
 - `src/store/mapStore.ts` — `MapEntity` source (via `entities.ts`)
 - `src/io/mapIO.ts` — wire-side format
 - `src/types/inspectorSchema.ts` — Lane form types
-- `src/lib/enumLabels.ts` — enum types
+- `src/utils/enumLabels.ts` — enum types
 
 ## Source map
 

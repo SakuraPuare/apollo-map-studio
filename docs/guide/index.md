@@ -125,7 +125,7 @@ flowchart LR
 1. **参数化优先（Parametric first）** — 控制点、宽度、转弯类型是数据真相；GeoJSON 是渲染中间产物。
 2. **冷热分离（Cold/hot split）** — 已提交实体由 Worker 编译；正在拖拽的几何由主线程 `setData` 渲染。
 3. **FSM 单控制器** — 鼠标与键盘事件先经过 `editorMachine`，再分发到具体行为。
-4. **防腐适配（R2）** — UI 层不直接导入 `apollo.proto`，统一通过 `src/lib/entityOps.ts`。
+4. **防腐适配（R2）** — UI 层不直接导入 `apollo.proto`，统一通过 `src/core/entityOps.ts`。
 
 ## 相关文档
 

@@ -5,7 +5,7 @@ description: MapLibre GL host component — owns the spatial worker bridge and a
 
 # MapCanvas
 
-> Source: `src/components/map/MapCanvas.tsx`, with `src/components/map/coldLayerConfig.ts` and `src/components/map/entityMutations.ts`
+> Source: `src/features/map/components/MapCanvas.tsx`, with `src/features/map/components/coldLayerConfig.ts` and `src/features/map/components/entityMutations.ts`
 
 ## Purpose & UX role
 
@@ -139,17 +139,17 @@ incremental decoration optimization.
 
 ## Source map
 
-| Concern                           | File location                           |
-| --------------------------------- | --------------------------------------- |
-| Component body                    | `MapCanvas.tsx:20-46`                   |
-| Worker bridge lifecycle           | `MapCanvas.tsx:24-31`                   |
-| Hook stack                        | `MapCanvas.tsx:33-43`                   |
-| Cold worker entrypoint            | `src/core/workers/spatial.worker.ts`    |
-| Cold layer hook                   | `src/hooks/useColdLayer.ts`             |
-| Hot layer hook                    | `src/hooks/useHotLayer.ts`              |
-| Map event router (dblclick dedup) | `src/hooks/useMapEventRouter.ts`        |
-| Entity mutations                  | `src/components/map/entityMutations.ts` |
-| Cold layer styling                | `src/components/map/coldLayerConfig.ts` |
+| Concern                           | File location                                    |
+| --------------------------------- | ------------------------------------------------ |
+| Component body                    | `MapCanvas.tsx:20-46`                            |
+| Worker bridge lifecycle           | `MapCanvas.tsx:24-31`                            |
+| Hook stack                        | `MapCanvas.tsx:33-43`                            |
+| Cold worker entrypoint            | `src/core/workers/spatial.worker.ts`             |
+| Cold layer hook                   | `src/hooks/useColdLayer.ts`                      |
+| Hot layer hook                    | `src/hooks/useHotLayer.ts`                       |
+| Map event router (dblclick dedup) | `src/hooks/useMapEventRouter.ts`                 |
+| Entity mutations                  | `src/features/map/components/entityMutations.ts` |
+| Cold layer styling                | `src/features/map/components/coldLayerConfig.ts` |
 
 ## Cross-references
 

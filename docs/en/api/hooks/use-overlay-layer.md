@@ -183,7 +183,7 @@ internally (see store docs); reference comparison here is sufficient.
 ## Call site
 
 ```tsx
-// src/components/map/MapCanvas.tsx:37
+// src/features/map/components/MapCanvas.tsx:37
 useOverlayLayer(mapRef, mapLoadedRef, actorRef);
 ```
 

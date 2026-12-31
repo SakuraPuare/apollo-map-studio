@@ -75,7 +75,7 @@ maplibre debug 模式确认 GPU 路径，再检查 React。
 ### MapLibre debug=true
 
 ```ts
-// src/components/map/MapCanvas.tsx
+// src/features/map/components/MapCanvas.tsx
 const map = new maplibregl.Map({
   // ...
   debug: import.meta.env.DEV,
@@ -272,11 +272,11 @@ node scripts/check-bench-budget.mjs bench-results.json
 
 调试本身不修改文件，常见临时改动如下：
 
-| 文件                                | 改动               |
-| ----------------------------------- | ------------------ |
-| `vite.config.ts`                    | 临时打开 sourcemap |
-| `src/components/map/MapCanvas.tsx`  | `debug: true`      |
-| `src/core/workers/spatialBridge.ts` | 临时加日志         |
+| 文件                                        | 改动               |
+| ------------------------------------------- | ------------------ |
+| `vite.config.ts`                            | 临时打开 sourcemap |
+| `src/features/map/components/MapCanvas.tsx` | `debug: true`      |
+| `src/core/workers/spatialBridge.ts`         | 临时加日志         |
 
 ## 常见症状速查
 
@@ -295,7 +295,7 @@ node scripts/check-bench-budget.mjs bench-results.json
 
 - [`src/store/mapStore.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/store/mapStore.ts)
 - [`src/hooks/useActionDispatcher.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/hooks/useActionDispatcher.ts)
-- [`src/components/map/MapCanvas.tsx`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/components/map/MapCanvas.tsx)
+- [`src/features/map/components/MapCanvas.tsx`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/features/map/components/MapCanvas.tsx)
 - [Architecture: Cold Layer Pipeline](../architecture/cold-layer)
 
 ::: danger 不要在 production 保留 console.log

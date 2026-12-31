@@ -164,7 +164,7 @@ for (const sourceId of Object.values(SOURCE)) {
 ## Call site
 
 ```tsx
-// src/components/map/MapCanvas.tsx:41
+// src/features/map/components/MapCanvas.tsx:41
 useApolloLayer(mapRef, mapLoadedRef);
 ```
 

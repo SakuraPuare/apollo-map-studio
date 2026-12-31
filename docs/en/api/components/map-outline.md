@@ -7,8 +7,8 @@ description: Read-only structural overview panel — per-Apollo-type counts, orp
 
 > Source:
 >
-> - `src/components/layout/panels/MapOutline.tsx`
-> - `src/components/layout/panels/MapMetadataForm.tsx` (embedded at the bottom)
+> - `src/features/editor/components/panels/MapOutline.tsx`
+> - `src/features/editor/components/panels/MapMetadataForm.tsx` (embedded at the bottom)
 
 ## Purpose & UX role
 

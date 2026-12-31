@@ -58,7 +58,7 @@ export type DragPointType = 'vertex' | 'handleIn' | 'handleOut' | 'rotate' | 'ce
 
 - `src/hooks/useMapEventRouter.ts` —— 绑定 maplibre 事件并委托给 router helpers
 - `src/hooks/mapEventRouter/selectionDrag.ts` —— 用此枚举决定 selection drag 的目标类型
-- `src/components/map/entityMutations.ts` / `src/components/map/entityMutations/*` —— 路由到点位、Bezier handle、rect rotation 等实体变更
+- `src/features/map/components/entityMutations.ts` / `src/features/map/components/entityMutations/*` —— 路由到点位、Bezier handle、rect rotation 等实体变更
 - `src/hooks/useHotLayer.ts` —— 驱动 hot layer 的可交互 feature
 
 ## 设计动机
@@ -168,5 +168,5 @@ function dispatch(type: DragPointType, index: number, point: GeoPoint) {
 - [`geoJsonHelpers`](../lib/geo-json-helpers.md) —— `pointFeature(coord, role, ...)`
 - `src/hooks/useMapEventRouter.ts` —— map 事件入口
 - `src/hooks/mapEventRouter/selectionDrag.ts` —— DragPointType 的主消费者
-- `src/components/map/entityMutations.ts` —— 实体变更入口
+- `src/features/map/components/entityMutations.ts` —— 实体变更入口
 - `src/hooks/useHotLayer.ts` —— Hot layer 渲染入口

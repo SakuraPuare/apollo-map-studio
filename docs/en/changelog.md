@@ -165,7 +165,7 @@ semantics, overlap derivation, and map header metadata.
 | Subsystem             | Primary owner (role) | Key files                                               |
 | --------------------- | -------------------- | ------------------------------------------------------- |
 | FSM / drawing         | Core engineer        | `src/core/fsm/editorMachine.ts`                         |
-| Anti-corruption layer | Core engineer        | `src/lib/entityOps.ts`                                  |
+| Anti-corruption layer | Core engineer        | `src/core/entityOps.ts`                                 |
 | Cold/Hot rendering    | Rendering engineer   | `src/hooks/useColdLayer.ts`, `src/hooks/useHotLayer.ts` |
 | Spatial worker        | Rendering engineer   | `src/core/workers/spatial.worker.ts`                    |
 | Inspector & forms     | UI engineer          | `src/components/panels/Inspector*`                      |

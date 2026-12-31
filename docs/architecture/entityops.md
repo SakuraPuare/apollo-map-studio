@@ -5,7 +5,7 @@ description: src/lib/entityOps —— Apollo proto 反腐败层的 facade 实现
 
 # entityOps 模块
 
-`src/lib/entityOps.ts` (40 行) 是一个 **门面 (facade)** ：把 Apollo proto 相关的所有
+`src/core/entityOps.ts` (40 行) 是一个 **门面 (facade)** ：把 Apollo proto 相关的所有
 geometry / 编辑 / 校验 / 级联删除 / reparent / 类型守卫操作统一暴露成 proto-agnostic 的
 `MapEntity` 接口。组件、Hook、Store 永远只 import `@/lib/entityOps`，绝不深入
 `@/core/geometry/apolloCompile.ts` 或 `@/types/apollo` 的具体字段。
@@ -202,11 +202,11 @@ export function getEditPoints(entity: MapEntity): GeoPoint[] {
 
 ## 11. Source map (file:line refs)
 
-- `src/lib/entityOps.ts:1-39` — facade
-- `src/lib/entityOps/edit.ts:1-92`
-- `src/lib/entityOps/typeGuards.ts:1-28`
-- `src/lib/entityOps/cascadeDeleteRefs.ts:1-214`
-- `src/lib/entityOps/reparent.ts:1-212`
+- `src/core/entityOps.ts:1-39` — facade
+- `src/core/entityOps/edit.ts:1-92`
+- `src/core/entityOps/typeGuards.ts:1-28`
+- `src/core/entityOps/cascadeDeleteRefs.ts:1-214`
+- `src/core/entityOps/reparent.ts:1-212`
 - `src/types/apollo.ts` — proto 字段定义 (内部使用)
 - `src/core/elements/derive.ts` — 派生引擎
 - `src/core/geometry/apolloCompile.ts` — 内部 proto-aware 编译器

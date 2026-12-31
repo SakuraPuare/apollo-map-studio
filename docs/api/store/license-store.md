@@ -140,9 +140,9 @@ export function selectStatus(s: LicenseStoreState): LicenseState['status'] {
 ## 调用方
 
 - `src/components/license/LicenseProvider.tsx` — 注册 onChange + 调用 `hydrate`
-- `src/components/license/LicenseBanner.tsx` — `useLicenseStore(selectStatus, selectDaysRemaining)`
-- `src/components/license/ActivationDialog.tsx` — 调用 `registerPromptActivation`
-- `src/lib/editable-guard.ts` — `useLicenseStore.getState()` 读 `canEdit`
+- `src/features/license/components/LicenseBanner.tsx` — `useLicenseStore(selectStatus, selectDaysRemaining)`
+- `src/features/license/components/ActivationDialog.tsx` — 调用 `registerPromptActivation`
+- `src/stores/editableGuard.ts` — `useLicenseStore.getState()` 读 `canEdit`
 - `src/store/mapStore.ts` — 写入前 `if (!isEditable()) return;`
 
 ## 源码索引
@@ -177,7 +177,7 @@ export function LicenseProvider({ children }: { children: React.ReactNode }) {
 ## ActivationDialog 注册模式
 
 ```tsx
-// src/components/license/ActivationDialog.tsx
+// src/features/license/components/ActivationDialog.tsx
 export function ActivationDialog() {
   const [open, setOpen] = useState(false);
 
@@ -231,4 +231,4 @@ function Banner() {
 - [`electron/license-manager`](../electron/license-manager.md) — 主进程状态机
 - [`preload.cts`](../electron/preload.md) — `apolloMapStudioLicense` 暴露
 - `src/components/license/LicenseProvider.tsx` — 集成点
-- `src/components/license/ActivationDialog.tsx` — 弹窗
+- `src/features/license/components/ActivationDialog.tsx` — 弹窗

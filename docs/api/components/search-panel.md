@@ -5,7 +5,7 @@ description: Sidebar 中的扁平搜索面板——按 entity id / entityType �
 
 # SearchPanel
 
-> 源码：`src/components/layout/panels/SearchPanel.tsx`
+> 源码：`src/features/editor/components/panels/SearchPanel.tsx`
 
 ## 用途与 UX 角色
 

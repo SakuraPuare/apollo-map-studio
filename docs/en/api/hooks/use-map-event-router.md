@@ -181,7 +181,7 @@ snapping the centroid under it.
 ## Call site
 
 ```tsx
-// src/components/map/MapCanvas.tsx:36
+// src/features/map/components/MapCanvas.tsx:36
 useMapEventRouter(mapRef, actorRef, bridgeRef);
 ```
 
@@ -200,7 +200,7 @@ useMapEventRouter(mapRef, actorRef, bridgeRef);
 ## Tests
 
 - `src/hooks/__tests__/useMapEventRouter.test.ts`
-- `src/components/map/__tests__/entityMutations.test.ts` — pure-function
+- `src/features/map/components/__tests__/entityMutations.test.ts` — pure-function
   layer that mouseup ultimately writes through
 
 ## See also

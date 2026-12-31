@@ -158,7 +158,7 @@ sequenceDiagram
 ```
 
 ::: warning R1 闭环修复 (regression-guarded)
-旧实现在 `watch` 回调里**无差异判断**地写回 store，导致 `store→reset→watch→updateEntity` 死循环并撑爆 zundo 栈。`shouldPersistForm` (`inspectorSchema.ts:484-493`) 是断环器；任何对 `SchemaForm.tsx` 的改动都必须保留 `mode: 'onChange'` + `shouldPersistForm` 调用，对应回归测试位于 `src/components/layout/panels/__tests__/SchemaForm.test.ts` 与 `src/hooks/__tests__/undoCancel.test.ts`。
+旧实现在 `watch` 回调里**无差异判断**地写回 store，导致 `store→reset→watch→updateEntity` 死循环并撑爆 zundo 栈。`shouldPersistForm` (`inspectorSchema.ts:484-493`) 是断环器；任何对 `SchemaForm.tsx` 的改动都必须保留 `mode: 'onChange'` + `shouldPersistForm` 调用，对应回归测试位于 `src/features/editor/components/panels/__tests__/schemaForm.ssr.test.tsx` 与 `src/hooks/__tests__/undoCancel.test.ts`。
 :::
 
 ### `_userOverrides` 字段锁
@@ -211,7 +211,7 @@ PNCJunction 是 Apollo 自动驾驶规划用的 **passage groups** —— 一棵
 
 ## 拓扑引用控件 / Lane References
 
-`<LaneRef id={id} />` 与 `<LaneRefList ids={ids} />` 来自 `src/components/layout/panels/LaneRefList.tsx`：
+`<LaneRef id={id} />` 与 `<LaneRefList ids={ids} />` 来自 `src/features/editor/components/panels/LaneRefList.tsx`：
 
 - 渲染短 ID（前 8 末 6）。
 - 鼠标悬停显示完整 ID。
@@ -263,18 +263,18 @@ Inspector **本身不写 localStorage**。所有变更通过 `mapStore.updateEnt
 
 ## 相关源码 / Source
 
-- `src/components/layout/panels/SchemaForm.tsx:53-136` — 通用 schema-driven 表单
-- `src/components/layout/panels/InspectorForms.tsx:46-79` — `EntityForm` 路由
-- `src/components/layout/panels/InspectorForms/lane.tsx:32` — Lane 表单（薄壳）
-- `src/components/layout/panels/InspectorForms/overlap.tsx:65-157` — Overlap pin 控件
-- `src/components/layout/panels/InspectorForms/pncJunction.tsx:151-262` — passage groups
-- `src/components/layout/panels/InspectorForms/<entity>.tsx` — 简单实体的手写表单
-- `src/components/layout/panels/InspectorForms/readOnly.tsx` — 简单实体表单（属性 + 几何点编辑器）
-- `src/components/layout/panels/InspectorForms/formSync.ts` — 手写表单同步 hook
+- `src/features/editor/components/panels/SchemaForm.tsx:53-136` — 通用 schema-driven 表单
+- `src/features/editor/components/panels/InspectorForms.tsx:46-79` — `EntityForm` 路由
+- `src/features/editor/components/panels/InspectorForms/lane.tsx:32` — Lane 表单（薄壳）
+- `src/features/editor/components/panels/InspectorForms/overlap.tsx:65-157` — Overlap pin 控件
+- `src/features/editor/components/panels/InspectorForms/pncJunction.tsx:151-262` — passage groups
+- `src/features/editor/components/panels/InspectorForms/<entity>.tsx` — 简单实体的手写表单
+- `src/features/editor/components/panels/InspectorForms/readOnly.tsx` — 简单实体表单（属性 + 几何点编辑器）
+- `src/features/editor/components/panels/InspectorForms/formSync.ts` — 手写表单同步 hook
 - `src/types/inspectorSchema.ts:263-435` — `LaneInspectorSchema`
 - `src/types/inspectorSchema.ts:444-540` — `formValuesFromEntity` / `diffFormAgainstEntity` / `shouldPersistForm` / `applyFormValuesToEntity`
-- `src/lib/schemas.ts` — zod 校验集合
-- `src/components/layout/panels/LaneRefList.tsx` — `LaneRef` / `LaneRefList`
+- `src/utils/schemas.ts` — zod 校验集合
+- `src/features/editor/components/panels/LaneRefList.tsx` — `LaneRef` / `LaneRefList`
 
 ## Section 列表 / Section Glossary
 

@@ -1,6 +1,6 @@
 # lib / schemas
 
-Source: `src/lib/schemas.ts`.
+Source: `src/utils/schemas.ts`.
 
 Zod schemas and option arrays for Inspector forms. The file defines
 lane, junction, parking, signal, stop sign, road, area and barrier

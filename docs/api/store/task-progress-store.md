@@ -127,7 +127,7 @@ try {
 ## 调用方
 
 - `src/application/mapIO.ts` — import / export 的进度回调
-- `src/components/layout/StatusBar.tsx` — 渲染条
+- `src/layouts/StatusBar.tsx` — 渲染条
 - `src/hooks/useColdLayer.ts` — 大幅重建时短暂占用
 
 ## 源码索引

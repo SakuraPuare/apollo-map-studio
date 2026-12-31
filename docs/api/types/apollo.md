@@ -581,11 +581,11 @@ bridge 必须 preserve "absent" 语义的字段（清单）：
 
 被项目几乎所有模块 import：
 
-- `src/lib/entityOps/*.ts` — 类型 + cast
+- `src/core/entityOps/*.ts` — 类型 + cast
 - `src/store/mapStore.ts` — `MapEntity` 来源（再次经 `entities.ts` 中转）
 - `src/application/mapIO.ts` — wire 端的格式
 - `src/types/inspectorSchema.ts` — Lane 等表单的类型
-- `src/lib/enumLabels.ts` — enum 类型
+- `src/utils/enumLabels.ts` — enum 类型
 
 ## 源码索引
 

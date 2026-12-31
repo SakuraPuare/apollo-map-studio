@@ -157,7 +157,7 @@ macOS 上按 Ctrl 反而失效。详见 [自定义快捷键](./customizing-short
 | --------------------------------------------- | ------------------- |
 | `src/core/actions/registry/definitions.ts`    | 追加 ActionDef      |
 | `src/hooks/useActionDispatcher.ts`            | 新增 case 分支      |
-| `src/lib/entityOps.ts`                        | 新 helper（如需要） |
+| `src/core/entityOps.ts`                       | 新 helper（如需要） |
 | `src/core/actions/__tests__/registry.test.ts` | 新增断言            |
 
 ::: tip 无需修改这些文件
@@ -213,7 +213,7 @@ Action 必须经过 mapStore 的 entity mutation 才会被 zundo 记录。
 - [`src/core/actions/registry/types.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/core/actions/registry/types.ts) — `ActionDef` 接口
 - [`src/core/actions/registry/helpers.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/core/actions/registry/helpers.ts) — `matchesKeybinding`、平台感知
 - [`src/hooks/useActionDispatcher.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/hooks/useActionDispatcher.ts) — 分发实现
-- [`src/components/layout/panels/CommandPalette.tsx`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/components/layout/panels/CommandPalette.tsx) — UI 入口
+- [`src/features/editor/components/panels/CommandPalette.tsx`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/features/editor/components/panels/CommandPalette.tsx) — UI 入口
 
 ## 进阶 (Advanced)
 

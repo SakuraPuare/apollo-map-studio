@@ -189,25 +189,25 @@ map.addLayer({
 3. **selectedEntity 不应被 hot 层"独占"**：`buildColdLayerFilter` 故意
    保留选中实体在 cold 层中的可见性，hot 层只覆盖叠加它的 handles 与
    红色高亮线，避免选中瞬间抖动（参考
-   `src/components/map/coldLayerConfig.ts:50-60`）。
+   `src/features/map/components/coldLayerConfig.ts:50-60`）。
 4. **grid step**：`metersForZoom` 的台阶是手工调过的；改时务必看
    `MAX_LINES_PER_AXIS = 240` 这条护栏，否则极端 zoom-out 会瞬间生成
    几万条线撑爆 GPU。
 
 ## 十、Source map
 
-| 概念                 | 文件                                    | 行数  |
-| -------------------- | --------------------------------------- | ----- |
-| MapLibre 启动        | `src/hooks/useMapLibreInit.ts`          | 1-46  |
-| Source / Layer 注册  | `src/hooks/mapLibreInit/layers.ts`      | 1-277 |
-| 运行期纹理           | `src/hooks/mapLibreInit/assets.ts`      | 1-77  |
-| 冷层 hook            | `src/hooks/useColdLayer.ts`             | 1-335 |
-| 冷层 filter / 选中态 | `src/components/map/coldLayerConfig.ts` | 1-60  |
-| 热层 hook            | `src/hooks/useHotLayer.ts`              | 1-133 |
-| 覆盖层 hook          | `src/hooks/useOverlayLayer.ts`          | 1-286 |
-| 网格层 hook          | `src/hooks/useGridLayer.ts`             | 1-149 |
-| Apollo 只读层        | `src/hooks/useApolloLayer.ts`           | 1-237 |
-| MapCanvas 组合点     | `src/components/map/MapCanvas.tsx`      | 1-46  |
+| 概念                 | 文件                                             | 行数  |
+| -------------------- | ------------------------------------------------ | ----- |
+| MapLibre 启动        | `src/hooks/useMapLibreInit.ts`                   | 1-46  |
+| Source / Layer 注册  | `src/hooks/mapLibreInit/layers.ts`               | 1-277 |
+| 运行期纹理           | `src/hooks/mapLibreInit/assets.ts`               | 1-77  |
+| 冷层 hook            | `src/hooks/useColdLayer.ts`                      | 1-335 |
+| 冷层 filter / 选中态 | `src/features/map/components/coldLayerConfig.ts` | 1-60  |
+| 热层 hook            | `src/hooks/useHotLayer.ts`                       | 1-133 |
+| 覆盖层 hook          | `src/hooks/useOverlayLayer.ts`                   | 1-286 |
+| 网格层 hook          | `src/hooks/useGridLayer.ts`                      | 1-149 |
+| Apollo 只读层        | `src/hooks/useApolloLayer.ts`                    | 1-237 |
+| MapCanvas 组合点     | `src/features/map/components/MapCanvas.tsx`      | 1-46  |
 
 ## 十一、典型时序举例
 

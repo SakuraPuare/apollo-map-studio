@@ -185,7 +185,7 @@ if (state === 'editingPoint') {
 ## 调用点
 
 ```tsx
-// src/components/map/MapCanvas.tsx:36
+// src/features/map/components/MapCanvas.tsx:36
 useMapEventRouter(mapRef, actorRef, bridgeRef);
 ```
 
@@ -204,7 +204,7 @@ useMapEventRouter(mapRef, actorRef, bridgeRef);
 ## 测试
 
 - `src/hooks/__tests__/useMapEventRouter.test.ts`
-- `src/components/map/__tests__/entityMutations.test.ts` —— 检查 mouseup
+- `src/features/map/components/__tests__/entityMutations.test.ts` —— 检查 mouseup
   写回路径的纯函数层
 
 ## 参见

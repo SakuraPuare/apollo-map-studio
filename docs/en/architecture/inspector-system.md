@@ -56,7 +56,7 @@ sequenceDiagram
 
 ## 3. Entry-point dispatch — `InspectorForms.tsx`
 
-`src/components/layout/panels/InspectorForms.tsx:45-80` is the only
+`src/features/editor/components/panels/InspectorForms.tsx:45-80` is the only
 type-dispatch site, a plain `switch (entity.entityType)`:
 
 ```ts
@@ -95,7 +95,7 @@ Design intent:
 generic renderer:
 
 ```tsx
-// src/components/layout/panels/InspectorForms/lane.tsx:32
+// src/features/editor/components/panels/InspectorForms/lane.tsx:32
 export function LaneForm({ entity }: { entity: LaneEntity }) {
   return <SchemaForm schema={LaneInspectorSchema} entity={entity} />;
 }
@@ -185,7 +185,7 @@ during undo, redo, and drag-handle edits.
 ## 6. The `shouldPersistForm` gate against death loops
 
 ```ts
-// src/components/layout/panels/SchemaForm.tsx:106-114
+// src/features/editor/components/panels/SchemaForm.tsx:106-114
 useEffect(() => {
   const subscription = methods.watch((value) => {
     const liveEntity = entityRef.current;
@@ -283,7 +283,7 @@ const methods = useForm<LaneFormValues>({
    creates an internal signal loop. Only write to the store there.
 2. **Do not regress `mode` to `'onSubmit'`** — the Lane regression
    test will fail (see
-   `src/components/layout/panels/__tests__/InspectorForms.test.ts`).
+   `src/features/editor/components/panels/__tests__/InspectorForms.test.ts`).
 3. **Never drop `entityRef.current`**. The closed-over `entity`
    becomes stale across watch ticks; always read from the ref.
 4. **When schema-ifying a new entity**, declare its sections in
@@ -298,12 +298,12 @@ const methods = useForm<LaneFormValues>({
 
 ## 12. Test coverage
 
-| Test                                                              | Asserts                                                          |
-| ----------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `src/components/layout/panels/__tests__/InspectorForms.test.ts`   | Lane form: `shouldPersistLaneForm` / `diffLaneFormAgainstEntity` |
-| `src/components/layout/panels/__tests__/overlapInspector.test.ts` | Overlap selector + object pair editor                            |
-| `src/hooks/__tests__/undoCancel.test.ts`                          | FSM `CANCEL` ordered before `temporal.undo()` (undo invariant)   |
-| `src/lib/__tests__/entityOps.test.ts`                             | entityOps anti-corruption layer                                  |
+| Test                                                                       | Asserts                                                          |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `src/features/editor/components/panels/__tests__/InspectorForms.test.ts`   | Lane form: `shouldPersistLaneForm` / `diffLaneFormAgainstEntity` |
+| `src/features/editor/components/panels/__tests__/overlapInspector.test.ts` | Overlap selector + object pair editor                            |
+| `src/hooks/__tests__/undoCancel.test.ts`                                   | FSM `CANCEL` ordered before `temporal.undo()` (undo invariant)   |
+| `src/core/__tests__/entityOps.test.ts`                                     | entityOps anti-corruption layer                                  |
 
 ## 13. Source map
 
@@ -359,7 +359,7 @@ subscribe to the FSM, but two implicit contracts exist:
 
 Per the user memory, `i18next` has not been adopted. Every label is
 hardcoded English: `Type` / `Length` / `Predecessors`, etc. Enum
-display passes through `getEnumLabel` (`src/lib/enumLabels.ts`),
+display passes through `getEnumLabel` (`src/utils/enumLabels.ts`),
 which is the only future i18n hook — translating that function
 covers enum option labels, but ordinary field labels still have no
 translation pathway.

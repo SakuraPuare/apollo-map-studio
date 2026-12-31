@@ -184,11 +184,11 @@ p.forward([500000, 4500000]);
 ## 相关源码 / Source links
 
 - `src/io/proto/projection.ts:1-81`
-- `src/components/dialogs/ProjPickerDialog.tsx:1-231`
+- `src/features/editor/components/dialogs/ProjPickerDialog.tsx:1-231`
 - `src/store/projDialogStore.ts`
 - `src/store/apolloMapStore.ts`
 - `src/core/geometry/coords.ts`
-- `src/lib/geo.ts:22-58` — haversine 与米/度换算
+- `src/utils/geo.ts:22-58` — haversine 与米/度换算
 
 ## 相关文档 / See also
 

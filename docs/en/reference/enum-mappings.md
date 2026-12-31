@@ -5,7 +5,7 @@ description: Three-way mapping table (proto numeric / TS string literal / human 
 
 # Enum Mappings
 
-This page is the visual cross-reference for `src/lib/enumLabels.ts`. Every
+This page is the visual cross-reference for `src/utils/enumLabels.ts`. Every
 inspector dropdown, command palette entry, and status-bar string ultimately
 flows through `getEnumLabel(category, value)`. The tables below are the
 authoritative ground truth.
@@ -16,7 +16,7 @@ authoritative ground truth.
    `src/proto/map_msgs/*.proto`.
 2. **TS string literal**: the union literal in `src/types/apollo.ts`,
    for example `'CITY_DRIVING'`.
-3. **Human label**: the UI string from `src/lib/enumLabels.ts:47-150`.
+3. **Human label**: the UI string from `src/utils/enumLabels.ts:47-150`.
 
 All three must agree. Any change to one requires synchronised edits to
 the other two.
@@ -25,7 +25,7 @@ the other two.
 ## Registry
 
 ```ts
-// src/lib/enumLabels.ts:30-43
+// src/utils/enumLabels.ts:30-43
 export type EnumCategory =
   | 'laneType'
   | 'laneTurn'
@@ -43,7 +43,7 @@ export type EnumCategory =
 ```
 
 ```ts
-// src/lib/enumLabels.ts:173-175
+// src/utils/enumLabels.ts:173-175
 export function getEnumLabel(category: EnumCategory, value: string): string {
   return REGISTRY[category][value] ?? value;
 }
@@ -58,7 +58,7 @@ entries leak the short code. Keep this page and `enumLabels.ts` in sync.
 ## Lane.LaneType
 
 Source: `src/proto/map_msgs/map_lane.proto:70-78`,
-`src/types/apollo.ts:105-112`, `src/lib/enumLabels.ts:47-55`.
+`src/types/apollo.ts:105-112`, `src/utils/enumLabels.ts:47-55`.
 
 | Proto # | TS literal     | UI label     |
 | ------- | -------------- | ------------ |
@@ -73,7 +73,7 @@ Source: `src/proto/map_msgs/map_lane.proto:70-78`,
 ## Lane.LaneTurn
 
 Source: `src/proto/map_msgs/map_lane.proto:81-86`,
-`src/lib/enumLabels.ts:57-62`.
+`src/utils/enumLabels.ts:57-62`.
 
 | Proto # | TS literal   | UI label   |
 | ------- | ------------ | ---------- |
@@ -85,7 +85,7 @@ Source: `src/proto/map_msgs/map_lane.proto:81-86`,
 ## Lane.LaneDirection
 
 Source: `src/proto/map_msgs/map_lane.proto:98-102`,
-`src/lib/enumLabels.ts:64-68`.
+`src/utils/enumLabels.ts:64-68`.
 
 | Proto # | TS literal    | UI label      |
 | ------- | ------------- | ------------- |
@@ -96,7 +96,7 @@ Source: `src/proto/map_msgs/map_lane.proto:98-102`,
 ## LaneBoundaryType.Type
 
 Source: `src/proto/map_msgs/map_lane.proto:8-22`,
-`src/lib/enumLabels.ts:70-78`.
+`src/utils/enumLabels.ts:70-78`.
 
 | Proto # | TS literal      | UI label      |
 | ------- | --------------- | ------------- |
@@ -111,7 +111,7 @@ Source: `src/proto/map_msgs/map_lane.proto:8-22`,
 ## Junction.Type
 
 Source: `src/proto/map_msgs/map_junction.proto:15-22`,
-`src/lib/enumLabels.ts:80-87`.
+`src/utils/enumLabels.ts:80-87`.
 
 | Proto # | TS literal   | UI label    |
 | ------- | ------------ | ----------- |
@@ -125,7 +125,7 @@ Source: `src/proto/map_msgs/map_junction.proto:15-22`,
 ## Signal.Type
 
 Source: `src/proto/map_msgs/map_signal.proto:38-45`,
-`src/lib/enumLabels.ts:89-96`.
+`src/utils/enumLabels.ts:89-96`.
 
 | Proto # | TS literal         | UI label           |
 | ------- | ------------------ | ------------------ |
@@ -139,7 +139,7 @@ Source: `src/proto/map_msgs/map_signal.proto:38-45`,
 ## SignInfo.Type
 
 Source: `src/proto/map_msgs/map_signal.proto:28-35`,
-`src/lib/enumLabels.ts:98-101`.
+`src/utils/enumLabels.ts:98-101`.
 
 | Proto # | TS literal             | UI label             |
 | ------- | ---------------------- | -------------------- |
@@ -149,7 +149,7 @@ Source: `src/proto/map_msgs/map_signal.proto:28-35`,
 ## Subsignal.Type
 
 Source: `src/proto/map_msgs/map_signal.proto:10-19`,
-`src/lib/enumLabels.ts:103-112`.
+`src/utils/enumLabels.ts:103-112`.
 
 | Proto # | TS literal                | UI label            |
 | ------- | ------------------------- | ------------------- |
@@ -165,7 +165,7 @@ Source: `src/proto/map_msgs/map_signal.proto:10-19`,
 ## StopSign.StopType
 
 Source: `src/proto/map_msgs/map_stop_sign.proto:17-25`,
-`src/lib/enumLabels.ts:114-121`.
+`src/utils/enumLabels.ts:114-121`.
 
 | Proto # | TS literal          | UI label  |
 | ------- | ------------------- | --------- |
@@ -179,7 +179,7 @@ Source: `src/proto/map_msgs/map_stop_sign.proto:17-25`,
 ## Road.Type
 
 Source: `src/proto/map_msgs/map_road.proto:57-63`,
-`src/lib/enumLabels.ts:123-128`.
+`src/utils/enumLabels.ts:123-128`.
 
 | Proto # | TS literal     | UI label  |
 | ------- | -------------- | --------- |
@@ -191,7 +191,7 @@ Source: `src/proto/map_msgs/map_road.proto:57-63`,
 ## Passage.Type
 
 Source: `src/proto/map_msgs/map_pnc_junction.proto:16-21`,
-`src/lib/enumLabels.ts:130-134`.
+`src/utils/enumLabels.ts:130-134`.
 
 | Proto # | TS literal        | UI label |
 | ------- | ----------------- | -------- |
@@ -202,7 +202,7 @@ Source: `src/proto/map_msgs/map_pnc_junction.proto:16-21`,
 ## Area.Type
 
 Source: `src/proto/map_msgs/map_area.proto:9-15`,
-`src/lib/enumLabels.ts:136-142`.
+`src/utils/enumLabels.ts:136-142`.
 
 | Proto # | TS literal    | UI label    |
 | ------- | ------------- | ----------- |
@@ -215,7 +215,7 @@ Source: `src/proto/map_msgs/map_area.proto:9-15`,
 ## BarrierGate.BarrierGateType
 
 Source: `src/proto/map_msgs/map_barrier_gate.proto:9-15`,
-`src/lib/enumLabels.ts:144-150`.
+`src/utils/enumLabels.ts:144-150`.
 
 | Proto # | TS literal    | UI label    |
 | ------- | ------------- | ----------- |

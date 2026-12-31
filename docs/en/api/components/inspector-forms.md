@@ -7,16 +7,16 @@ description: Entity-detail form dispatcher — routes to 17 Apollo form variants
 
 > Source:
 >
-> - `src/components/layout/panels/InspectorForms.tsx` (dispatcher + re-exports)
-> - `src/components/layout/panels/InspectorForms/lane.tsx` (Lane → SchemaForm wrapper)
-> - `src/components/layout/panels/InspectorForms/pncJunction.tsx` (bespoke)
-> - `src/components/layout/panels/InspectorForms/overlap.tsx` (bespoke + override pinning)
-> - `src/components/layout/panels/InspectorForms/<entity>.tsx` (simple hand-written forms)
-> - `src/components/layout/panels/InspectorForms/readOnly.tsx` (summary and geometry-edit forms)
-> - `src/components/layout/panels/InspectorForms/formSync.ts` (hand-written form sync hook)
-> - `src/components/layout/panels/InspectorForms/DrawingForm.tsx` (fallback for drawing primitives)
-> - `src/components/layout/panels/InspectorForms/resolver.ts` (zod resolver helper)
-> - `src/components/layout/panels/SchemaForm.tsx` (schema-driven generic form)
+> - `src/features/editor/components/panels/InspectorForms.tsx` (dispatcher + re-exports)
+> - `src/features/editor/components/panels/InspectorForms/lane.tsx` (Lane → SchemaForm wrapper)
+> - `src/features/editor/components/panels/InspectorForms/pncJunction.tsx` (bespoke)
+> - `src/features/editor/components/panels/InspectorForms/overlap.tsx` (bespoke + override pinning)
+> - `src/features/editor/components/panels/InspectorForms/<entity>.tsx` (simple hand-written forms)
+> - `src/features/editor/components/panels/InspectorForms/readOnly.tsx` (summary and geometry-edit forms)
+> - `src/features/editor/components/panels/InspectorForms/formSync.ts` (hand-written form sync hook)
+> - `src/features/editor/components/panels/InspectorForms/DrawingForm.tsx` (fallback for drawing primitives)
+> - `src/features/editor/components/panels/InspectorForms/resolver.ts` (zod resolver helper)
+> - `src/features/editor/components/panels/SchemaForm.tsx` (schema-driven generic form)
 
 ## Purpose & UX role
 
@@ -206,25 +206,25 @@ sequenceDiagram
 
 ## Source map
 
-| Concern                      | File location                                                            |
-| ---------------------------- | ------------------------------------------------------------------------ |
-| EntityForm dispatcher        | `InspectorForms.tsx:45-80`                                               |
-| Lane re-exports              | `InspectorForms.tsx:39-44`                                               |
-| LaneForm                     | `InspectorForms/lane.tsx:32-34`                                          |
-| SchemaForm body              | `SchemaForm.tsx:53-136`                                                  |
-| SchemaForm same-id drift     | `SchemaForm.tsx:85-101`                                                  |
-| SchemaForm watch persistence | `SchemaForm.tsx:105-114`                                                 |
-| Hand-written form sync hook  | `formSync.ts`                                                            |
-| SignalForm special case      | `signal.tsx`                                                             |
-| PNCJunctionForm              | `pncJunction.tsx:151-262`                                                |
-| OverlapForm + override       | `overlap.tsx:65-212`                                                     |
-| DrawingForm fallback         | `DrawingForm.tsx:4-23`                                                   |
-| zodResolverZ4                | `resolver.ts:9-11`                                                       |
-| Geometry/sample editors      | `geometryPointsEditor.tsx` / `geometryPointsModel.ts`                    |
-| Road sections/boundary       | `road.tsx` / `roadFormModel.ts`                                          |
-| Overlap object/region model  | `overlap.tsx` / `overlapModel.ts`                                        |
-| Editable entity ID           | `entityIdField.tsx` / `entityIdFieldModel.ts`                            |
-| Schema definitions           | `src/components/layout/panels/inspectorSchema.ts` / `src/lib/schemas.ts` |
+| Concern                      | File location                                                                       |
+| ---------------------------- | ----------------------------------------------------------------------------------- |
+| EntityForm dispatcher        | `InspectorForms.tsx:45-80`                                                          |
+| Lane re-exports              | `InspectorForms.tsx:39-44`                                                          |
+| LaneForm                     | `InspectorForms/lane.tsx:32-34`                                                     |
+| SchemaForm body              | `SchemaForm.tsx:53-136`                                                             |
+| SchemaForm same-id drift     | `SchemaForm.tsx:85-101`                                                             |
+| SchemaForm watch persistence | `SchemaForm.tsx:105-114`                                                            |
+| Hand-written form sync hook  | `formSync.ts`                                                                       |
+| SignalForm special case      | `signal.tsx`                                                                        |
+| PNCJunctionForm              | `pncJunction.tsx:151-262`                                                           |
+| OverlapForm + override       | `overlap.tsx:65-212`                                                                |
+| DrawingForm fallback         | `DrawingForm.tsx:4-23`                                                              |
+| zodResolverZ4                | `resolver.ts:9-11`                                                                  |
+| Geometry/sample editors      | `geometryPointsEditor.tsx` / `geometryPointsModel.ts`                               |
+| Road sections/boundary       | `road.tsx` / `roadFormModel.ts`                                                     |
+| Overlap object/region model  | `overlap.tsx` / `overlapModel.ts`                                                   |
+| Editable entity ID           | `entityIdField.tsx` / `entityIdFieldModel.ts`                                       |
+| Schema definitions           | `src/features/editor/components/panels/inspectorSchema.ts` / `src/utils/schemas.ts` |
 
 ## Cross-references
 

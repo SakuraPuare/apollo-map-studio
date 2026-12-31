@@ -5,7 +5,7 @@ description: 24-pixel bottom status bar — surfaces app mode, FSM state, entity
 
 # StatusBar
 
-> Source: `src/components/layout/StatusBar.tsx`
+> Source: `src/layouts/StatusBar.tsx`
 
 ## Purpose & UX role
 

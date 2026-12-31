@@ -20,7 +20,7 @@ flowchart LR
   Validate -- reject --> Console[console.warn rejected]
 ```
 
-数据来源是 `useMapStore.entities`；`buildTree(entities)`（`src/components/layout/panels/LayerTree/treeBuilder.ts:7-126`）一次性把扁平的 `Map<id, MapEntity>` 拼装成一棵：
+数据来源是 `useMapStore.entities`；`buildTree(entities)`（`src/features/editor/components/panels/LayerTree/treeBuilder.ts:7-126`）一次性把扁平的 `Map<id, MapEntity>` 拼装成一棵：
 
 ```
 Roads
@@ -80,7 +80,7 @@ type TreeNode = {
 
 ### 2. 拖拽改归属 / Reparent
 
-`react-arborist` 的 `onMove` 触发 `handleMove`。允许性由 `canReparent(child, target, entities)` 校验（`src/lib/entityOps.ts`）：
+`react-arborist` 的 `onMove` 触发 `handleMove`。允许性由 `canReparent(child, target, entities)` 校验（`src/core/entityOps.ts`）：
 
 | child  | 合法 parentTarget                                                                              |
 | ------ | ---------------------------------------------------------------------------------------------- |
@@ -98,7 +98,7 @@ LayerTree 的「+」按钮（`createRoad`、`createRSU`，见 `LayerTree.tsx:25-
 - 新 road：`{ id: nextEntityId('road'), entityType: 'road', sections: [{ id: nextSubId('section'), laneIds: [] }], junctionId: null, type: 'CITY_ROAD' }`
 - 新 RSU：`{ id: nextEntityId('rsu'), entityType: 'rsu', junctionId: null, overlapIds: [] }`
 
-ID 生成器 `nextEntityId / nextSubId / SUB_PREFIX` 在 `src/lib/idGenerator.ts`，确保唯一。
+ID 生成器 `nextEntityId / nextSubId / SUB_PREFIX` 在 `src/utils/idGenerator.ts`，确保唯一。
 
 ### 4. 删除 / 重命名
 
@@ -153,14 +153,14 @@ ID 生成器 `nextEntityId / nextSubId / SUB_PREFIX` 在 `src/lib/idGenerator.ts
 
 ## 相关源码 / Source links
 
-- 入口：`src/components/layout/panels/LayerTree.tsx:1-100`
-- 树构建：`src/components/layout/panels/LayerTree/treeBuilder.ts`
-- 节点渲染：`src/components/layout/panels/LayerTree/Node.tsx`
-- 类型：`src/components/layout/panels/LayerTree/types.ts`
-- 常量：`src/components/layout/panels/LayerTree/constants.ts`
-- canReparent：`src/lib/entityOps.ts`（搜 `canReparent`）
-- ID 生成：`src/lib/idGenerator.ts`
-- Outline 健康：`src/components/layout/panels/MapOutline.tsx`
+- 入口：`src/features/editor/components/panels/LayerTree.tsx:1-100`
+- 树构建：`src/features/editor/components/panels/LayerTree/treeBuilder.ts`
+- 节点渲染：`src/features/editor/components/panels/LayerTree/Node.tsx`
+- 类型：`src/features/editor/components/panels/LayerTree/types.ts`
+- 常量：`src/features/editor/components/panels/LayerTree/constants.ts`
+- canReparent：`src/core/entityOps.ts`（搜 `canReparent`）
+- ID 生成：`src/utils/idGenerator.ts`
+- Outline 健康：`src/features/editor/components/panels/MapOutline.tsx`
 
 ## 相关文档 / See also
 

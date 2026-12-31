@@ -187,15 +187,15 @@ const LazyEntityForm = lazy(() => import('../panels/InspectorForms'));
 
 ## 相关源码 / Source
 
-- `src/components/layout/ActivityBar.tsx` — 5-tab 图标栏
-- `src/components/layout/panels/SidebarPanel.tsx` — sidebar 内容路由
-- `src/components/layout/panels/MapOutline.tsx` — Explorer 面板
-- `src/components/layout/panels/LayerTree.tsx` — Layers 面板
-- `src/components/layout/panels/SearchPanel.tsx` — Search 面板
-- `src/components/layout/panels/TimelinePanel.tsx` — Timeline 面板
-- `src/components/layout/WorkspaceLayout.tsx:106-115` — Dockview onReady
-- `src/components/layout/WorkspaceLayout/dockviewLayout.ts` — 布局保存/恢复
-- `src/components/layout/WorkspaceLayout/lazyPanels.tsx` — lazy 注册
+- `src/layouts/ActivityBar.tsx` — 5-tab 图标栏
+- `src/features/editor/components/panels/SidebarPanel.tsx` — sidebar 内容路由
+- `src/features/editor/components/panels/MapOutline.tsx` — Explorer 面板
+- `src/features/editor/components/panels/LayerTree.tsx` — Layers 面板
+- `src/features/editor/components/panels/SearchPanel.tsx` — Search 面板
+- `src/features/scenario/components/TimelinePanel.tsx` — Timeline 面板
+- `src/layouts/WorkspaceLayout.tsx:106-115` — Dockview onReady
+- `src/layouts/WorkspaceLayout/dockviewLayout.ts` — 布局保存/恢复
+- `src/layouts/WorkspaceLayout/lazyPanels.tsx` — lazy 注册
 - `src/context/SidebarContext.tsx` — `useSidebar()` hook
 
 ## SidebarContext 与 Tab 切换 / Sidebar Context

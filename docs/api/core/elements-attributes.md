@@ -15,7 +15,7 @@ description: src/core/elements/attributes/{spec,types,parser,apply}.ts — 批�
 该子模块位于 `core/` 层，是 Toolbox 批量实体属性功能的后端：它只依赖 `@/lib/schemas`（枚举 option 数组）、`@/types/*` 与 `@/core/elements/{renameEntityId,roadBoundary}`，不依赖 store、hooks 或组件。没有 barrel 文件；调用方按具体路径 import：
 
 - `src/store/mapStore.ts` 使用 `parseAttributesTsv`、`applyAttributeRows` 与 `MapAttributesType`；
-- `src/components/layout/panels/MapAttributesDialog.tsx` 使用 `MAP_ATTRIBUTES_TYPES`、`isMapAttributesType`、`headerHintForType`。
+- `src/features/editor/components/panels/MapAttributesDialog.tsx` 使用 `MAP_ATTRIBUTES_TYPES`、`isMapAttributesType`、`headerHintForType`。
 
 面向用户的 TSV 格式说明见 [MapAttributesDialog](../components/map-attributes-dialog.md)；写入入口见 [`mapStore.applyBulkAttributes`](../store/map-store.md)。
 
@@ -88,7 +88,7 @@ export function headerHintForType(type: MapAttributesType): string;
 | `yieldSign` / `speedBump` / `crosswalk` / `clearArea` / `pncJunction` / `parkingLot` | `overlapIds`                                 |
 | `polygon` / `polyline` / `bezier` / `arc` / `rect` / `catmullRom` / `speedControl`   | 无（仅 `id`，rename-only）                   |
 
-`type` 的枚举数组直接复用 `src/lib/schemas.ts` 的 option 数组：`stopSignTypeOptions`、`junctionTypeOptions`、`barrierGateTypeOptions`、`areaTypeOptions`；核心类型的枚举同样来自对应 option 数组（`laneTypeOptions`、`laneTurnOptions`、`laneDirectionOptions`、`boundaryTypeOptions`、`roadTypeOptions`、`signalTypeOptions`、`signInfoTypeOptions`、`subsignalTypeOptions`）。其中 `signInfoTypeOptions` 仅包含 `'NO_RIGHT_TURN_ON_RED'`——`None` 不是可写 TSV 值（缺少条目即表示无 signInfo）。
+`type` 的枚举数组直接复用 `src/utils/schemas.ts` 的 option 数组：`stopSignTypeOptions`、`junctionTypeOptions`、`barrierGateTypeOptions`、`areaTypeOptions`；核心类型的枚举同样来自对应 option 数组（`laneTypeOptions`、`laneTurnOptions`、`laneDirectionOptions`、`boundaryTypeOptions`、`roadTypeOptions`、`signalTypeOptions`、`signInfoTypeOptions`、`subsignalTypeOptions`）。其中 `signInfoTypeOptions` 仅包含 `'NO_RIGHT_TURN_ON_RED'`——`None` 不是可写 TSV 值（缺少条目即表示无 signInfo）。
 
 `headerHintForType(type)`：`lane` / `road` / `overlap` / `signal` 返回各自 full columns 以 tab 连接；其他类型返回 `['id', ...spec.fields.map(column)].join('\t')`（rename-only 类型返回 `id`）。
 
@@ -258,8 +258,8 @@ export function applyAttributeRows(
 ## 消费者与测试
 
 - `src/store/mapStore.ts`：`createAttributesActions.applyBulkAttributes(type, tsv)` → parser → apply → 写入 `entities` + 重置缓存；只读守卫在此层返回错误。
-- `src/components/layout/panels/MapAttributesDialog.tsx`：类型下拉与表头提示使用 `spec.ts` 常量，提交走 `mapStore.applyBulkAttributes`。
-- 测试：`src/components/layout/panels/__tests__/mapAttributesDialog.model.test.tsx`（解析、列适用性拒绝、全部类型应用、swap/chain 重命名、原子失败、只读拦截）。
+- `src/features/editor/components/panels/MapAttributesDialog.tsx`：类型下拉与表头提示使用 `spec.ts` 常量，提交走 `mapStore.applyBulkAttributes`。
+- 测试：`src/features/editor/components/panels/__tests__/mapAttributesDialog.model.test.tsx`（解析、列适用性拒绝、全部类型应用、swap/chain 重命名、原子失败、只读拦截）。
 
 ## 相关页面
 

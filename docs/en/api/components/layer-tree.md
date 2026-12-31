@@ -7,11 +7,11 @@ description: react-arborist drag-and-drop tree for Apollo entities — reparent 
 
 > Source:
 >
-> - `src/components/layout/panels/LayerTree.tsx`
-> - `src/components/layout/panels/LayerTree/Node.tsx`
-> - `src/components/layout/panels/LayerTree/treeBuilder.ts`
-> - `src/components/layout/panels/LayerTree/types.ts`
-> - `src/components/layout/panels/LayerTree/constants.ts`
+> - `src/features/editor/components/panels/LayerTree.tsx`
+> - `src/features/editor/components/panels/LayerTree/Node.tsx`
+> - `src/features/editor/components/panels/LayerTree/treeBuilder.ts`
+> - `src/features/editor/components/panels/LayerTree/types.ts`
+> - `src/features/editor/components/panels/LayerTree/constants.ts`
 
 ## Purpose & UX role
 
@@ -156,7 +156,7 @@ Each row is 39px:
 | Tree builder                  | `LayerTree/treeBuilder.ts` (entire) |
 | TYPE_LABELS / TOP_LEVEL_ORDER | `LayerTree/constants.ts`            |
 | `TreeNode` / `DropKind`       | `LayerTree/types.ts`                |
-| `entityOps.canReparent`       | `src/lib/entityOps.ts`              |
+| `entityOps.canReparent`       | `src/core/entityOps.ts`             |
 
 ## Cross-references
 

@@ -59,7 +59,7 @@ test.describe('SearchPanel E2E', () => {
     await search.fill('road');
     const road = resultRow(page, 'road_1');
     await expect(road).toBeVisible();
-    await expect(road).not.toHaveClass(/bg-cyan-500\/15/);
+    await expect(road).not.toHaveClass(/bg-primary\/15/);
 
     await road.click();
     await expect(page.getByTestId('status-editor-mode')).toHaveText('Selected');
@@ -70,7 +70,7 @@ test.describe('SearchPanel E2E', () => {
     await selectLayerEntity(ams.page, 'rsu', 'RSU_1');
     await openSearchPanel(page);
     await expect(searchInput(page)).toHaveValue('road');
-    await expect(resultRow(page, 'road_1')).not.toHaveClass(/bg-cyan-500\/15/);
+    await expect(resultRow(page, 'road_1')).not.toHaveClass(/bg-primary\/15/);
 
     await searchInput(page).fill('rsu');
     await expectSelected(resultRow(page, 'RSU_1'));
@@ -250,5 +250,5 @@ async function expectMatchCount(page: Page, text: string): Promise<void> {
 }
 
 async function expectSelected(row: Locator): Promise<void> {
-  await expect(row).toHaveClass(/bg-cyan-500\/15/);
+  await expect(row).toHaveClass(/bg-primary\/15/);
 }

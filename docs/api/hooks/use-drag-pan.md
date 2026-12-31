@@ -188,7 +188,7 @@ maplibre 的 `dragPan.disable/enable` 内部不轻量。
 ## 调用点
 
 ```tsx
-// src/components/map/MapCanvas.tsx:43
+// src/features/map/components/MapCanvas.tsx:43
 useDragPan(mapRef, actorRef);
 ```
 

@@ -5,7 +5,7 @@ description: Bottom timeline panel for Scene mode — transport controls + conta
 
 # TimelinePanel
 
-> Source: `src/components/layout/panels/TimelinePanel.tsx`
+> Source: `src/features/scenario/components/TimelinePanel.tsx`
 
 ## Purpose & UX role
 

@@ -6,7 +6,7 @@ description: Offline activation, machine binding, Ed25519 public-key signature v
 # License System
 
 > Desktop only. Web builds use the renderer fallback in
-> `src/lib/license-bridge.ts` and stay in a perpetual trial.
+> `src/api/license-bridge.ts` and stay in a perpetual trial.
 > Key files:
 >
 > - `electron/license/manager.cts` — state machine + IPC handlers
@@ -16,8 +16,8 @@ description: Offline activation, machine binding, Ed25519 public-key signature v
 > - `electron/license/crypto.cts` — Ed25519 / AES-GCM / HKDF / HMAC
 > - `electron/license/public-key.cts` — embedded public key + pepper
 > - `electron/license/types.cts` — shared types
-> - `src/lib/license-bridge.ts` — renderer adapter
-> - `src/lib/editable-guard.ts` — edit interception
+> - `src/api/license-bridge.ts` — renderer adapter
+> - `src/stores/editableGuard.ts` — edit interception
 
 ## 1. Goals
 
@@ -290,7 +290,7 @@ representation changes.
 
 ## 11. Renderer interception — `editableGuard`
 
-`src/lib/editable-guard.ts:21-36`:
+`src/stores/editableGuard.ts:21-36`:
 
 ```ts
 export function assertEditable(action = 'edit'): boolean {
@@ -318,7 +318,7 @@ Call sites:
 ## 12. Public API (renderer side)
 
 ```ts
-// src/lib/license-bridge.ts
+// src/api/license-bridge.ts
 licenseBridge.getState():        Promise<LicenseState>
 licenseBridge.getMachineCode():  Promise<string>
 licenseBridge.activate(code):    Promise<ActivationResult>

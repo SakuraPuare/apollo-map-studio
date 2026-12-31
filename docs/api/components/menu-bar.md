@@ -5,7 +5,7 @@ description: 顶部 8px 高度的菜单条——动态从 Action Registry 读取
 
 # MenuBar
 
-> 源码：`src/components/layout/MenuBar.tsx`
+> 源码：`src/layouts/MenuBar.tsx`
 
 ## 用途与 UX 角色
 

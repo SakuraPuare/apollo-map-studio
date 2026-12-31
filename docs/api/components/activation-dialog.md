@@ -5,7 +5,7 @@ description: 激活弹窗——展示机器码 + 接受激活码（Ed25519 签�
 
 # ActivationDialog
 
-> 源码：`src/components/license/ActivationDialog.tsx`
+> 源码：`src/features/license/components/ActivationDialog.tsx`
 
 ## 用途与 UX 角色
 
@@ -121,7 +121,7 @@ z-[100] 与 [TaskProgressOverlay](./task-progress-overlay.md) 同层——但 Ac
 | `handleActivate`     | `ActivationDialog.tsx:74-96`   |
 | Activated state 显示 | `ActivationDialog.tsx:148-158` |
 | Tampered 提示        | `ActivationDialog.tsx:184-190` |
-| `licenseBridge`      | `src/lib/license-bridge.ts`    |
+| `licenseBridge`      | `src/api/license-bridge.ts`    |
 | 主进程激活实现       | `electron/main/license/*`      |
 
 ## 跨页参考

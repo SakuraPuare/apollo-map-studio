@@ -14,7 +14,7 @@ description: Exposes apolloMapStudio / apolloMapStudioLicense via contextBridge.
 1. `window.apolloMapStudio` — app info, Help, window controls, window-state subscription, and native-menu action subscription.
 2. `window.apolloMapStudioLicense` — the licensing IPC client.
 
-The renderer wraps these via `src/lib/app-bridge.ts` and `src/lib/license-bridge.ts` so the "object is undefined" case (browser preview) never reaches consumer code.
+The renderer wraps these via `src/api/app-bridge.ts` and `src/api/license-bridge.ts` so the "object is undefined" case (browser preview) never reaches consumer code.
 
 ## contextBridge exposure #1: `apolloMapStudio`
 
@@ -115,7 +115,7 @@ contextBridge.exposeInMainWorld('apolloMapStudioLicense', licenseApi);
 
 | Window object                                  | Renderer type                                 | Main-process implementation                  |
 | ---------------------------------------------- | --------------------------------------------- | -------------------------------------------- |
-| `window.apolloMapStudio`                       | inline type in `src/lib/app-bridge.ts`        | app/window/native menu IPC                   |
+| `window.apolloMapStudio`                       | inline type in `src/api/app-bridge.ts`        | app/window/native menu IPC                   |
 | `window.apolloMapStudioLicense.getState`       | `() => Promise<LicenseState>`                 | `LicenseManager.refresh()`                   |
 | `window.apolloMapStudioLicense.getMachineCode` | `() => Promise<string>`                       | `MachineCodeResult.code`                     |
 | `window.apolloMapStudioLicense.activate`       | `(code: string) => Promise<ActivationResult>` | `LicenseManager.activate(code)`              |
@@ -152,7 +152,7 @@ Sandbox preload cannot expose a full `EventEmitter` through contextBridge (funct
 
 Main consumers:
 
-- `src/lib/app-bridge.ts` — wraps the `window.apolloMapStudio` app/runtime, Help, window, and native-menu action APIs.
+- `src/api/app-bridge.ts` — wraps the `window.apolloMapStudio` app/runtime, Help, window, and native-menu action APIs.
 - [`license-bridge`](../lib/license-bridge.md) — wraps `window.apolloMapStudioLicense?.xxx ?? fallback()`.
 
 UI components must not access these `window` objects directly — they go through `appBridge` / `licenseBridge`.

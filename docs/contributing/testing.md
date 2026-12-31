@@ -121,9 +121,9 @@ PLAYWRIGHT_BASE_URL=http://127.0.0.1:4460 \
 # 8) 相关单元测试
 pnpm test scripts/__tests__/exact-map-compare.test.ts
 pnpm exec vitest run --config tests/e2e/helpers/__tests__/vitest.config.ts
-pnpm test src/components/layout/panels/__tests__/mapAttributesDialog.ssr.test.tsx
-pnpm test src/components/layout/panels/__tests__/mapAttributesDialog.model.test.tsx
-pnpm test src/components/layout/panels/__tests__/inspectorEditing.ssr.test.tsx
+pnpm test src/features/editor/components/panels/__tests__/mapAttributesDialog.ssr.test.tsx
+pnpm test src/features/editor/components/panels/__tests__/mapAttributesDialog.model.test.tsx
+pnpm test src/features/editor/components/panels/__tests__/inspectorEditing.ssr.test.tsx
 pnpm test src/core/elements/__tests__/renameEntityIds.test.ts
 ```
 

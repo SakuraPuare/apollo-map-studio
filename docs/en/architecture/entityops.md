@@ -5,7 +5,7 @@ description: src/lib/entityOps — the Apollo proto anti-corruption facade in de
 
 # entityOps Module
 
-`src/lib/entityOps.ts` (40 lines) is a **facade**: it exposes every
+`src/core/entityOps.ts` (40 lines) is a **facade**: it exposes every
 Apollo-proto-aware operation — geometry, editing, validation, cascade
 deletion, reparenting, type guards — as a proto-agnostic `MapEntity` API.
 Components, hooks, and stores import only `@/lib/entityOps`; they never
@@ -220,11 +220,11 @@ you; custom scripts must mirror that pattern.
 
 ## 11. Source map
 
-- `src/lib/entityOps.ts:1-39` — facade
-- `src/lib/entityOps/edit.ts:1-92`
-- `src/lib/entityOps/typeGuards.ts:1-28`
-- `src/lib/entityOps/cascadeDeleteRefs.ts:1-214`
-- `src/lib/entityOps/reparent.ts:1-212`
+- `src/core/entityOps.ts:1-39` — facade
+- `src/core/entityOps/edit.ts:1-92`
+- `src/core/entityOps/typeGuards.ts:1-28`
+- `src/core/entityOps/cascadeDeleteRefs.ts:1-214`
+- `src/core/entityOps/reparent.ts:1-212`
 - `src/types/apollo.ts` — proto field definitions (internal)
 - `src/core/elements/derive.ts` — derive engine
 - `src/core/geometry/apolloCompile.ts` — internal proto-aware compiler

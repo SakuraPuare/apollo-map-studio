@@ -282,12 +282,12 @@ ActionDef.shortcut = '⇧⌘Z'
 
 ## 消费者清单
 
-| 消费方                                            | 调用                                                                                             |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `src/components/layout/MenuBar.tsx`               | `getMenuNames()` + `getMenuActions(menu)`                                                        |
-| `src/components/layout/panels/CommandPalette.tsx` | `getCommandPaletteActions()`                                                                     |
-| `src/components/layout/ToolStrip.tsx`             | `getToolStripSlotActions('view' / 'selection')` + `ACTION_MAP.get(id)?.drawTool`                 |
-| `src/hooks/useActionDispatcher.ts`                | `getKeyBindingActions()` + `matchesKeybinding(e, kb)`，并 switch on `ActionId`（编译期检查穷举） |
+| 消费方                                                     | 调用                                                                                             |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `src/layouts/MenuBar.tsx`                                  | `getMenuNames()` + `getMenuActions(menu)`                                                        |
+| `src/features/editor/components/panels/CommandPalette.tsx` | `getCommandPaletteActions()`                                                                     |
+| `src/layouts/ToolStrip.tsx`                                | `getToolStripSlotActions('view' / 'selection')` + `ACTION_MAP.get(id)?.drawTool`                 |
+| `src/hooks/useActionDispatcher.ts`                         | `getKeyBindingActions()` + `matchesKeybinding(e, kb)`，并 switch on `ActionId`（编译期检查穷举） |
 
 ## 加新动作的 checklist
 

@@ -5,7 +5,7 @@ description: Wraps window.apolloMapStudioLicense (exposed by preload), unifies t
 
 # `license-bridge` — renderer IPC wrapper for licensing
 
-> Source: `src/lib/license-bridge.ts` · 106 lines
+> Source: `src/api/license-bridge.ts` · 106 lines
 
 ## Purpose
 
@@ -198,8 +198,8 @@ No standalone tests; covered indirectly through `licenseStore`. Unit tests can s
 ## Consumers
 
 - `src/store/licenseStore.ts` — `hydrate()` / `setState` / `onChange`
-- `src/components/license/ActivationDialog.tsx` — `activate(code)`
-- `src/components/license/LicenseBanner.tsx` — `getMachineCode` for the copy button
+- `src/features/license/components/ActivationDialog.tsx` — `activate(code)`
+- `src/features/license/components/LicenseBanner.tsx` — `getMachineCode` for the copy button
 
 ## Source map
 
@@ -311,4 +311,4 @@ Vitest's `vi.stubGlobal` + jsdom is enough to exercise `licenseStore.hydrate()` 
 - [`editable-guard`](./editable-guard.md) — store-mutator guard
 - [`preload.cts`](../electron/preload.md) — exposes `apolloMapStudioLicense`
 - [`license-manager`](../electron/license-manager.md) — main-process state machine
-- `src/components/license/*` — UI consumers
+- `src/features/license/components/*` — UI consumers

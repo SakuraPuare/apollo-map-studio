@@ -5,7 +5,7 @@ description: The single boundary between the UI and Apollo proto domain. Bundles
 
 # `entityOps` — Apollo proto anti-corruption layer
 
-> Source: `src/lib/entityOps.ts` (barrel) plus `src/lib/entityOps/{edit,typeGuards,cascadeDeleteRefs,reparent}.ts`
+> Source: `src/core/entityOps.ts` (barrel) plus `src/core/entityOps/{edit,typeGuards,cascadeDeleteRefs,reparent}.ts`
 
 ## Purpose
 
@@ -246,7 +246,7 @@ UI must import from `@/lib/entityOps`, never `core/geometry/apolloCompile`.
 
 ## Test coverage
 
-`src/lib/__tests__/entityOps.test.ts` exercises:
+`src/core/__tests__/entityOps.test.ts` exercises:
 
 - `cascadeDeleteRefsFull` — delete lane → other lanes' `predecessorIds` are stripped; delete junction → `lane.junctionId = null`; delete one of two overlap participants → cascadeRemoved
 - `reparent` — lane→junction, lane→roadSection, cross-road moves

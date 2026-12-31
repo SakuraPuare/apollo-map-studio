@@ -5,7 +5,7 @@ description: 跨切片的 "is this app currently editable?" 守卫；store mutat
 
 # `editable-guard` — 写操作许可证守卫
 
-> 源码：`src/lib/editable-guard.ts` · 45 行 · 无副作用纯逻辑
+> 源码：`src/stores/editableGuard.ts` · 45 行 · 无副作用纯逻辑
 
 ## 用途
 

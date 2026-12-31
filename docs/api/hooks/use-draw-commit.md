@@ -190,7 +190,7 @@ post-snapshot 中已经体现 —— 这是为什么 dblclick 关闭路径不会
 ## 调用点
 
 ```tsx
-// src/components/map/MapCanvas.tsx:35
+// src/features/map/components/MapCanvas.tsx:35
 useDrawCommit(actorRef);
 ```
 

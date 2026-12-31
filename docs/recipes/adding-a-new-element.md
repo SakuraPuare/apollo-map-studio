@@ -45,7 +45,7 @@ flowchart LR
     Factory --> Guard["isTollStation() 类型守卫"]
     Guard --> Compile["src/core/geometry/apolloCompile.ts<br/>编译为 GeoJSON"]
     Compile --> ColdFeatures["src/core/workers/spatialFeatures.ts<br/>cold layer features"]
-    Type --> Inspector["src/components/layout/panels/inspectorSchema.ts<br/>tollStationSchema"]
+    Type --> Inspector["src/features/editor/components/panels/inspectorSchema.ts<br/>tollStationSchema"]
     Inspector --> Form["SchemaForm UI"]
     Compile --> Export["src/io/proto/entityBridge.ts<br/>encodeTollStation"]
     Export --> Proto["src/proto/map_msgs/map.proto"]
@@ -116,7 +116,7 @@ export function createTollStation(rect: LngLat[], heading: number): TollStationE
 ### 4. 接入 `entityOps` 适配层
 
 ```ts
-// src/lib/entityOps.ts
+// src/core/entityOps.ts
 import { isTollStation } from '@/core/elements/tollStation';
 
 export function getEntityCenter(e: MapEntity): LngLat {
@@ -175,7 +175,7 @@ case 'tollStation':
 ### 6. 注册 inspector schema
 
 ```ts
-// src/components/layout/panels/inspectorSchema.ts
+// src/features/editor/components/panels/inspectorSchema.ts
 export const tollStationSchema: EntitySchema<TollStationEntity, TollStationFormValues> = {
   entityType: 'tollStation',
   label: '收费站',
@@ -289,18 +289,18 @@ it('TollStation survives import-export round trip', () => {
 
 ## 修改的文件 (Files modified)
 
-| 文件                                              | 改动             |
-| ------------------------------------------------- | ---------------- |
-| `src/types/entities.ts`                           | 加联合成员       |
-| `src/core/elements/tollStation.ts`                | 工厂 + guard     |
-| `src/lib/entityOps.ts`                            | 适配层分支       |
-| `src/core/workers/spatialFeatures.ts`             | cold layer 编译  |
-| `src/components/layout/panels/inspectorSchema.ts` | inspector schema |
-| `src/lib/schemas.ts`                              | zod form schema  |
-| `src/io/proto/entityBridge.ts`                    | 解码 / 编码      |
-| `src/proto/map_msgs/map.proto` （如不存在）       | 新 message       |
-| `src/core/elements/__tests__/tollStation.test.ts` | 单测             |
-| `src/io/__tests__/roundTrip.test.ts`              | round-trip       |
+| 文件                                                       | 改动             |
+| ---------------------------------------------------------- | ---------------- |
+| `src/types/entities.ts`                                    | 加联合成员       |
+| `src/core/elements/tollStation.ts`                         | 工厂 + guard     |
+| `src/core/entityOps.ts`                                    | 适配层分支       |
+| `src/core/workers/spatialFeatures.ts`                      | cold layer 编译  |
+| `src/features/editor/components/panels/inspectorSchema.ts` | inspector schema |
+| `src/utils/schemas.ts`                                     | zod form schema  |
+| `src/io/proto/entityBridge.ts`                             | 解码 / 编码      |
+| `src/proto/map_msgs/map.proto` （如不存在）                | 新 message       |
+| `src/core/elements/__tests__/tollStation.test.ts`          | 单测             |
+| `src/io/__tests__/roundTrip.test.ts`                       | round-trip       |
 
 ## 测试清单 (Testing checklist)
 
@@ -321,7 +321,7 @@ it('TollStation survives import-export round trip', () => {
 ### 渲染层缺样式
 
 `maplibre` style 中没有该 `properties.kind` 对应的 layer，cold layer 已编译
-但不可见。在 `src/components/map/coldLayerConfig.ts` 中添加 layer：
+但不可见。在 `src/features/map/components/coldLayerConfig.ts` 中添加 layer：
 
 ```ts
 {
@@ -346,9 +346,9 @@ optional，并在 encode 中使用 `!== undefined` 判断而不是 truthy 判断
 
 - [`src/types/entities.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/types/entities.ts)
 - [`src/core/elements/`](https://github.com/SakuraPuare/apollo-map-studio/tree/main/src/core/elements)
-- [`src/lib/entityOps.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/lib/entityOps.ts)
+- [`src/core/entityOps.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/core/entityOps.ts)
 - [`src/core/workers/spatialFeatures.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/core/workers/spatialFeatures.ts)
-- [`src/components/layout/panels/inspectorSchema.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/components/layout/panels/inspectorSchema.ts)
+- [`src/features/editor/components/panels/inspectorSchema.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/features/editor/components/panels/inspectorSchema.ts)
 - [`src/io/proto/entityBridge.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/io/proto/entityBridge.ts)
 - [`src/proto/map_msgs/map.proto`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/proto/map_msgs/map.proto)
 

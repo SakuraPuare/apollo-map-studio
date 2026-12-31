@@ -77,7 +77,7 @@ Click any node → `handleSelect` → `onSelect(entityId)` → `SELECT_ENTITY`. 
 
 ### 2. Reparent via drag
 
-`canReparent(child, target, entities)` (`src/lib/entityOps.ts`) decides validity:
+`canReparent(child, target, entities)` (`src/core/entityOps.ts`) decides validity:
 
 | Child         | Allowed parentTarget                                                                           |
 | ------------- | ---------------------------------------------------------------------------------------------- |
@@ -107,7 +107,7 @@ The `+` toolbar creates blank seeds:
   overlapIds: [] }
 ```
 
-ID uniqueness is enforced by `nextEntityId` / `nextSubId` (`src/lib/idGenerator.ts`).
+ID uniqueness is enforced by `nextEntityId` / `nextSubId` (`src/utils/idGenerator.ts`).
 
 ### 4. Delete / rename
 
@@ -160,14 +160,14 @@ No. `lane.junctionId` is geometry-derived (PIP), not inherited from `road.juncti
 
 ## Source links
 
-- `src/components/layout/panels/LayerTree.tsx:1-100`
-- `src/components/layout/panels/LayerTree/treeBuilder.ts`
-- `src/components/layout/panels/LayerTree/Node.tsx`
-- `src/components/layout/panels/LayerTree/types.ts`
-- `src/components/layout/panels/LayerTree/constants.ts`
-- `src/lib/entityOps.ts` (`canReparent`)
-- `src/lib/idGenerator.ts`
-- `src/components/layout/panels/MapOutline.tsx`
+- `src/features/editor/components/panels/LayerTree.tsx:1-100`
+- `src/features/editor/components/panels/LayerTree/treeBuilder.ts`
+- `src/features/editor/components/panels/LayerTree/Node.tsx`
+- `src/features/editor/components/panels/LayerTree/types.ts`
+- `src/features/editor/components/panels/LayerTree/constants.ts`
+- `src/core/entityOps.ts` (`canReparent`)
+- `src/utils/idGenerator.ts`
+- `src/features/editor/components/panels/MapOutline.tsx`
 
 ## See also
 

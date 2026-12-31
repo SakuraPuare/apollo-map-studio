@@ -76,7 +76,7 @@ GPU path with maplibre debug mode first, then look at React.
 ### MapLibre debug=true
 
 ```ts
-// src/components/map/MapCanvas.tsx
+// src/features/map/components/MapCanvas.tsx
 const map = new maplibregl.Map({
   // ...
   debug: import.meta.env.DEV,
@@ -272,7 +272,7 @@ See [Benchmarking](../contributing/benchmarking).
 | File                                              | Change                 |
 | ------------------------------------------------- | ---------------------- |
 | `vite.config.ts`                                  | Temporarily enable map |
-| `src/components/map/MapCanvas.tsx`                | `debug: true`          |
+| `src/features/map/components/MapCanvas.tsx`       | `debug: true`          |
 | `browser DevTools console / worker protocol logs` | Add a new channel      |
 
 ## Symptom cheat-sheet
@@ -292,7 +292,7 @@ See [Benchmarking](../contributing/benchmarking).
 
 - [`browser DevTools console / worker protocol logs`](browser DevTools console / worker protocol logs)
 - [`src/store/mapStore.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/store/mapStore.ts) — `__mapStore` global hook
-- [`src/components/map/MapCanvas.tsx`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/components/map/MapCanvas.tsx)
+- [`src/features/map/components/MapCanvas.tsx`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/features/map/components/MapCanvas.tsx)
 - [Architecture: Cold Layer Pipeline](../architecture/cold-layer)
 
 ::: danger Never leave console.log in production

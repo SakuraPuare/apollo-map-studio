@@ -5,7 +5,7 @@ description: 包装 window.apolloMapStudioLicense（preload 暴露），统一�
 
 # `license-bridge` — 渲染端许可证 IPC 包装
 
-> 源码：`src/lib/license-bridge.ts` · 106 行
+> 源码：`src/api/license-bridge.ts` · 106 行
 
 ## 用途
 
@@ -198,8 +198,8 @@ declare global {
 ## 调用方
 
 - `src/store/licenseStore.ts` — `hydrate()` / `setState` / `onChange`
-- `src/components/license/ActivationDialog.tsx` — `activate(code)`
-- `src/components/license/LicenseBanner.tsx` — `getMachineCode` 用于复制按钮
+- `src/features/license/components/ActivationDialog.tsx` — `activate(code)`
+- `src/features/license/components/LicenseBanner.tsx` — `getMachineCode` 用于复制按钮
 
 ## 源码索引
 
@@ -311,4 +311,4 @@ vitest 的 `vi.stubGlobal` + jsdom 环境足以验证 `licenseStore.hydrate()` /
 - [`editable-guard`](./editable-guard.md) —— store mutator 守卫
 - [`preload.cts`](../electron/preload.md) —— 暴露 `apolloMapStudioLicense`
 - [`license-manager`](../electron/license-manager.md) —— 主进程状态机
-- `src/components/license/*` —— UI 消费方
+- `src/features/license/components/*` —— UI 消费方

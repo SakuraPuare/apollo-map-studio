@@ -37,7 +37,7 @@ Reference 章节是 Apollo Map Studio 的权威检索表，记录字段、类型
 | [Glossary 术语表](/reference/glossary)            | base_map、Cold/Hot Layer、FSM、Junction Graph、MapEntity、Anti-corruption Layer、RBush、MGRS、UTM 等术语。                                                                                          | 阅读架构文档、排查字段语义。                                          |
 | [Proto Schema](/reference/proto-schema)           | `src/proto/` 下全部 `.proto` 文件，包括 `basic_msgs/geometry.proto`、`map_msgs/*.proto`、`editor/editor_meta.proto` 的 message 与字段。                                                             | 校对 Apollo 二进制 round-trip、设计新元素时确认字段编号。             |
 | [Apollo Types](/reference/apollo-types)           | `src/types/apollo.ts` 中每个 `export` 的 TypeScript 类型与接口。                                                                                                                                    | 代码内类型查找、编写 Inspector 表单前确认字段名。                     |
-| [Enum Mappings](/reference/enum-mappings)         | `src/lib/enumLabels.ts` 中所有枚举：proto 数值 ↔ 字符串字面量 ↔ 可读标签。                                                                                                                          | UI 显示语义对照、生成下拉菜单选项。                                   |
+| [Enum Mappings](/reference/enum-mappings)         | `src/utils/enumLabels.ts` 中所有枚举：proto 数值 ↔ 字符串字面量 ↔ 可读标签。                                                                                                                        | UI 显示语义对照、生成下拉菜单选项。                                   |
 | [Benchmark Budgets](/reference/benchmark-budgets) | `scripts/bench-budgets.json` 中每条 bench 名称、p99 上限、所在文件与衡量目标。                                                                                                                      | 调查 CI perf 失败、制定性能优化目标。                                 |
 | [CI Pipeline](/reference/ci-pipeline)             | `.github/workflows/ci.yml` 与 `docs-preview.yml` 的 job、step、env 与 trigger。                                                                                                                     | 排查 CI 失败、增加新 job、理解 release 流程。                         |
 | [Color Palette](/reference/color-palette)         | `src/index.css` 中的 `ams-*` 色彩 token，含语义角色与暗色版本。                                                                                                                                     | 编写新组件时挑选语义色、保证视觉一致性。                              |
@@ -95,7 +95,7 @@ Reference 章节是 Apollo Map Studio 的权威检索表，记录字段、类型
 
 1. 编辑前先阅读对应源文件，确认字段名、类型与行号。
 2. 中文页改动同步镜像到 [/en/reference/](/en/reference/) 同名页面。
-3. 保留可点击的源码引用（例如 `src/lib/enumLabels.ts:47-55`）。
+3. 保留可点击的源码引用（例如 `src/utils/enumLabels.ts:47-55`）。
 4. Reference 只描述当前主分支行为，不记录临时实验或未发布计划。
 5. 本地运行 `pnpm docs:build` 检查死链与编译错误。
 
@@ -105,7 +105,7 @@ Reference 章节是 Apollo Map Studio 的权威检索表，记录字段、类型
 | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `src/proto/**/*.proto`                 | [Proto Schema](/reference/proto-schema)、[Apollo Types](/reference/apollo-types)、[Enum Mappings](/reference/enum-mappings) |
 | `src/types/apollo.ts`                  | [Apollo Types](/reference/apollo-types)、[Enum Mappings](/reference/enum-mappings)                                          |
-| `src/lib/enumLabels.ts`                | [Enum Mappings](/reference/enum-mappings)                                                                                   |
+| `src/utils/enumLabels.ts`              | [Enum Mappings](/reference/enum-mappings)                                                                                   |
 | `scripts/bench-budgets.json`           | [Benchmark Budgets](/reference/benchmark-budgets)                                                                           |
 | `.github/workflows/*.yml`              | [CI Pipeline](/reference/ci-pipeline)                                                                                       |
 | `scripts/exact/**`、精确复刻脚本与测试 | [exact-map-cli 参考](./exact-map-cli.md)、[retrace 脚本参考](./retrace-scripts.md)                                          |
@@ -118,7 +118,7 @@ Reference 章节是 Apollo Map Studio 的权威检索表，记录字段、类型
 ## 新增枚举：FooType
 
 来源：`src/proto/map_msgs/map_foo.proto:42-50`、`src/types/foo.ts:18-22`、
-`src/lib/enumLabels.ts:160-165`。
+`src/utils/enumLabels.ts:160-165`。
 
 | Proto # | TS 字面量 | UI Label |
 | ------- | --------- | -------- |

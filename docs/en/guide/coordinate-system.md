@@ -132,7 +132,7 @@ The inspector's Map metadata panel shows the current PROJ; click **Edit** to ope
 | MGRS display request               | not implemented                        | external converter, on the roadmap                |
 | proj4 forward/inverse mismatch     | malformed PROJ                         | reproduce in DevTools with literal proj4 call     |
 
-## Geo helpers (`src/lib/geo.ts`)
+## Geo helpers (`src/utils/geo.ts`)
 
 For local-scale (≤ 100 m) computations the editor avoids the proj4 round-trip and uses haversine + per-latitude meter↔degree factors:
 
@@ -144,18 +144,18 @@ metersToDegLat(); // 1 m → degrees lat
 metersToDegLng(latDeg); // 1 m → degrees lng at lat
 ```
 
-(`src/lib/geo.ts:1-58`)
+(`src/utils/geo.ts:1-58`)
 
 This is what powers `LaneEntity.length` derivation and the SignalTemplate sub-2 m geometry generator.
 
 ## Source links
 
 - `src/io/proto/projection.ts:1-81`
-- `src/components/dialogs/ProjPickerDialog.tsx:1-231`
+- `src/features/editor/components/dialogs/ProjPickerDialog.tsx:1-231`
 - `src/store/projDialogStore.ts`
 - `src/store/apolloMapStore.ts`
 - `src/core/geometry/coords.ts`
-- `src/lib/geo.ts:22-58`
+- `src/utils/geo.ts:22-58`
 
 ## See also
 

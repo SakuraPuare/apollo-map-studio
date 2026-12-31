@@ -213,10 +213,10 @@ MenuBar / ToolStrip themselves persist nothing. Toggle states live in `uiStore` 
 
 ## Source
 
-- `src/components/layout/MenuBar.tsx:142-176` — menu generation
-- `src/components/layout/MenuBar.tsx:108-140` — ModeToggle
-- `src/components/layout/ToolStrip.tsx:99-219` — ToolStrip render
-- `src/components/layout/StatusBar.tsx:33-122` — StatusBar
+- `src/layouts/MenuBar.tsx:142-176` — menu generation
+- `src/layouts/MenuBar.tsx:108-140` — ModeToggle
+- `src/layouts/ToolStrip.tsx:99-219` — ToolStrip render
+- `src/layouts/StatusBar.tsx:33-122` — StatusBar
 - `src/core/actions/registry/definitions.ts` — all ActionDefs
 - `src/core/actions/registry/helpers.ts` — `getMenuActions` / `getToolStripSlotActions` / `formatShortcut` / `matchesKeybinding` / `isMacPlatform`
 - `src/hooks/useActionDispatcher.ts` — execution + toggle reads

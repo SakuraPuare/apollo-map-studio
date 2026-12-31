@@ -5,7 +5,7 @@ description: 场景模式下的底部时间轴面板，提供 transport 控件�
 
 # TimelinePanel
 
-> 源码：`src/components/layout/panels/TimelinePanel.tsx`
+> 源码：`src/features/scenario/components/TimelinePanel.tsx`
 
 ## 用途与 UX 角色
 

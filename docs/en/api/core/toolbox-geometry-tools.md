@@ -8,7 +8,7 @@ description: Export contract of src/core/toolbox/geometryTools.ts — simplifyRo
 > Source: `src/core/toolbox/geometryTools.ts`
 > Barrel: `src/core/toolbox/index.ts` (re-exports all public functions and types)
 > Tests: `src/core/toolbox/__tests__/geometryTools.test.ts`
-> UI caller: `src/components/layout/panels/ToolboxPanel.tsx`
+> UI caller: `src/features/editor/components/panels/ToolboxPanel.tsx`
 > Related UI: Toolbox's geometry-maintenance entry points (`ToolboxPanel`); for the bulk entity-attributes dialog see [MapAttributesDialog](../components/map-attributes-dialog.md)
 
 ## Purpose & Invariants
@@ -285,7 +285,7 @@ Test file `src/core/toolbox/__tests__/geometryTools.test.ts` (vitest):
 | road without boundary                      | no changes, stats `{entityCount:1, curveCount:0, pointCount:0}`                                                                                                         |
 | `*Async` matches sync and reports progress | simplifyAsync / rederiveAsync changes/before/after equal sync versions; progress starts `{0,total}` and ends `{total,total}`                                            |
 
-Toolbox-level tests (`src/components/layout/panels/__tests__/toolboxSearch.ssr.test.tsx`, `toolbox.e2e.spec.tsx`) additionally verify: empty-map/entity-stats rendering, tolerance input and button disabling, point-count decrease with entity count unchanged after simplification (implementation uses `simplifyRoadGeometryAsync` + `applyEntitiesAsync(..., { preserveDerived: true })`), read-only license blocking writeback, undo restoring pre-simplification geometry stats, and no mutation on no-change.
+Toolbox-level tests (`src/features/editor/components/panels/__tests__/toolboxSearch.ssr.test.tsx`, `toolbox.e2e.spec.tsx`) additionally verify: empty-map/entity-stats rendering, tolerance input and button disabling, point-count decrease with entity count unchanged after simplification (implementation uses `simplifyRoadGeometryAsync` + `applyEntitiesAsync(..., { preserveDerived: true })`), read-only license blocking writeback, undo restoring pre-simplification geometry stats, and no mutation on no-change.
 
 ## Toolbox panel entry points
 

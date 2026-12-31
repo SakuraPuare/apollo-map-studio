@@ -5,7 +5,7 @@ description: Converts a MapEntity (with edit handles / control points) to GeoJSO
 
 # `geoJsonHelpers` — hot-layer GeoJSON compiler
 
-> Source: `src/lib/geoJsonHelpers.ts` · 186 lines · pure functions
+> Source: `src/core/geometry/geoJsonHelpers.ts` · 186 lines · pure functions
 
 ## Purpose
 
@@ -203,7 +203,7 @@ Source: `geoJsonHelpers.ts:166-179`.
 
 ## Test coverage
 
-`src/lib/__tests__/geoJsonHelpers.test.ts`:
+`src/core/geometry/__tests__/geoJsonHelpers.test.ts`:
 
 - Per-entity-type feature counts / roles / indices
 - `polygonFeature` auto-closure

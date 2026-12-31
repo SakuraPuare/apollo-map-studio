@@ -45,7 +45,7 @@ The base is the heaviest layer — cheapest to write, most stable.
 - Hand-written object-literal fixtures so assertions are not laundered
   through helpers.
 
-Example (`src/lib/__tests__/entityOps.test.ts`):
+Example (`src/core/__tests__/entityOps.test.ts`):
 
 ```ts
 function polyline(): PolylineEntity {
@@ -299,7 +299,7 @@ Targets:
 
 | Helper / Fixture                    | File                                          |
 | ----------------------------------- | --------------------------------------------- |
-| `polyline / bezier / arc` factories | `src/lib/__tests__/entityOps.test.ts`         |
+| `polyline / bezier / arc` factories | `src/core/__tests__/entityOps.test.ts`        |
 | Apollo fixtures                     | `src/io/__fixtures__/apollo/*`                |
 | FSM stub                            | reused inside `src/hooks/__tests__/*.test.ts` |
 | WorkerResponse collector pattern    | `src/core/workers/__tests__/*.test.ts`        |
@@ -311,7 +311,7 @@ src/lib/__tests__/                    ← pure-function units
 src/core/__tests__/                   ← geometry / fsm / overlap units
 src/core/workers/__tests__/           ← worker handlers
 src/hooks/__tests__/                  ← hook closure regression
-src/components/layout/panels/__tests__/  ← Inspector R1
+src/features/editor/components/panels/__tests__/  ← Inspector R1
 src/io/__tests__/                     ← end-to-end round trip
 src/io/__fixtures__/apollo/           ← Apollo .bin fixtures
 scripts/check-bench-budget.mjs        ← perf gate

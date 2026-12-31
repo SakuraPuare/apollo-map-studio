@@ -127,6 +127,6 @@ Sets whether export keeps `editor_meta`. `MapMetadataForm`'s checkbox `metadata-
 
 - `src/application/mapIO.ts` — import/export context and `setImported` / `setError`
 - `src/application/mapProjection.ts` — `updateProjection`
-- `src/components/layout/StatusBar.tsx` — reads `info.filename`, `lastError`, `info.counts`
-- `src/components/layout/WorkspaceLayout.tsx` — reads `bounds` to trigger `map.fitBounds`
-- `src/components/layout/panels/MapMetadataForm.tsx` — reads `header`/`info`/`includeEditorMeta`, calls `updateHeaderField` and `setIncludeEditorMeta`
+- `src/layouts/StatusBar.tsx` — reads `info.filename`, `lastError`, `info.counts`
+- `src/layouts/WorkspaceLayout.tsx` — reads `bounds` to trigger `map.fitBounds`
+- `src/features/editor/components/panels/MapMetadataForm.tsx` — reads `header`/`info`/`includeEditorMeta`, calls `updateHeaderField` and `setIncludeEditorMeta`

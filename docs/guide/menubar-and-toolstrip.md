@@ -210,10 +210,10 @@ MenuBar / ToolStrip 本身不持久化；toggle 状态来自 `uiStore`（运行�
 
 ## 相关源码 / Source
 
-- `src/components/layout/MenuBar.tsx:142-176` — 菜单生成
-- `src/components/layout/MenuBar.tsx:108-140` — ModeToggle
-- `src/components/layout/ToolStrip.tsx:99-219` — ToolStrip 渲染
-- `src/components/layout/StatusBar.tsx:33-122` — StatusBar
+- `src/layouts/MenuBar.tsx:142-176` — 菜单生成
+- `src/layouts/MenuBar.tsx:108-140` — ModeToggle
+- `src/layouts/ToolStrip.tsx:99-219` — ToolStrip 渲染
+- `src/layouts/StatusBar.tsx:33-122` — StatusBar
 - `src/core/actions/registry/definitions.ts` — 全部 ActionDef
 - `src/core/actions/registry/helpers.ts` — `getMenuActions` / `getToolStripSlotActions` / `formatShortcut` / `matchesKeybinding` / `isMacPlatform`
 - `src/hooks/useActionDispatcher.ts` — 执行 + toggle 状态读取

@@ -5,7 +5,7 @@ description: Activation modal — surfaces the machine code, accepts an Ed25519-
 
 # ActivationDialog
 
-> Source: `src/components/license/ActivationDialog.tsx`
+> Source: `src/features/license/components/ActivationDialog.tsx`
 
 ## Purpose & UX role
 
@@ -121,7 +121,7 @@ When `open=false` it returns `null` — the modal is removed from the DOM.
 | `handleActivate`        | `ActivationDialog.tsx:74-96`   |
 | Activated state block   | `ActivationDialog.tsx:148-158` |
 | Tampered hint           | `ActivationDialog.tsx:184-190` |
-| `licenseBridge`         | `src/lib/license-bridge.ts`    |
+| `licenseBridge`         | `src/api/license-bridge.ts`    |
 | Main-process activation | `electron/main/license/*`      |
 
 ## Cross-references

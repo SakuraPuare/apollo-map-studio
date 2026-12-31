@@ -8,7 +8,7 @@ description: AMS Desktop offline activation flow, machine code generation, Ed255
 > The AMS desktop build (Electron) ships an **offline activation** mechanism: generate a machine code → mail it to your vendor → receive an activation code bound to that machine → the desktop app verifies it via Ed25519 and persists locally. **No network connection required.**
 
 ::: info Desktop only
-The browser preview (`pnpm dev`) skips activation entirely — it always reports `trial` with `canEdit=true`. Only production desktop builds enforce activation, so frontend contributors keep working locally. See `src/lib/license-bridge.ts:62-75`.
+The browser preview (`pnpm dev`) skips activation entirely — it always reports `trial` with `canEdit=true`. Only production desktop builds enforce activation, so frontend contributors keep working locally. See `src/api/license-bridge.ts:62-75`.
 :::
 
 ## Overview
@@ -60,7 +60,7 @@ stateDiagram-v2
 
 ### LicenseBanner (top bar)
 
-Rendered by `src/components/license/LicenseBanner.tsx:106-129`. Visibility rules:
+Rendered by `src/features/license/components/LicenseBanner.tsx:106-129`. Visibility rules:
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -75,7 +75,7 @@ If trial > 3 days remain, or licensed > 14 days remain → **banner hidden** (no
 
 ### ActivationDialog
 
-`src/components/license/ActivationDialog.tsx:103-213`:
+`src/features/license/components/ActivationDialog.tsx:103-213`:
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
@@ -213,9 +213,9 @@ Even on detected tampering, the app **does not crash** — it sets `canEdit=fals
 
 ## Source
 
-- `src/components/license/ActivationDialog.tsx` — UI dialog
-- `src/components/license/LicenseBanner.tsx` — top-bar status
-- `src/lib/license-bridge.ts` — renderer ↔ main IPC bridge
+- `src/features/license/components/ActivationDialog.tsx` — UI dialog
+- `src/features/license/components/LicenseBanner.tsx` — top-bar status
+- `src/api/license-bridge.ts` — renderer ↔ main IPC bridge
 - `src/store/licenseStore.ts` — Zustand store (mirror of main state)
 - `src/hooks/useLicense.ts` — `useLicenseSync` plugged into `WorkspaceLayout`
 - `electron/main/license/` — main-process verification + persistence
@@ -223,7 +223,7 @@ Even on detected tampering, the app **does not crash** — it sets `canEdit=fals
 
 ## LicenseState glossary
 
-`src/lib/license-bridge.ts:21-32`:
+`src/api/license-bridge.ts:21-32`:
 
 | Field            | Type                                    | Meaning                                                  |
 | ---------------- | --------------------------------------- | -------------------------------------------------------- |

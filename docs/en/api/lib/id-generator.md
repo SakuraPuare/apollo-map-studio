@@ -5,7 +5,7 @@ description: Apollo-aligned entity-ID prefix registry plus per-type counter; exp
 
 # `idGenerator` — entity ID auto-increment factory
 
-> Source: `src/lib/idGenerator.ts` · 95 lines
+> Source: `src/utils/idGenerator.ts` · 95 lines
 
 ## Purpose
 
@@ -165,7 +165,7 @@ Some prefixes are lowercase (`lane`), others abbreviated upper-case (`J`, `CW`, 
 
 ## Test coverage
 
-`src/lib/__tests__/idGenerator.test.ts` covers:
+`src/utils/__tests__/idGenerator.test.ts` covers:
 
 - Per-type prefix correctness
 - `nextEntityId` returns `lane_6` when entities contain `lane_5` and `lane_3`
@@ -175,7 +175,7 @@ Some prefixes are lowercase (`lane`), others abbreviated upper-case (`J`, `CW`, 
 ## Consumers
 
 - `src/store/mapStore.ts` — `addEntity` synthesises an id with `nextEntityId(entityType, currentMap)` when the entity arrives unkeyed
-- `src/lib/entityOps/edit.ts` — inside `createEntity`
+- `src/core/entityOps/edit.ts` — inside `createEntity`
 - `src/components/menu/EditMenu.tsx` — clipboard paste paths
 - `src/io/mapIO.ts` — uses `entityIdPrefix` to validate exported ids
 
@@ -248,4 +248,4 @@ Cost: `fallbackCounter` is process-local (resets on restart); since production a
 - `core/elements/overlap/overlapId` — semantic-id derivation for overlaps
 - [`entityOps`](./entity-ops.md) — `createEntity` consumer
 - `src/types/apollo.ts` — entity type definitions
-- `src/lib/__tests__/idGenerator.test.ts` — unit tests
+- `src/utils/__tests__/idGenerator.test.ts` — unit tests

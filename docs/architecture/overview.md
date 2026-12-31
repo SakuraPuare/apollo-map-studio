@@ -142,13 +142,13 @@ immer producer 里 —— 这意味着一次导入只产生一条 zundo 历史�
 
 ## 5. 公共表面 (Top-level Public Surface)
 
-| 入口              | 文件                                            | 职责                                                     |
-| ----------------- | ----------------------------------------------- | -------------------------------------------------------- |
-| `WorkspaceLayout` | `src/components/layout/WorkspaceLayout.tsx:186` | 顶层布局组件，挂 Dockview / FSM Provider / License Hooks |
-| `editorMachine`   | `src/core/fsm/editorMachine.ts:130`             | XState 5 状态机定义                                      |
-| `ACTION_DEFS`     | `src/core/actions/registry/definitions.ts:22`   | 全局 Action 表                                           |
-| `useMapStore`     | `src/store/mapStore.ts:86`                      | 实体仓 + zundo undo                                      |
-| `entityOps`       | `src/lib/entityOps.ts:1`                        | Apollo 反腐败门面                                        |
+| 入口              | 文件                                          | 职责                                                     |
+| ----------------- | --------------------------------------------- | -------------------------------------------------------- |
+| `WorkspaceLayout` | `src/layouts/WorkspaceLayout.tsx:186`         | 顶层布局组件，挂 Dockview / FSM Provider / License Hooks |
+| `editorMachine`   | `src/core/fsm/editorMachine.ts:130`           | XState 5 状态机定义                                      |
+| `ACTION_DEFS`     | `src/core/actions/registry/definitions.ts:22` | 全局 Action 表                                           |
+| `useMapStore`     | `src/store/mapStore.ts:86`                    | 实体仓 + zundo undo                                      |
+| `entityOps`       | `src/core/entityOps.ts:1`                     | Apollo 反腐败门面                                        |
 
 ## 6. 与其他子系统的交互
 
@@ -248,14 +248,14 @@ zundo 的快照点是 `set((state) => ...)` 闭包结束时 —— producer 之�
 
 ## 10. Source map (file:line refs)
 
-- `src/components/layout/WorkspaceLayout.tsx:186` — `WorkspaceLayout` 入口
+- `src/layouts/WorkspaceLayout.tsx:186` — `WorkspaceLayout` 入口
 - `src/core/fsm/editorMachine.ts:130` — `setup({...}).createMachine` 起点
 - `src/core/fsm/editorMachine.ts:18-25` — `DRAW_STATES` 单一事实源
 - `src/core/actions/registry.ts:1-22` — `ACTION_DEFS` re-export
 - `src/store/mapStore.ts:86-263` — `useMapStore` + zundo middleware
 - `src/store/mapStore.ts:184-198` — `batchImport` 单事务
-- `src/lib/entityOps.ts:12-39` — entityOps facade exports
-- `src/lib/entityOps/edit.ts:76-85` — `createEntity` + applyDerive
+- `src/core/entityOps.ts:12-39` — entityOps facade exports
+- `src/core/entityOps/edit.ts:76-85` — `createEntity` + applyDerive
 - `src/hooks/useActionDispatcher.ts:76-82` — R1 CANCEL 闭环
 - `ARCHITECTURE.md` — 单页权威摘要
 
@@ -263,11 +263,11 @@ zundo 的快照点是 `set((state) => ...)` 闭包结束时 —— producer 之�
 
 | 表面    | 入口                                                       | License                                                                                 | 文件 I/O                                  | 进程边界                                             |
 | ------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------- |
-| Web     | `index.html` → `src/main.tsx`                              | 无 —— `licenseBridge` 落入 permissive trial 状态 (`src/lib/license-bridge.ts:62-75`)    | 浏览器 File API + 下载                    | 单 renderer + workers                                |
+| Web     | `index.html` → `src/main.tsx`                              | 无 —— `licenseBridge` 落入 permissive trial 状态 (`src/api/license-bridge.ts:62-75`)    | 浏览器 File API + 下载                    | 单 renderer + workers                                |
 | Desktop | Electron `BrowserWindow` 从 `electron/main.cts:18-54` 启动 | `LicenseManager` 强制 Ed25519 + machine binding (`electron/license/manager.cts:31-313`) | 同浏览器风格 API；main 进程不接触用户地图 | renderer + workers + Electron main + license process |
 
 renderer 代码两种模式下 **完全相同**。唯一的桥梁是 `window.apolloMapStudioLicense`，
-由 `electron/preload.cts:13-47` 注入并由 `src/lib/license-bridge.ts:77-101` 读取。当
+由 `electron/preload.cts:13-47` 注入并由 `src/api/license-bridge.ts:77-101` 读取。当
 bridge 不存在时 (`isDesktopBuild() === false`)，所有 license 调用都回落到
 `fallbackState()`。
 

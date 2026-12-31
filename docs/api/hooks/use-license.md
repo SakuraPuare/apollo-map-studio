@@ -5,7 +5,7 @@ description: 通过 preload bridge 把 Electron 主进程的 license 状态同�
 
 # useLicenseSync
 
-> 源码：`src/hooks/useLicense.ts` · Bridge：`src/lib/license-bridge.ts`
+> 源码：`src/hooks/useLicense.ts` · Bridge：`src/api/license-bridge.ts`
 
 `useLicenseSync` 是 license 系统在渲染层的入口。它在挂载时：
 
@@ -180,7 +180,7 @@ window.addEventListener('focus', onFocus);
 ## 调用点
 
 ```tsx
-// src/components/layout/WorkspaceLayout.tsx:42
+// src/layouts/WorkspaceLayout.tsx:42
 useLicenseSync();
 ```
 
@@ -198,7 +198,7 @@ useLicenseSync();
 ## 测试
 
 - `src/hooks/__tests__/useLicense.test.ts`
-- `src/lib/__tests__/license-bridge.test.ts`
+- `src/api/__tests__/license-bridge.test.ts`
 
 ## 参见
 

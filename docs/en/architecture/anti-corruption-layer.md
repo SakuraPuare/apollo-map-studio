@@ -247,11 +247,11 @@ The payoff:
 
 ## 12. Source map
 
-- `src/lib/entityOps.ts:1-39` — facade barrel
-- `src/lib/entityOps/edit.ts` — editing entry points
-- `src/lib/entityOps/cascadeDeleteRefs.ts` — cascade engine
-- `src/lib/entityOps/reparent.ts` — reparent strategy
-- `src/lib/entityOps/typeGuards.ts` — type guards
+- `src/core/entityOps.ts:1-39` — facade barrel
+- `src/core/entityOps/edit.ts` — editing entry points
+- `src/core/entityOps/cascadeDeleteRefs.ts` — cascade engine
+- `src/core/entityOps/reparent.ts` — reparent strategy
+- `src/core/entityOps/typeGuards.ts` — type guards
 - `src/core/geometry/apolloCompile.ts` — proto-aware compiler (internal)
 - `src/types/apollo.ts` — proto schema types
 - `ARCHITECTURE.md:43-61` — anti-corruption section
@@ -265,7 +265,7 @@ The payoff:
    `root.load('map_msgs/map.proto', { keepCase: true })` remains the entry.
 3. Inspect `git diff src/proto/**/*.proto` for field, package, and import-path changes.
 4. Sync TS types in `src/types/apollo.ts`.
-5. Update read/write paths in `src/lib/entityOps/cascadeDeleteRefs.ts`
+5. Update read/write paths in `src/core/entityOps/cascadeDeleteRefs.ts`
    and `apolloCompile.ts`.
 6. Run `pnpm typecheck && pnpm test`. If only entityOps / apolloCompile
    internal tests fire, the ACL is doing its job. If UI tests fire, the

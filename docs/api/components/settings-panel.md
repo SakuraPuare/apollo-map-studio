@@ -7,10 +7,10 @@ description: '设置弹窗——基于 settingsRegistry 的标签页/分组条�
 
 > 源码：
 >
-> - `src/components/layout/panels/SettingsPanel.tsx`
-> - `src/components/layout/panels/settingsRegistry.ts`
-> - `src/components/layout/panels/builtinSettingsTabs.ts`
-> - `src/components/layout/panels/MapMetadataForm.tsx`（在 [MapOutline](./map-outline.md) 中嵌入，本页不涉及）
+> - `src/features/editor/components/panels/SettingsPanel.tsx`
+> - `src/features/editor/components/panels/settingsRegistry.ts`
+> - `src/features/editor/components/panels/builtinSettingsTabs.ts`
+> - `src/features/editor/components/panels/MapMetadataForm.tsx`（在 [MapOutline](./map-outline.md) 中嵌入，本页不涉及）
 
 ## 用途
 
@@ -111,13 +111,13 @@ interface NumInputProps {
 
 ## 源码索引
 
-| 关注点               | 文件位置                                                                                        |
-| -------------------- | ----------------------------------------------------------------------------------------------- |
-| 面板主体             | `SettingsPanel.tsx`                                                                             |
-| `NumInput`           | `SettingsPanel.tsx`                                                                             |
-| 设置条目类型与注册表 | `settingsRegistry.ts`                                                                           |
-| 内置标签页定义       | `builtinSettingsTabs.ts`                                                                        |
-| 测试                 | `src/components/layout/panels/__tests__/settingsPanel.ssr.test.tsx`、`settingsRegistry.test.ts` |
+| 关注点               | 文件位置                                                                                                 |
+| -------------------- | -------------------------------------------------------------------------------------------------------- |
+| 面板主体             | `SettingsPanel.tsx`                                                                                      |
+| `NumInput`           | `SettingsPanel.tsx`                                                                                      |
+| 设置条目类型与注册表 | `settingsRegistry.ts`                                                                                    |
+| 内置标签页定义       | `builtinSettingsTabs.ts`                                                                                 |
+| 测试                 | `src/features/editor/components/panels/__tests__/settingsPanel.ssr.test.tsx`、`settingsRegistry.test.ts` |
 
 ## 相关页面
 

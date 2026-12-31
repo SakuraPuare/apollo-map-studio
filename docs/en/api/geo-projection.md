@@ -1,13 +1,13 @@
 ---
 title: Geo / Projection
-description: src/lib/geo.ts + src/io/proto/projection.ts — haversine and ENU ↔ WGS84 projection helpers
+description: src/utils/geo.ts + src/io/proto/projection.ts — haversine and ENU ↔ WGS84 projection helpers
 ---
 
 # Geo / Projection
 
 Apollo Map Studio's projection stack lives in two files:
 
-- **`src/lib/geo.ts`** — zero-dependency spherical measurement
+- **`src/utils/geo.ts`** — zero-dependency spherical measurement
   (haversine + metre ↔ degree). Sub-0.5% error at lane scale; used
   by `lane.length`, `signalTemplate`, and similar small-scale paths
   to avoid pulling proj4.
@@ -15,7 +15,7 @@ Apollo Map Studio's projection stack lives in two files:
   `header.projection.proj` strings and UTM ENU ↔ WGS84 conversions
   for the import/export path.
 
-## `src/lib/geo.ts`
+## `src/utils/geo.ts`
 
 ### `haversineMeters(a, b): number`
 
@@ -52,7 +52,7 @@ Longitude degrees per metre at the given latitude. Falls back to
 `metersToDegLat()` when `cosLat < 1e-9` to avoid divide-by-zero at
 poles.
 
-> Source: `src/lib/geo.ts:1-57`.
+> Source: `src/utils/geo.ts:1-57`.
 
 ## `src/io/proto/projection.ts`
 

@@ -9,15 +9,15 @@ description: All SettingsPanel fields, ranges, defaults, settingsStore writeback
 
 ## Overview
 
-| Aspect                  | Behavior                                              |
-| ----------------------- | ----------------------------------------------------- |
-| Entry                   | `File → Settings`, ActivityBar gear, `⌘,` / `Ctrl+,`  |
-| Component               | `src/components/layout/panels/SettingsPanel.tsx`      |
-| Storage                 | `src/store/settingsStore.ts` writes to `localStorage` |
-| Modal?                  | Yes; `ESC` or backdrop closes                         |
-| Undoable?               | No — does not enter zundo                             |
-| Live fields             | History limit, Lane half-width, Arrow spacing         |
-| Restart-required fields | Map Viewport (lng/lat/zoom)                           |
+| Aspect                  | Behavior                                                  |
+| ----------------------- | --------------------------------------------------------- |
+| Entry                   | `File → Settings`, ActivityBar gear, `⌘,` / `Ctrl+,`      |
+| Component               | `src/features/editor/components/panels/SettingsPanel.tsx` |
+| Storage                 | `src/store/settingsStore.ts` writes to `localStorage`     |
+| Modal?                  | Yes; `ESC` or backdrop closes                             |
+| Undoable?               | No — does not enter zundo                                 |
+| Live fields             | History limit, Lane half-width, Arrow spacing             |
+| Restart-required fields | Map Viewport (lng/lat/zoom)                               |
 
 ## Field catalog
 
@@ -140,10 +140,10 @@ Code: `src/store/settingsStore.ts:20-31`.
 
 ## Source
 
-- `src/components/layout/panels/SettingsPanel.tsx:63-240` — main component
+- `src/features/editor/components/panels/SettingsPanel.tsx:63-240` — main component
 - `src/store/settingsStore.ts:20-148` — store + persistence
 - `src/config/mapConstants.ts` — default-value constants
-- `src/components/layout/WorkspaceLayout.tsx:54,89-93` — settings open hook
+- `src/layouts/WorkspaceLayout.tsx:54,89-93` — settings open hook
 - `src/core/actions/registry/definitions.ts:54-64` — `settings` ActionDef
 
 ## Per-field deep dive

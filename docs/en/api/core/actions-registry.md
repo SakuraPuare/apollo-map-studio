@@ -292,12 +292,12 @@ ActionDef.shortcut = '⇧⌘Z'
 
 ## Consumer index
 
-| Consumer                                          | Calls                                                                                                                |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `src/components/layout/MenuBar.tsx`               | `getMenuNames()` + `getMenuActions(menu)`                                                                            |
-| `src/components/layout/panels/CommandPalette.tsx` | `getCommandPaletteActions()`                                                                                         |
-| `src/components/layout/ToolStrip.tsx`             | `getToolStripSlotActions('view' \| 'selection')` + `ACTION_MAP.get(id)?.drawTool`                                    |
-| `src/hooks/useActionDispatcher.ts`                | `getKeyBindingActions()` + `matchesKeybinding(e, kb)`, then switches on `ActionId` (compiler-checked exhaustiveness) |
+| Consumer                                                   | Calls                                                                                                                |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `src/layouts/MenuBar.tsx`                                  | `getMenuNames()` + `getMenuActions(menu)`                                                                            |
+| `src/features/editor/components/panels/CommandPalette.tsx` | `getCommandPaletteActions()`                                                                                         |
+| `src/layouts/ToolStrip.tsx`                                | `getToolStripSlotActions('view' \| 'selection')` + `ACTION_MAP.get(id)?.drawTool`                                    |
+| `src/hooks/useActionDispatcher.ts`                         | `getKeyBindingActions()` + `matchesKeybinding(e, kb)`, then switches on `ActionId` (compiler-checked exhaustiveness) |
 
 ## Adding-an-action checklist
 

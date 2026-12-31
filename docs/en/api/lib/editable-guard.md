@@ -5,7 +5,7 @@ description: Cross-cutting "is this app currently editable?" guard. Every store 
 
 # `editable-guard` — write-permission gate
 
-> Source: `src/lib/editable-guard.ts` · 45 lines · no side effects beyond console + dialog prompt
+> Source: `src/stores/editableGuard.ts` · 45 lines · no side effects beyond console + dialog prompt
 
 ## Purpose
 

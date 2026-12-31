@@ -5,7 +5,7 @@ description: Full-screen modal progress bar — drives long-running tasks (impor
 
 # TaskProgressOverlay
 
-> Source: `src/components/layout/TaskProgressOverlay.tsx`
+> Source: `src/layouts/TaskProgressOverlay.tsx`
 
 ## Purpose & UX role
 

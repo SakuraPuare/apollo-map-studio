@@ -168,7 +168,7 @@ trigger it accidentally and macOS Ctrl users would never hit it. See
 | --------------------------------------------- | ----------------- |
 | `src/core/actions/registry/definitions.ts`    | Append ActionDef  |
 | `src/hooks/useActionDispatcher.ts`            | New case branch   |
-| `src/lib/entityOps.ts`                        | New helper (opt.) |
+| `src/core/entityOps.ts`                       | New helper (opt.) |
 | `src/core/actions/__tests__/registry.test.ts` | New assertions    |
 
 ::: tip Files you should NOT touch
@@ -227,7 +227,7 @@ See [R1 undo fix](../architecture/state-management#r1-undo-fix).
 - [`src/core/actions/registry/types.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/core/actions/registry/types.ts) — `ActionDef` interface
 - [`src/core/actions/registry/helpers.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/core/actions/registry/helpers.ts) — `matchesKeybinding`, platform detection
 - [`src/hooks/useActionDispatcher.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/hooks/useActionDispatcher.ts) — dispatch implementation
-- [`src/components/layout/panels/CommandPalette.tsx`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/components/layout/panels/CommandPalette.tsx) — palette UI
+- [`src/features/editor/components/panels/CommandPalette.tsx`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/features/editor/components/panels/CommandPalette.tsx) — palette UI
 
 ## Advanced
 

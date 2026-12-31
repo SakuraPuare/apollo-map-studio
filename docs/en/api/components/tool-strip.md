@@ -5,7 +5,7 @@ description: 36-pixel tool strip — Default/Connect modal switches, 11 element 
 
 # ToolStrip
 
-> Source: `src/components/layout/ToolStrip.tsx`
+> Source: `src/layouts/ToolStrip.tsx`
 
 ## Purpose & UX role
 

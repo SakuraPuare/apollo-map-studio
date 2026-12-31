@@ -5,7 +5,7 @@ description: 'Progressive CRS editor shown when an Apollo map is imported withou
 
 # ProjPickerDialog
 
-> Source: `src/components/dialogs/ProjPickerDialog.tsx`
+> Source: `src/features/editor/components/dialogs/ProjPickerDialog.tsx`
 
 ## Purpose & UX role
 

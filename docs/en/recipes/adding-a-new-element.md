@@ -117,7 +117,7 @@ export function createTollStation(rect: LngLat[], heading: number): TollStationE
 ### 4. Wire `entityOps`
 
 ```ts
-// src/lib/entityOps.ts
+// src/core/entityOps.ts
 import { isTollStation } from '@/core/elements/tollStation';
 
 export function getEntityCenter(e: MapEntity): LngLat {
@@ -289,10 +289,10 @@ it('TollStation survives an import-export round trip', () => {
 | ------------------------------------------------- | ------------------ |
 | `src/types/entities.ts`                           | Add union member   |
 | `src/core/elements/tollStation.ts`                | Factory + guard    |
-| `src/lib/entityOps.ts`                            | Adapter branch     |
+| `src/core/entityOps.ts`                           | Adapter branch     |
 | `src/core/workers/spatialFeatures.ts`             | Cold-layer compile |
 | `src/types/inspectorSchema.ts`                    | Inspector schema   |
-| `src/lib/schemas.ts`                              | Zod form schema    |
+| `src/utils/schemas.ts`                            | Zod form schema    |
 | `src/io/proto/entityBridge.ts`                    | Decode             |
 | `src/io/proto/entityBridge.ts`                    | Encode             |
 | `src/proto/map_msgs/map.proto` (if missing)       | New message        |
@@ -347,7 +347,7 @@ optionality and use `!== undefined` rather than truthy checks in encode.
 
 - [`src/types/entities.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/types/entities.ts)
 - [`src/core/elements/`](https://github.com/SakuraPuare/apollo-map-studio/tree/main/src/core/elements)
-- [`src/lib/entityOps.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/lib/entityOps.ts)
+- [`src/core/entityOps.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/core/entityOps.ts)
 - [`src/core/workers/spatialFeatures.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/core/workers/spatialFeatures.ts)
 - [`src/types/inspectorSchema.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/types/inspectorSchema.ts)
 - [`src/io/proto/entityBridge.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/io/proto/entityBridge.ts)

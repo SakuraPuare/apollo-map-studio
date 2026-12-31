@@ -215,8 +215,8 @@ Apollo：`lane | junction | parkingSpace | parkingLot | signal | crosswalk | sto
 几乎所有非 proto-direct 模块：
 
 - `src/store/mapStore.ts` — entities Map 元素
-- `src/lib/entityOps/*.ts` — 输入类型
-- `src/lib/geoJsonHelpers.ts` — `entityToHotFeatures(entity: MapEntity)`
+- `src/core/entityOps/*.ts` — 输入类型
+- `src/core/geometry/geoJsonHelpers.ts` — `entityToHotFeatures(entity: MapEntity)`
 - `src/hooks/useDrawCommit.ts` — FSM CONFIRM 创建 entity
 - 所有 Inspector form
 

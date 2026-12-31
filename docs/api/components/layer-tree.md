@@ -7,11 +7,11 @@ description: 基于 react-arborist 的 Apollo 实体层级树——按 Junction 
 
 > 源码：
 >
-> - `src/components/layout/panels/LayerTree.tsx`
-> - `src/components/layout/panels/LayerTree/Node.tsx`
-> - `src/components/layout/panels/LayerTree/treeBuilder.ts`
-> - `src/components/layout/panels/LayerTree/types.ts`
-> - `src/components/layout/panels/LayerTree/constants.ts`
+> - `src/features/editor/components/panels/LayerTree.tsx`
+> - `src/features/editor/components/panels/LayerTree/Node.tsx`
+> - `src/features/editor/components/panels/LayerTree/treeBuilder.ts`
+> - `src/features/editor/components/panels/LayerTree/types.ts`
+> - `src/features/editor/components/panels/LayerTree/constants.ts`
 
 ## 用途与 UX 角色
 
@@ -156,7 +156,7 @@ react-arborist 在拖动过程中调用此函数判定能否 drop。逻辑：
 | 树构建器                      | `LayerTree/treeBuilder.ts`（整文件） |
 | TYPE_LABELS / TOP_LEVEL_ORDER | `LayerTree/constants.ts`             |
 | `TreeNode` / `DropKind`       | `LayerTree/types.ts`                 |
-| `entityOps.canReparent`       | `src/lib/entityOps.ts`               |
+| `entityOps.canReparent`       | `src/core/entityOps.ts`              |
 
 ## 跨页参考
 

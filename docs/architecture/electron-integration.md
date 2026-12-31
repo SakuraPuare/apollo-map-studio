@@ -187,7 +187,7 @@ contextBridge.exposeInMainWorld('apolloMapStudioLicense', {
 
 ## 6. Renderer 侧消费：`license-bridge.ts`
 
-`src/lib/license-bridge.ts:77-101` 把 preload 暴露的 API 包成
+`src/api/license-bridge.ts:77-101` 把 preload 暴露的 API 包成
 "在 Web 也能跑"的 fallback：
 
 ```ts
@@ -320,7 +320,7 @@ linux: { target: [{ target: AppImage, arch: [x64] }, { target: deb, arch: [x64] 
 }
 ```
 
-类型来源：`electron/license/types.cts` (主) / `src/lib/license-bridge.ts` (镜像)。
+类型来源：`electron/license/types.cts` (主) / `src/api/license-bridge.ts` (镜像)。
 
 ## 14. 测试
 
@@ -346,8 +346,8 @@ electron/
 │   └── types.cts
 └── (没有第三方依赖)
 
-src/lib/license-bridge.ts     ← renderer 适配层
-src/lib/editable-guard.ts     ← assertEditable cross-cutting
+src/api/license-bridge.ts     ← renderer 适配层
+src/stores/editableGuard.ts     ← assertEditable cross-cutting
 
 tsconfig.electron.json        ← tsc 主进程配置
 electron-builder.yml          ← 打包配置

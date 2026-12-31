@@ -5,7 +5,7 @@ description: 32-pixel top menu strip — pulls every menu item dynamically from 
 
 # MenuBar
 
-> Source: `src/components/layout/MenuBar.tsx`
+> Source: `src/layouts/MenuBar.tsx`
 
 ## Purpose & UX role
 

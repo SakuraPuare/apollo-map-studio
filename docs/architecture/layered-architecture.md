@@ -170,7 +170,7 @@ sequenceDiagram
 | `@/types/apollo`           | `src/types/apollo.ts`               | 任何层都可 import (类型)          |
 | `@/types/entities`         | `src/types/entities.ts`             | 同上                              |
 | `@/config/mapConstants`    | `src/config/mapConstants.ts`        | 任何层都可 import (常量)          |
-| `@/lib/entityOps`          | `src/lib/entityOps.ts:1`            | `store/`、`hooks/`、`components/` |
+| `@/lib/entityOps`          | `src/core/entityOps.ts:1`           | `store/`、`hooks/`、`components/` |
 | `@/core/actions/registry`  | `src/core/actions/registry.ts:1`    | `hooks/`、`components/`           |
 | `@/core/fsm/editorMachine` | `src/core/fsm/editorMachine.ts:130` | `hooks/`、`components/`           |
 
@@ -223,7 +223,7 @@ flat config 的 `paths` 只解析别名，不阻止跨层引用。tier 检查必
 
 - `ARCHITECTURE.md:7-41` — 层级表与允许 / 禁止矩阵
 - `src/core/actions/registry.ts:1` — barrel re-export 模式
-- `src/lib/entityOps.ts:12-39` — entityOps 子模块 re-export
+- `src/core/entityOps.ts:12-39` — entityOps 子模块 re-export
 - `src/store/mapStore.ts:5-25` — store 允许 import 的 lib/core 范围
 - `src/hooks/useActionDispatcher.ts` — hooks 集中订阅 store + FSM 的范例
 - `eslint.config.js` — flat config (尚未启用 import/no-cycle)
@@ -282,12 +282,12 @@ flat config 的 `no-restricted-imports` 与 `paths` 别名解析有歧义；P2 b
 
 ## 14. 反例：导致跨层耦合的常见 PR
 
-| 反例                                                   | 修正                                                |
-| ------------------------------------------------------ | --------------------------------------------------- |
-| `src/lib/foo.ts` import `useMapStore`                  | 让 `lib/foo` 接受 entities 作为参数                 |
-| `src/core/bar.ts` import `useUIStore`                  | 让 `core/bar` 不读 UI 偏好；UI 偏好通过 caller 注入 |
-| `src/store/laneTopology.ts` import `useMapEventRouter` | 把 event 处理移到 hook 层                           |
-| `src/components/MapCanvas.tsx` import `apolloCompile`  | 改为 `entityOps.compileEntity`                      |
+| 反例                                                               | 修正                                                |
+| ------------------------------------------------------------------ | --------------------------------------------------- |
+| `src/lib/foo.ts` import `useMapStore`                              | 让 `lib/foo` 接受 entities 作为参数                 |
+| `src/core/bar.ts` import `useUIStore`                              | 让 `core/bar` 不读 UI 偏好；UI 偏好通过 caller 注入 |
+| `src/store/laneTopology.ts` import `useMapEventRouter`             | 把 event 处理移到 hook 层                           |
+| `src/features/map/components/MapCanvas.tsx` import `apolloCompile` | 改为 `entityOps.compileEntity`                      |
 
 ## 15. 层级与 bundle 切片
 

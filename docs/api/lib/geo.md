@@ -5,7 +5,7 @@ description: haversine 距离、折线长度、米↔度换算；零依赖纯函
 
 # `geo` — 经纬度地理测量工具
 
-> 源码：`src/lib/geo.ts` · 58 行 · 零外部依赖 · 纯函数
+> 源码：`src/utils/geo.ts` · 58 行 · 零外部依赖 · 纯函数
 
 ## 用途
 
@@ -120,7 +120,7 @@ export function metersToDegLng(latDeg: number): number {
 
 ## 测试覆盖
 
-`src/lib/__tests__/geo.test.ts`：
+`src/utils/__tests__/geo.test.ts`：
 
 - 已知点对的 haversine 距离（北京 → 上海 ≈ 1067 km，误差 < 0.5%）
 - `polylineLengthMeters` 单点 / 空数组返回 0
@@ -230,4 +230,4 @@ it('北纬 60° 1m ≈ 1.79e-5 度经度', () => {
 - `core/elements/derive/lane` —— 实际派生 `lane.length` 的规则
 - [`entities` 类型](../types/entities.md) —— `GeoPoint` 定义
 - `core/geometry/signalTemplate` —— 米 → 度换算调用方
-- `src/lib/__tests__/geo.test.ts` —— 单测
+- `src/utils/__tests__/geo.test.ts` —— 单测

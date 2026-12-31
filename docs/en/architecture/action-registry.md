@@ -250,10 +250,10 @@ palette open re-fires the action.
 - `src/core/actions/registry/definitions.ts:22-222` — ACTION_DEFS
 - `src/core/actions/registry/helpers.ts:1-108` — every helper
 - `src/hooks/useActionDispatcher.ts` — dispatch and R1 CANCEL
-- `src/components/layout/MenuBar.tsx` — consumes `getMenuActions`
-- `src/components/layout/ToolStrip.tsx` — consumes
+- `src/layouts/MenuBar.tsx` — consumes `getMenuActions`
+- `src/layouts/ToolStrip.tsx` — consumes
   `getToolAction`/`getToolStripSlotActions`
-- `src/components/layout/panels/CommandPalette.tsx` — consumes
+- `src/features/editor/components/panels/CommandPalette.tsx` — consumes
   `getCommandPaletteActions`
 
 ## 12. Dispatcher responsibility breakdown

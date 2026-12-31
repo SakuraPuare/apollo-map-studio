@@ -43,7 +43,7 @@ the editor to re-enter handle editing after re-selection.
 
 ### **Anti-corruption Layer**
 
-`src/lib/entityOps.ts`. Encapsulates every operation that touches Apollo proto
+`src/core/entityOps.ts`. Encapsulates every operation that touches Apollo proto
 internals so upper layers see only proto-agnostic `MapEntity` helpers. A proto
 v2 upgrade only changes entityOps; UI code is untouched. See
 [Anti-Corruption Layer](/en/architecture/anti-corruption-layer).
@@ -198,7 +198,7 @@ Synonym for the Anti-corruption Layer above.
 
 ### **enumLabels**
 
-`src/lib/enumLabels.ts`. The future-i18n hook that maps every proto enum
+`src/utils/enumLabels.ts`. The future-i18n hook that maps every proto enum
 value to a human-readable label. The single funnel for UI labels. See
 [Enum Mappings](/en/reference/enum-mappings).
 
@@ -233,7 +233,7 @@ A maplibre source type. The cold and hot layers each own one.
 
 ### **getEnumLabel**
 
-`src/lib/enumLabels.ts:173`. The single function the UI uses to resolve a
+`src/utils/enumLabels.ts:173`. The single function the UI uses to resolve a
 human-readable label from `(category, value)`.
 
 ### **getMenuActions**
@@ -370,7 +370,7 @@ The schema file `src/proto/map_msgs/map.proto` defining Apollo's top-level
 
 ### **menubar**
 
-`src/components/layout/MenuBar`. The Photoshop-style top menu, populated
+`src/layouts/MenuBar.tsx`. The Photoshop-style top menu, populated
 from the action registry.
 
 ### **MGRS (Military Grid Reference System)**

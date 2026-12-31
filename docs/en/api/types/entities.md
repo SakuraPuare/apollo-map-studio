@@ -215,8 +215,8 @@ No standalone tests; type contracts are enforced at compile time.
 Almost every non-proto-direct module:
 
 - `src/store/mapStore.ts` — entities Map element
-- `src/lib/entityOps/*.ts` — input type
-- `src/lib/geoJsonHelpers.ts` — `entityToHotFeatures(entity: MapEntity)`
+- `src/core/entityOps/*.ts` — input type
+- `src/core/geometry/geoJsonHelpers.ts` — `entityToHotFeatures(entity: MapEntity)`
 - `src/hooks/useDrawCommit.ts` — FSM CONFIRM creates the entity
 - All Inspector forms
 

@@ -5,7 +5,7 @@ description: Top-of-window license banner — picks color and copy from licenseS
 
 # LicenseBanner
 
-> Source: `src/components/license/LicenseBanner.tsx`
+> Source: `src/features/license/components/LicenseBanner.tsx`
 
 ## Purpose & UX role
 

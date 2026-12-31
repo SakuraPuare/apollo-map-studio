@@ -5,7 +5,7 @@ description: VS Code-style 48-pixel left activity rail — five icon buttons (Ex
 
 # ActivityBar
 
-> Source: `src/components/layout/ActivityBar.tsx`
+> Source: `src/layouts/ActivityBar.tsx`
 
 ## Purpose & UX role
 
@@ -102,5 +102,5 @@ Each tab button:
 ## Cross-references
 
 - [WorkspaceLayout](./workspace-layout.md) — parent
-- `SidebarPanel` — renders the panel content for the active tab (`src/components/layout/panels/SidebarPanel.tsx`)
+- `SidebarPanel` — renders the panel content for the active tab (`src/features/editor/components/panels/SidebarPanel.tsx`)
 - [MapOutline](./map-outline.md) / [LayerTree](./layer-tree.md) / [SearchPanel](./search-panel.md) / [SettingsPanel](./settings-panel.md) / [TimelinePanel](./timeline-panel.md) — content for each tab

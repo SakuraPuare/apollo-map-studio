@@ -183,7 +183,7 @@ for (let lat = startLat; lat <= north && countLat < MAX_LINES_PER_AXIS; ...)
 ## 调用点
 
 ```tsx
-// src/components/map/MapCanvas.tsx:40
+// src/features/map/components/MapCanvas.tsx:40
 useGridLayer(mapRef, mapLoadedRef);
 ```
 

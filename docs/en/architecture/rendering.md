@@ -210,7 +210,7 @@ pipeline.
 3. **Selected entity must stay in cold**: `buildColdLayerFilter` keeps
    the selected entity visible in the cold layer; hot only stacks
    handles and the red highlight on top. This avoids a one-frame flash
-   on selection (see `src/components/map/coldLayerConfig.ts:50-60`).
+   on selection (see `src/features/map/components/coldLayerConfig.ts:50-60`).
 4. **Grid step ladder**: `metersForZoom` is hand-tuned. When changing
    it, mind the `MAX_LINES_PER_AXIS = 240` guard rail — extreme
    zoom-out can otherwise generate tens of thousands of lines and OOM
@@ -218,18 +218,18 @@ pipeline.
 
 ## 10. Source map
 
-| Concept                        | File                                    | Lines |
-| ------------------------------ | --------------------------------------- | ----- |
-| MapLibre boot                  | `src/hooks/useMapLibreInit.ts`          | 1-46  |
-| Source/Layer registration      | `src/hooks/mapLibreInit/layers.ts`      | 1-277 |
-| Runtime textures               | `src/hooks/mapLibreInit/assets.ts`      | 1-77  |
-| Cold layer hook                | `src/hooks/useColdLayer.ts`             | 1-335 |
-| Cold layer filters / selection | `src/components/map/coldLayerConfig.ts` | 1-60  |
-| Hot layer hook                 | `src/hooks/useHotLayer.ts`              | 1-133 |
-| Overlay layer hook             | `src/hooks/useOverlayLayer.ts`          | 1-286 |
-| Grid layer hook                | `src/hooks/useGridLayer.ts`             | 1-149 |
-| Apollo read-only layer         | `src/hooks/useApolloLayer.ts`           | 1-237 |
-| MapCanvas composition          | `src/components/map/MapCanvas.tsx`      | 1-46  |
+| Concept                        | File                                             | Lines |
+| ------------------------------ | ------------------------------------------------ | ----- |
+| MapLibre boot                  | `src/hooks/useMapLibreInit.ts`                   | 1-46  |
+| Source/Layer registration      | `src/hooks/mapLibreInit/layers.ts`               | 1-277 |
+| Runtime textures               | `src/hooks/mapLibreInit/assets.ts`               | 1-77  |
+| Cold layer hook                | `src/hooks/useColdLayer.ts`                      | 1-335 |
+| Cold layer filters / selection | `src/features/map/components/coldLayerConfig.ts` | 1-60  |
+| Hot layer hook                 | `src/hooks/useHotLayer.ts`                       | 1-133 |
+| Overlay layer hook             | `src/hooks/useOverlayLayer.ts`                   | 1-286 |
+| Grid layer hook                | `src/hooks/useGridLayer.ts`                      | 1-149 |
+| Apollo read-only layer         | `src/hooks/useApolloLayer.ts`                    | 1-237 |
+| MapCanvas composition          | `src/features/map/components/MapCanvas.tsx`      | 1-46  |
 
 ## 11. End-to-end timeline examples
 

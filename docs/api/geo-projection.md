@@ -1,20 +1,20 @@
 ---
 title: Geo / Projection
-description: src/lib/geo.ts + src/io/proto/projection.ts — haversine 测距与 ENU↔WGS84 投影
+description: src/utils/geo.ts + src/io/proto/projection.ts — haversine 测距与 ENU↔WGS84 投影
 ---
 
 # Geo / Projection
 
 Apollo Map Studio 的投影栈分两层：
 
-- **`src/lib/geo.ts`** — 零依赖的球面测量（haversine + 米↔度换算），
+- **`src/utils/geo.ts`** — 零依赖的球面测量（haversine + 米↔度换算），
   车道尺度误差 < 0.5%，给 `lane.length` / `signalTemplate` 这类小尺度
   几何用，不引 proj4。
 - **`src/io/proto/projection.ts`** — proj4 包装，处理 Apollo
   `header.projection.proj` 字符串和 UTM ENU↔WGS84 的双向投影，给
   导入/导出路径用。
 
-## src/lib/geo.ts
+## src/utils/geo.ts
 
 ### `haversineMeters(a: GeoPoint, b: GeoPoint): number`
 
@@ -47,7 +47,7 @@ d = 2 R · asin(min(1, √h))
 在指定纬度上 1 米对应的经度差（度）。`cosLat < 1e-9` 时退化为
 `metersToDegLat()` 避免除零。
 
-> Source: `src/lib/geo.ts:1-57`
+> Source: `src/utils/geo.ts:1-57`
 
 ## src/io/proto/projection.ts
 

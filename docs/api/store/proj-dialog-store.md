@@ -114,8 +114,8 @@ sequenceDiagram
 ## 调用方
 
 - `src/application/mapIO.ts` — 模块初始化注入默认投影提示；OpenDRIVE 导入缺投影时也调用 `request()`
-- `src/components/layout/WorkspaceLayout.tsx` — `useProjDialogStore(s => s.pending)` 触发挂载
-- `src/components/dialogs/ProjPickerDialog.tsx` — 调用 `resolve`
+- `src/layouts/WorkspaceLayout.tsx` — `useProjDialogStore(s => s.pending)` 触发挂载
+- `src/features/editor/components/dialogs/ProjPickerDialog.tsx` — 调用 `resolve`
 
 ## 源码索引
 
@@ -205,5 +205,5 @@ useEffect(() => {
 
 - [`apolloMapStore`](./apollo-map-store.md) — 选定的 PROJ 串最后落到 `info.projString`
 - `mapIO.importBaseMap` — 真正的发起方
-- `src/components/dialogs/ProjPickerDialog.tsx` — 弹窗组件
-- `src/components/layout/WorkspaceLayout.tsx` — 挂载层
+- `src/features/editor/components/dialogs/ProjPickerDialog.tsx` — 弹窗组件
+- `src/layouts/WorkspaceLayout.tsx` — 挂载层

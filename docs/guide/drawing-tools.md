@@ -182,7 +182,7 @@ maplibre 的 `dblclick` 之前会先发两次 `click`/`mousedown`。`useMapEvent
 - 行动注册：`src/core/actions/registry/definitions.ts:164-221`
 - 元素 → 工具：`src/core/elements.ts:49-158`
 - 自交校验：`src/core/geometry/validation.ts`
-- ToolStrip UI：`src/components/layout/ToolStrip.tsx:128-219`
+- ToolStrip UI：`src/layouts/ToolStrip.tsx:128-219`
 
 ## 相关文档 / See also
 

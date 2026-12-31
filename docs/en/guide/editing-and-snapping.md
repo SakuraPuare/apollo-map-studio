@@ -134,7 +134,7 @@ By design — `polygonNoSelfIntersect` only blocks during draw; edits may transi
 - Drag: `src/hooks/mapEventRouter/selectionDrag.ts`
 - Undo R1: `src/hooks/useActionDispatcher.ts:76-82`
 - Constants: `src/config/mapConstants.ts`
-- StatusBar: `src/components/layout/StatusBar.tsx`
+- StatusBar: `src/layouts/StatusBar.tsx`
 
 ## See also
 

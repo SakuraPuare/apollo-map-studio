@@ -255,10 +255,10 @@ overlap 通常在 LayerTree 中作为 `Overlaps` 分组的子节点显示（`Map
 
 - 元素表：`src/core/elements.ts:49-158`
 - 类型：`src/types/apollo.ts:118-538`
-- Inspector：`src/components/layout/panels/InspectorForms.tsx`
-- LayerTree：`src/components/layout/panels/LayerTree.tsx`
-- LayerTree builder：`src/components/layout/panels/LayerTree/treeBuilder.ts`
-- Outline：`src/components/layout/panels/MapOutline.tsx`
+- Inspector：`src/features/editor/components/panels/InspectorForms.tsx`
+- LayerTree：`src/features/editor/components/panels/LayerTree.tsx`
+- LayerTree builder：`src/features/editor/components/panels/LayerTree/treeBuilder.ts`
+- Outline：`src/features/editor/components/panels/MapOutline.tsx`
 
 ## 相关文档 / See also
 

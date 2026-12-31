@@ -61,7 +61,7 @@ graph TD
 | [Glossary](/en/reference/glossary)                   | base_map, Cold/Hot Layer, FSM, Junction Graph, MapEntity, Anti-corruption Layer, RBush, MGRS, UTM, and 80+ more terms.                                                                          | Onboarding, decoding architecture docs.                                                                              |
 | [Proto Schema](/en/reference/proto-schema)           | Every `.proto` file under `src/proto/`: `basic_msgs/geometry.proto`, `map_msgs/*.proto`, `editor/editor_meta.proto`. Top message types and key fields per file.                                 | Auditing Apollo binary round-trips, picking the next free field number.                                              |
 | [Apollo Types](/en/reference/apollo-types)           | Every exported TypeScript type and interface in `src/types/apollo.ts`.                                                                                                                          | Looking up a field name, double-checking optional semantics.                                                         |
-| [Enum Mappings](/en/reference/enum-mappings)         | All enums in `src/lib/enumLabels.ts`: proto numeric ↔ string literal ↔ human label.                                                                                                             | Building dropdowns, validating round-trip enum values.                                                               |
+| [Enum Mappings](/en/reference/enum-mappings)         | All enums in `src/utils/enumLabels.ts`: proto numeric ↔ string literal ↔ human label.                                                                                                           | Building dropdowns, validating round-trip enum values.                                                               |
 | [Benchmark Budgets](/en/reference/benchmark-budgets) | Each bench name, its p99 ceiling, source `.bench.ts`, and what it measures.                                                                                                                     | Investigating CI perf failures, planning optimisation targets.                                                       |
 | [CI Pipeline](/en/reference/ci-pipeline)             | Every job, step, env, and trigger in `.github/workflows/ci.yml` and `docs-preview.yml`.                                                                                                         | Diagnosing CI failures, adding a new job, understanding release flow.                                                |
 | [Color Palette](/en/reference/color-palette)         | Every `ams-*` color token in `src/index.css`, semantic role, and dark-mode variant.                                                                                                             | Picking a semantic color when writing new components.                                                                |
@@ -145,7 +145,7 @@ To avoid redundant or missing content, the boundaries are explicit:
 
 1. **Read the source first**: open the matching source file to confirm line numbers and
    field names. Do not edit from memory.
-2. **Keep source links live**: line refs like `src/lib/enumLabels.ts:47-55`
+2. **Keep source links live**: line refs like `src/utils/enumLabels.ts:47-55`
    must remain accurate.
 3. **No future-tense content**: Reference reflects the current `main` / `v1`
    commit and does not speculate.
@@ -195,7 +195,7 @@ target page exists, then update the sidebar if the page should be discoverable.
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `src/proto/**/*.proto`             | [Proto Schema](/en/reference/proto-schema), [Apollo Types](/en/reference/apollo-types), [Enum Mappings](/en/reference/enum-mappings) |
 | `src/types/apollo.ts`              | [Apollo Types](/en/reference/apollo-types), [Enum Mappings](/en/reference/enum-mappings)                                             |
-| `src/lib/enumLabels.ts`            | [Enum Mappings](/en/reference/enum-mappings)                                                                                         |
+| `src/utils/enumLabels.ts`          | [Enum Mappings](/en/reference/enum-mappings)                                                                                         |
 | `scripts/bench-budgets.json`       | [Benchmark Budgets](/en/reference/benchmark-budgets)                                                                                 |
 | `.github/workflows/*.yml`          | [CI Pipeline](/en/reference/ci-pipeline)                                                                                             |
 | `scripts/exact/**` / exact retrace | [exact-map-cli Reference](./exact-map-cli.md), [retrace Scripts Reference](./retrace-scripts.md)                                     |
@@ -210,7 +210,7 @@ The minimum template for adding a new reference entry. Copy and modify:
 ## New enum: FooType
 
 Source: `src/proto/map_msgs/map_foo.proto:42-50`,
-`src/types/foo.ts:18-22`, `src/lib/enumLabels.ts:160-165`.
+`src/types/foo.ts:18-22`, `src/utils/enumLabels.ts:160-165`.
 
 | Proto # | TS literal | UI label |
 | ------- | ---------- | -------- |
@@ -244,7 +244,7 @@ The right column points to the best starting page so readers do not bounce.
 | Reference page    | Primary source files                                                                |
 | ----------------- | ----------------------------------------------------------------------------------- |
 | Apollo Types      | `src/types/apollo.ts`                                                               |
-| Enum Mappings     | `src/lib/enumLabels.ts`                                                             |
+| Enum Mappings     | `src/utils/enumLabels.ts`                                                           |
 | Proto Schema      | `src/proto/**/*.proto`                                                              |
 | Benchmark Budgets | `scripts/bench-budgets.json`, `scripts/check-bench-budget.mjs`, `src/**/*.bench.ts` |
 | CI Pipeline       | `.github/workflows/ci.yml`, `.github/workflows/docs-preview.yml`                    |

@@ -34,7 +34,7 @@ FSM 当前所处的状态节点，例如 `idle`、`drawPolyline`、`selected`、
 
 ### **Anti-corruption Layer（防腐层）**
 
-`src/lib/entityOps.ts`。封装所有「触碰 Apollo proto 内部结构」的操作，让上层只通过 proto-agnostic 的 `MapEntity` 操作。proto v2 升级时只改 entityOps，不会涟漪到 UI。详见 [Anti-Corruption Layer](/architecture/anti-corruption-layer)。
+`src/core/entityOps.ts`。封装所有「触碰 Apollo proto 内部结构」的操作，让上层只通过 proto-agnostic 的 `MapEntity` 操作。proto v2 升级时只改 entityOps，不会涟漪到 UI。详见 [Anti-Corruption Layer](/architecture/anti-corruption-layer)。
 
 ### **AppImage / dmg / deb / exe**
 
@@ -150,7 +150,7 @@ proto2 自定义字段（field 1000），编辑器元数据，承载 `geometry_k
 
 ### **enumLabels**
 
-位于 `src/lib/enumLabels.ts`。i18n 枚举抓手，给所有 proto 枚举值提供人类可读 label，是未来 i18n 的唯一接入点。详见 [Enum Mappings](/reference/enum-mappings)。
+位于 `src/utils/enumLabels.ts`。i18n 枚举抓手，给所有 proto 枚举值提供人类可读 label，是未来 i18n 的唯一接入点。详见 [Enum Mappings](/reference/enum-mappings)。
 
 ## F
 
@@ -178,7 +178,7 @@ maplibre 的 source 类型。Cold layer 与 hot layer 各自挂一个 GeoJSONSou
 
 ### **getEnumLabel**
 
-`src/lib/enumLabels.ts:173`。`getEnumLabel(category, value)`，是 UI 取人类可读 label 的唯一入口。
+`src/utils/enumLabels.ts:173`。`getEnumLabel(category, value)`，是 UI 取人类可读 label 的唯一入口。
 
 ### **getMenuActions**
 
@@ -290,7 +290,7 @@ Apollo 顶层 `Map` 消息的 schema 文件 `src/proto/map_msgs/map.proto`。
 
 ### **menubar**
 
-`src/components/layout/MenuBar`。Photoshop 风格的顶部菜单。从 action registry 拉取菜单条目。
+`src/layouts/MenuBar.tsx`。Photoshop 风格的顶部菜单。从 action registry 拉取菜单条目。
 
 ### **MGRS（Military Grid Reference System）**
 

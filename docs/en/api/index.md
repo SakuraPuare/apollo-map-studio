@@ -41,23 +41,23 @@ modules referenceable from anywhere.
 
 ## Top-level API (must read)
 
-| Module                                                       | Source                                                                                    | Summary                                        |
-| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| [Store / Map](/en/api/store-map)                             | `src/store/mapStore.ts`                                                                   | entities Map + zundo undo + cascade            |
-| [Store / UI](/en/api/store-ui)                               | `src/store/uiStore.ts`                                                                    | grid / snap / layer / connect mode             |
-| [Geo / Projection](/en/api/geo-projection)                   | `src/lib/geo.ts` + `src/io/proto/projection.ts`                                           | haversine + proj4 ENU↔WGS84                    |
-| [Geo / Lane Geometry](/en/api/geo-lane-geometry)             | `src/core/geometry/*`                                                                     | interpolate / topology / junctions             |
-| [Geo / Overlap Calc](/en/api/geo-overlap-calc)               | `src/core/elements/overlap/*`                                                             | reconcile / R-tree / pairTable                 |
-| [Proto / Loader](/en/api/proto-loader)                       | `src/io/proto/loader.ts`                                                                  | `protobufjs.Root` cache + glob ?raw            |
-| [Proto / Codec](/en/api/proto-codec)                         | `binCodec.ts` + `textCodec.ts`                                                            | unified bin / txt entry                        |
-| [Proto / Schema](/en/api/proto-schema)                       | `src/proto/**/*.proto`                                                                    | Apollo HD-map proto2 schema index              |
-| [Export / Base Map](/en/api/export-base-map)                 | `src/application/mapIO.ts` + worker                                                       | `exportApolloBin/Text` → file download         |
-| [Export / Sim Map](/en/api/export-sim-map)                   | `src/io/proto/simMap.ts` + worker                                                         | sim_map downsampled derivation + export        |
-| [Export / Routing Map](/en/api/export-routing-map)           | `src/io/proto/routingMap.ts` + worker                                                     | routing_map topology graph derivation + export |
-| [Import / Parse Base Map](/en/api/import-parse-base-map)     | `src/application/mapIO.ts` + worker                                                       | `pickAndImportApollo` / `importFile` full flow |
-| [MapAttributesDialog](./components/map-attributes-dialog.md) | `src/components/layout/panels/MapAttributesDialog.tsx` + `src/core/elements/attributes/*` | Toolbox bulk entity-attributes TSV dialog      |
-| [Toolbox geometry tools](./core/toolbox-geometry-tools.md)   | `src/core/toolbox/geometryTools.ts`                                                       | downsampling / rederive / geometry stats       |
-| [Hooks index](/en/api/hooks)                                 | `src/hooks/*`                                                                             | event routing / layer scheduler list           |
+| Module                                                       | Source                                                                                             | Summary                                        |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| [Store / Map](/en/api/store-map)                             | `src/store/mapStore.ts`                                                                            | entities Map + zundo undo + cascade            |
+| [Store / UI](/en/api/store-ui)                               | `src/store/uiStore.ts`                                                                             | grid / snap / layer / connect mode             |
+| [Geo / Projection](/en/api/geo-projection)                   | `src/utils/geo.ts` + `src/io/proto/projection.ts`                                                  | haversine + proj4 ENU↔WGS84                    |
+| [Geo / Lane Geometry](/en/api/geo-lane-geometry)             | `src/core/geometry/*`                                                                              | interpolate / topology / junctions             |
+| [Geo / Overlap Calc](/en/api/geo-overlap-calc)               | `src/core/elements/overlap/*`                                                                      | reconcile / R-tree / pairTable                 |
+| [Proto / Loader](/en/api/proto-loader)                       | `src/io/proto/loader.ts`                                                                           | `protobufjs.Root` cache + glob ?raw            |
+| [Proto / Codec](/en/api/proto-codec)                         | `binCodec.ts` + `textCodec.ts`                                                                     | unified bin / txt entry                        |
+| [Proto / Schema](/en/api/proto-schema)                       | `src/proto/**/*.proto`                                                                             | Apollo HD-map proto2 schema index              |
+| [Export / Base Map](/en/api/export-base-map)                 | `src/application/mapIO.ts` + worker                                                                | `exportApolloBin/Text` → file download         |
+| [Export / Sim Map](/en/api/export-sim-map)                   | `src/io/proto/simMap.ts` + worker                                                                  | sim_map downsampled derivation + export        |
+| [Export / Routing Map](/en/api/export-routing-map)           | `src/io/proto/routingMap.ts` + worker                                                              | routing_map topology graph derivation + export |
+| [Import / Parse Base Map](/en/api/import-parse-base-map)     | `src/application/mapIO.ts` + worker                                                                | `pickAndImportApollo` / `importFile` full flow |
+| [MapAttributesDialog](./components/map-attributes-dialog.md) | `src/features/editor/components/panels/MapAttributesDialog.tsx` + `src/core/elements/attributes/*` | Toolbox bulk entity-attributes TSV dialog      |
+| [Toolbox geometry tools](./core/toolbox-geometry-tools.md)   | `src/core/toolbox/geometryTools.ts`                                                                | downsampling / rederive / geometry stats       |
+| [Hooks index](/en/api/hooks)                                 | `src/hooks/*`                                                                                      | event routing / layer scheduler list           |
 
 ## Downsampling, bulk attributes, and verification
 

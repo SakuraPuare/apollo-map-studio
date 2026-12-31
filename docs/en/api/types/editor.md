@@ -58,7 +58,7 @@ No standalone tests.
 
 - `src/hooks/useMapEventRouter.ts` — binds maplibre events and delegates to router helpers
 - `src/hooks/mapEventRouter/selectionDrag.ts` — uses this enum for selection drag target routing
-- `src/components/map/entityMutations.ts` / `src/components/map/entityMutations/*` — routes to point, Bezier handle, rect-rotation, and other entity mutations
+- `src/features/map/components/entityMutations.ts` / `src/features/map/components/entityMutations/*` — routes to point, Bezier handle, rect-rotation, and other entity mutations
 - `src/hooks/useHotLayer.ts` — drives interactive hot-layer features
 
 ## Why a separate file
@@ -168,5 +168,5 @@ Adding any of these means editing this single file; the exhaustiveness check ins
 - [`geoJsonHelpers`](../lib/geo-json-helpers.md) — emits `role` properties
 - `src/hooks/useMapEventRouter.ts` — map event entry point
 - `src/hooks/mapEventRouter/selectionDrag.ts` — primary consumer
-- `src/components/map/entityMutations.ts` — entity mutation entry point
+- `src/features/map/components/entityMutations.ts` — entity mutation entry point
 - `src/hooks/useHotLayer.ts` — hot-layer rendering entry point

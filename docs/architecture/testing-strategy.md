@@ -43,7 +43,7 @@ description: Vitest 单元测试，分层覆盖，lib/core/hook 三层测什么�
 - 完全不 mock；所有依赖都真实实例。
 - fixture 用 hand-written object literal，避免间接构造让断言失真。
 
-**示例**（`src/lib/__tests__/entityOps.test.ts`）：
+**示例**（`src/core/__tests__/entityOps.test.ts`）：
 
 ```ts
 function polyline(): PolylineEntity {
@@ -271,7 +271,7 @@ round trip 是黄金断言：导入→编辑→导出→再导入，关键不变
 
 | Helper / Fixture          | 文件                                   |
 | ------------------------- | -------------------------------------- |
-| `polyline / bezier / arc` | `src/lib/__tests__/entityOps.test.ts`  |
+| `polyline / bezier / arc` | `src/core/__tests__/entityOps.test.ts` |
 | Apollo fixtures           | `src/io/__fixtures__/apollo/*`         |
 | FSM stub                  | `src/hooks/__tests__/*.test.ts` 内复用 |
 | WorkerResponse collector  | `src/core/workers/__tests__/*.test.ts` |
@@ -283,7 +283,7 @@ src/lib/__tests__/                ← pure-function units
 src/core/__tests__/               ← geometry / fsm / overlap units
 src/core/workers/__tests__/       ← worker handlers
 src/hooks/__tests__/              ← hook closure regression
-src/components/layout/panels/__tests__/  ← Inspector R1
+src/features/editor/components/panels/__tests__/  ← Inspector R1
 src/io/__tests__/                 ← end-to-end round trip
 src/io/__fixtures__/apollo/       ← Apollo .bin fixtures
 scripts/check-bench-budget.mjs    ← perf gate
@@ -293,14 +293,14 @@ scripts/bench-budgets.json        ← per-bench thresholds
 
 ## 15. 关键测试清单（精选）
 
-| 测试文件                                                        | 守护契约                                              |
-| --------------------------------------------------------------- | ----------------------------------------------------- |
-| `src/hooks/__tests__/undoCancel.test.ts`                        | R1：undo 之前发 CANCEL，FSM 不残留 stale drawPoints   |
-| `src/lib/__tests__/entityOps.test.ts`                           | R2：entityOps 是 UI ↔ Apollo proto 唯一接缝           |
-| `src/components/layout/panels/__tests__/InspectorForms.test.ts` | Schema 化的 Lane 表单 R1                              |
-| `src/io/__tests__/endToEnd.test.ts`                             | round trip：import → edit → export → re-import 不变量 |
-| `src/core/workers/__tests__/spatialRequests.test.ts`            | SYNC / INCREMENTAL / HIT_TEST 协议契约                |
-| `src/hooks/__tests__/clickDedup.test.ts`                        | dblclick 去重，避免 single click 重复触发             |
+| 测试文件                                                                 | 守护契约                                              |
+| ------------------------------------------------------------------------ | ----------------------------------------------------- |
+| `src/hooks/__tests__/undoCancel.test.ts`                                 | R1：undo 之前发 CANCEL，FSM 不残留 stale drawPoints   |
+| `src/core/__tests__/entityOps.test.ts`                                   | R2：entityOps 是 UI ↔ Apollo proto 唯一接缝           |
+| `src/features/editor/components/panels/__tests__/InspectorForms.test.ts` | Schema 化的 Lane 表单 R1                              |
+| `src/io/__tests__/endToEnd.test.ts`                                      | round trip：import → edit → export → re-import 不变量 |
+| `src/core/workers/__tests__/spatialRequests.test.ts`                     | SYNC / INCREMENTAL / HIT_TEST 协议契约                |
+| `src/hooks/__tests__/clickDedup.test.ts`                                 | dblclick 去重，避免 single click 重复触发             |
 
 ## 15.1 反例：什么"不"测
 

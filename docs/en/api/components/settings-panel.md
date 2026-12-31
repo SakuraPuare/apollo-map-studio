@@ -7,8 +7,8 @@ description: Modal preferences dialog — undo history limit, map viewport (lng/
 
 > Source:
 >
-> - `src/components/layout/panels/SettingsPanel.tsx`
-> - `src/components/layout/panels/MapMetadataForm.tsx` (embedded inside [MapOutline](./map-outline.md), not duplicated here)
+> - `src/features/editor/components/panels/SettingsPanel.tsx`
+> - `src/features/editor/components/panels/MapMetadataForm.tsx` (embedded inside [MapOutline](./map-outline.md), not duplicated here)
 
 ## Purpose & UX role
 

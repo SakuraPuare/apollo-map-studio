@@ -155,16 +155,16 @@ Source:
 
 ## 8. Source map
 
-| Concept                 | File                                                | Lines   |
-| ----------------------- | --------------------------------------------------- | ------- |
-| Cold pipeline           | `src/hooks/useColdLayer.ts`                         | 161-334 |
-| Cold filter / selection | `src/components/map/coldLayerConfig.ts`             | 1-60    |
-| Hot pipeline            | `src/hooks/useHotLayer.ts`                          | 43-132  |
-| Overlay pipeline        | `src/hooks/useOverlayLayer.ts`                      | 219-285 |
-| Cold compiler           | `src/core/geometry/compile.ts`                      | 67-101  |
-| Hot compiler            | `src/lib/geoJsonHelpers.ts` (`entityToHotFeatures`) | —       |
-| Decoration cache        | `src/core/workers/spatialState.ts`                  | 22-44   |
-| Decoration delta        | `src/core/workers/spatialFeatures.ts`               | 65-118  |
+| Concept                 | File                                                          | Lines   |
+| ----------------------- | ------------------------------------------------------------- | ------- |
+| Cold pipeline           | `src/hooks/useColdLayer.ts`                                   | 161-334 |
+| Cold filter / selection | `src/features/map/components/coldLayerConfig.ts`              | 1-60    |
+| Hot pipeline            | `src/hooks/useHotLayer.ts`                                    | 43-132  |
+| Overlay pipeline        | `src/hooks/useOverlayLayer.ts`                                | 219-285 |
+| Cold compiler           | `src/core/geometry/compile.ts`                                | 67-101  |
+| Hot compiler            | `src/core/geometry/geoJsonHelpers.ts` (`entityToHotFeatures`) | —       |
+| Decoration cache        | `src/core/workers/spatialState.ts`                            | 22-44   |
+| Decoration delta        | `src/core/workers/spatialFeatures.ts`                         | 65-118  |
 
 ## 9. Testing notes
 

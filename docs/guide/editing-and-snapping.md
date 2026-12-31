@@ -154,7 +154,7 @@ R1 关键点：dispatcher 必须在 `temporal.undo()` 前发 `CANCEL` 给 FSM（
 - 拖拽：`src/hooks/mapEventRouter/selectionDrag.ts`
 - 撤销 R1：`src/hooks/useActionDispatcher.ts:76-82`
 - 配置常量：`src/config/mapConstants.ts`
-- StatusBar 显示：`src/components/layout/StatusBar.tsx`
+- StatusBar 显示：`src/layouts/StatusBar.tsx`
 
 ## 相关文档 / See also
 

@@ -60,22 +60,22 @@ graph TB
 
 ## 3. Public surface
 
-| Symbol                              | File                                                         | Role                                                        |
-| ----------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------- |
-| `WorkspaceLayout`                   | `src/components/layout/WorkspaceLayout.tsx:186`              | Top-level export, root of the App                           |
-| `WorkspaceLayoutInner`              | same file:41                                                 | Private; consumes the actorRef provided by `EditorProvider` |
-| `createDefaultLayout`               | `src/components/layout/WorkspaceLayout/dockviewLayout.ts:34` | First boot / Reset Layout                                   |
-| `loadLayout`                        | same file:21                                                 | Best-effort restore on startup                              |
-| `saveLayout`                        | same file:13                                                 | Persists on `onDidLayoutChange`                             |
-| `clearSavedLayout`                  | same file:9                                                  | Drops storage                                               |
-| `LazyCommandPalette`                | `WorkspaceLayout/lazyPanels.tsx:21`                          | Command palette lazy import                                 |
-| `LazySettingsPanel`                 | same file:26                                                 | Settings dialog                                             |
-| `LazyProjPickerDialog`              | same file:31                                                 | PROJ.4 picker                                               |
-| `MapPanelContent`                   | same file:57                                                 | Map main panel                                              |
-| `makeSidebarPanel`                  | same file:69                                                 | Factory: closes over `onOpenSettings`                       |
-| `InspectorPanelContent`             | same file:79                                                 | Inspector (depends on FSM selection)                        |
-| `TimelinePanelContent`              | same file:114                                                | Timeline (scene mode only)                                  |
-| `OverlayFallback` / `PanelFallback` | same file:41-55                                              | Suspense fallbacks                                          |
+| Symbol                              | File                                               | Role                                                        |
+| ----------------------------------- | -------------------------------------------------- | ----------------------------------------------------------- |
+| `WorkspaceLayout`                   | `src/layouts/WorkspaceLayout.tsx:186`              | Top-level export, root of the App                           |
+| `WorkspaceLayoutInner`              | same file:41                                       | Private; consumes the actorRef provided by `EditorProvider` |
+| `createDefaultLayout`               | `src/layouts/WorkspaceLayout/dockviewLayout.ts:34` | First boot / Reset Layout                                   |
+| `loadLayout`                        | same file:21                                       | Best-effort restore on startup                              |
+| `saveLayout`                        | same file:13                                       | Persists on `onDidLayoutChange`                             |
+| `clearSavedLayout`                  | same file:9                                        | Drops storage                                               |
+| `LazyCommandPalette`                | `WorkspaceLayout/lazyPanels.tsx:21`                | Command palette lazy import                                 |
+| `LazySettingsPanel`                 | same file:26                                       | Settings dialog                                             |
+| `LazyProjPickerDialog`              | same file:31                                       | PROJ.4 picker                                               |
+| `MapPanelContent`                   | same file:57                                       | Map main panel                                              |
+| `makeSidebarPanel`                  | same file:69                                       | Factory: closes over `onOpenSettings`                       |
+| `InspectorPanelContent`             | same file:79                                       | Inspector (depends on FSM selection)                        |
+| `TimelinePanelContent`              | same file:114                                      | Timeline (scene mode only)                                  |
+| `OverlayFallback` / `PanelFallback` | same file:41-55                                    | Suspense fallbacks                                          |
 
 ## 4. Dockview component registration
 
@@ -222,13 +222,13 @@ points at the stale api for one tick before `onReady` overwrites it. Any
 
 ## 12. Source map
 
-- `src/components/layout/WorkspaceLayout.tsx:1-37` — imports
+- `src/layouts/WorkspaceLayout.tsx:1-37` — imports
 - `:41-115` — `WorkspaceLayoutInner` (state, effects, callbacks)
 - `:117-181` — JSX body
 - `:186-195` — top wrapper + providers
-- `src/components/layout/WorkspaceLayout/dockviewLayout.ts:1-60` — layout
+- `src/layouts/WorkspaceLayout/dockviewLayout.ts:1-60` — layout
   load/save
-- `src/components/layout/WorkspaceLayout/lazyPanels.tsx:1-120` — lazy-loading
+- `src/layouts/WorkspaceLayout/lazyPanels.tsx:1-120` — lazy-loading
   and panel contents
 - `src/store/uiStore.ts:29` — `AppMode`
 

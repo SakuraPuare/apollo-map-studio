@@ -158,10 +158,10 @@ setHistoryLimit(value) {
 
 ## 调用方
 
-- `src/components/layout/panels/SettingsPanel.tsx` — 4 个滑块直接绑定 setter
+- `src/features/editor/components/panels/SettingsPanel.tsx` — 4 个滑块直接绑定 setter
 - `src/store/mapStore.ts` — 启动时读 `historyLimit` 配置 zundo limit
-- `src/components/map/MapCanvas.tsx` — 初始化时读 `mapCenter` / `mapZoom`
-- `src/lib/entityOps/edit.ts` — `createEntity` 默认 lane 宽度回退
+- `src/features/map/components/MapCanvas.tsx` — 初始化时读 `mapCenter` / `mapZoom`
+- `src/core/entityOps/edit.ts` — `createEntity` 默认 lane 宽度回退
 
 ## 源码索引
 
@@ -256,4 +256,4 @@ setter 在 store + zundo 之间手动同步—— Settings store 不知道 mapSt
 - `mapStore` — `historyLimit` 的真实消费者
 - `mapConstants` (`src/config/mapConstants.ts`) — 默认中心 / 默认 lane 宽
 - [`apolloMapStore`](./apollo-map-store.md) — 不持久化的导入态对照组
-- `src/components/layout/panels/SettingsPanel.tsx` — UI
+- `src/features/editor/components/panels/SettingsPanel.tsx` — UI

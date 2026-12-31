@@ -141,7 +141,7 @@ Points 1–2 define the axis. Use a known long edge first.
 - Action registry: `src/core/actions/registry/definitions.ts:164-221`
 - Element/tool matrix: `src/core/elements.ts:49-158`
 - Self-intersection: `src/core/geometry/validation.ts`
-- ToolStrip UI: `src/components/layout/ToolStrip.tsx:128-219`
+- ToolStrip UI: `src/layouts/ToolStrip.tsx:128-219`
 
 ## See also
 

@@ -5,7 +5,7 @@ description: Sidebar flat substring search — matches entity id and entityType 
 
 # SearchPanel
 
-> Source: `src/components/layout/panels/SearchPanel.tsx`
+> Source: `src/features/editor/components/panels/SearchPanel.tsx`
 
 ## Purpose & UX role
 

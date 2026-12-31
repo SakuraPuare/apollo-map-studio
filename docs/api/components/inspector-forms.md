@@ -7,21 +7,21 @@ description: '实体详情表单分发器——按 entityType 路由到 Apollo �
 
 > 源码：
 >
-> - `src/components/layout/panels/InspectorForms.tsx`（dispatcher）
-> - `src/components/layout/panels/InspectorForms/lane.tsx`（Lane → SchemaForm + 扩展编辑器）
-> - `src/components/layout/panels/InspectorForms/road.tsx` + `roadFormModel.ts`
-> - `src/components/layout/panels/InspectorForms/overlap.tsx` + `overlapModel.ts` + `overlapOverrides.ts`
-> - `src/components/layout/panels/InspectorForms/signal.tsx` + `signalFormModel.ts`
-> - `src/components/layout/panels/InspectorForms/geometryPointsEditor.tsx` + `geometryPointsModel.ts`
-> - `src/components/layout/panels/InspectorForms/pncJunction.tsx` + `pncJunctionModel.ts`
-> - `src/components/layout/panels/InspectorForms/entityIdField.tsx` + `entityIdFieldModel.ts`
-> - `src/components/layout/panels/InspectorForms/simpleForms.tsx`（barrel）
-> - `src/components/layout/panels/InspectorForms/{area,barrierGate,junction,parkingSpace,stopSign}.tsx`
-> - `src/components/layout/panels/InspectorForms/readOnly.tsx`（摘要/几何编辑表单）
-> - `src/components/layout/panels/InspectorForms/DrawingForm.tsx`（绘图原语兜底）
-> - `src/components/layout/panels/InspectorForms/formSync.ts`（手写表单同步 hook）
-> - `src/components/layout/panels/InspectorForms/resolver.ts`（zod resolver helper）
-> - `src/components/layout/panels/SchemaForm.tsx`（schema-driven 通用表单）
+> - `src/features/editor/components/panels/InspectorForms.tsx`（dispatcher）
+> - `src/features/editor/components/panels/InspectorForms/lane.tsx`（Lane → SchemaForm + 扩展编辑器）
+> - `src/features/editor/components/panels/InspectorForms/road.tsx` + `roadFormModel.ts`
+> - `src/features/editor/components/panels/InspectorForms/overlap.tsx` + `overlapModel.ts` + `overlapOverrides.ts`
+> - `src/features/editor/components/panels/InspectorForms/signal.tsx` + `signalFormModel.ts`
+> - `src/features/editor/components/panels/InspectorForms/geometryPointsEditor.tsx` + `geometryPointsModel.ts`
+> - `src/features/editor/components/panels/InspectorForms/pncJunction.tsx` + `pncJunctionModel.ts`
+> - `src/features/editor/components/panels/InspectorForms/entityIdField.tsx` + `entityIdFieldModel.ts`
+> - `src/features/editor/components/panels/InspectorForms/simpleForms.tsx`（barrel）
+> - `src/features/editor/components/panels/InspectorForms/{area,barrierGate,junction,parkingSpace,stopSign}.tsx`
+> - `src/features/editor/components/panels/InspectorForms/readOnly.tsx`（摘要/几何编辑表单）
+> - `src/features/editor/components/panels/InspectorForms/DrawingForm.tsx`（绘图原语兜底）
+> - `src/features/editor/components/panels/InspectorForms/formSync.ts`（手写表单同步 hook）
+> - `src/features/editor/components/panels/InspectorForms/resolver.ts`（zod resolver helper）
+> - `src/features/editor/components/panels/SchemaForm.tsx`（schema-driven 通用表单）
 
 ## 用途
 
@@ -522,16 +522,16 @@ sequenceDiagram
 | DrawingForm            | `InspectorForms/DrawingForm.tsx`                                       |
 | Form sync              | `InspectorForms/formSync.ts`                                           |
 | zodResolverZ4          | `InspectorForms/resolver.ts`                                           |
-| Schema 定义            | `src/types/inspectorSchema.ts` / `src/lib/schemas.ts`                  |
+| Schema 定义            | `src/types/inspectorSchema.ts` / `src/utils/schemas.ts`                |
 
 ## 测试
 
-| 文件                                                                       | 覆盖                                                                         |
-| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `src/components/layout/panels/__tests__/geometryPointsEditor.ssr.test.tsx` | 顶点编辑、闭合约定、lane 中心线/边界/samples、overlapIds、line/polygon 表单  |
-| `src/components/layout/panels/__tests__/inspectorForms.ssr.test.tsx`       | 全实体分发、ID 编辑、图层锁定、Signal/Overlap/PNCJunction/简单/摘要/场景表单 |
-| `src/components/layout/panels/__tests__/lane-form.test.tsx`                | LaneForm schema 表单行为                                                     |
-| `src/components/layout/panels/__tests__/overlap-form.test.tsx`             | Overlap 表单与 override 钉位                                                 |
+| 文件                                                                                | 覆盖                                                                         |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `src/features/editor/components/panels/__tests__/geometryPointsEditor.ssr.test.tsx` | 顶点编辑、闭合约定、lane 中心线/边界/samples、overlapIds、line/polygon 表单  |
+| `src/features/editor/components/panels/__tests__/inspectorForms.ssr.test.tsx`       | 全实体分发、ID 编辑、图层锁定、Signal/Overlap/PNCJunction/简单/摘要/场景表单 |
+| `src/features/editor/components/panels/__tests__/inspectorForms.ssr.test.tsx`       | LaneForm schema 表单行为                                                     |
+| `src/features/editor/components/panels/__tests__/overlapInspector.test.ts`          | Overlap 表单与 override 钉位                                                 |
 
 ## 跨页参考
 

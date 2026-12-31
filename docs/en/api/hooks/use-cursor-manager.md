@@ -184,7 +184,7 @@ complexity.
 ## Call site
 
 ```tsx
-// src/components/map/MapCanvas.tsx:42
+// src/features/map/components/MapCanvas.tsx:42
 useCursorManager(mapRef, actorRef);
 ```
 

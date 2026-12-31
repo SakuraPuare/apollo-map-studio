@@ -5,7 +5,7 @@ description: VS Code 风格 48px 宽左侧活动栏——5 个图标按钮（Exp
 
 # ActivityBar
 
-> 源码：`src/components/layout/ActivityBar.tsx`
+> 源码：`src/layouts/ActivityBar.tsx`
 
 ## 用途与 UX 角色
 
@@ -102,7 +102,7 @@ interface ActivityBarProps {
 ## 跨页参考
 
 - [WorkspaceLayout](./workspace-layout.md) — 父组件
-- `SidebarPanel` — 根据 `activeTab` 渲染面板内容（位于 `src/components/layout/panels/SidebarPanel.tsx`）
+- `SidebarPanel` — 根据 `activeTab` 渲染面板内容（位于 `src/features/editor/components/panels/SidebarPanel.tsx`）
 - [MapOutline](./map-outline.md) / [LayerTree](./layer-tree.md) / [SearchPanel](./search-panel.md) / [SettingsPanel](./settings-panel.md) / [TimelinePanel](./timeline-panel.md) — 5 个 tab 对应的内容面板
 
 ## 英文镜像

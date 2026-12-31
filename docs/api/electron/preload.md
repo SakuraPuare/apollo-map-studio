@@ -14,7 +14,7 @@ description: 通过 contextBridge.exposeInMainWorld 暴露 apolloMapStudio / apo
 1. `window.apolloMapStudio` —— app 信息、Help、窗口控制、窗口状态订阅、native menu action 订阅
 2. `window.apolloMapStudioLicense` —— 许可证 IPC 客户端
 
-渲染端通过 `src/lib/app-bridge.ts` 与 `src/lib/license-bridge.ts` 包装这些 window 对象，把"可能不存在"（浏览器构建）的边界处理掉。
+渲染端通过 `src/api/app-bridge.ts` 与 `src/api/license-bridge.ts` 包装这些 window 对象，把"可能不存在"（浏览器构建）的边界处理掉。
 
 ## contextBridge 暴露 #1: `apolloMapStudio`
 
@@ -115,7 +115,7 @@ contextBridge.exposeInMainWorld('apolloMapStudioLicense', licenseApi);
 
 | Window 对象                                    | 渲染端类型                                    | 主进程实现                                   |
 | ---------------------------------------------- | --------------------------------------------- | -------------------------------------------- |
-| `window.apolloMapStudio`                       | `src/lib/app-bridge.ts` inline 类型           | app/window/native menu IPC                   |
+| `window.apolloMapStudio`                       | `src/api/app-bridge.ts` inline 类型           | app/window/native menu IPC                   |
 | `window.apolloMapStudioLicense.getState`       | `() => Promise<LicenseState>`                 | `LicenseManager.refresh()`                   |
 | `window.apolloMapStudioLicense.getMachineCode` | `() => Promise<string>`                       | `MachineCodeResult.code`                     |
 | `window.apolloMapStudioLicense.activate`       | `(code: string) => Promise<ActivationResult>` | `LicenseManager.activate(code)`              |
@@ -152,7 +152,7 @@ Sandbox preload 不能暴露完整 `EventEmitter`（contextBridge 不序列化�
 
 主要调用方：
 
-- `src/lib/app-bridge.ts` —— 封装 `window.apolloMapStudio` 的 app/runtime、Help、窗口和 native menu action API。
+- `src/api/app-bridge.ts` —— 封装 `window.apolloMapStudio` 的 app/runtime、Help、窗口和 native menu action API。
 - [`license-bridge`](../lib/license-bridge.md) —— 把 `window.apolloMapStudioLicense?.xxx ?? fallback()` 的边界封装好。
 
 UI 组件不应直接访问这些 `window` 对象，应通过 `appBridge` / `licenseBridge` 间接调用。

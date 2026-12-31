@@ -5,7 +5,7 @@ description: 顶部许可状态条——根据 licenseStore 的 status / daysRem
 
 # LicenseBanner
 
-> 源码：`src/components/license/LicenseBanner.tsx`
+> 源码：`src/features/license/components/LicenseBanner.tsx`
 
 ## 用途与 UX 角色
 

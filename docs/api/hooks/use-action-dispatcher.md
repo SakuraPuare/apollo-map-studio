@@ -202,7 +202,7 @@ for (const action of ACTION_DEFS) {
 
 ## 调用点
 
-唯一挂载点是 `WorkspaceLayoutInner`（`src/components/layout/WorkspaceLayout.tsx:89`）：
+唯一挂载点是 `WorkspaceLayoutInner`（`src/layouts/WorkspaceLayout.tsx:89`）：
 
 ```tsx
 const { execute, getToggleState } = useActionDispatcher({

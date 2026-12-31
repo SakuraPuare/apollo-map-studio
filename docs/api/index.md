@@ -38,23 +38,23 @@ description: Apollo Map Studio 模块级 API 索引：store / io / proto / geo /
 
 ## 顶层 API（必读）
 
-| 模块                                                         | 源文件                                                                                   | 概览                                    |
-| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------- | --------------------------------------- |
-| [Store / Map](/api/store-map)                                | `src/store/mapStore.ts`                                                                  | entities Map + zundo undo + 级联        |
-| [Store / UI](/api/store-ui)                                  | `src/store/uiStore.ts`                                                                   | grid / snap / layer / connect 模式      |
-| [Geo / Projection](/api/geo-projection)                      | `src/lib/geo.ts` + `src/io/proto/projection.ts`                                          | haversine + proj4 ENU↔WGS84             |
-| [Geo / Lane Geometry](/api/geo-lane-geometry)                | `src/core/geometry/*`                                                                    | interpolate / topology / junctions      |
-| [Geo / Overlap Calc](/api/geo-overlap-calc)                  | `src/core/elements/overlap/*`                                                            | reconcile / R-tree / pairTable          |
-| [Proto / Loader](/api/proto-loader)                          | `src/io/proto/loader.ts`                                                                 | protobufjs.Root 缓存 + glob ?raw        |
-| [Proto / Codec](/api/proto-codec)                            | `src/io/proto/binCodec.ts` + `textCodec.ts`                                              | bin / txt 编解码统一入口                |
-| [Proto / Schema](/api/proto-schema)                          | `src/proto/**/*.proto`                                                                   | Apollo HD-map proto2 schema 索引        |
-| [Export / Base Map](/api/export-base-map)                    | `src/application/mapIO.ts` + worker                                                      | exportApolloBin / Text → 文件下载       |
-| [Export / Sim Map](/api/export-sim-map)                      | `src/io/proto/simMap.ts` + worker                                                        | sim_map 下采样派生 + 导出               |
-| [Export / Routing Map](/api/export-routing-map)              | `src/io/proto/routingMap.ts` + worker                                                    | routing_map 拓扑图派生 + 导出           |
-| [Import / Parse Base Map](/api/import-parse-base-map)        | `src/application/mapIO.ts` + worker                                                      | pickAndImportApollo / importFile 全流程 |
-| [MapAttributesDialog](./components/map-attributes-dialog.md) | `src/components/layout/panels/MapAttributesDialog.tsx` + `src/core/elements/attributes/` | Toolbox 批量实体属性 TSV 对话框         |
-| [Toolbox geometry tools](./core/toolbox-geometry-tools.md)   | `src/core/toolbox/geometryTools.ts`                                                      | 下采样 / 派生重算 / 几何统计            |
-| [Hooks index](/api/hooks)                                    | `src/hooks/*`                                                                            | 事件路由 / 层调度 hooks 列表            |
+| 模块                                                         | 源文件                                                                                            | 概览                                    |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| [Store / Map](/api/store-map)                                | `src/store/mapStore.ts`                                                                           | entities Map + zundo undo + 级联        |
+| [Store / UI](/api/store-ui)                                  | `src/store/uiStore.ts`                                                                            | grid / snap / layer / connect 模式      |
+| [Geo / Projection](/api/geo-projection)                      | `src/utils/geo.ts` + `src/io/proto/projection.ts`                                                 | haversine + proj4 ENU↔WGS84             |
+| [Geo / Lane Geometry](/api/geo-lane-geometry)                | `src/core/geometry/*`                                                                             | interpolate / topology / junctions      |
+| [Geo / Overlap Calc](/api/geo-overlap-calc)                  | `src/core/elements/overlap/*`                                                                     | reconcile / R-tree / pairTable          |
+| [Proto / Loader](/api/proto-loader)                          | `src/io/proto/loader.ts`                                                                          | protobufjs.Root 缓存 + glob ?raw        |
+| [Proto / Codec](/api/proto-codec)                            | `src/io/proto/binCodec.ts` + `textCodec.ts`                                                       | bin / txt 编解码统一入口                |
+| [Proto / Schema](/api/proto-schema)                          | `src/proto/**/*.proto`                                                                            | Apollo HD-map proto2 schema 索引        |
+| [Export / Base Map](/api/export-base-map)                    | `src/application/mapIO.ts` + worker                                                               | exportApolloBin / Text → 文件下载       |
+| [Export / Sim Map](/api/export-sim-map)                      | `src/io/proto/simMap.ts` + worker                                                                 | sim_map 下采样派生 + 导出               |
+| [Export / Routing Map](/api/export-routing-map)              | `src/io/proto/routingMap.ts` + worker                                                             | routing_map 拓扑图派生 + 导出           |
+| [Import / Parse Base Map](/api/import-parse-base-map)        | `src/application/mapIO.ts` + worker                                                               | pickAndImportApollo / importFile 全流程 |
+| [MapAttributesDialog](./components/map-attributes-dialog.md) | `src/features/editor/components/panels/MapAttributesDialog.tsx` + `src/core/elements/attributes/` | Toolbox 批量实体属性 TSV 对话框         |
+| [Toolbox geometry tools](./core/toolbox-geometry-tools.md)   | `src/core/toolbox/geometryTools.ts`                                                               | 下采样 / 派生重算 / 几何统计            |
+| [Hooks index](/api/hooks)                                    | `src/hooks/*`                                                                                     | 事件路由 / 层调度 hooks 列表            |
 
 ## 下采样、批量属性与验证
 

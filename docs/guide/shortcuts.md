@@ -197,8 +197,8 @@ flowchart TD
 - `src/core/actions/registry/definitions.ts` — 全部 ActionDef + keybinding
 - `src/core/actions/registry/helpers.ts` — `formatShortcut` / `matchesKeybinding` / `isMacPlatform` / `getKeyBindingActions`
 - `src/hooks/useActionDispatcher.ts` — 全局键监听 + dispatch
-- `src/components/layout/panels/CommandPalette.tsx:54-66` — 命令面板自带的 `⌘K`
-- `src/components/layout/WorkspaceLayout.tsx:63-77` — 备份的 `⌘K` 监听
+- `src/features/editor/components/panels/CommandPalette.tsx:54-66` — 命令面板自带的 `⌘K`
+- `src/layouts/WorkspaceLayout.tsx:63-77` — 备份的 `⌘K` 监听
 
 ## 上下文键位 / Contextual Keys
 

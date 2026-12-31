@@ -186,5 +186,5 @@ const [zoom, cursor] = useUIStore(useShallow((s) => [s.currentZoom, s.cursorLngL
 
 - [Store / Map](/en/api/store-map) — the entity-state layer.
 - `src/core/geometry/snap.ts` — `SnapTarget` shape.
-- `src/components/layout/WorkspaceLayout.tsx` — wires sidebar and
+- `src/layouts/WorkspaceLayout.tsx` — wires sidebar and
   panel toggles into the menu/keybinding system.

@@ -348,7 +348,7 @@ flowchart TD
 - `src/io/proto/projection.ts` — PROJ.4 解析
 - `src/hooks/useActionDispatcher.ts:76-82` — Undo R1 闭环
 - `electron/main/license/` — license 主进程
-- `src/components/layout/WorkspaceLayout/dockviewLayout.ts` — layout 持久化
+- `src/layouts/WorkspaceLayout/dockviewLayout.ts` — layout 持久化
 
 ## 相关文档 / See also
 

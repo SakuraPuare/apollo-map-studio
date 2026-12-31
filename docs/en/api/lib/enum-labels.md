@@ -5,7 +5,7 @@ description: Apollo proto enum value (CITY_DRIVING/MIX_3_VERTICAL) → human-rea
 
 # `enumLabels` — proto enum display-label registry
 
-> Source: `src/lib/enumLabels.ts` · 184 lines · 13 enum categories · pure lookup, no side effects
+> Source: `src/utils/enumLabels.ts` · 184 lines · 13 enum categories · pure lookup, no side effects
 
 ## Purpose
 
@@ -206,7 +206,7 @@ const opts = withLabels('boundaryType', boundaryTypeOptions);
 // → [{ value: 'DOTTED_YELLOW', label: 'Dotted Yellow' }, ...]
 ```
 
-`options` typically comes from `src/lib/schemas.ts` (zod literal union), keeping schema, registry, and UI in lock-step.
+`options` typically comes from `src/utils/schemas.ts` (zod literal union), keeping schema, registry, and UI in lock-step.
 
 ## Internals
 
@@ -237,7 +237,7 @@ Each sub-table is typed `Readonly<Record<V, string>>` — the compiler rejects a
 
 ## Test coverage
 
-`src/lib/__tests__/enumLabels.test.ts`:
+`src/utils/__tests__/enumLabels.test.ts`:
 
 - Sample lookups in every category.
 - Unknown value falls back to raw.
@@ -245,7 +245,7 @@ Each sub-table is typed `Readonly<Record<V, string>>` — the compiler rejects a
 
 ## Consumers
 
-- `src/components/layout/panels/SchemaForm.tsx` — via `inspectorSchema.enumCategory`
+- `src/features/editor/components/panels/SchemaForm.tsx` — via `inspectorSchema.enumCategory`
 - `src/types/inspectorSchema.ts` — `LaneInspectorSchema` declares `enumCategory`
 - All Inspector forms (LaneForm / JunctionForm / …)
 
@@ -296,4 +296,4 @@ Call sites (`getEnumLabel('laneType', value)`) do not change.
 
 - [`apollo` types](../types/apollo.md) — enum source types
 - [`inspectorSchema`](../types/inspector-schema.md) — auto-renders `<Select>` via `enumCategory`
-- `src/lib/schemas.ts` — `XXXOptions` arrays (zod literal unions)
+- `src/utils/schemas.ts` — `XXXOptions` arrays (zod literal unions)

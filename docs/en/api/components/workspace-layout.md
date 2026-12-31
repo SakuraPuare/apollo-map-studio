@@ -7,9 +7,9 @@ description: Root editor shell — mounts MenuBar / LicenseBanner / ToolStrip / 
 
 > Source:
 >
-> - `src/components/layout/WorkspaceLayout.tsx`
-> - `src/components/layout/WorkspaceLayout/dockviewLayout.ts`
-> - `src/components/layout/WorkspaceLayout/lazyPanels.tsx`
+> - `src/layouts/WorkspaceLayout.tsx`
+> - `src/layouts/WorkspaceLayout/dockviewLayout.ts`
+> - `src/layouts/WorkspaceLayout/lazyPanels.tsx`
 
 ## Purpose & UX role
 

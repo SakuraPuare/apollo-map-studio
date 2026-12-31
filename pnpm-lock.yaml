@@ -38,8 +38,8 @@ importers:
         specifier: file:vendor/apollo-frontend/apollo-frontend-map-geo-0.3.1.tgz
         version: file:vendor/apollo-frontend/apollo-frontend-map-geo-0.3.1.tgz
       '@apollo-frontend/ui':
-        specifier: file:vendor/apollo-frontend/apollo-frontend-ui-0.3.3.tgz
-        version: file:vendor/apollo-frontend/apollo-frontend-ui-0.3.3.tgz(@types/react@19.3.4)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: file:vendor/apollo-frontend/apollo-frontend-ui-0.3.8.tgz
+        version: file:vendor/apollo-frontend/apollo-frontend-ui-0.3.8.tgz(@types/react@19.3.4)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@codemirror/autocomplete':
         specifier: ^6.20.4
         version: 6.20.4
@@ -144,8 +144,8 @@ importers:
         version: 5.1.1(@types/react@19.3.4)(immer@11.2.26)(react@19.3.1)(use-sync-external-store@1.6.0(react@19.3.1))
     devDependencies:
       '@apollo-frontend/config':
-        specifier: file:vendor/apollo-frontend/apollo-frontend-config-0.3.1.tgz
-        version: file:vendor/apollo-frontend/apollo-frontend-config-0.3.1.tgz(@vitejs/plugin-react@6.4.0(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.1(supports-color@11.0.0))(yaml@2.9.1)))(vitest@5.1.2)
+        specifier: file:vendor/apollo-frontend/apollo-frontend-config-0.3.8.tgz
+        version: file:vendor/apollo-frontend/apollo-frontend-config-0.3.8.tgz(@vitejs/plugin-react@6.4.0(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.1(supports-color@11.0.0))(yaml@2.9.1)))(vitest@5.1.2)
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.17.0(jiti@2.7.0)(supports-color@11.0.0))
@@ -462,9 +462,9 @@ packages:
     resolution: {integrity: sha512-6mF9LZMUk0QqWvrnxkxBqhswwz6Xfiwy6/gmTzL5HrlhdVG3ITAqGV2k3XmVThP1h0Ulc3VQwiNCD7/Nr4JNlQ==}
     engines: {node: '>= 14.0.0'}
 
-  '@apollo-frontend/config@file:vendor/apollo-frontend/apollo-frontend-config-0.3.1.tgz':
-    resolution: {integrity: sha512-+qoF/sAzPNCgn/1L9bhXDiPz0QlLvUHSuceOAKCXBxBSm6nRuwLTxHt5UBU/DagoiI0G9u87imtpBWbDYn8UUw==, tarball: file:vendor/apollo-frontend/apollo-frontend-config-0.3.1.tgz}
-    version: 0.3.1
+  '@apollo-frontend/config@file:vendor/apollo-frontend/apollo-frontend-config-0.3.8.tgz':
+    resolution: {integrity: sha512-gBksb+Ifj9cmDKUbKO6wA+sVHGQ43Cpgq2SMRWuaP73N8YvX5QLG6HYAsxhrYN58SLQv2RlSdVWqCe9+Z4ANlA==, tarball: file:vendor/apollo-frontend/apollo-frontend-config-0.3.8.tgz}
+    version: 0.3.8
     peerDependencies:
       '@vitejs/plugin-react': '>=4.0.0'
       vitest: '>=3.0.0'
@@ -478,9 +478,9 @@ packages:
     resolution: {integrity: sha512-w9pQnHJYKxLtF4rj+ZmgcknxhFK68IEhZnWzuyzeqZlpdtxHVHNRIl4tylwgsubbIic6QG6Fk6emkz1oVQPPrA==, tarball: file:vendor/apollo-frontend/apollo-frontend-map-geo-0.3.1.tgz}
     version: 0.3.1
 
-  '@apollo-frontend/ui@file:vendor/apollo-frontend/apollo-frontend-ui-0.3.3.tgz':
-    resolution: {integrity: sha512-rAyTWFGZVx2/8RZ2HmpSP9QNqMrPiMlaLAsY2jex6ExPq8FFO1S+qdMlNPD9f47ulkT/Vza+Ta7vYBaQ0lQ73g==, tarball: file:vendor/apollo-frontend/apollo-frontend-ui-0.3.3.tgz}
-    version: 0.3.3
+  '@apollo-frontend/ui@file:vendor/apollo-frontend/apollo-frontend-ui-0.3.8.tgz':
+    resolution: {integrity: sha512-cHFZM2J1cOcWtbL79Q6kQS7RmkQqcb731cbFuAqaw0eIQn03FVyN9h00IFUIdmc60+TGfllVVLh7OekaPmuIXA==, tarball: file:vendor/apollo-frontend/apollo-frontend-ui-0.3.8.tgz}
+    version: 0.3.8
     peerDependencies:
       react: '>=19'
       react-dom: '>=19'
@@ -7088,7 +7088,7 @@ snapshots:
     dependencies:
       '@algolia/client-common': 5.53.0
 
-  '@apollo-frontend/config@file:vendor/apollo-frontend/apollo-frontend-config-0.3.1.tgz(@vitejs/plugin-react@6.4.0(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.1(supports-color@11.0.0))(yaml@2.9.1)))(vitest@5.1.2)':
+  '@apollo-frontend/config@file:vendor/apollo-frontend/apollo-frontend-config-0.3.8.tgz(@vitejs/plugin-react@6.4.0(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.1(supports-color@11.0.0))(yaml@2.9.1)))(vitest@5.1.2)':
     optionalDependencies:
       '@vitejs/plugin-react': 6.4.0(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.1(supports-color@11.0.0))(yaml@2.9.1))
       vitest: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(msw@2.14.6(@types/node@26.6.12)(@typescript/typescript6@6.0.2))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(less@4.9.1(supports-color@11.0.0))(yaml@2.9.1))
@@ -7099,7 +7099,7 @@ snapshots:
     transitivePeerDependencies:
       - geotiff
 
-  '@apollo-frontend/ui@file:vendor/apollo-frontend/apollo-frontend-ui-0.3.3.tgz(@types/react@19.3.4)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@apollo-frontend/ui@file:vendor/apollo-frontend/apollo-frontend-ui-0.3.8.tgz(@types/react@19.3.4)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@base-ui/react': 1.10.0(@types/react@19.3.4)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-table': 8.21.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

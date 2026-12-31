@@ -5,7 +5,7 @@ description: 导入无 Header.projection.proj 的 Apollo 地图，或在属性�
 
 # ProjPickerDialog
 
-> 源码：`src/components/dialogs/ProjPickerDialog.tsx`
+> 源码：`src/features/editor/components/dialogs/ProjPickerDialog.tsx`
 
 ## 用途与 UX 角色
 

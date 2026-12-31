@@ -178,7 +178,7 @@ step.
 ## Call site
 
 ```tsx
-// src/components/map/MapCanvas.tsx:40
+// src/features/map/components/MapCanvas.tsx:40
 useGridLayer(mapRef, mapLoadedRef);
 ```
 

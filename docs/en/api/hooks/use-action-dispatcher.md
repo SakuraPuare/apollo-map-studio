@@ -210,7 +210,7 @@ The dispatcher discovers it on the next `useMemo` rebuild.
 
 ## Call sites
 
-The single mount point is `WorkspaceLayoutInner` (`src/components/layout/WorkspaceLayout.tsx:89`):
+The single mount point is `WorkspaceLayoutInner` (`src/layouts/WorkspaceLayout.tsx:89`):
 
 ```tsx
 const { execute, getToggleState } = useActionDispatcher({

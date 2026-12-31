@@ -155,10 +155,10 @@ Every setter:
 
 ## Consumers
 
-- `src/components/layout/panels/SettingsPanel.tsx` — sliders bind directly to setters
+- `src/features/editor/components/panels/SettingsPanel.tsx` — sliders bind directly to setters
 - `src/store/mapStore.ts` — reads `historyLimit` to configure zundo
-- `src/components/map/MapCanvas.tsx` — reads `mapCenter` / `mapZoom` on init
-- `src/lib/entityOps/edit.ts` — `createEntity` default lane width fallback
+- `src/features/map/components/MapCanvas.tsx` — reads `mapCenter` / `mapZoom` on init
+- `src/core/entityOps/edit.ts` — `createEntity` default lane width fallback
 
 ## Source map
 
@@ -245,4 +245,4 @@ Product decision — each tab has its own zundo history; cross-tab sync would de
 - `mapStore` — actual consumer of `historyLimit`
 - `mapConstants` (`src/config/mapConstants.ts`) — defaults source
 - [`apolloMapStore`](./apollo-map-store.md) — non-persisted import-state counterpart
-- `src/components/layout/panels/SettingsPanel.tsx` — UI
+- `src/features/editor/components/panels/SettingsPanel.tsx` — UI

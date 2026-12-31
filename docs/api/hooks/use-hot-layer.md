@@ -191,7 +191,7 @@ sequenceDiagram
 ## 调用点
 
 ```tsx
-// src/components/map/MapCanvas.tsx:39
+// src/features/map/components/MapCanvas.tsx:39
 useHotLayer(mapRef, mapLoadedRef, actorRef);
 ```
 
@@ -209,7 +209,7 @@ useHotLayer(mapRef, mapLoadedRef, actorRef);
 - [`useColdLayer`](./use-cold-layer.md)
 - [`useOverlayLayer`](./use-overlay-layer.md)
 - [Editor Machine: editingPoint](../core/editor-machine.md)
-- [`entityMutations.applyDrag`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/components/map/entityMutations.ts)
+- [`entityMutations.applyDrag`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/features/map/components/entityMutations.ts)
 
 ## 性能预算
 

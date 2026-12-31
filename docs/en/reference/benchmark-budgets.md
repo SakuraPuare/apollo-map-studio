@@ -491,25 +491,25 @@ This page summarizes the 115 p99 performance budgets in `scripts/bench-budgets.j
 
 ### panel data builders
 
-| Bench                               | File                                                        | p99 ceiling | Guarded path                         |
-| ----------------------------------- | ----------------------------------------------------------- | ----------- | ------------------------------------ |
-| `panel 10k — build layer tree`      | `src/components/layout/panels/__tests__/panelData.bench.ts` | **1 ms**    | layer tree build over all entities   |
-| `panel 10k — compute outline stats` | `src/components/layout/panels/__tests__/panelData.bench.ts` | **0.5 ms**  | outline scan and orphan checks       |
-| `panel 10k — search miss scan`      | `src/components/layout/panels/__tests__/panelData.bench.ts` | **0.5 ms**  | search linear scan over all entities |
-| `panel 50k — build layer tree`      | `src/components/layout/panels/__tests__/panelData.bench.ts` | **8 ms**    | layer tree build over all entities   |
-| `panel 50k — compute outline stats` | `src/components/layout/panels/__tests__/panelData.bench.ts` | **6 ms**    | outline scan and orphan checks       |
-| `panel 50k — search miss scan`      | `src/components/layout/panels/__tests__/panelData.bench.ts` | **4 ms**    | search linear scan over all entities |
+| Bench                               | File                                                                 | p99 ceiling | Guarded path                         |
+| ----------------------------------- | -------------------------------------------------------------------- | ----------- | ------------------------------------ |
+| `panel 10k — build layer tree`      | `src/features/editor/components/panels/__tests__/panelData.bench.ts` | **1 ms**    | layer tree build over all entities   |
+| `panel 10k — compute outline stats` | `src/features/editor/components/panels/__tests__/panelData.bench.ts` | **0.5 ms**  | outline scan and orphan checks       |
+| `panel 10k — search miss scan`      | `src/features/editor/components/panels/__tests__/panelData.bench.ts` | **0.5 ms**  | search linear scan over all entities |
+| `panel 50k — build layer tree`      | `src/features/editor/components/panels/__tests__/panelData.bench.ts` | **8 ms**    | layer tree build over all entities   |
+| `panel 50k — compute outline stats` | `src/features/editor/components/panels/__tests__/panelData.bench.ts` | **6 ms**    | outline scan and orphan checks       |
+| `panel 50k — search miss scan`      | `src/features/editor/components/panels/__tests__/panelData.bench.ts` | **4 ms**    | search linear scan over all entities |
 
 ### entity reference operations
 
-| Bench                                             | File                                             | p99 ceiling | Guarded path                                   |
-| ------------------------------------------------- | ------------------------------------------------ | ----------- | ---------------------------------------------- |
-| `entityOps 10k — cascadeDeleteRefsFull one lane`  | `src/lib/entityOps/__tests__/entityOps.bench.ts` | **3 ms**    | whole-map reference cleanup and reparent scans |
-| `entityOps 10k — cascadeDeleteRefsFull 100 lanes` | `src/lib/entityOps/__tests__/entityOps.bench.ts` | **4 ms**    | whole-map reference cleanup and reparent scans |
-| `entityOps 10k — reparent lane to road section`   | `src/lib/entityOps/__tests__/entityOps.bench.ts` | **0.5 ms**  | whole-map reference cleanup and reparent scans |
-| `entityOps 50k — cascadeDeleteRefsFull one lane`  | `src/lib/entityOps/__tests__/entityOps.bench.ts` | **20 ms**   | whole-map reference cleanup and reparent scans |
-| `entityOps 50k — cascadeDeleteRefsFull 100 lanes` | `src/lib/entityOps/__tests__/entityOps.bench.ts` | **25 ms**   | whole-map reference cleanup and reparent scans |
-| `entityOps 50k — reparent lane to road section`   | `src/lib/entityOps/__tests__/entityOps.bench.ts` | **2 ms**    | whole-map reference cleanup and reparent scans |
+| Bench                                             | File                                              | p99 ceiling | Guarded path                                   |
+| ------------------------------------------------- | ------------------------------------------------- | ----------- | ---------------------------------------------- |
+| `entityOps 10k — cascadeDeleteRefsFull one lane`  | `src/core/entityOps/__tests__/entityOps.bench.ts` | **3 ms**    | whole-map reference cleanup and reparent scans |
+| `entityOps 10k — cascadeDeleteRefsFull 100 lanes` | `src/core/entityOps/__tests__/entityOps.bench.ts` | **4 ms**    | whole-map reference cleanup and reparent scans |
+| `entityOps 10k — reparent lane to road section`   | `src/core/entityOps/__tests__/entityOps.bench.ts` | **0.5 ms**  | whole-map reference cleanup and reparent scans |
+| `entityOps 50k — cascadeDeleteRefsFull one lane`  | `src/core/entityOps/__tests__/entityOps.bench.ts` | **20 ms**   | whole-map reference cleanup and reparent scans |
+| `entityOps 50k — cascadeDeleteRefsFull 100 lanes` | `src/core/entityOps/__tests__/entityOps.bench.ts` | **25 ms**   | whole-map reference cleanup and reparent scans |
+| `entityOps 50k — reparent lane to road section`   | `src/core/entityOps/__tests__/entityOps.bench.ts` | **2 ms**    | whole-map reference cleanup and reparent scans |
 
 ### map store write transactions
 
@@ -524,10 +524,10 @@ This page summarizes the 115 p99 performance budgets in `scripts/bench-budgets.j
 
 ### main-thread chunking
 
-| Bench                                     | File                                  | p99 ceiling | Guarded path                                              |
-| ----------------------------------------- | ------------------------------------- | ----------- | --------------------------------------------------------- |
-| `chunking 10k entities — slice 2k chunks` | `src/lib/__tests__/chunking.bench.ts` | **0.05 ms** | main-thread worker/IO chunk slice loop before postMessage |
-| `chunking 50k entities — slice 2k chunks` | `src/lib/__tests__/chunking.bench.ts` | **0.1 ms**  | main-thread worker/IO chunk slice loop before postMessage |
+| Bench                                     | File                                    | p99 ceiling | Guarded path                                              |
+| ----------------------------------------- | --------------------------------------- | ----------- | --------------------------------------------------------- |
+| `chunking 10k entities — slice 2k chunks` | `src/utils/__tests__/chunking.bench.ts` | **0.05 ms** | main-thread worker/IO chunk slice loop before postMessage |
+| `chunking 50k entities — slice 2k chunks` | `src/utils/__tests__/chunking.bench.ts` | **0.1 ms**  | main-thread worker/IO chunk slice loop before postMessage |
 
 ### Apollo proto pipeline
 

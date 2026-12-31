@@ -56,22 +56,22 @@ graph TB
 
 ## 3. 公共表面 (导出符号)
 
-| 符号                                | 文件                                                         | 角色                                        |
-| ----------------------------------- | ------------------------------------------------------------ | ------------------------------------------- |
-| `WorkspaceLayout`                   | `src/components/layout/WorkspaceLayout.tsx:186`              | 顶层导出，整个 App 的根                     |
-| `WorkspaceLayoutInner`              | 同文件:41                                                    | 私有；接受 `EditorProvider` 注入的 actorRef |
-| `createDefaultLayout`               | `src/components/layout/WorkspaceLayout/dockviewLayout.ts:34` | 第一次进入 / Reset Layout 时调用            |
-| `loadLayout`                        | 同文件:21                                                    | 启动时尝试还原                              |
-| `saveLayout`                        | 同文件:13                                                    | `onDidLayoutChange` 事件持久化              |
-| `clearSavedLayout`                  | 同文件:9                                                     | 清除 storage                                |
-| `LazyCommandPalette`                | `WorkspaceLayout/lazyPanels.tsx:21`                          | command palette lazy import                 |
-| `LazySettingsPanel`                 | 同文件:26                                                    | 设置面板                                    |
-| `LazyProjPickerDialog`              | 同文件:31                                                    | PROJ.4 选择器                               |
-| `MapPanelContent`                   | 同文件:57                                                    | 地图主面板                                  |
-| `makeSidebarPanel`                  | 同文件:69                                                    | 工厂：注入 `onOpenSettings` 回调            |
-| `InspectorPanelContent`             | 同文件:79                                                    | 检查器（依赖 FSM 选中态）                   |
-| `TimelinePanelContent`              | 同文件:114                                                   | 时间线（仅 scene mode）                     |
-| `OverlayFallback` / `PanelFallback` | 同文件:41-55                                                 | Suspense fallback                           |
+| 符号                                | 文件                                               | 角色                                        |
+| ----------------------------------- | -------------------------------------------------- | ------------------------------------------- |
+| `WorkspaceLayout`                   | `src/layouts/WorkspaceLayout.tsx:186`              | 顶层导出，整个 App 的根                     |
+| `WorkspaceLayoutInner`              | 同文件:41                                          | 私有；接受 `EditorProvider` 注入的 actorRef |
+| `createDefaultLayout`               | `src/layouts/WorkspaceLayout/dockviewLayout.ts:34` | 第一次进入 / Reset Layout 时调用            |
+| `loadLayout`                        | 同文件:21                                          | 启动时尝试还原                              |
+| `saveLayout`                        | 同文件:13                                          | `onDidLayoutChange` 事件持久化              |
+| `clearSavedLayout`                  | 同文件:9                                           | 清除 storage                                |
+| `LazyCommandPalette`                | `WorkspaceLayout/lazyPanels.tsx:21`                | command palette lazy import                 |
+| `LazySettingsPanel`                 | 同文件:26                                          | 设置面板                                    |
+| `LazyProjPickerDialog`              | 同文件:31                                          | PROJ.4 选择器                               |
+| `MapPanelContent`                   | 同文件:57                                          | 地图主面板                                  |
+| `makeSidebarPanel`                  | 同文件:69                                          | 工厂：注入 `onOpenSettings` 回调            |
+| `InspectorPanelContent`             | 同文件:79                                          | 检查器（依赖 FSM 选中态）                   |
+| `TimelinePanelContent`              | 同文件:114                                         | 时间线（仅 scene mode）                     |
+| `OverlayFallback` / `PanelFallback` | 同文件:41-55                                       | Suspense fallback                           |
 
 ## 4. Dockview 面板注册
 
@@ -207,12 +207,12 @@ sequenceDiagram
 
 ## 12. Source map (file:line refs)
 
-- `src/components/layout/WorkspaceLayout.tsx:1-37` — imports
+- `src/layouts/WorkspaceLayout.tsx:1-37` — imports
 - `:41-115` — `WorkspaceLayoutInner` (state、effects、回调)
 - `:117-181` — JSX 主体
 - `:186-195` — 顶层包装 + Provider
-- `src/components/layout/WorkspaceLayout/dockviewLayout.ts:1-60` — 布局存取
-- `src/components/layout/WorkspaceLayout/lazyPanels.tsx:1-120` — 懒加载与 panel content
+- `src/layouts/WorkspaceLayout/dockviewLayout.ts:1-60` — 布局存取
+- `src/layouts/WorkspaceLayout/lazyPanels.tsx:1-120` — 懒加载与 panel content
 - `src/store/uiStore.ts:29` — `AppMode`
 
 ## 13. ToolStrip 与 currentState 的关系

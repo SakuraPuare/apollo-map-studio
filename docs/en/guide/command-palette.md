@@ -14,14 +14,14 @@ description: ⌘K command palette usage, relationship to the Action Registry, cm
 
 ## Overview
 
-| Aspect      | Behavior                                               |
-| ----------- | ------------------------------------------------------ |
-| Open        | `⌘K` / `Ctrl+K` from any focus                         |
-| Library     | [cmdk](https://github.com/pacocoursey/cmdk)            |
-| Data source | `getCommandPaletteActions()` (`registry/helpers.ts`)   |
-| Component   | `src/components/layout/panels/CommandPalette.tsx`      |
-| Load        | lazy via `LazyCommandPalette` (`lazyPanels.tsx:21-24`) |
-| Close       | `ESC`, click backdrop, or pick an item                 |
+| Aspect      | Behavior                                                   |
+| ----------- | ---------------------------------------------------------- |
+| Open        | `⌘K` / `Ctrl+K` from any focus                             |
+| Library     | [cmdk](https://github.com/pacocoursey/cmdk)                |
+| Data source | `getCommandPaletteActions()` (`registry/helpers.ts`)       |
+| Component   | `src/features/editor/components/panels/CommandPalette.tsx` |
+| Load        | lazy via `LazyCommandPalette` (`lazyPanels.tsx:21-24`)     |
+| Close       | `ESC`, click backdrop, or pick an item                     |
 
 ## UI Tour
 
@@ -200,9 +200,9 @@ case 'reformatGeometry':
 
 ## Source
 
-- `src/components/layout/panels/CommandPalette.tsx:22-139` — main component
-- `src/components/layout/WorkspaceLayout/lazyPanels.tsx:21-24` — lazy load
-- `src/components/layout/WorkspaceLayout.tsx:50-77,151-161` — state + open
+- `src/features/editor/components/panels/CommandPalette.tsx:22-139` — main component
+- `src/layouts/WorkspaceLayout/lazyPanels.tsx:21-24` — lazy load
+- `src/layouts/WorkspaceLayout.tsx:50-77,151-161` — state + open
 - `src/core/actions/registry/helpers.ts` — `getCommandPaletteActions` / `formatShortcut` / `isMacPlatform`
 - `src/core/actions/registry/definitions.ts` — all entries
 - `src/hooks/useActionDispatcher.ts` — `onExecute` / `getToggleState`

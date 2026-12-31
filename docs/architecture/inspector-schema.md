@@ -174,7 +174,7 @@ sectionOrder: ['Attributes', 'Boundaries', 'Topology'],
 4 类邻居、Self-Reverse、Overlaps。其中拓扑 ID 字段统一通过
 `createElement(LaneRef, { id })` 或 `createElement(LaneRefList, { ids })`
 渲染成可点击 chip ——
-`src/components/layout/panels/LaneRefList.tsx` 是入口。
+`src/features/editor/components/panels/LaneRefList.tsx` 是入口。
 
 ## 5. Lane 引用渲染（Lane refs）
 
@@ -297,13 +297,13 @@ LaneField.field({
 
 ```
 src/types/inspectorSchema.ts        ← 此文档主体
-src/lib/schemas.ts                  ← zod schemas 与 options
-src/lib/enumLabels.ts               ← getEnumLabel 显示翻译
-src/components/layout/panels/SchemaForm.tsx
-src/components/layout/panels/LaneRefList.tsx
-src/components/layout/panels/InspectorForms/lane.tsx
+src/utils/schemas.ts                  ← zod schemas 与 options
+src/utils/enumLabels.ts               ← getEnumLabel 显示翻译
+src/features/editor/components/panels/SchemaForm.tsx
+src/features/editor/components/panels/LaneRefList.tsx
+src/features/editor/components/panels/InspectorForms/lane.tsx
 src/core/elements/derive.ts         ← markUserOverride
-src/components/layout/panels/__tests__/InspectorForms.test.ts
+src/features/editor/components/panels/__tests__/InspectorForms.test.ts
 ```
 
 ## 16. 未来扩展点

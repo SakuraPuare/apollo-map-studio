@@ -141,16 +141,16 @@ flowchart LR
 
 ## 八、Source map
 
-| 概念                 | 文件                                                 | 行      |
-| -------------------- | ---------------------------------------------------- | ------- |
-| 冷层主流程           | `src/hooks/useColdLayer.ts`                          | 161-334 |
-| 冷层 filter / 选中态 | `src/components/map/coldLayerConfig.ts`              | 1-60    |
-| 热层                 | `src/hooks/useHotLayer.ts`                           | 43-132  |
-| 覆盖层               | `src/hooks/useOverlayLayer.ts`                       | 219-285 |
-| 实体冷编译           | `src/core/geometry/compile.ts`                       | 67-101  |
-| 实体热编译           | `src/lib/geoJsonHelpers.ts`（`entityToHotFeatures`） | —       |
-| 装饰缓存             | `src/core/workers/spatialState.ts`                   | 22-44   |
-| 装饰增量             | `src/core/workers/spatialFeatures.ts`                | 65-118  |
+| 概念                 | 文件                                                           | 行      |
+| -------------------- | -------------------------------------------------------------- | ------- |
+| 冷层主流程           | `src/hooks/useColdLayer.ts`                                    | 161-334 |
+| 冷层 filter / 选中态 | `src/features/map/components/coldLayerConfig.ts`               | 1-60    |
+| 热层                 | `src/hooks/useHotLayer.ts`                                     | 43-132  |
+| 覆盖层               | `src/hooks/useOverlayLayer.ts`                                 | 219-285 |
+| 实体冷编译           | `src/core/geometry/compile.ts`                                 | 67-101  |
+| 实体热编译           | `src/core/geometry/geoJsonHelpers.ts`（`entityToHotFeatures`） | —       |
+| 装饰缓存             | `src/core/workers/spatialState.ts`                             | 22-44   |
+| 装饰增量             | `src/core/workers/spatialFeatures.ts`                          | 65-118  |
 
 ## 九、测试要点
 

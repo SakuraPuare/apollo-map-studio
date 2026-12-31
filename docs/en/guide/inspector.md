@@ -92,7 +92,7 @@ Simple-field forms are data definitions: declare an `EntitySchema`, and `SchemaF
 
 ### Schema shape
 
-`EntitySchema<TEntity, TFormValues>` has four parts (`src/components/layout/panels/inspectorSchema.ts`):
+`EntitySchema<TEntity, TFormValues>` has four parts (`src/features/editor/components/panels/inspectorSchema.ts`):
 
 ```ts
 interface EntitySchema<TEntity, TFormValues> {
@@ -157,12 +157,12 @@ sequenceDiagram
 ```
 
 ::: warning Validation-gate contract
-`SchemaForm` must keep `mode: 'onChange'` and the `shouldPersistForm` diff guard: without the diff guard, store updates re-trigger the form watch and can explode the undo stack. Regression tests live in `src/components/layout/panels/__tests__/InspectorForms.test.ts` and `src/hooks/__tests__/undoCancel.test.ts`.
+`SchemaForm` must keep `mode: 'onChange'` and the `shouldPersistForm` diff guard: without the diff guard, store updates re-trigger the form watch and can explode the undo stack. Regression tests live in `src/features/editor/components/panels/__tests__/InspectorForms.test.ts` and `src/hooks/__tests__/undoCancel.test.ts`.
 :::
 
 ### `_userOverrides` field lock
 
-When a user changes a field through Inspector, `applyFormValuesToEntity` (`src/components/layout/panels/inspectorSchema.ts`) writes the field's `overridesPaths` (default: the field name) into `entity._userOverrides`. Subsequent geometry-driven derive (e.g. `core/elements/derive`) **skips** any rule whose `owns` intersects the override set — this is how a manual value survives auto-recomputation.
+When a user changes a field through Inspector, `applyFormValuesToEntity` (`src/features/editor/components/panels/inspectorSchema.ts`) writes the field's `overridesPaths` (default: the field name) into `entity._userOverrides`. Subsequent geometry-driven derive (e.g. `core/elements/derive`) **skips** any rule whose `owns` intersects the override set — this is how a manual value survives auto-recomputation.
 
 | Action                                                   | `_userOverrides`                              |
 | -------------------------------------------------------- | --------------------------------------------- |
@@ -235,7 +235,7 @@ Blank/created and imported/OpenDRIVE header export semantics are documented in [
 
 ## Lane reference controls
 
-`<LaneRef id={id} />` and `<LaneRefList ids={ids} />` come from `src/components/layout/panels/LaneRefList.tsx`:
+`<LaneRef id={id} />` and `<LaneRefList ids={ids} />` come from `src/features/editor/components/panels/LaneRefList.tsx`:
 
 - Render short ID (first 8 / last 6 chars).
 - Hover shows the full ID.
@@ -288,21 +288,21 @@ The Inspector itself **does not write `localStorage`**. All edits flow through `
 
 ## Source
 
-- `src/components/layout/panels/SchemaForm.tsx` — generic schema-driven form
-- `src/components/layout/panels/InspectorForms.tsx` — `EntityForm` router
-- `src/components/layout/panels/InspectorForms/lane.tsx` — Lane (SchemaForm + overlap/samples/geometry)
-- `src/components/layout/panels/InspectorForms/road.tsx` + `roadFormModel.ts` — road sections and boundaries
-- `src/components/layout/panels/InspectorForms/overlap.tsx` + `overlapModel.ts` — overlap objects, regions, and pins
-- `src/components/layout/panels/InspectorForms/signal.tsx` + `signalFormModel.ts` — signals and subsignals
-- `src/components/layout/panels/InspectorForms/geometryPointsEditor.tsx` + `geometryPointsModel.ts` — point/curve/sample editors
-- `src/components/layout/panels/InspectorForms/pncJunction.tsx` — passage groups
-- `src/components/layout/panels/InspectorForms/entityIdField.tsx` — editable ID field with rename cascade
-- `src/components/layout/panels/InspectorForms/<entity>.tsx` — simple hand-written entity forms
-- `src/components/layout/panels/InspectorForms/readOnly.tsx` — simple summary forms with geometry editors
-- `src/components/layout/panels/InspectorForms/formSync.ts` — hand-written form sync hook
-- `src/components/layout/panels/inspectorSchema.ts` — `LaneInspectorSchema` and form conversion helpers
-- `src/lib/schemas.ts` — zod schemas
-- `src/components/layout/panels/LaneRefList.tsx` — `LaneRef` / `LaneRefList`
+- `src/features/editor/components/panels/SchemaForm.tsx` — generic schema-driven form
+- `src/features/editor/components/panels/InspectorForms.tsx` — `EntityForm` router
+- `src/features/editor/components/panels/InspectorForms/lane.tsx` — Lane (SchemaForm + overlap/samples/geometry)
+- `src/features/editor/components/panels/InspectorForms/road.tsx` + `roadFormModel.ts` — road sections and boundaries
+- `src/features/editor/components/panels/InspectorForms/overlap.tsx` + `overlapModel.ts` — overlap objects, regions, and pins
+- `src/features/editor/components/panels/InspectorForms/signal.tsx` + `signalFormModel.ts` — signals and subsignals
+- `src/features/editor/components/panels/InspectorForms/geometryPointsEditor.tsx` + `geometryPointsModel.ts` — point/curve/sample editors
+- `src/features/editor/components/panels/InspectorForms/pncJunction.tsx` — passage groups
+- `src/features/editor/components/panels/InspectorForms/entityIdField.tsx` — editable ID field with rename cascade
+- `src/features/editor/components/panels/InspectorForms/<entity>.tsx` — simple hand-written entity forms
+- `src/features/editor/components/panels/InspectorForms/readOnly.tsx` — simple summary forms with geometry editors
+- `src/features/editor/components/panels/InspectorForms/formSync.ts` — hand-written form sync hook
+- `src/features/editor/components/panels/inspectorSchema.ts` — `LaneInspectorSchema` and form conversion helpers
+- `src/utils/schemas.ts` — zod schemas
+- `src/features/editor/components/panels/LaneRefList.tsx` — `LaneRef` / `LaneRefList`
 
 ## Section glossary
 

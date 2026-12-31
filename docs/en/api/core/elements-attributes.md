@@ -15,7 +15,7 @@ description: 'src/core/elements/attributes/{spec,types,parser,apply}.ts — TSV 
 This submodule sits in the `core/` layer and is the backend for Toolbox's bulk entity attributes feature. It depends only on `@/lib/schemas` (enum option arrays), `@/types/*`, and `@/core/elements/{renameEntityId,roadBoundary}`; it does not depend on the store, hooks, or components. There is no barrel file; callers import concrete paths:
 
 - `src/store/mapStore.ts` uses `parseAttributesTsv`, `applyAttributeRows`, and `MapAttributesType`;
-- `src/components/layout/panels/MapAttributesDialog.tsx` uses `MAP_ATTRIBUTES_TYPES`, `isMapAttributesType`, and `headerHintForType`.
+- `src/features/editor/components/panels/MapAttributesDialog.tsx` uses `MAP_ATTRIBUTES_TYPES`, `isMapAttributesType`, and `headerHintForType`.
 
 For the user-facing TSV format reference see [MapAttributesDialog](../components/map-attributes-dialog.md); for the write entry point see [`mapStore.applyBulkAttributes`](../store/map-store.md).
 
@@ -88,7 +88,7 @@ export function headerHintForType(type: MapAttributesType): string;
 | `yieldSign` / `speedBump` / `crosswalk` / `clearArea` / `pncJunction` / `parkingLot` | `overlapIds`                                                |
 | `polygon` / `polyline` / `bezier` / `arc` / `rect` / `catmullRom` / `speedControl`   | none (only `id`; rename-only)                               |
 
-`type` enum arrays reuse option arrays from `src/lib/schemas.ts`: `stopSignTypeOptions`, `junctionTypeOptions`, `barrierGateTypeOptions`, and `areaTypeOptions`; core types also use their corresponding option arrays (`laneTypeOptions`, `laneTurnOptions`, `laneDirectionOptions`, `boundaryTypeOptions`, `roadTypeOptions`, `signalTypeOptions`, `signInfoTypeOptions`, `subsignalTypeOptions`). `signInfoTypeOptions` contains only `'NO_RIGHT_TURN_ON_RED'`; `None` is not a writable TSV value (omitting the entry means no signInfo).
+`type` enum arrays reuse option arrays from `src/utils/schemas.ts`: `stopSignTypeOptions`, `junctionTypeOptions`, `barrierGateTypeOptions`, and `areaTypeOptions`; core types also use their corresponding option arrays (`laneTypeOptions`, `laneTurnOptions`, `laneDirectionOptions`, `boundaryTypeOptions`, `roadTypeOptions`, `signalTypeOptions`, `signInfoTypeOptions`, `subsignalTypeOptions`). `signInfoTypeOptions` contains only `'NO_RIGHT_TURN_ON_RED'`; `None` is not a writable TSV value (omitting the entry means no signInfo).
 
 `headerHintForType(type)`: `lane` / `road` / `overlap` / `signal` return their full columns joined by tabs; other types return `['id', ...spec.fields.map((field) => field.column)].join('\t')` (rename-only types return `id`).
 
@@ -258,8 +258,8 @@ export function applyAttributeRows(
 ## Consumers and tests
 
 - `src/store/mapStore.ts`: `createAttributesActions.applyBulkAttributes(type, tsv)` → parser → apply → write `entities` + reset caches; the read-only guard returns an error at this layer.
-- `src/components/layout/panels/MapAttributesDialog.tsx`: type select and header hint use `spec.ts` constants; submission goes through `mapStore.applyBulkAttributes`.
-- Tests: `src/components/layout/panels/__tests__/mapAttributesDialog.model.test.tsx` (parsing, column applicability rejection, all-type apply, swap/chain renames, atomic failure, read-only blocking).
+- `src/features/editor/components/panels/MapAttributesDialog.tsx`: type select and header hint use `spec.ts` constants; submission goes through `mapStore.applyBulkAttributes`.
+- Tests: `src/features/editor/components/panels/__tests__/mapAttributesDialog.model.test.tsx` (parsing, column applicability rejection, all-type apply, swap/chain renames, atomic failure, read-only blocking).
 
 ## Related pages
 

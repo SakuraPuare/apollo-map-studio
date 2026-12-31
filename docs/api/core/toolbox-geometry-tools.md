@@ -8,7 +8,7 @@ description: src/core/toolbox/geometryTools.ts 的导出契约：simplifyRoadGeo
 > 源码：`src/core/toolbox/geometryTools.ts`
 > barrel：`src/core/toolbox/index.ts`（重导出全部公开函数与类型）
 > 测试：`src/core/toolbox/__tests__/geometryTools.test.ts`
-> UI 调用方：`src/components/layout/panels/ToolboxPanel.tsx`
+> UI 调用方：`src/features/editor/components/panels/ToolboxPanel.tsx`
 > 相关 UI：Toolbox 的几何维护入口（`ToolboxPanel`）；批量实体属性对话框见 [MapAttributesDialog](../components/map-attributes-dialog.md)
 
 ## Purpose & Invariants
@@ -285,7 +285,7 @@ const stats = collectGeometryStats(useMapStore.getState().entities);
 | 无 boundary 的 road             | 无 changes，统计 `{entityCount:1, curveCount:0, pointCount:0}`                                                     |
 | `*Async` 与同步一致并报进度     | simplifyAsync / rederiveAsync 的 changes/before/after 与同步版相等；进度首项 `{0,total}`、末项 `{total,total}`     |
 
-Toolbox 层测试（`src/components/layout/panels/__tests__/toolboxSearch.ssr.test.tsx`、`toolbox.e2e.spec.tsx`）额外验证：空地图/实体统计渲染、tolerance 输入与按钮禁用、简化后点数下降且实体数不变（实现走 `simplifyRoadGeometryAsync` + `applyEntitiesAsync(..., { preserveDerived: true })`）、只读 license 拦截写回、undo 恢复简化前 geometry stats，以及无变化时不触发 mutation。
+Toolbox 层测试（`src/features/editor/components/panels/__tests__/toolboxSearch.ssr.test.tsx`、`toolbox.e2e.spec.tsx`）额外验证：空地图/实体统计渲染、tolerance 输入与按钮禁用、简化后点数下降且实体数不变（实现走 `simplifyRoadGeometryAsync` + `applyEntitiesAsync(..., { preserveDerived: true })`）、只读 license 拦截写回、undo 恢复简化前 geometry stats，以及无变化时不触发 mutation。
 
 ## Toolbox 面板入口
 

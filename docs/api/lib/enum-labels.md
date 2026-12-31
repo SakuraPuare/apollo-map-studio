@@ -5,7 +5,7 @@ description: Apollo proto 枚举值（CITY_DRIVING/MIX_3_VERTICAL）→ 人类�
 
 # `enumLabels` — proto 枚举显示名注册表
 
-> 源码：`src/lib/enumLabels.ts` · 184 行 · 13 个枚举类别 · 无副作用纯查表
+> 源码：`src/utils/enumLabels.ts` · 184 行 · 13 个枚举类别 · 无副作用纯查表
 
 ## 用途
 
@@ -210,7 +210,7 @@ const opts = withLabels('boundaryType', boundaryTypeOptions);
 // → [{ value: 'DOTTED_YELLOW', label: 'Dotted Yellow' }, ...]
 ```
 
-`options` 通常来自 `src/lib/schemas.ts`（zod literal union）——保持 schema、register、UI 三处同步。
+`options` 通常来自 `src/utils/schemas.ts`（zod literal union）——保持 schema、register、UI 三处同步。
 
 ## 内部实现
 
@@ -241,7 +241,7 @@ const REGISTRY: Record<EnumCategory, Readonly<Record<string, string>>> = {
 
 ## 测试覆盖
 
-`src/lib/__tests__/enumLabels.test.ts`：
+`src/utils/__tests__/enumLabels.test.ts`：
 
 - 每个 category 下随机抽样验证标签
 - 未知值回退到原值
@@ -249,7 +249,7 @@ const REGISTRY: Record<EnumCategory, Readonly<Record<string, string>>> = {
 
 ## 调用方
 
-- `src/components/layout/panels/SchemaForm.tsx` — 通过 `inspectorSchema.enumCategory` 间接调用
+- `src/features/editor/components/panels/SchemaForm.tsx` — 通过 `inspectorSchema.enumCategory` 间接调用
 - `src/types/inspectorSchema.ts` — `LaneInspectorSchema` 中 `enumCategory` 字段
 - 各 Inspector form（LaneForm/JunctionForm/...）
 
@@ -300,4 +300,4 @@ const laneType: Dict<LaneType> = {
 
 - [`apollo` 类型](../types/apollo.md) —— 枚举源类型
 - [`inspectorSchema`](../types/inspector-schema.md) —— 通过 `enumCategory` 自动渲染 `<Select>`
-- `src/lib/schemas.ts` —— 各枚举的 `XXXOptions` 数组（zod literal union）
+- `src/utils/schemas.ts` —— 各枚举的 `XXXOptions` 数组（zod literal union）

@@ -96,7 +96,7 @@ interface Passage {
 
 （`src/types/apollo.ts:402-424`）
 
-Inspector 提供 `passageGroups` 增删界面（参见 `src/components/layout/panels/InspectorForms.tsx`）。
+Inspector 提供 `passageGroups` 增删界面（参见 `src/features/editor/components/panels/InspectorForms.tsx`）。
 
 ### 5. overlap reconciliation
 
@@ -163,7 +163,7 @@ reconcile 跳过路径需要精确字符串匹配。例如 `"objects.0.laneOverl
 - overlap reconcile：`src/core/elements/overlap/`
 - override paths：`src/core/elements/overlap/overridePaths.ts`
 - reconcile rules：`src/core/elements/derive/rules/`
-- Inspector PNC：`src/components/layout/panels/InspectorForms.tsx`
+- Inspector PNC：`src/features/editor/components/panels/InspectorForms.tsx`
 - 类型：`src/types/apollo.ts:166-194` (junction), `:400-424` (pncJunction), `:347-398` (overlap)
 
 ## 相关文档 / See also

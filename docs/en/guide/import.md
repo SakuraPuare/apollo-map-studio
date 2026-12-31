@@ -69,15 +69,15 @@ Phases below the 1 s threshold are silent; longer phases bubble through `taskPro
 
 ## Options table
 
-| Option                 | Value                                          | Notes                                            |
-| ---------------------- | ---------------------------------------------- | ------------------------------------------------ |
-| Accepted extensions    | `.bin`, `.txt`, `.pb.txt`                      | enforced by file picker                          |
-| Replace semantics      | full replace + history clear                   | `mapStore.replaceImportedEntities()`             |
-| Projection fallback    | preset / UTM zone / custom PROJ                | `src/components/dialogs/ProjPickerDialog.tsx`    |
-| Progress popover floor | 1000 ms                                        | hides on fast imports                            |
-| Chunk size             | ~5000 entities                                 | reduces clone pauses                             |
-| Header retention       | `projection.proj` written back                 | see [deep dive](./importing.md#header-retention) |
-| Error sink             | `apolloMapStore.lastError` + `[mapIO]` console | StatusBar shows `Import failed: <reason>`        |
+| Option                 | Value                                          | Notes                                                         |
+| ---------------------- | ---------------------------------------------- | ------------------------------------------------------------- |
+| Accepted extensions    | `.bin`, `.txt`, `.pb.txt`                      | enforced by file picker                                       |
+| Replace semantics      | full replace + history clear                   | `mapStore.replaceImportedEntities()`                          |
+| Projection fallback    | preset / UTM zone / custom PROJ                | `src/features/editor/components/dialogs/ProjPickerDialog.tsx` |
+| Progress popover floor | 1000 ms                                        | hides on fast imports                                         |
+| Chunk size             | ~5000 entities                                 | reduces clone pauses                                          |
+| Header retention       | `projection.proj` written back                 | see [deep dive](./importing.md#header-retention)              |
+| Error sink             | `apolloMapStore.lastError` + `[mapIO]` console | StatusBar shows `Import failed: <reason>`                     |
 
 ## Shortcut cheatsheet
 
@@ -137,9 +137,9 @@ zundo records the import as one step. Make any small edit first.
 - `src/io/apolloIO.worker.ts`
 - `src/io/proto/loader.ts`
 - `src/io/proto/projection.ts`
-- `src/components/dialogs/ProjPickerDialog.tsx`
+- `src/features/editor/components/dialogs/ProjPickerDialog.tsx`
 - `src/store/taskProgressStore.ts`
-- `src/components/layout/panels/MapOutline.tsx`
+- `src/features/editor/components/panels/MapOutline.tsx`
 
 ## See also
 

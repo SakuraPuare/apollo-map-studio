@@ -178,7 +178,7 @@ Core's output is always relayed by a store or a hook.
 | `@/types/apollo`           | `src/types/apollo.ts`               | every layer (types)               |
 | `@/types/entities`         | `src/types/entities.ts`             | every layer (types)               |
 | `@/config/mapConstants`    | `src/config/mapConstants.ts`        | every layer (constants)           |
-| `@/lib/entityOps`          | `src/lib/entityOps.ts:1`            | `store/`, `hooks/`, `components/` |
+| `@/lib/entityOps`          | `src/core/entityOps.ts:1`           | `store/`, `hooks/`, `components/` |
 | `@/core/actions/registry`  | `src/core/actions/registry.ts:1`    | `hooks/`, `components/`           |
 | `@/core/fsm/editorMachine` | `src/core/fsm/editorMachine.ts:130` | `hooks/`, `components/`           |
 
@@ -238,7 +238,7 @@ tier check must be a dedicated script.
 
 - `ARCHITECTURE.md:7-41` — layer table and allowed/forbidden matrix
 - `src/core/actions/registry.ts:1` — barrel re-export pattern
-- `src/lib/entityOps.ts:12-39` — entityOps submodule re-export
+- `src/core/entityOps.ts:12-39` — entityOps submodule re-export
 - `src/store/mapStore.ts:5-25` — what a store may import
 - `src/hooks/useActionDispatcher.ts` — example hook subscribing to store + FSM
 - `eslint.config.js` — flat config (no import/no-cycle yet)
@@ -301,12 +301,12 @@ then, the §4 grep recipes are the only line of defence.
 
 ## 14. Anti-patterns that introduce cross-layer coupling
 
-| Anti-pattern                                            | Fix                                                          |
-| ------------------------------------------------------- | ------------------------------------------------------------ |
-| `src/lib/foo.ts` imports `useMapStore`                  | Have `lib/foo` accept entities as a parameter                |
-| `src/core/bar.ts` imports `useUIStore`                  | `core/bar` should not read UI prefs; the caller injects them |
-| `src/store/laneTopology.ts` imports `useMapEventRouter` | Move event handling to a hook                                |
-| `src/components/MapCanvas.tsx` imports `apolloCompile`  | Use `entityOps.compileEntity`                                |
+| Anti-pattern                                                        | Fix                                                          |
+| ------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `src/lib/foo.ts` imports `useMapStore`                              | Have `lib/foo` accept entities as a parameter                |
+| `src/core/bar.ts` imports `useUIStore`                              | `core/bar` should not read UI prefs; the caller injects them |
+| `src/store/laneTopology.ts` imports `useMapEventRouter`             | Move event handling to a hook                                |
+| `src/features/map/components/MapCanvas.tsx` imports `apolloCompile` | Use `entityOps.compileEntity`                                |
 
 ## 15. Layers and bundle slicing
 

@@ -136,7 +136,7 @@ Reconcile doesn't manage `road.section.laneIds` — that's the LayerTree's respo
 - `src/types/apollo.ts:118-164`
 - `src/core/elements/derive/`
 - `src/io/apolloIO.worker.ts`
-- `src/components/layout/panels/LaneRefList.tsx`
+- `src/features/editor/components/panels/LaneRefList.tsx`
 - `src/hooks/mapEventRouter/connectMode.ts`
 
 ## See also

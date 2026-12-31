@@ -222,11 +222,11 @@ R2 (反腐败) 在 P9 架构审计中评分 ~3.5/5。它的成本是：
 
 ## 12. Source map (file:line refs)
 
-- `src/lib/entityOps.ts:1-39` — facade barrel
-- `src/lib/entityOps/edit.ts` — 编辑入口
-- `src/lib/entityOps/cascadeDeleteRefs.ts` — 删除级联
-- `src/lib/entityOps/reparent.ts` — 重新挂载
-- `src/lib/entityOps/typeGuards.ts` — 类型守卫
+- `src/core/entityOps.ts:1-39` — facade barrel
+- `src/core/entityOps/edit.ts` — 编辑入口
+- `src/core/entityOps/cascadeDeleteRefs.ts` — 删除级联
+- `src/core/entityOps/reparent.ts` — 重新挂载
+- `src/core/entityOps/typeGuards.ts` — 类型守卫
 - `src/core/geometry/apolloCompile.ts` — proto-aware 编译器 (内部)
 - `src/types/apollo.ts` — proto schema 类型
 - `ARCHITECTURE.md:43-61` — 反腐败层段落
@@ -238,7 +238,7 @@ R2 (反腐败) 在 P9 架构审计中评分 ~3.5/5。它的成本是：
    能覆盖新增文件，并检查 `root.load('map_msgs/map.proto', { keepCase: true })` 是否仍是入口。
 3. 用 `git diff src/proto/**/*.proto` 审查字段、package、import 路径变化。
 4. 在 `src/types/apollo.ts` 同步 TS 类型。
-5. 在 `src/lib/entityOps/cascadeDeleteRefs.ts` 与 `apolloCompile.ts` 内部更新读写路径。
+5. 在 `src/core/entityOps/cascadeDeleteRefs.ts` 与 `apolloCompile.ts` 内部更新读写路径。
 6. 跑 `pnpm typecheck && pnpm test`。如果只触发 entityOps / apolloCompile 内部的
    测试 → 反腐败成功生效；如果触发 UI 测试 → ACL 有泄漏，立即修。
 

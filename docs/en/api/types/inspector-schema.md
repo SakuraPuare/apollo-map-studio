@@ -268,13 +268,13 @@ Applies each `write` and **only** marks `_userOverrides` when the value actually
 
 ## Test coverage
 
-Integration tests in `src/components/layout/panels/__tests__/SchemaForm.test.tsx` (when present) check Lane schema parity with the legacy `LaneForm`.
+Integration tests in `src/features/editor/components/panels/__tests__/schemaForm.ssr.test.tsx` (when present) check Lane schema parity with the legacy `LaneForm`.
 
 ## Consumers
 
-- `src/components/layout/panels/SchemaForm.tsx` — generic renderer
-- `src/components/layout/panels/InspectorForms.tsx` + `src/components/layout/panels/InspectorForms/` — selects `LaneInspectorSchema` for `entityType === 'lane'`
-- `src/components/layout/WorkspaceLayout.tsx` + `src/components/layout/WorkspaceLayout/lazyPanels.tsx` — Dockview container and lazy-panel assembly
+- `src/features/editor/components/panels/SchemaForm.tsx` — generic renderer
+- `src/features/editor/components/panels/InspectorForms.tsx` + `src/features/editor/components/panels/InspectorForms/` — selects `LaneInspectorSchema` for `entityType === 'lane'`
+- `src/layouts/WorkspaceLayout.tsx` + `src/layouts/WorkspaceLayout/lazyPanels.tsx` — Dockview container and lazy-panel assembly
 
 ## Source map
 
@@ -300,6 +300,6 @@ Integration tests in `src/components/layout/panels/__tests__/SchemaForm.test.tsx
 - [`entities`](./entities.md) — `MapEntity` / `LaneEntity`
 - [`apollo`](./apollo.md) — Lane source
 - [`enumLabels`](../lib/enum-labels.md) — consumed via `enumCategory`
-- `src/lib/schemas.ts` — `laneSchema`, `LaneFormValues`, option arrays
+- `src/utils/schemas.ts` — `laneSchema`, `LaneFormValues`, option arrays
 - `core/elements/derive` — `markUserOverride`
-- `src/components/layout/panels/SchemaForm.tsx` — actual renderer
+- `src/features/editor/components/panels/SchemaForm.tsx` — actual renderer

@@ -5,7 +5,7 @@ description: 24px 高底部状态条——显示应用模式、FSM 状态、实�
 
 # StatusBar
 
-> 源码：`src/components/layout/StatusBar.tsx`
+> 源码：`src/layouts/StatusBar.tsx`
 
 ## 用途与 UX 角色
 

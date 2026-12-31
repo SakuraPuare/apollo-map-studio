@@ -177,7 +177,7 @@ useEffect(() => {
 ## 调用点
 
 ```tsx
-// src/components/map/MapCanvas.tsx:33
+// src/features/map/components/MapCanvas.tsx:33
 const { mapRef, mapLoadedRef } = useMapLibreInit(containerRef);
 ```
 

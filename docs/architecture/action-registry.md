@@ -236,9 +236,9 @@ const actions = getCommandPaletteActions();
 - `src/core/actions/registry/definitions.ts:22-222` — ACTION_DEFS
 - `src/core/actions/registry/helpers.ts:1-108` — 全部 helper
 - `src/hooks/useActionDispatcher.ts` — 派发与 R1 CANCEL
-- `src/components/layout/MenuBar.tsx` — 消费 `getMenuActions`
-- `src/components/layout/ToolStrip.tsx` — 消费 `getToolAction`/`getToolStripSlotActions`
-- `src/components/layout/panels/CommandPalette.tsx` — 消费 `getCommandPaletteActions`
+- `src/layouts/MenuBar.tsx` — 消费 `getMenuActions`
+- `src/layouts/ToolStrip.tsx` — 消费 `getToolAction`/`getToolStripSlotActions`
+- `src/features/editor/components/panels/CommandPalette.tsx` — 消费 `getCommandPaletteActions`
 
 ## 12. dispatcher 内部职责拆解
 

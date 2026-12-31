@@ -210,7 +210,7 @@ data already carries the user's intent.
 | Lane rules                 | `src/core/elements/derive/rules/lane.ts`         | 1-64  |
 | ParkingSpace rules         | `src/core/elements/derive/rules/parkingSpace.ts` | 1-23  |
 | `inferLaneTurn`            | `src/core/geometry/apolloCompile/factory.ts`     | —     |
-| `polylineLengthMeters`     | `src/lib/geo.ts`                                 | 35-42 |
+| `polylineLengthMeters`     | `src/utils/geo.ts`                               | 35-42 |
 | `markUserOverride` callers | Inspector form adapter layer                     | —     |
 
 ## 12. Testing notes

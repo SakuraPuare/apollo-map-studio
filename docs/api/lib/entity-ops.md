@@ -5,7 +5,7 @@ description: UI 与 Apollo proto 域之间的唯一适配层；包含编辑、�
 
 # `entityOps` — Apollo proto 反腐层（Anti-Corruption Layer）
 
-> 源码：`src/lib/entityOps.ts`（barrel） + `src/lib/entityOps/{edit,typeGuards,cascadeDeleteRefs,reparent}.ts`
+> 源码：`src/core/entityOps.ts`（barrel） + `src/core/entityOps/{edit,typeGuards,cascadeDeleteRefs,reparent}.ts`
 
 ## 用途
 
@@ -250,7 +250,7 @@ UI 层 `import { ... } from '@/lib/entityOps'`，不直接 import `core/geometry
 
 ## 测试覆盖
 
-`src/lib/__tests__/entityOps.test.ts`——覆盖：
+`src/core/__tests__/entityOps.test.ts`——覆盖：
 
 - `cascadeDeleteRefsFull`：删 lane → 其他 lane 的 predecessorIds 被清；删 junction → lane.junctionId = null；删两个对象的 overlap 还剩一个 → cascadeRemoved
 - `reparent`：lane→junction、lane→roadSection、跨 road 移动

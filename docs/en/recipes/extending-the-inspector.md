@@ -56,7 +56,7 @@ sequenceDiagram
 ### 1. Extend the zod form schema
 
 ```ts
-// src/lib/schemas.ts
+// src/utils/schemas.ts
 import { z } from 'zod';
 
 export const laneSchema = z.object({
@@ -111,14 +111,14 @@ immutable.
 
 ### 4. Verify SchemaForm section rendering
 
-`src/components/layout/panels/SchemaForm.tsx` groups fields by `section`
+`src/features/editor/components/panels/SchemaForm.tsx` groups fields by `section`
 automatically. "Driving Hints" is a new section and becomes a new
 `<fieldset>`. No component changes needed.
 
 ### 5. Validation
 
 ```ts
-// src/lib/schemas.ts
+// src/utils/schemas.ts
 export const laneSchema = z
   .object({
     recommendedFollowDistance: z.number().min(0).max(200),
@@ -206,7 +206,7 @@ changelog entry.
 | File                                          | Change              |
 | --------------------------------------------- | ------------------- |
 | `src/types/apollo.ts`                         | New optional field  |
-| `src/lib/schemas.ts`                          | zod schema update   |
+| `src/utils/schemas.ts`                        | zod schema update   |
 | `src/types/inspectorSchema.ts`                | New FieldDef        |
 | `src/types/__tests__/inspectorSchema.test.ts` | read/write tests    |
 | `src/io/proto/entityBridge.ts`                | proto entity bridge |
@@ -257,10 +257,10 @@ importing older files breaks.
 ## Source links
 
 - [`src/types/inspectorSchema.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/types/inspectorSchema.ts) — interfaces + lane pilot
-- [`src/lib/schemas.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/lib/schemas.ts) — zod form schemas
-- [`src/components/layout/panels/SchemaForm.tsx`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/components/layout/panels/SchemaForm.tsx)
-- [`src/components/layout/panels/InspectorForms/lane.tsx`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/components/layout/panels/InspectorForms/lane.tsx) — bespoke reference
-- [`src/components/layout/panels/InspectorForms/pncJunction.tsx`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/components/layout/panels/InspectorForms/pncJunction.tsx)
+- [`src/utils/schemas.ts`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/utils/schemas.ts) — zod form schemas
+- [`src/features/editor/components/panels/SchemaForm.tsx`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/features/editor/components/panels/SchemaForm.tsx)
+- [`src/features/editor/components/panels/InspectorForms/lane.tsx`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/features/editor/components/panels/InspectorForms/lane.tsx) — bespoke reference
+- [`src/features/editor/components/panels/InspectorForms/pncJunction.tsx`](https://github.com/SakuraPuare/apollo-map-studio/blob/main/src/features/editor/components/panels/InspectorForms/pncJunction.tsx)
 
 ## Advanced
 

@@ -181,7 +181,7 @@ There is no dedicated `elements.test.ts`; correctness is covered indirectly:
    - `src/core/geometry/apolloCompile/features.ts` — `RENDERERS` entry
    - `src/core/elements/overlap/pairTable.ts` — add `PairRule` if it should
      participate in overlap reconcile
-   - `src/components/layout/panels/InspectorForms.tsx` — form
+   - `src/features/editor/components/panels/InspectorForms.tsx` — form
 4. Run `apolloCompile.label.test.ts` — it asserts 12 → 13 types are reflected
    in `MAP_ELEMENTS` / `FACTORY_MAP` / `RENDERERS`.
 

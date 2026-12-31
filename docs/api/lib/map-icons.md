@@ -148,7 +148,7 @@ const REGISTRY: Record<string, ComponentType<IconProps>> = {
 
 ## 调用方
 
-- `src/components/map/MapCanvas.tsx` —— `map.once('styledata', () => registerMapIcons(map))`
+- `src/features/map/components/MapCanvas.tsx` —— `map.once('styledata', () => registerMapIcons(map))`
 
 ## 设计取舍
 
@@ -258,7 +258,7 @@ console.error('[mapIcons] failed to register icon-stop', err);
 
 ## 参见
 
-- `src/components/map/MapCanvas.tsx` —— 调用方 / map style 配置
+- `src/features/map/components/MapCanvas.tsx` —— 调用方 / map style 配置
 - `core/elements/derive` —— 决定 `properties.icon` 字段值
 - maplibre-gl 的 `addImage` 文档
 - `lucide-react` 库（stroke 描边 SVG 图标组件）

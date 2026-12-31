@@ -39,17 +39,17 @@ flowchart TD
 
 关键文件一览：
 
-| 关注点           | 文件                                                                               |
-| ---------------- | ---------------------------------------------------------------------------------- |
-| 顶层入口         | `pickAndImportApollo` 于 `src/io/mapIO.ts:54`                                      |
-| 文件选择器       | `pickFile` 于 `src/io/fileIO.ts:8`                                                 |
-| Worker bridge    | `src/io/apolloIOBridge.ts`                                                         |
-| Worker           | `src/io/apolloIO.worker.ts`                                                        |
-| Worker 协议      | `src/io/apolloIOProtocol.ts`                                                       |
-| proto 运行时     | `src/io/proto/loader.ts`                                                           |
-| 投影             | `src/io/proto/projection.ts`                                                       |
-| Map 元数据 store | `src/store/apolloMapStore.ts`                                                      |
-| 进度浮层         | `src/components/layout/TaskProgressOverlay.tsx` + `src/store/taskProgressStore.ts` |
+| 关注点           | 文件                                                                     |
+| ---------------- | ------------------------------------------------------------------------ |
+| 顶层入口         | `pickAndImportApollo` 于 `src/io/mapIO.ts:54`                            |
+| 文件选择器       | `pickFile` 于 `src/io/fileIO.ts:8`                                       |
+| Worker bridge    | `src/io/apolloIOBridge.ts`                                               |
+| Worker           | `src/io/apolloIO.worker.ts`                                              |
+| Worker 协议      | `src/io/apolloIOProtocol.ts`                                             |
+| proto 运行时     | `src/io/proto/loader.ts`                                                 |
+| 投影             | `src/io/proto/projection.ts`                                             |
+| Map 元数据 store | `src/store/apolloMapStore.ts`                                            |
+| 进度浮层         | `src/layouts/TaskProgressOverlay.tsx` + `src/store/taskProgressStore.ts` |
 
 ## 操作步骤 / Steps
 
@@ -229,7 +229,7 @@ UTM 区号选错了。`utmZoneFromLon` 假定每 6° 经度一个 zone（`projec
 - `src/io/apolloIO.worker.ts` — pipeline
 - `src/io/proto/loader.ts:18-50` — proto root + glob
 - `src/io/proto/projection.ts:1-81` — sanitize / makeProjection / utmProjString
-- `src/components/dialogs/ProjPickerDialog.tsx:1-231`
+- `src/features/editor/components/dialogs/ProjPickerDialog.tsx:1-231`
 - `src/store/apolloMapStore.ts` — header & bounds
 - `src/store/taskProgressStore.ts`
 

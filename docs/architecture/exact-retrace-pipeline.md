@@ -124,7 +124,7 @@ flowchart TB
    `topology` 等字段原样返回；`simplifyRoad` 只简化 section 边界外环/孔洞的点，不重建 road
    结构。`simplifyCurve` / `simplifySegment` 在段变化时更新该段的 `startPosition`、`length`、
    `heading`、`s`（以及后续段的累计 `s`），但不派生 lane 边界或采样。
-2. `src/components/layout/panels/ToolboxPanel.tsx` 的 `runSimplify` 在
+2. `src/features/editor/components/panels/ToolboxPanel.tsx` 的 `runSimplify` 在
    `simplifyRoadGeometryAsync` 之后调用
    `applyEntitiesAsync(result.changes, { preserveDerived: true, onProgress })`。
 3. `src/store/mapStore.ts` 的 `applyEntitiesAsync(..., { preserveDerived: true })`
@@ -630,14 +630,14 @@ removeArrayItem`；
 | `scripts/__tests__/exact-map-compare.test.ts`                                  | 比较器与属性表单测。                                                                                                               |
 | `src/core/toolbox/geometryTools.ts`                                            | `simplifyLane`（仅减点、保留派生）、`simplifyRoad`、`rederiveEditableGeometry` 等。                                                |
 | `src/store/mapStore.ts`                                                        | `applyEntitiesAsync` 的 `preserveDerived` 分支、`applyBulkAttributes` 原子批量写回与缓存重置。                                     |
-| `src/components/layout/panels/ToolboxPanel.tsx`                                | Toolbox 简化/重算/Overlap 操作与 Entity attributes 入口。                                                                          |
-| `src/components/layout/panels/MapAttributesDialog.tsx`                         | 批量实体属性 TSV 对话框（状态展示；委托 `mapStore.applyBulkAttributes`）。                                                         |
+| `src/features/editor/components/panels/ToolboxPanel.tsx`                       | Toolbox 简化/重算/Overlap 操作与 Entity attributes 入口。                                                                          |
+| `src/features/editor/components/panels/MapAttributesDialog.tsx`                | 批量实体属性 TSV 对话框（状态展示；委托 `mapStore.applyBulkAttributes`）。                                                         |
 | `src/core/elements/attributes/spec.ts` / `types.ts` / `parser.ts` / `apply.ts` | 支持类型与列适用性声明、行类型、表驱动 TSV 解析与纯函数原子应用。                                                                  |
 | `src/core/elements/renameEntityId.ts` / `renameDerivedIds.ts`                  | `renameEntityIds` 批量重命名（最终 id 集校验、单遍引用重写）与 `planDerivedIdRenamesBatch` 派生 id 规划。                          |
-| `src/components/layout/panels/MapMetadataForm.tsx`                             | header 文本、空白/created 地图投影与 bounds 编辑、imported/OpenDRIVE 只读展示、`includeEditorMeta`。                               |
+| `src/features/editor/components/panels/MapMetadataForm.tsx`                    | header 文本、空白/created 地图投影与 bounds 编辑、imported/OpenDRIVE 只读展示、`includeEditorMeta`。                               |
 | `src/io/proto/headerPatch.ts`                                                  | `pickEditableHeaderPatch`、`applyHeaderPatch`、`applyBlankHeaderPatch`。                                                           |
-| `src/components/layout/panels/InspectorForms/`                                 | lane/road/overlap/signal/线形与多边形实体的几何与属性编辑表单。                                                                    |
-| `src/components/layout/panels/scenarioDocumentEditor/`                         | `ScenarioPropertiesEditor` 表单树、扩展区块、grading 区块与逐字段 JSON 编辑器。                                                    |
+| `src/features/editor/components/panels/InspectorForms/`                        | lane/road/overlap/signal/线形与多边形实体的几何与属性编辑表单。                                                                    |
+| `src/features/scenario/components/scenarioDocumentEditor/`                     | `ScenarioPropertiesEditor` 表单树、扩展区块、grading 区块与逐字段 JSON 编辑器。                                                    |
 | `tests/e2e/helpers/blankMapDraw.ts`                                            | 空白初始化、录制视图、`drawGeometryFast`（真实鼠标/sticky/取景/兜底）。                                                            |
 | `tests/e2e/helpers/exactMapRetrace.ts`                                         | 单地图完整复刻编排、目标加载、批量属性/header/导出、报告写出、draw-only、`runExactMapRetrace`。                                    |
 | `tests/e2e/exact-retrace-maps.spec.ts`                                         | 地图复刻 E2E（`EXACT_RETRACE_MAP` / `EXACT_RETRACE_ALL`）。                                                                        |

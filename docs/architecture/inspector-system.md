@@ -52,7 +52,7 @@ sequenceDiagram
 
 ## 3. 入口分派 —— `InspectorForms.tsx`
 
-`src/components/layout/panels/InspectorForms.tsx:45-80` 是唯一的类型分派开关，
+`src/features/editor/components/panels/InspectorForms.tsx:45-80` 是唯一的类型分派开关，
 单纯的 `switch (entity.entityType)`：
 
 ```ts
@@ -87,7 +87,7 @@ switch (entity.entityType) {
 `LaneForm` 只是一个 thin wrapper，把 `LaneInspectorSchema` 喂给 `SchemaForm`：
 
 ```tsx
-// src/components/layout/panels/InspectorForms/lane.tsx:32
+// src/features/editor/components/panels/InspectorForms/lane.tsx:32
 export function LaneForm({ entity }: { entity: LaneEntity }) {
   return <SchemaForm schema={LaneInspectorSchema} entity={entity} />;
 }
@@ -175,7 +175,7 @@ R1 规格写在 `SchemaForm.tsx:18-23`：
 ## 6. 持久化死循环的 `shouldPersistForm` gate
 
 ```ts
-// src/components/layout/panels/SchemaForm.tsx:106-114
+// src/features/editor/components/panels/SchemaForm.tsx:106-114
 useEffect(() => {
   const subscription = methods.watch((value) => {
     const liveEntity = entityRef.current;
@@ -267,7 +267,7 @@ const methods = useForm<LaneFormValues>({
 1. **不要在 watch 回调里直接 `methods.setValue`**：会形成内部信号循环。
    只能写 store。
 2. **不要把 `mode` 改回 `'onSubmit'`** —— Lane 回归测试会失败。见
-   `src/components/layout/panels/__tests__/InspectorForms.test.ts`。
+   `src/features/editor/components/panels/__tests__/InspectorForms.test.ts`。
 3. **`entityRef.current` 不能省**。`entity` 闭包变量在 watch 订阅生命周期
    内是 stale 的，必须每次从 ref 读。
 4. **Schema 化新 entity 时**记得在 `LaneInspectorSchema.sectionOrder`
@@ -282,12 +282,12 @@ const methods = useForm<LaneFormValues>({
 
 ## 12. 测试覆盖
 
-| 测试                                                              | 验证                                                           |
-| ----------------------------------------------------------------- | -------------------------------------------------------------- |
-| `src/components/layout/panels/__tests__/InspectorForms.test.ts`   | Lane R1：`shouldPersistLaneForm` / `diffLaneFormAgainstEntity` |
-| `src/components/layout/panels/__tests__/overlapInspector.test.ts` | Overlap 选择器 + objects 编辑                                  |
-| `src/hooks/__tests__/undoCancel.test.ts`                          | FSM `CANCEL` 在 `temporal.undo()` 之前 —— 间接保护检查器同步   |
-| `src/lib/__tests__/entityOps.test.ts`                             | entityOps 反腐层（R2）                                         |
+| 测试                                                                       | 验证                                                           |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `src/features/editor/components/panels/__tests__/InspectorForms.test.ts`   | Lane R1：`shouldPersistLaneForm` / `diffLaneFormAgainstEntity` |
+| `src/features/editor/components/panels/__tests__/overlapInspector.test.ts` | Overlap 选择器 + objects 编辑                                  |
+| `src/hooks/__tests__/undoCancel.test.ts`                                   | FSM `CANCEL` 在 `temporal.undo()` 之前 —— 间接保护检查器同步   |
+| `src/core/__tests__/entityOps.test.ts`                                     | entityOps 反腐层（R2）                                         |
 
 ## 13. 源码地图
 
@@ -340,7 +340,7 @@ XState 5 的 `editorMachine` 在 Inspector 之外管理"是否处于绘制 / 编
 
 按 user memory 记录，`i18next` 尚未引入。所有文案硬编码英文：
 `Type` / `Length` / `Predecessors` 等。enum 显示走 `getEnumLabel`
-（`src/lib/enumLabels.ts`），是未来 i18n 唯一的 hook —— 改这个函数
+（`src/utils/enumLabels.ts`），是未来 i18n 唯一的 hook —— 改这个函数
 即可整体翻译 enum 选项；普通字段 label 暂时无翻译路径。
 
 引入 i18n 的最小成本路径：

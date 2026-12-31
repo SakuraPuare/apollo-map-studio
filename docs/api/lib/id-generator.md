@@ -5,7 +5,7 @@ description: 与 Apollo 官方样例对齐的实体 ID 前缀注册表 + 自增�
 
 # `idGenerator` — 实体 ID 自增工厂
 
-> 源码：`src/lib/idGenerator.ts` · 95 行
+> 源码：`src/utils/idGenerator.ts` · 95 行
 
 ## 用途
 
@@ -167,7 +167,7 @@ const fallbackCounter: Record<string, number> = {};
 
 ## 测试覆盖
 
-`src/lib/__tests__/idGenerator.test.ts`：
+`src/utils/__tests__/idGenerator.test.ts`：
 
 - 每种 entityType 的前缀正确
 - `nextEntityId` 在 entities 含 `lane_5, lane_3` 时返回 `lane_6`
@@ -177,7 +177,7 @@ const fallbackCounter: Record<string, number> = {};
 ## 调用方
 
 - `src/store/mapStore.ts` — `addEntity` 时如果 entity 没有 id 则 `nextEntityId(entityType, currentMap)`
-- `src/lib/entityOps/edit.ts` — `createEntity` 内部
+- `src/core/entityOps/edit.ts` — `createEntity` 内部
 - `src/components/menu/EditMenu.tsx` — 复制粘贴时给新实体生成 id
 - `src/application/mapIO.ts` — 导入时不调用（用 proto 自带 id），但导出时用 `entityIdPrefix` 验证
 
@@ -250,4 +250,4 @@ UUID 显然不会冲突，但：
 - `core/elements/overlap/overlapId` —— overlap 的语义 id 派生
 - [`entityOps`](./entity-ops.md) —— `createEntity` 内部使用
 - `src/types/apollo.ts` —— 各 entityType 的字段定义
-- `src/lib/__tests__/idGenerator.test.ts` —— 单测
+- `src/utils/__tests__/idGenerator.test.ts` —— 单测

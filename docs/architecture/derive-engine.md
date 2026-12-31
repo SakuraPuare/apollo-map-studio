@@ -200,7 +200,7 @@ flowchart TB
 | Lane rules                | `src/core/elements/derive/rules/lane.ts`         | 1-64  |
 | ParkingSpace rules        | `src/core/elements/derive/rules/parkingSpace.ts` | 1-23  |
 | `inferLaneTurn`           | `src/core/geometry/apolloCompile/factory.ts`     | —     |
-| `polylineLengthMeters`    | `src/lib/geo.ts`                                 | 35-42 |
+| `polylineLengthMeters`    | `src/utils/geo.ts`                               | 35-42 |
 | `markUserOverride` 调用方 | inspector form 适配层                            | —     |
 
 ## 十二、测试要点

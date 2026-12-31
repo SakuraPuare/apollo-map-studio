@@ -5,7 +5,7 @@ description: 把 MapEntity（含编辑控制点 / 把手）转成 hot 层渲染�
 
 # `geoJsonHelpers` — hot 层 GeoJSON 编译
 
-> 源码：`src/lib/geoJsonHelpers.ts` · 186 行 · 纯函数
+> 源码：`src/core/geometry/geoJsonHelpers.ts` · 186 行 · 纯函数
 
 ## 用途
 
@@ -207,7 +207,7 @@ coords.forEach((c, i) => features.push(pointFeature(c, 'vertex', { index: i })))
 
 ## 测试覆盖
 
-`src/lib/__tests__/geoJsonHelpers.test.ts`：
+`src/core/geometry/__tests__/geoJsonHelpers.test.ts`：
 
 - 每种 entityType 的 features 数量 / role / index
 - `polygonFeature` 自动闭环

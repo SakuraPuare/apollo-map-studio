@@ -147,7 +147,7 @@ Adding an icon is a one-line change here — `registerMapIcons` picks it up.
 
 ## Consumers
 
-- `src/components/map/MapCanvas.tsx` — `map.once('styledata', () => registerMapIcons(map))`
+- `src/features/map/components/MapCanvas.tsx` — `map.once('styledata', () => registerMapIcons(map))`
 
 ## Design notes
 
@@ -257,7 +257,7 @@ On an M1 Mac, Chrome 120, six 64×64 icons:
 
 ## See also
 
-- `src/components/map/MapCanvas.tsx` — caller / map style configuration
+- `src/features/map/components/MapCanvas.tsx` — caller / map style configuration
 - `core/elements/derive` — sets `properties.icon` per entity
 - maplibre-gl `addImage` documentation
 - `lucide-react` (stroke-based SVG icon components)
