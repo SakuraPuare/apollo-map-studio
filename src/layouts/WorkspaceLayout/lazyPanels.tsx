@@ -87,7 +87,7 @@ function PanelFallback({ label }: { label: string }) {
 
 export function OverlayFallback({ label }: { label: string }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 text-xs text-fg">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay text-xs text-fg">
       {label}
     </div>
   );

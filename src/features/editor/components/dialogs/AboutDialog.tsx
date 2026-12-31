@@ -294,7 +294,7 @@ export function AboutDialog({ open, onClose }: AboutDialogProps) {
       <button
         type="button"
         tabIndex={-1}
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+        className="absolute inset-0 bg-overlay backdrop-blur-sm"
         onClick={onClose}
         aria-label={t('dialogs.about.closeDialog')}
       />

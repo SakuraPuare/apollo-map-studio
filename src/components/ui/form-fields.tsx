@@ -1,5 +1,6 @@
 import { useFormContext, Controller } from 'react-hook-form';
 import { clsx } from 'clsx';
+import { Input as SharedInput } from '@apollo-frontend/ui';
 import { getEnumLabel, type EnumCategory } from '@/utils/enumLabels';
 import { useTranslation } from '@/i18n';
 
@@ -48,18 +49,17 @@ export function Input({ name, label, type = 'text', min, max, step }: InputProps
 
   return (
     <Field name={name} label={label}>
-      <input
+      <SharedInput
         type={type}
         min={min}
         max={max}
         step={step}
         {...register(name, { valueAsNumber: type === 'number' })}
         className={clsx(
-          'w-full min-w-0 px-2 py-1 rounded text-xs',
-          'bg-surface-hover border border-border',
-          'text-fg placeholder-fg-disabled',
-          'focus:border-primary focus:outline-none',
-          'transition-colors',
+          'h-auto min-w-0 px-2 py-1 rounded text-xs',
+          'bg-surface-hover border-border text-fg',
+          'placeholder:text-fg-disabled',
+          'focus:ring-0 transition-colors',
         )}
       />
     </Field>

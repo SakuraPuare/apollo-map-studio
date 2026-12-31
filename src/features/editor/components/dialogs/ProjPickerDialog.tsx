@@ -96,7 +96,7 @@ function DialogShell({ children, onCancel }: { children: React.ReactNode; onCanc
       <button
         type="button"
         tabIndex={-1}
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+        className="absolute inset-0 bg-overlay backdrop-blur-sm"
         onClick={onCancel}
         aria-label={t('dialogs.proj.closeDialog')}
       />

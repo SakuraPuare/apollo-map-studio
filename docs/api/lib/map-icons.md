@@ -140,7 +140,7 @@ const REGISTRY: Record<string, ComponentType<IconProps>> = {
 
 ## 测试覆盖
 
-`src/lib/__tests__/mapIcons.test.ts` —— 用 jsdom 提供的 Canvas mock 验证：
+`src/features/map/lib/__tests__/mapIcons.test.ts` —— 用 jsdom 提供的 Canvas mock 验证：
 
 - 6 个图标都被注册
 - 已存在的 image 不重复 addImage

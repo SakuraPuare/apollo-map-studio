@@ -30,7 +30,7 @@ function NewScenarioDialogBody() {
       <button
         type="button"
         tabIndex={-1}
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+        className="absolute inset-0 bg-overlay backdrop-blur-sm"
         onClick={() => resolve(null)}
         aria-label={t('dialogs.newScenario.closeDialog')}
       />

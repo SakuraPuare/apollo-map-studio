@@ -213,7 +213,7 @@ function DialogFrame({ children, onClose }: { children: React.ReactNode; onClose
       <button
         type="button"
         tabIndex={-1}
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+        className="absolute inset-0 bg-overlay backdrop-blur-sm"
         onClick={onClose}
         aria-label={t('license.activation.closeDialog')}
       />

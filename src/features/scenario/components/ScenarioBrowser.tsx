@@ -220,7 +220,7 @@ function ScenarioSummary({ entry, onClose }: { entry: ScenarioSession; onClose: 
               {title}
             </span>
             {entry.sourceKind === 'xosc' && (
-              <span className="shrink-0 rounded bg-violet-500/20 px-1 text-[9px] text-violet-300">
+              <span className="shrink-0 rounded bg-primary/10 px-1 text-[9px] text-primary">
                 xosc
               </span>
             )}

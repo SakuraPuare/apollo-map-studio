@@ -272,9 +272,9 @@ function ToolButton({
 }) {
   useTranslation();
   return (
-    // text-zinc-600 only applies in the disabled state, where the background
-    // is also overridden to bg-white/[0.03] — the gray text never sits on the
-    // cyan background. The rule can't reason about the disabled: class pair.
+    // text-fg-disabled only applies in the disabled state, where the background
+    // is also overridden to bg-surface-hover — the muted text never sits on
+    // the cyan background. The rule can't reason about the disabled: class pair.
     // react-doctor-disable-next-line react-doctor/no-gray-on-colored-background
     <button
       type="button"

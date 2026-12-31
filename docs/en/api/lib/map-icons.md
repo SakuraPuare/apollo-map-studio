@@ -139,7 +139,7 @@ Adding an icon is a one-line change here — `registerMapIcons` picks it up.
 
 ## Test coverage
 
-`src/lib/__tests__/mapIcons.test.ts` (jsdom Canvas mock):
+`src/features/map/lib/__tests__/mapIcons.test.ts` (jsdom Canvas mock):
 
 - All six icons get registered.
 - Existing image ids are skipped (no duplicate `addImage`).

@@ -79,7 +79,7 @@ export function CommandPalette({
       <button
         type="button"
         tabIndex={-1}
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+        className="absolute inset-0 bg-overlay backdrop-blur-sm"
         onClick={() => onOpenChange(false)}
         aria-label={t('layout.commandPalette.close')}
       />
@@ -194,19 +194,20 @@ function CommandActionItem({
   const Icon = action.icon ?? Search;
   return (
     // Base text-fg has no background; the primary background only applies
-    // when aria-selected, where text becomes white. Gray text never sits on
-    // cyan — the rule can't reason about the state-conditional class pair.
+    // when aria-selected, where text switches to the foreground token. Gray
+    // text never sits on cyan — the rule can't reason about the
+    // state-conditional class pair.
     // react-doctor-disable-next-line react-doctor/no-gray-on-colored-background
     <Command.Item
       value={`${label} ${group}`}
       onSelect={() => onRun(action)}
-      className="group flex min-w-0 items-center gap-2 px-3 py-2 rounded-lg text-sm text-fg cursor-pointer aria-selected:bg-primary/20 aria-selected:text-white sm:gap-3"
+      className="group flex min-w-0 items-center gap-2 px-3 py-2 rounded-lg text-sm text-fg cursor-pointer aria-selected:bg-primary/20 aria-selected:text-fg sm:gap-3"
     >
-      <Icon className="size-4 shrink-0 text-fg-muted group-aria-selected:text-white" />
+      <Icon className="size-4 shrink-0 text-fg-muted group-aria-selected:text-fg" />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {isChecked && <span className="shrink-0 text-primary text-xs">✓</span>}
       {action.shortcut && (
-        <kbd className="hidden shrink-0 px-1.5 py-0.5 text-[10px] font-mono text-fg-muted group-aria-selected:text-white bg-surface-hover rounded sm:inline-block">
+        <kbd className="hidden shrink-0 px-1.5 py-0.5 text-[10px] font-mono text-fg-muted group-aria-selected:text-fg bg-surface-hover rounded sm:inline-block">
           {formatShortcut(action.shortcut)}
         </kbd>
       )}

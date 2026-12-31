@@ -114,7 +114,7 @@ function MapMergeDialogBody() {
       <button
         type="button"
         tabIndex={-1}
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+        className="absolute inset-0 bg-overlay backdrop-blur-sm"
         onClick={close}
         aria-label={t('panels.toolbox.merge.cancel')}
       />
