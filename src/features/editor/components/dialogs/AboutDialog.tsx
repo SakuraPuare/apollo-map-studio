@@ -69,18 +69,18 @@ function VersionDetails({ runtimeInfo }: { runtimeInfo: AppRuntimeInfo }) {
 
   return (
     <section className="px-4 py-4 sm:px-5">
-      <dl className="divide-y divide-white/10 border border-white/10 rounded bg-zinc-950/50">
+      <dl className="divide-y divide-border border border-border rounded bg-bg/50">
         {versionRows.map((row) => (
           <div
             key={row.id}
             className="grid grid-cols-1 gap-1 px-3 py-2 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-3"
             data-testid={`about-version-row-${row.id}`}
           >
-            <dt className="text-[11px] uppercase tracking-wider text-zinc-500">
+            <dt className="text-[11px] uppercase tracking-wider text-fg-muted">
               {t(row.labelKey)}
             </dt>
             <dd
-              className="text-xs text-zinc-200 font-mono break-all"
+              className="text-xs text-fg font-mono break-all"
               data-testid={`about-version-value-${row.id}`}
             >
               {row.value}
@@ -115,15 +115,13 @@ function LicenseDetails() {
 
   return (
     <section className="px-4 pb-4 sm:px-5">
-      <div className="rounded border border-white/10 bg-zinc-950/50">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-3 py-2 sm:gap-3">
+      <div className="rounded border border-border bg-bg/50">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2 sm:gap-3">
           <div className="flex min-w-0 items-center gap-2">
-            <StatusIcon className={`size-3.5 ${blocked ? 'text-amber-300' : 'text-emerald-300'}`} />
+            <StatusIcon className={`size-3.5 ${blocked ? 'text-warning' : 'text-success'}`} />
             <div className="min-w-0">
-              <h3 className="text-xs font-medium text-zinc-200">
-                {t('dialogs.about.licenseSection')}
-              </h3>
-              <p className="truncate text-[11px] text-zinc-500">
+              <h3 className="text-xs font-medium text-fg">{t('dialogs.about.licenseSection')}</h3>
+              <p className="truncate text-[11px] text-fg-muted">
                 {initialized ? summary : t('dialogs.about.checkingLicense')}
               </p>
             </div>
@@ -131,7 +129,7 @@ function LicenseDetails() {
           <button
             type="button"
             onClick={promptActivation}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded border border-cyan-500/30 bg-cyan-500/10 px-3 py-1.5 text-xs text-cyan-200 hover:bg-cyan-500/20"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs text-primary hover:bg-primary/20"
           >
             <FaKey className="size-3" />
             {state.status === 'activated'
@@ -140,7 +138,7 @@ function LicenseDetails() {
           </button>
         </div>
 
-        <dl className="divide-y divide-white/10">
+        <dl className="divide-y divide-border">
           <LicenseRow
             id="status"
             labelKey="dialogs.about.status"
@@ -176,11 +174,11 @@ function LicenseDetails() {
             className="grid grid-cols-1 gap-2 px-3 py-2 sm:grid-cols-[8rem_minmax(0,1fr)_max-content] sm:items-center sm:gap-3"
             data-testid="about-license-row-device-code"
           >
-            <dt className="text-[11px] uppercase tracking-wider text-zinc-500">
+            <dt className="text-[11px] uppercase tracking-wider text-fg-muted">
               {t('dialogs.about.deviceCode')}
             </dt>
             <dd
-              className="min-w-0 break-all font-mono text-xs text-zinc-200"
+              className="min-w-0 break-all font-mono text-xs text-fg"
               data-testid="about-license-value-device-code"
             >
               {state.machineCode || t('dialogs.about.checking')}
@@ -191,7 +189,7 @@ function LicenseDetails() {
               disabled={!state.machineCode}
               aria-label={t('dialogs.about.copyDeviceCode')}
               data-testid="about-copy-device-code"
-              className="inline-flex w-fit items-center gap-1 rounded border border-white/10 px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+              className="inline-flex w-fit items-center gap-1 rounded border border-border px-2 py-1 text-[11px] text-fg hover:bg-surface-active disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
             >
               {copied ? <FaCheck className="size-3" /> : <FaCopy className="size-3" />}
               {copied ? t('common.copied') : t('common.copy')}
@@ -220,9 +218,9 @@ function LicenseRow({
       className="grid grid-cols-1 gap-1 px-3 py-2 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-3"
       data-testid={`about-license-row-${id}`}
     >
-      <dt className="text-[11px] uppercase tracking-wider text-zinc-500">{t(labelKey)}</dt>
+      <dt className="text-[11px] uppercase tracking-wider text-fg-muted">{t(labelKey)}</dt>
       <dd
-        className={`break-all text-xs text-zinc-200 ${mono ? 'font-mono' : ''}`}
+        className={`break-all text-xs text-fg ${mono ? 'font-mono' : ''}`}
         data-testid={`about-license-value-${id}`}
       >
         {value}
@@ -234,11 +232,11 @@ function LicenseRow({
 function AboutFooter({ onClose }: Pick<AboutDialogProps, 'onClose'>) {
   const { t } = useTranslation();
   return (
-    <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 px-4 py-3 border-t border-white/10 bg-zinc-950/50 sm:px-5">
+    <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 px-4 py-3 border-t border-border bg-bg/50 sm:px-5">
       <button
         type="button"
         onClick={() => void appBridge.openHelp()}
-        className="px-3 py-1.5 text-xs rounded border border-white/10 text-zinc-300 hover:bg-white/10 inline-flex items-center gap-2"
+        className="px-3 py-1.5 text-xs rounded border border-border text-fg hover:bg-surface-active inline-flex items-center gap-2"
         data-testid="about-help"
       >
         <FaBookOpen className="size-3" />
@@ -247,7 +245,7 @@ function AboutFooter({ onClose }: Pick<AboutDialogProps, 'onClose'>) {
       <button
         type="button"
         onClick={onClose}
-        className="px-3 py-1.5 text-xs rounded bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500/30"
+        className="px-3 py-1.5 text-xs rounded bg-primary/20 text-primary hover:bg-primary/30"
         data-testid="about-close-footer"
       >
         {t('common.close')}
@@ -308,18 +306,18 @@ export function AboutDialog({ open, onClose }: AboutDialogProps) {
         onClick={onClose}
         aria-label={t('dialogs.about.closeDialog')}
       />
-      <div className="relative flex max-h-[88dvh] w-[calc(100%-1rem)] max-w-2xl flex-col overflow-hidden rounded-lg border border-white/10 bg-zinc-900 shadow-2xl">
-        <header className="flex shrink-0 items-center justify-between gap-2 px-4 py-3 border-b border-white/10 sm:px-5">
+      <div className="relative flex max-h-[88dvh] w-[calc(100%-1rem)] max-w-2xl flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-2xl">
+        <header className="flex shrink-0 items-center justify-between gap-2 px-4 py-3 border-b border-border sm:px-5">
           <div className="min-w-0">
-            <h2 id="about-dialog-title" className="truncate text-sm font-medium text-zinc-200">
+            <h2 id="about-dialog-title" className="truncate text-sm font-medium text-fg">
               {runtimeInfo.productName}
             </h2>
-            <p className="text-[11px] text-zinc-500">{t('dialogs.about.subtitle')}</p>
+            <p className="text-[11px] text-fg-muted">{t('dialogs.about.subtitle')}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="shrink-0 p-1 hover:bg-white/10 rounded text-zinc-500 hover:text-zinc-300"
+            className="shrink-0 p-1 hover:bg-surface-active rounded text-fg-muted hover:text-fg"
             aria-label={t('common.close')}
             data-testid="about-close-header"
           >

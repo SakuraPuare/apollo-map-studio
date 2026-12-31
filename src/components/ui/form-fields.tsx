@@ -20,12 +20,12 @@ function Field({ name, label, children }: FieldProps) {
   return (
     <div className="@container min-w-0">
       <div className="flex flex-col gap-0.5 py-1 @min-[170px]:flex-row @min-[170px]:items-center @min-[170px]:gap-2">
-        <label className="min-w-0 text-[11px] text-zinc-500 @min-[170px]:w-20 @min-[170px]:shrink-0 @min-[240px]:w-24">
+        <label className="min-w-0 text-[11px] text-fg-muted @min-[170px]:w-20 @min-[170px]:shrink-0 @min-[240px]:w-24">
           {label}
         </label>
         <div className="flex-1 min-w-0">
           {children}
-          {error && <p className="text-[10px] text-red-400 mt-0.5">{error}</p>}
+          {error && <p className="text-[10px] text-danger mt-0.5">{error}</p>}
         </div>
       </div>
     </div>
@@ -56,9 +56,9 @@ export function Input({ name, label, type = 'text', min, max, step }: InputProps
         {...register(name, { valueAsNumber: type === 'number' })}
         className={clsx(
           'w-full min-w-0 px-2 py-1 rounded text-xs',
-          'bg-zinc-800/50 border border-white/10',
-          'text-zinc-200 placeholder-zinc-600',
-          'focus:border-cyan-500/50 focus:outline-none',
+          'bg-surface-hover border border-border',
+          'text-fg placeholder-fg-disabled',
+          'focus:border-primary focus:outline-none',
           'transition-colors',
         )}
       />
@@ -96,14 +96,14 @@ export function Select({ name, label, options, enumCategory }: SelectProps) {
             {...field}
             className={clsx(
               'w-full min-w-0 px-2 py-1 rounded text-xs cursor-pointer',
-              'bg-zinc-800/50 border border-white/10',
-              'text-zinc-200',
-              'focus:border-cyan-500/50 focus:outline-none',
+              'bg-surface-hover border border-border',
+              'text-fg',
+              'focus:border-primary focus:outline-none',
               'transition-colors',
             )}
           >
             {options.map((opt) => (
-              <option key={opt} value={opt} className="bg-zinc-900">
+              <option key={opt} value={opt} className="bg-surface">
                 {enumCategory ? getEnumLabel(enumCategory, opt) : opt}
               </option>
             ))}
@@ -125,12 +125,12 @@ export function Section({ title, children }: SectionProps) {
   return (
     <div className="mb-4 min-w-0">
       <div className="flex items-center gap-2 mb-2">
-        <div className="w-[2px] h-3 shrink-0 rounded-full bg-cyan-500/50" />
-        <h3 className="min-w-0 truncate text-[10px] font-mono uppercase tracking-widest text-zinc-500">
+        <div className="w-[2px] h-3 shrink-0 rounded-full bg-primary/50" />
+        <h3 className="min-w-0 truncate text-[10px] font-mono uppercase tracking-widest text-fg-muted">
           {title}
         </h3>
       </div>
-      <div className="min-w-0 pl-2 border-l border-white/5">{children}</div>
+      <div className="min-w-0 pl-2 border-l border-border-subtle">{children}</div>
     </div>
   );
 }
@@ -146,10 +146,10 @@ export function Value({ label, value }: ValueProps) {
   return (
     <div className="@container min-w-0">
       <div className="flex flex-col gap-0.5 py-1 @min-[170px]:flex-row @min-[170px]:items-center @min-[170px]:gap-2">
-        <span className="min-w-0 text-[11px] text-zinc-500 @min-[170px]:w-20 @min-[170px]:shrink-0 @min-[240px]:w-24">
+        <span className="min-w-0 text-[11px] text-fg-muted @min-[170px]:w-20 @min-[170px]:shrink-0 @min-[240px]:w-24">
           {label}
         </span>
-        <span className="min-w-0 flex-1 break-all text-[11px] font-mono text-zinc-400 select-text">
+        <span className="min-w-0 flex-1 break-all text-[11px] font-mono text-fg-secondary select-text">
           {value}
         </span>
       </div>

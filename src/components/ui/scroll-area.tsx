@@ -53,7 +53,7 @@ function ScrollBar({
         orientation === 'horizontal' && 'h-2.5 flex-col border-t border-t-transparent',
       )}
     >
-      <ScrollAreaPrimitive.Thumb className="relative flex-1 rounded-full bg-zinc-500/35 hover:bg-zinc-400/55" />
+      <ScrollAreaPrimitive.Thumb className="relative flex-1 rounded-full bg-fg-muted/35 hover:bg-fg-secondary/55" />
     </ScrollAreaPrimitive.Scrollbar>
   );
 }

@@ -34,19 +34,19 @@ function NewScenarioDialogBody() {
         onClick={() => resolve(null)}
         aria-label={t('dialogs.newScenario.closeDialog')}
       />
-      <div className="relative flex max-h-[88dvh] w-[calc(100%-1rem)] max-w-md flex-col overflow-hidden rounded-xl border border-white/10 bg-zinc-900 shadow-2xl">
-        <div className="border-b border-white/10 px-4 py-3">
-          <h2 id="new-scenario-dialog-title" className="text-sm font-semibold text-zinc-100">
+      <div className="relative flex max-h-[88dvh] w-[calc(100%-1rem)] max-w-md flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-2xl">
+        <div className="border-b border-border px-4 py-3">
+          <h2 id="new-scenario-dialog-title" className="text-sm font-semibold text-fg">
             {t('dialogs.newScenario.title')}
           </h2>
-          <p className="mt-0.5 text-xs text-zinc-400">{t('dialogs.newScenario.subtitle')}</p>
+          <p className="mt-0.5 text-xs text-fg-secondary">{t('dialogs.newScenario.subtitle')}</p>
         </div>
         <div
           role="radiogroup"
           aria-labelledby="new-scenario-dialog-title"
           className="flex flex-col gap-2 p-4"
         >
-          <label className="flex cursor-pointer items-center gap-2 rounded border border-white/10 px-3 py-2 text-xs text-zinc-200 hover:bg-white/5">
+          <label className="flex cursor-pointer items-center gap-2 rounded border border-border px-3 py-2 text-xs text-fg hover:bg-surface-hover">
             <input
               type="radio"
               name="new-scenario-format"
@@ -54,11 +54,11 @@ function NewScenarioDialogBody() {
               checked={format === 'openscenario'}
               onChange={() => setFormat('openscenario')}
               data-testid="new-scenario-format-openscenario"
-              className="accent-cyan-500"
+              className="accent-primary"
             />
             {t('dialogs.newScenario.formatOpenScenario')}
           </label>
-          <label className="flex cursor-pointer items-center gap-2 rounded border border-white/10 px-3 py-2 text-xs text-zinc-200 hover:bg-white/5">
+          <label className="flex cursor-pointer items-center gap-2 rounded border border-border px-3 py-2 text-xs text-fg hover:bg-surface-hover">
             <input
               type="radio"
               name="new-scenario-format"
@@ -66,17 +66,17 @@ function NewScenarioDialogBody() {
               checked={format === 'classic'}
               onChange={() => setFormat('classic')}
               data-testid="new-scenario-format-classic"
-              className="accent-cyan-500"
+              className="accent-primary"
             />
             {t('dialogs.newScenario.formatClassic')}
           </label>
         </div>
-        <div className="flex justify-end gap-2 border-t border-white/10 px-4 py-3">
+        <div className="flex justify-end gap-2 border-t border-border px-4 py-3">
           <button
             type="button"
             onClick={() => resolve(null)}
             data-testid="new-scenario-cancel"
-            className="rounded border border-white/10 px-3 py-1.5 text-xs text-zinc-300 hover:bg-white/10"
+            className="rounded border border-border px-3 py-1.5 text-xs text-fg hover:bg-surface-active"
           >
             {t('dialogs.newScenario.cancel')}
           </button>
@@ -84,7 +84,7 @@ function NewScenarioDialogBody() {
             type="button"
             onClick={() => resolve(format)}
             data-testid="new-scenario-create"
-            className="rounded bg-cyan-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-cyan-500"
+            className="rounded bg-primary px-3 py-1.5 text-xs font-medium text-primary-fg hover:bg-primary-hover"
           >
             {t('dialogs.newScenario.create')}
           </button>

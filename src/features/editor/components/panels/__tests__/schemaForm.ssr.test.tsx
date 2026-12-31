@@ -247,6 +247,6 @@ describe('SchemaForm SSR rendering details', () => {
     const html = render(<ErrorFieldHarness />);
 
     expect(html).toContain('Width must be at least 0.5');
-    expect(html).toContain('text-red-400');
+    expect(html).toContain('text-danger');
   });
 });

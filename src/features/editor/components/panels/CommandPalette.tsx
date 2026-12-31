@@ -85,12 +85,12 @@ export function CommandPalette({
       />
 
       <Command
-        className="relative min-w-0 w-full max-w-lg bg-zinc-900 border border-white/10 rounded-xl shadow-2xl overflow-hidden"
+        className="relative min-w-0 w-full max-w-lg bg-surface border border-border rounded-xl shadow-2xl overflow-hidden"
         data-testid="command-palette"
         loop
       >
-        <div className="flex items-center border-b border-white/10 px-3 sm:px-4">
-          <FaMagnifyingGlass className="size-4 shrink-0 text-zinc-500 mr-2 sm:mr-3" />
+        <div className="flex items-center border-b border-border px-3 sm:px-4">
+          <FaMagnifyingGlass className="size-4 shrink-0 text-fg-muted mr-2 sm:mr-3" />
           <Command.Input
             ref={inputRef}
             value={search}
@@ -98,16 +98,16 @@ export function CommandPalette({
             aria-label={t('layout.commandPalette.searchAria')}
             data-testid="command-palette-input"
             placeholder={t('layout.commandPalette.placeholder')}
-            className="min-w-0 flex-1 h-12 bg-transparent text-sm text-zinc-100 placeholder-zinc-500 outline-none"
+            className="min-w-0 flex-1 h-12 bg-transparent text-sm text-fg placeholder-fg-muted outline-none"
           />
-          <kbd className="hidden shrink-0 px-2 py-0.5 text-[10px] font-mono text-zinc-500 bg-zinc-800 rounded sm:inline-block">
+          <kbd className="hidden shrink-0 px-2 py-0.5 text-[10px] font-mono text-fg-muted bg-surface-hover rounded sm:inline-block">
             ESC
           </kbd>
         </div>
 
         <ScrollArea viewportClassName="max-h-[min(300px,50dvh)]">
           <Command.List className="p-2">
-            <Command.Empty className="py-6 text-center text-sm text-zinc-500">
+            <Command.Empty className="py-6 text-center text-sm text-fg-muted">
               {t('layout.commandPalette.empty')}
             </Command.Empty>
 
@@ -132,7 +132,7 @@ export function CommandPalette({
 function CommandPaletteFooter() {
   const { t } = useTranslation();
   return (
-    <div className="hidden border-t border-white/10 px-4 py-2 items-center gap-4 text-[10px] text-zinc-600 sm:flex">
+    <div className="hidden border-t border-border px-4 py-2 items-center gap-4 text-[10px] text-fg-disabled sm:flex">
       <span>{t('layout.commandPalette.navigate')}</span>
       <span>{t('layout.commandPalette.select')}</span>
       <span>{t('layout.commandPalette.closeHint')}</span>
@@ -163,7 +163,7 @@ function CommandActionGroup({ category, items, getToggleState, onRun }: CommandA
   return (
     <Command.Group
       heading={heading}
-      className="mb-2 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-mono [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-widest [&_[cmdk-group-heading]]:text-zinc-600"
+      className="mb-2 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-mono [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-widest [&_[cmdk-group-heading]]:text-fg-disabled"
     >
       {items.map((action) => (
         <CommandActionItem
@@ -193,20 +193,20 @@ function CommandActionItem({
   const label = t(action.labelKey);
   const Icon = action.icon ?? FaMagnifyingGlass;
   return (
-    // Base text-zinc-300 has no background; the cyan background only applies
+    // Base text-fg has no background; the primary background only applies
     // when aria-selected, where text becomes white. Gray text never sits on
     // cyan — the rule can't reason about the state-conditional class pair.
     // react-doctor-disable-next-line react-doctor/no-gray-on-colored-background
     <Command.Item
       value={`${label} ${group}`}
       onSelect={() => onRun(action)}
-      className="group flex min-w-0 items-center gap-2 px-3 py-2 rounded-lg text-sm text-zinc-300 cursor-pointer aria-selected:bg-cyan-500/20 aria-selected:text-white sm:gap-3"
+      className="group flex min-w-0 items-center gap-2 px-3 py-2 rounded-lg text-sm text-fg cursor-pointer aria-selected:bg-primary/20 aria-selected:text-white sm:gap-3"
     >
-      <Icon className="size-4 shrink-0 text-zinc-500 group-aria-selected:text-white" />
+      <Icon className="size-4 shrink-0 text-fg-muted group-aria-selected:text-white" />
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {isChecked && <span className="shrink-0 text-cyan-400 text-xs">✓</span>}
+      {isChecked && <span className="shrink-0 text-primary text-xs">✓</span>}
       {action.shortcut && (
-        <kbd className="hidden shrink-0 px-1.5 py-0.5 text-[10px] font-mono text-zinc-500 group-aria-selected:text-white bg-zinc-800 rounded sm:inline-block">
+        <kbd className="hidden shrink-0 px-1.5 py-0.5 text-[10px] font-mono text-fg-muted group-aria-selected:text-white bg-surface-hover rounded sm:inline-block">
           {formatShortcut(action.shortcut)}
         </kbd>
       )}

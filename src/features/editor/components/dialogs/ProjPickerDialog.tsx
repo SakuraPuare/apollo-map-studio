@@ -18,14 +18,14 @@ import {
 } from './projPickerModel';
 
 const IMPACT_META: Record<ProjectionImpact, { key: TranslationKey; className: string }> = {
-  none: { key: 'dialogs.proj.impactNone', className: 'text-zinc-500' },
+  none: { key: 'dialogs.proj.impactNone', className: 'text-fg-muted' },
   metadata: {
     key: 'dialogs.proj.impactMetadataOnly',
-    className: 'text-cyan-400/80',
+    className: 'text-primary/80',
   },
   reproject: {
     key: 'dialogs.proj.impactReproject',
-    className: 'text-amber-400/90',
+    className: 'text-warning/90',
   },
 };
 
@@ -100,7 +100,7 @@ function DialogShell({ children, onCancel }: { children: React.ReactNode; onCanc
         onClick={onCancel}
         aria-label={t('dialogs.proj.closeDialog')}
       />
-      <div className="relative flex max-h-[88dvh] w-[calc(100%-1rem)] max-w-lg flex-col overflow-hidden rounded-xl border border-white/10 bg-zinc-900 shadow-2xl">
+      <div className="relative flex max-h-[88dvh] w-[calc(100%-1rem)] max-w-lg flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-2xl">
         {children}
       </div>
     </dialog>
@@ -116,10 +116,10 @@ function ProjectionHeader({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex shrink-0 items-center justify-between gap-2 px-4 py-3 border-b border-white/10 sm:px-5">
-      <h2 id="projection-dialog-title" className="min-w-0 text-sm font-medium text-zinc-200">
+    <div className="flex shrink-0 items-center justify-between gap-2 px-4 py-3 border-b border-border sm:px-5">
+      <h2 id="projection-dialog-title" className="min-w-0 text-sm font-medium text-fg">
         {t(purpose === 'switch' ? 'dialogs.proj.titleSwitch' : 'dialogs.proj.title')}
-        <span className="ml-2 text-zinc-500 text-[11px] font-normal">
+        <span className="ml-2 text-fg-muted text-[11px] font-normal">
           {t(purpose === 'switch' ? 'dialogs.proj.subtitleSwitch' : 'dialogs.proj.subtitle')}
         </span>
       </h2>
@@ -127,7 +127,7 @@ function ProjectionHeader({
         type="button"
         onClick={onCancel}
         aria-label={t('dialogs.proj.close')}
-        className="shrink-0 p-1 hover:bg-white/10 rounded text-zinc-500 hover:text-zinc-300"
+        className="shrink-0 p-1 hover:bg-surface-active rounded text-fg-muted hover:text-fg"
       >
         <FaXmark className="size-4" />
       </button>
@@ -178,7 +178,7 @@ function ProjectionBody({
       {suggestionReason && (
         <p
           data-testid="projection-suggestion-hint"
-          className="rounded border border-cyan-500/20 bg-cyan-500/5 px-3 py-2 text-[11px] text-cyan-200/80"
+          className="rounded border border-primary/20 bg-primary/5 px-3 py-2 text-[11px] text-primary/80"
         >
           {t(
             SUGGESTION_HINT_KEYS[suggestionReason],
@@ -250,8 +250,8 @@ function MethodTabs({
           onClick={() => onModeChange(method.mode)}
           className={`px-3 py-1 text-xs rounded ${
             mode === method.mode
-              ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30'
-              : 'text-zinc-500 border border-white/10 hover:text-zinc-300 hover:border-white/20'
+              ? 'bg-primary/20 text-primary border border-primary/30'
+              : 'text-fg-muted border border-border hover:text-fg hover:border-border-strong'
           }`}
         >
           {t(method.labelKey)}
@@ -264,8 +264,8 @@ function MethodTabs({
 function LocalPicker() {
   const { t } = useTranslation();
   return (
-    <div className="rounded border border-white/10 bg-zinc-900/40 px-3 py-2">
-      <p className="text-zinc-400 text-xs leading-relaxed">{t('dialogs.proj.localHint')}</p>
+    <div className="rounded border border-border bg-surface/40 px-3 py-2">
+      <p className="text-fg-secondary text-xs leading-relaxed">{t('dialogs.proj.localHint')}</p>
     </div>
   );
 }
@@ -285,7 +285,7 @@ function UtmPicker({
   return (
     <div className="space-y-3">
       <div>
-        <label htmlFor="utm-zone" className="block text-zinc-400 text-xs mb-1">
+        <label htmlFor="utm-zone" className="block text-fg-secondary text-xs mb-1">
           {t('dialogs.proj.utmZone')}
         </label>
         <input
@@ -295,11 +295,11 @@ function UtmPicker({
           max={60}
           value={zone}
           onChange={(e) => onZoneChange(Number(e.target.value) || 1)}
-          className="w-full px-2 py-1 rounded bg-zinc-800/50 border border-white/10 text-zinc-200 text-xs outline-none focus:border-cyan-500/50"
+          className="w-full px-2 py-1 rounded bg-surface-hover border border-border text-fg text-xs outline-none focus:border-primary"
         />
       </div>
       <div>
-        <span className="block text-zinc-400 text-xs mb-1">{t('dialogs.proj.hemisphere')}</span>
+        <span className="block text-fg-secondary text-xs mb-1">{t('dialogs.proj.hemisphere')}</span>
         <div className="flex gap-2">
           {(['N', 'S'] as const).map((h) => (
             <button
@@ -308,8 +308,8 @@ function UtmPicker({
               onClick={() => onHemisphereChange(h)}
               className={`px-3 py-1 text-xs rounded border ${
                 hemisphere === h
-                  ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30'
-                  : 'text-zinc-500 border-white/10 hover:border-white/20'
+                  ? 'bg-primary/20 text-primary border-primary/30'
+                  : 'text-fg-muted border-border hover:border-border-strong'
               }`}
             >
               {h === 'N' ? t('dialogs.proj.northern') : t('dialogs.proj.southern')}
@@ -379,8 +379,8 @@ function AdvancedParams({
 }) {
   const { t } = useTranslation();
   return (
-    <details className="rounded border border-white/10 bg-zinc-900/40 px-3 py-2">
-      <summary className="cursor-pointer select-none text-xs text-zinc-400">
+    <details className="rounded border border-border bg-surface/40 px-3 py-2">
+      <summary className="cursor-pointer select-none text-xs text-fg-secondary">
         {t('dialogs.proj.advanced')}
       </summary>
       <div className="mt-3 space-y-3">
@@ -425,7 +425,7 @@ function AdvancedParams({
             onChange={(value) => onFieldChange('units', value)}
           />
         </div>
-        <p className="text-[10px] text-zinc-600">{t('dialogs.proj.advancedHint')}</p>
+        <p className="text-[10px] text-fg-disabled">{t('dialogs.proj.advancedHint')}</p>
       </div>
     </details>
   );
@@ -446,7 +446,7 @@ function ProjInput({
 }) {
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className="block text-zinc-400 text-xs mb-1">
+      <label htmlFor={id} className="block text-fg-secondary text-xs mb-1">
         {label}
       </label>
       <input
@@ -456,7 +456,7 @@ function ProjInput({
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full min-w-0 px-2 py-1 rounded bg-zinc-800/50 border border-white/10 text-zinc-200 text-xs outline-none focus:border-cyan-500/50"
+        className="w-full min-w-0 px-2 py-1 rounded bg-surface-hover border border-border text-fg text-xs outline-none focus:border-primary"
       />
     </div>
   );
@@ -472,7 +472,7 @@ function CustomProjInput({
   const { t } = useTranslation();
   return (
     <div className="min-w-0">
-      <label htmlFor="custom-proj" className="block text-zinc-400 text-xs mb-1">
+      <label htmlFor="custom-proj" className="block text-fg-secondary text-xs mb-1">
         {t('dialogs.proj.customLabel')}
       </label>
       <textarea
@@ -481,9 +481,9 @@ function CustomProjInput({
         onChange={(e) => onChange(e.target.value)}
         placeholder="+proj=utm +zone=50 +ellps=WGS84 +datum=WGS84 +units=m +no_defs"
         rows={3}
-        className="w-full min-w-0 px-2 py-1 rounded bg-zinc-800/50 border border-white/10 text-zinc-200 text-xs font-mono outline-none focus:border-cyan-500/50 resize-none"
+        className="w-full min-w-0 px-2 py-1 rounded bg-surface-hover border border-border text-fg text-xs font-mono outline-none focus:border-primary resize-none"
       />
-      <p className="mt-1 text-zinc-600 text-[10px]">
+      <p className="mt-1 text-fg-disabled text-[10px]">
         {t('dialogs.proj.customHintPrefix')} <code>+lat_0={'{37.4}'}</code>{' '}
         {t('dialogs.proj.customHintSuffix')}
       </p>
@@ -495,12 +495,12 @@ function ResolvedProjection({ value, impact }: { value: string; impact: Projecti
   const { t } = useTranslation();
   const impactMeta = impact ? IMPACT_META[impact] : null;
   return (
-    <div className="pt-2 border-t border-white/5">
-      <div className="text-zinc-500 text-[10px] uppercase tracking-widest mb-1">
+    <div className="pt-2 border-t border-border-subtle">
+      <div className="text-fg-muted text-[10px] uppercase tracking-widest mb-1">
         {t('dialogs.proj.resolved')}
       </div>
       <div
-        className="px-2 py-1.5 rounded bg-zinc-800/50 border border-white/5 text-zinc-300 text-[11px] font-mono break-all select-text"
+        className="px-2 py-1.5 rounded bg-surface-hover border border-border-subtle text-fg text-[11px] font-mono break-all select-text"
         data-testid="projection-resolved-value"
       >
         {value || t('dialogs.proj.empty')}
@@ -527,11 +527,11 @@ function ProjectionFooter({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-white/10 bg-zinc-950/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-end sm:px-5">
+    <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-border bg-bg/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-end sm:px-5">
       <button
         type="button"
         onClick={onCancel}
-        className="w-full px-3 py-1 text-xs rounded text-zinc-400 hover:text-zinc-200 hover:bg-white/5 sm:w-auto"
+        className="w-full px-3 py-1 text-xs rounded text-fg-secondary hover:text-fg hover:bg-surface-hover sm:w-auto"
       >
         {t('common.cancel')}
       </button>
@@ -541,8 +541,8 @@ function ProjectionFooter({
         disabled={!canSubmit}
         className={`w-full px-3 py-1 text-xs rounded sm:w-auto ${
           canSubmit
-            ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-500/30'
-            : 'text-zinc-600 border border-white/5 cursor-not-allowed'
+            ? 'bg-primary/20 text-primary border border-primary/30 hover:bg-primary/30'
+            : 'text-fg-disabled border border-border-subtle cursor-not-allowed'
         }`}
       >
         {t(submitLabelKey)}

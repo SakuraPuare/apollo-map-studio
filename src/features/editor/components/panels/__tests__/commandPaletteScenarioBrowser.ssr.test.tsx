@@ -238,7 +238,7 @@ describe('CommandPalette SSR integration', () => {
     expect(html).toContain('Draw Polyline');
     expect(html).toContain('Toggle Grid');
     expect(html).toContain('Ctrl+G');
-    expect(html).toContain('text-cyan-400');
+    expect(html).toContain('text-primary');
   });
 
   it('keeps Mac shortcut glyphs when the platform reports macOS', () => {
