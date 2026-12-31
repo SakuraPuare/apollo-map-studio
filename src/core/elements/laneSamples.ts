@@ -1,6 +1,6 @@
 import type { LaneSampleAssociation } from '@/types/apollo';
 import type { GeoPoint } from '@/types/entities';
-import { haversineMeters } from '@/lib/geo';
+import { haversineMeters } from '@/utils/geo';
 
 /** Cumulative geodesic arc length at each centerline vertex. */
 export function cumulativeS(points: readonly GeoPoint[]): number[] {

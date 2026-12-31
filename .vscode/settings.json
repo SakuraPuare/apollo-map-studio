@@ -1,0 +1,22 @@
+{
+  "editor.formatOnSave": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "prettier.configPath": "node_modules/@apollo-frontend/config/prettier.json",
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "typescript.enablePromptUseWorkspaceTsdk": true,
+  "stylelint.stylelintPath": "node_modules/stylelint",
+  "stylelint.configFile": "node_modules/@apollo-frontend/config/stylelint.json",
+  "eslint.useFlatConfig": true,
+  "eslint.workingDirectories": [{ "mode": "auto" }],
+  "files.associations": {
+    "*.css": "tailwindcss"
+  },
+  "search.exclude": {
+    "dist": true,
+    "dist-electron": true,
+    "dist-packages": true,
+    "docs/.vitepress/dist": true,
+    "docs/.vitepress/cache": true,
+    ".tmp": true
+  }
+}

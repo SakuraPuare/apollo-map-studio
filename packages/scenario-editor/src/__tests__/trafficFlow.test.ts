@@ -3,7 +3,7 @@ import { buildScenarioSavePayload } from '../model';
 import { isRecord } from '@/io/scenario/detect';
 import { readScenarioTrafficFlow, setScenarioTrafficFlow } from '@/io/scenario/trafficFlow';
 import { parseScenario } from '@/io/scenario/parse';
-import { useScenarioStore } from '@/store/scenarioStore';
+import { useScenarioStore } from '@/stores/scenarioStore';
 import type { ScenarioDoc } from '@/types/scenario';
 
 function classicFixture(): Record<string, unknown> {

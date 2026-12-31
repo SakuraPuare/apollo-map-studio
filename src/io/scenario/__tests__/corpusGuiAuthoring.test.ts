@@ -6,8 +6,8 @@ import {
   findVariantKey,
   initialValueFor,
   oneOfValueForVariant,
-} from '@/components/layout/panels/scenarioDocumentEditor/model';
-import { useScenarioStore } from '@/store/scenarioStore';
+} from '@/features/scenario/components/scenarioDocumentEditor/model';
+import { useScenarioStore } from '@/stores/scenarioStore';
 import { detectScenarioFormat, isRecord } from '../detect';
 import { makeBlankScenario } from '../factory';
 import { rederiveScenarioDoc } from '../rawSync';

@@ -3,7 +3,7 @@ import {
   DEFAULT_LANE_SPEED_LIMIT_MPS,
   DEFAULT_LANE_BOUNDARY_TYPE,
 } from '@/config/mapConstants';
-import { nextEntityId } from '@/lib/idGenerator';
+import { nextEntityId } from '@/utils/idGenerator';
 import type { MapEntity } from '@/types/entities';
 import type { LngLat, BezierAnchor } from '@/core/geometry/interpolate';
 import {

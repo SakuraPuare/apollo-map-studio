@@ -4,10 +4,10 @@ import './dev/whyDidYouRender';
 import './dev/reactScan';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { registerBuiltinWorkspaceContributions } from '@/components/layout/workspaceContributions';
+import { registerBuiltinWorkspaceContributions } from '@/features/editor/components/workspaceContributions';
 import '@/i18n';
 import App from './App';
-import './index.css';
+import './styles/index.css';
 
 registerBuiltinWorkspaceContributions();
 

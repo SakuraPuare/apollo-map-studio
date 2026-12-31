@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useApolloMapStore } from '@/store/apolloMapStore';
-import { useOpenDriveStore } from '@/store/openDriveStore';
-import { useProjDialogStore } from '@/store/projDialogStore';
-import { useScenarioStore } from '@/store/scenarioStore';
-import { useUIStore } from '@/store/uiStore';
+import { useApolloMapStore } from '@/stores/apolloMapStore';
+import { useOpenDriveStore } from '@/stores/openDriveStore';
+import { useProjDialogStore } from '@/stores/projDialogStore';
+import { useScenarioStore } from '@/stores/scenarioStore';
+import { useUIStore } from '@/stores/uiStore';
 import { UNTITLED_SCENARIO_FILENAME, makeBlankScenario } from '@/io/scenario/factory';
 import {
   closeCurrentScenario,

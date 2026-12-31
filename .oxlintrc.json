@@ -42,7 +42,7 @@
       }
     },
     {
-      "files": ["src/components/layout/panels/InspectorForms/formSync.ts"],
+      "files": ["src/features/editor/components/panels/InspectorForms/formSync.ts"],
       "rules": {
         "react/incompatible-library": "warn"
       }

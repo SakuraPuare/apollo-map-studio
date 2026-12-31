@@ -19,7 +19,7 @@ import type {
 } from '@/types/apollo';
 import { getSource } from '@/types/apollo';
 import type { GeoPoint } from '@/types/entities';
-import { polylineLengthMeters } from '@/lib/geo';
+import { polylineLengthMeters } from '@/utils/geo';
 import { anchorToRuntime } from './anchorConvert';
 import { coordsToPoints, toLngLat } from './coords';
 import { catmullRom, cubicBezier, threePointArc } from './interpolate';

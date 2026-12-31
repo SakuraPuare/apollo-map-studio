@@ -8,7 +8,7 @@ import {
   syncTemplateDerivedSignalGeometry,
 } from '../apolloCompile/signalTemplate';
 import { computeSignalHeading } from '../apolloCompile/signalHeading';
-import { haversineMeters } from '@/lib/geo';
+import { haversineMeters } from '@/utils/geo';
 import type { SignalEntity } from '@/types/apollo';
 import type { GeoPoint } from '@/types/entities';
 

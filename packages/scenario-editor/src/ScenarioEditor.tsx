@@ -11,19 +11,19 @@ import {
 } from 'react-icons/fa6';
 import { clsx } from 'clsx';
 
-import { EditorProvider } from '@/context/EditorContext';
+import { EditorProvider } from '@/stores/context/EditorContext';
 import { editorMachine } from '@/core/fsm/editorMachine';
-import { MapCanvas } from '@/components/map/MapCanvas';
-import { ScenarioBrowser } from '@/components/layout/panels/ScenarioBrowser';
-import { TimelinePanel } from '@/components/layout/panels/TimelinePanel';
-import { usePlaybackClock } from '@/hooks/usePlaybackClock';
+import { MapCanvas } from '@/features/map/components/MapCanvas';
+import { ScenarioBrowser } from '@/features/scenario/components/ScenarioBrowser';
+import { TimelinePanel } from '@/features/scenario/components/TimelinePanel';
+import { usePlaybackClock } from '@/features/scenario/hooks/usePlaybackClock';
 import { getLocale, setLocale, type Locale } from '@/i18n';
 import { readScenarioTrafficFlow } from '@/io/scenario/trafficFlow';
-import { useScenarioStore, type ScenarioSession } from '@/store/scenarioStore';
-import { useSceneToolStore, type SceneTool } from '@/store/sceneToolStore';
-import { useApolloMapStore } from '@/store/apolloMapStore';
-import { useUIStore, type AppMode } from '@/store/uiStore';
-import { usePlaybackStore } from '@/store/playbackStore';
+import { useScenarioStore, type ScenarioSession } from '@/stores/scenarioStore';
+import { useSceneToolStore, type SceneTool } from '@/stores/sceneToolStore';
+import { useApolloMapStore } from '@/stores/apolloMapStore';
+import { useUIStore, type AppMode } from '@/stores/uiStore';
+import { usePlaybackStore } from '@/stores/playbackStore';
 import { applyDecodedMap, decodeMap, resetEditorStores } from './mapBootstrap';
 import {
   buildScenarioSavePayload,

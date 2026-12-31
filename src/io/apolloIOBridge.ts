@@ -12,7 +12,7 @@ import type {
 } from './apolloIOProtocol';
 import type { ApolloMapBounds, ApolloMapHeader, ApolloMapImportInfo } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
-import { chunkArray } from '@/lib/chunking';
+import { chunkArray } from '@/utils/chunking';
 
 const FALLBACK_PROJ = UTM_PRESETS.beijing;
 const DEFAULT_TIMEOUT_MS = 10 * 60_000;

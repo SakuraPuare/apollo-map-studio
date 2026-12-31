@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { registerBuiltinWorkspaceContributions } from '@/components/layout/workspaceContributions';
+import { registerBuiltinWorkspaceContributions } from '@/features/editor/components/workspaceContributions';
 import {
   formatShortcut,
   getActionDefs,

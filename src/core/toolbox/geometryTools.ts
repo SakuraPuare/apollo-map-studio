@@ -1,6 +1,6 @@
 import { applyDerive, hasDeriveRules } from '@/core/elements/derive';
 import { DEG_TO_M, projectPoint } from '@/core/geometry/apolloCompile/projection';
-import { polylineLengthMeters } from '@/lib/geo';
+import { polylineLengthMeters } from '@/utils/geo';
 import type { BoundaryPolygon, Curve, CurveSegment, LaneEntity, RoadEntity } from '@/types/apollo';
 import type { GeoPoint, MapEntity } from '@/types/entities';
 

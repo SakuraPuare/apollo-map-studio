@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApolloIOBridge, type ApolloIOWorkerPort } from '../apolloIOBridge';
 import { LOCAL_ENU_PROJ, UTM_PRESETS } from '../proto/projection';
-import { useProjDialogStore } from '@/store/projDialogStore';
+import { useProjDialogStore } from '@/stores/projDialogStore';
 import type { ApolloIORequest, ApolloIOResponse } from '../apolloIOProtocol';
 import type { MapEntity, PolylineEntity } from '@/types/entities';
 

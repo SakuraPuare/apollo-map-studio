@@ -11,7 +11,7 @@ import {
   barrierGateTypeOptions,
   junctionTypeOptions,
   stopSignTypeOptions,
-} from '@/lib/schemas';
+} from '@/utils/schemas';
 import type { BoundaryEdge, ObjectOverlapInfo } from '@/types/apollo';
 
 export type BoundaryEdgeType = BoundaryEdge['type'];

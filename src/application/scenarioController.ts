@@ -9,12 +9,12 @@ import {
   type ScenarioFileFailure,
 } from '@/io/scenario/scenarioFileIO';
 import { UNTITLED_SCENARIO_FILENAME, makeBlankScenario } from '@/io/scenario/factory';
-import { useScenarioStore, type ScenarioSession } from '@/store/scenarioStore';
-import { useApolloMapStore } from '@/store/apolloMapStore';
-import { useMapStore } from '@/store/mapStore';
-import { useOpenDriveStore } from '@/store/openDriveStore';
-import { useProjDialogStore } from '@/store/projDialogStore';
-import { useUIStore } from '@/store/uiStore';
+import { useScenarioStore, type ScenarioSession } from '@/stores/scenarioStore';
+import { useApolloMapStore } from '@/stores/apolloMapStore';
+import { useMapStore } from '@/stores/mapStore';
+import { useOpenDriveStore } from '@/stores/openDriveStore';
+import { useProjDialogStore } from '@/stores/projDialogStore';
+import { useUIStore } from '@/stores/uiStore';
 import { areProjectionsEquivalent } from '@/io/proto/projection';
 import type { ApolloMapHeader, ApolloMapImportInfo } from '@/types/apollo';
 import type { ScenarioDoc, ScenarioFormat } from '@/types/scenario';

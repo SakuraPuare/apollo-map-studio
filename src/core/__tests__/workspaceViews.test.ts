@@ -1,7 +1,7 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { registerBuiltinWorkspaceContributions } from '@/components/layout/workspaceContributions';
+import { registerBuiltinWorkspaceContributions } from '@/features/editor/components/workspaceContributions';
 import {
   getDefaultSidebarViewId,
   getSidebarViewDef,

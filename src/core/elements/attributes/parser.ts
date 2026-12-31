@@ -16,7 +16,7 @@ import {
   signalTypeOptions,
   signInfoTypeOptions,
   subsignalTypeOptions,
-} from '@/lib/schemas';
+} from '@/utils/schemas';
 import type {
   ApolloPolygon,
   BoundaryLineType,

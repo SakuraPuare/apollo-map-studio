@@ -17,8 +17,8 @@ import {
 } from '@/core/geometry/drawPoints';
 import { polygonSelfIntersects } from '@/core/geometry/validation';
 import { DEFAULT_LANE_HALF_WIDTH } from '@/config/mapConstants';
-import { createEntities as createApolloEntities, type CreateEntityOptions } from '@/lib/entityOps';
-import { nextEntityId } from '@/lib/idGenerator';
+import { createEntities as createApolloEntities, type CreateEntityOptions } from '@/core/entityOps';
+import { nextEntityId } from '@/utils/idGenerator';
 import type {
   ArcEntity,
   BezierEntity,

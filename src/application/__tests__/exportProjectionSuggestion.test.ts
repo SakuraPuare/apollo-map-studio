@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useApolloMapStore } from '@/store/apolloMapStore';
-import { useMapStore } from '@/store/mapStore';
-import { useOpenDriveStore } from '@/store/openDriveStore';
-import { useProjDialogStore } from '@/store/projDialogStore';
-import { useScenarioStore } from '@/store/scenarioStore';
-import { useTaskProgressStore } from '@/store/taskProgressStore';
+import { useApolloMapStore } from '@/stores/apolloMapStore';
+import { useMapStore } from '@/stores/mapStore';
+import { useOpenDriveStore } from '@/stores/openDriveStore';
+import { useProjDialogStore } from '@/stores/projDialogStore';
+import { useScenarioStore } from '@/stores/scenarioStore';
+import { useTaskProgressStore } from '@/stores/taskProgressStore';
 import { LOCAL_ENU_PROJ, utmProjString, type PointXY } from '@/io/proto/projection';
 import type { ApolloMapImportInfo } from '@/types/apollo';
-import { suggestProjectionForExport } from '@/components/dialogs/projPickerModel';
+import { suggestProjectionForExport } from '@/features/editor/components/dialogs/projPickerModel';
 import type { CrosswalkEntity, MapEntity, PolylineEntity } from '@/types/entities';
 import { createMapIO } from '../mapIO';
 

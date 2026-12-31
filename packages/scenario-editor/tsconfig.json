@@ -20,5 +20,5 @@
     },
     "allowSyntheticDefaultImports": true
   },
-  "include": ["src", "../../src/vite-env.d.ts", "../../src/lib/app-bridge.ts"]
+  "include": ["src", "../../src/vite-env.d.ts", "../../src/api/app-bridge.ts"]
 }

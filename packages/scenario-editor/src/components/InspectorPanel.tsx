@@ -1,7 +1,7 @@
-import { useScenarioStore } from '@/store/scenarioStore';
-import { ScenarioEgoForm } from '@/components/layout/panels/InspectorForms/ScenarioEgoForm';
-import { ScenarioObstacleForm } from '@/components/layout/panels/InspectorForms/ScenarioObstacleForm';
-import { ScenarioTrafficLightForm } from '@/components/layout/panels/InspectorForms/ScenarioTrafficLightForm';
+import { useScenarioStore } from '@/stores/scenarioStore';
+import { ScenarioEgoForm } from '@/features/editor/components/panels/InspectorForms/ScenarioEgoForm';
+import { ScenarioObstacleForm } from '@/features/editor/components/panels/InspectorForms/ScenarioObstacleForm';
+import { ScenarioTrafficLightForm } from '@/features/editor/components/panels/InspectorForms/ScenarioTrafficLightForm';
 import type { EditorStrings } from '../strings';
 
 /** Scene-mode inspector body: obstacle / traffic light / ego forms. */

@@ -12,7 +12,7 @@
  */
 import type { LaneEntity, BoundaryLineType } from '@/types/apollo';
 import { DEFAULT_LANE_BOUNDARY_TYPE } from '@/config/mapConstants';
-import { polylineLengthMeters } from '@/lib/geo';
+import { polylineLengthMeters } from '@/utils/geo';
 import { inferLaneTurn } from '@/core/geometry/apolloCompile';
 import { curvePoints } from '@/core/geometry/apolloCompile/laneBoundaryGeometry';
 import type { DeriveRule } from '../types';

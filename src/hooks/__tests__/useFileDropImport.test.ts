@@ -14,10 +14,13 @@ const scenarioControllerMock = vi.hoisted(() => ({
 vi.mock('@/application/scenarioController', () => scenarioControllerMock);
 
 import { importFile } from '@/io/mapIO';
-import { useScenarioStore } from '@/store/scenarioStore';
+import { useScenarioStore } from '@/stores/scenarioStore';
 import { loadScenarioFromFile } from '@/application/scenarioController';
 import { installFileDropImport } from '../useFileDropImport';
-import { importDroppedFiles, selectDroppedImportFile } from '../useMapImportDrop';
+import {
+  importDroppedFiles,
+  selectDroppedImportFile,
+} from '../../features/editor/hooks/useMapImportDrop';
 
 function makeFile(name: string): File {
   return { name } as File;

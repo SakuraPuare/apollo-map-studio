@@ -4,8 +4,8 @@ import type { LaneDirectionMode } from '@/core/geometry/laneTemplates';
 import { buildLaneSlots } from '@/core/geometry/laneTemplates';
 import { curvePoints } from '@/core/geometry/primitives';
 import { createDrawnEntities } from '@/core/mapEditingApi';
-import { haversineMeters } from '@/lib/geo';
-import { entityToHotFeatures } from '@/lib/geoJsonHelpers';
+import { haversineMeters } from '@/utils/geo';
+import { entityToHotFeatures } from '@/core/geometry/geoJsonHelpers';
 import { getSource, type BoundaryLineType, type LaneEntity } from '@/types/apollo';
 import type { GeoPoint, MapEntity } from '@/types/entities';
 

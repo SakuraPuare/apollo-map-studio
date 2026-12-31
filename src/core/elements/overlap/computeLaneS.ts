@@ -13,7 +13,7 @@
  */
 import type { GeoPoint } from '@/types/entities';
 import type { Curve, LaneEntity } from '@/types/apollo';
-import { haversineMeters } from '@/lib/geo';
+import { haversineMeters } from '@/utils/geo';
 import { curveToPolyline } from './geometryAdapters';
 
 export interface LaneArcTrack {

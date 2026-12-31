@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { appBridge, isDesktopRuntime, type DesktopWindowState } from '@/lib/app-bridge';
+import { appBridge, isDesktopRuntime, type DesktopWindowState } from '@/api/app-bridge';
 
 function fallbackWindowState(): DesktopWindowState | null {
   if (!isDesktopRuntime()) return null;

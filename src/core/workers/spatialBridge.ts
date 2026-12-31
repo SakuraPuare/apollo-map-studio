@@ -1,5 +1,5 @@
 import type { WorkerPublicRequest, WorkerRequest, WorkerResponse } from './protocol';
-import { chunkArray } from '@/lib/chunking';
+import { chunkArray } from '@/utils/chunking';
 
 const DEFAULT_TIMEOUT = 120_000; // Full map-data cold-layer sync can exceed 10s on large maps.
 const SYNC_ENTITY_CHUNK_SIZE = 2_000;

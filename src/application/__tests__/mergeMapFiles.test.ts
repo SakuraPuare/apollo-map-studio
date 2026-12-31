@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useApolloMapStore } from '@/store/apolloMapStore';
-import { useLicenseStore } from '@/store/licenseStore';
-import { useMapStore } from '@/store/mapStore';
-import { useTaskProgressStore } from '@/store/taskProgressStore';
+import { useApolloMapStore } from '@/stores/apolloMapStore';
+import { useLicenseStore } from '@/stores/licenseStore';
+import { useMapStore } from '@/stores/mapStore';
+import { useTaskProgressStore } from '@/stores/taskProgressStore';
 import { resetSharedSpatialIndex } from '@/core/elements/overlap';
 import { clearLaneArcLengthCache } from '@/core/elements/overlap/computeLaneS';
-import type { LicenseState } from '@/lib/license-bridge';
+import type { LicenseState } from '@/api/license-bridge';
 import type { CrosswalkEntity } from '@/types/apollo';
 import type { MapEntity, PolylineEntity } from '@/types/entities';
 import type { ApolloImportWorkerResult } from '@/io/apolloIOBridge';

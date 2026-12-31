@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react';
 import {
   parseJsonInput,
   parseRawScenarioDraft,
-} from '@/components/layout/panels/scenarioDocumentEditor/model';
-import { JsonCodeEditor } from '@/components/layout/panels/scenarioDocumentEditor/JsonCodeEditor';
-import { useScenarioStore } from '@/store/scenarioStore';
+} from '@/features/scenario/components/scenarioDocumentEditor/model';
+import { JsonCodeEditor } from '@/features/scenario/components/scenarioDocumentEditor/JsonCodeEditor';
+import { useScenarioStore } from '@/stores/scenarioStore';
 import type { EditorStrings } from '../strings';
 
 const BUTTON_CLASS =

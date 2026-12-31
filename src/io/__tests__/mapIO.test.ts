@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { UTM_PRESETS } from '../proto/projection';
-import { useApolloMapStore } from '@/store/apolloMapStore';
+import { useApolloMapStore } from '@/stores/apolloMapStore';
 import type { ApolloMapImportInfo } from '@/types/apollo';
-import { useMapStore } from '@/store/mapStore';
-import { useOpenDriveStore } from '@/store/openDriveStore';
-import { useProjDialogStore } from '@/store/projDialogStore';
-import { useScenarioStore } from '@/store/scenarioStore';
-import { useTaskProgressStore } from '@/store/taskProgressStore';
+import { useMapStore } from '@/stores/mapStore';
+import { useOpenDriveStore } from '@/stores/openDriveStore';
+import { useProjDialogStore } from '@/stores/projDialogStore';
+import { useScenarioStore } from '@/stores/scenarioStore';
+import { useTaskProgressStore } from '@/stores/taskProgressStore';
 import type { ApolloImportWorkerResult } from '../apolloIOBridge';
 import type { ApolloIOProgress } from '../apolloIOProtocol';
 import type { CrosswalkEntity } from '@/types/apollo';

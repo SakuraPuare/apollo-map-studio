@@ -7,7 +7,7 @@ vi.mock('@/io/apolloIOBridge', () => ({
   setDefaultProjectionPrompt: vi.fn(),
 }));
 
-import { useSceneToolStore } from '@/store/sceneToolStore';
+import { useSceneToolStore } from '@/stores/sceneToolStore';
 import { resetEditorStores } from '../mapBootstrap';
 
 beforeEach(() => {

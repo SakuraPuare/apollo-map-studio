@@ -1,10 +1,10 @@
 import { t } from '@/i18n';
-import { useApolloMapStore } from '@/store/apolloMapStore';
-import { useMapStore } from '@/store/mapStore';
-import { useOpenDriveStore } from '@/store/openDriveStore';
-import { useProjDialogStore } from '@/store/projDialogStore';
-import { useScenarioStore } from '@/store/scenarioStore';
-import { useTaskProgressStore, type TaskProgressPatch } from '@/store/taskProgressStore';
+import { useApolloMapStore } from '@/stores/apolloMapStore';
+import { useMapStore } from '@/stores/mapStore';
+import { useOpenDriveStore } from '@/stores/openDriveStore';
+import { useProjDialogStore } from '@/stores/projDialogStore';
+import { useScenarioStore } from '@/stores/scenarioStore';
+import { useTaskProgressStore, type TaskProgressPatch } from '@/stores/taskProgressStore';
 import { pickFile, readFileAsBytes, downloadBlob } from '@/io/fileIO';
 import { createOpenDriveResolver } from '@/io/opendrive/resolver';
 import {
@@ -27,10 +27,10 @@ import type {
 import { readHeaderProjString } from '@/io/proto/adapter';
 import { isApolloMapEntity } from '@/io/proto/entityBridge';
 import { pickEditableHeaderPatch } from '@/io/proto/headerPatch';
-import { assertEditable } from '@/lib/editable-guard';
+import { assertEditable } from '@/stores/editableGuard';
 import { resetLaneTopologyCache } from '@/core/geometry/laneTopology';
 import { clearLaneArcLengthCache } from '@/core/elements/overlap/computeLaneS';
-import { suggestProjectionForExport } from '@/components/dialogs/projPickerModel';
+import { suggestProjectionForExport } from '@/features/editor/components/dialogs/projPickerModel';
 import type { ApolloMapHeader, ApolloMapImportInfo } from '@/types/apollo';
 import type { MapEntity } from '@/types/entities';
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { ScenarioDocumentEditor } from '@/components/layout/panels/scenarioDocumentEditor/ScenarioDocumentEditor';
-import { useScenarioStore } from '@/store/scenarioStore';
+import { ScenarioDocumentEditor } from '@/features/scenario/components/scenarioDocumentEditor/ScenarioDocumentEditor';
+import { useScenarioStore } from '@/stores/scenarioStore';
 import type { EditorStrings } from '../strings';
 
 /** Schema tree + validation view of the live scenario document. */

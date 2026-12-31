@@ -1,61 +1,100 @@
 # Architecture
 
 > Single-page reference for how `apollo-map-studio` is wired together.
-> Updated 2026-04-11 after Phase 9 (CI perf budget) + Phase E (incremental
+> Updated 2026-12-31 after feature-first architecture migration (Phase 9 + Phase E history below).
+> Previously updated 2026-04-11 after Phase 9 (CI perf budget) + Phase E (incremental
 > lane decoration).
 
 ## Layering
 
-The codebase is layered. **Imports flow downward only**: an `outer` layer
-may import from any `inner` layer below it, but not vice versa. The
-review checklist below documents the rule; an `import/no-cycle` lint
-rule and a tier-enforcement check live on the P2 backlog.
+The codebase follows a standard feature-first frontend layout. **Imports
+flow downward only**: an `outer` layer may import from any `inner` layer
+below it, but not vice versa. An `import/no-cycle` lint rule and
+dependency-cruiser guard the graph (`pnpm lint:deps`).
 
 ```
-┌─────────────────────────────────────────────────────┐
-│  components/   ← React UI: layout, panels, map      │
-├─────────────────────────────────────────────────────┤
-│  hooks/        ← React hooks: event routing, FSM    │
-│                  glue, cold/hot layer scheduling    │
-├─────────────────────────────────────────────────────┤
-│  store/        ← Zustand stores (mapStore, uiStore, │
-│                  settingsStore) + zundo undo middleware │
-├─────────────────────────────────────────────────────┤
-│  lib/          ← Pure-ish helpers: entityOps        │
-│                  adapter, geoJsonHelpers, schemas   │
-├─────────────────────────────────────────────────────┤
-│  core/         ← Domain logic: FSM, geometry,       │
-│                  workers, action registry           │
-└─────────────────────────────────────────────────────┘
+src/
+  api/            ← external communication boundary: Electron IPC bridge
+                    (app-bridge) + web license fetch/bridge
+  assets/         ← bundled assets (logo, etc.)
+  components/
+    ui/           ← generic UI primitives (scroll-area, form-fields)
+  features/
+    map/          ← MapLibre map domain: MapCanvas, entity mutators,
+                    layer configs, map hooks (cold/hot/grid/overlay,
+                    event router, mapLibreInit), map icons/layer state
+    scenario/     ← scenario domain: scenario document editor, timeline/
+                    browser panels, scenario authoring hooks, layer hooks
+    editor/       ← map-editing workspace: inspector forms, layer tree,
+                    panels, command palette, settings, dialogs, workspace
+                    contributions, action/draw hooks
+    license/      ← license UI, display helpers, license hook
+  hooks/          ← shared generic hooks (useNow, useModalDialog,
+                    useResponsiveLayout, useFileDropImport, desktop window)
+  layouts/        ← application shell: WorkspaceLayout (+ Dockview layout,
+                    lazy panels), MenuBar, ToolStrip, StatusBar,
+                    ActivityBar, DesktopTitleBar, overlays
+  router/         ← N/A: single-window editor has no client-side routing;
+                    window/menu navigation lives in electron/main.cts
+  stores/         ← Zustand stores (mapStore, uiStore, settingsStore,
+                    scenarioStore, playbackStore, …) + zundo undo middleware
+                    + React state contexts (stores/context/)
+  styles/         ← global CSS entry + `ams-*` Tailwind 4 design tokens
+  types/          ← shared domain types (apollo, entities, scenario, …)
+  utils/          ← pure helpers (cn, geo, geoJsonHelpers, idGenerator,
+                    chunking, schemas, enumLabels, textEditingTarget)
+
+  # Retained domain-engine layers (not UI; kept top-level by design)
+  core/           ← domain logic: FSM (XState), geometry, workers, action
+                    registry, workspace view registry, entityOps ACL
+  io/             ← codecs/ports/adapters: Apollo proto, scenario JSON/xosc,
+                    OpenDRIVE, simulation, worker bridges
+  application/    ← application orchestration (mapIO, mapProjection,
+                    scenarioController)
+  config/         ← map constants
+  context → moved to stores/context/
+  i18n/           ← i18next setup + message catalogs
+  proto/          ← .proto sources loaded by import.meta.glob
+  dev/            ← opt-in render diagnostics
+  test/           ← Vitest setup / shared fixtures
 ```
 
-| Layer         | Allowed imports                            | Forbidden                                             |
-| ------------- | ------------------------------------------ | ----------------------------------------------------- |
-| `core/`       | other `core/` modules, `types/`, `config/` | anything in `lib/`, `store/`, `hooks/`, `components/` |
-| `lib/`        | `core/`, `types/`, `config/`               | `store/`, `hooks/`, `components/`                     |
-| `store/`      | `core/`, `lib/`, `types/`                  | `hooks/`, `components/`                               |
-| `hooks/`      | `core/`, `lib/`, `store/`, `types/`        | `components/`                                         |
-| `components/` | everything                                 | nothing (top of the stack)                            |
+| Layer                         | Allowed imports                                                         | Forbidden                                         |
+| ----------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------- |
+| `types/`, `config/`, `utils/` | other leaf helpers, `types/`, `config/`                                 | stores, features, layouts, components             |
+| `core/`                       | `core/`, `types/`, `config/`, `utils/`                                  | anything in `stores/`, `components/`, `layouts/`  |
+| `io/`                         | `io/`, `core/`, `types/`, `config/`, `utils/`                           | `stores/`, `components/`, `layouts/`, `features/` |
+| `stores/`                     | `core/`, `io/`, `api/`, `types/`, `utils/`, `application/`              | `features/` UI, `layouts/`, `components/`         |
+| `api/`                        | `types/`, `i18n/`                                                       | UI layers                                         |
+| `features/*`                  | `core/`, `io/`, `stores/`, `api/`, `utils/`, `types/`, `components/ui/` | `layouts/` (layouts wiring lives in `layouts/`)   |
+| `hooks/`                      | `core/`, `io/`, `stores/`, `api/`, `utils/`, `types/`                   | `features/`, `layouts/`, `components/`            |
+| `layouts/`                    | everything                                                              | — (application shell, top of the UI stack)        |
 
-`types/` and `config/` are pure type/constant modules with no runtime
-imports — they can be referenced from anywhere.
+Notes:
+
+- `core/selection/selectionRouter.ts` has a pre-existing import of
+  `features/map/hooks/mapEventRouter/hitTest` (`hitBbox`); ESLint's core
+  boundary currently enforces `stores/` and `components/`/`layouts/` only.
+- `packages/{core,viewer,scenario-editor}` are independent workspace
+  packages with their own build/release chain (`packages-v*` tarballs).
+  They resolve the repo root `@/` alias to `src/` and are not moved.
 
 ## Anti-corruption layer (R2)
 
 The Apollo proto types live in `src/types/apollo.ts`. Without insulation,
 a proto v2 upgrade would cascade through every UI file that touched
-`ApolloEntity`. The fix is `src/lib/entityOps.ts`: a single module that
+`ApolloEntity`. The fix is `src/core/entityOps.ts`: a single module that
 collects all proto-aware operations behind proto-agnostic `MapEntity`
 helpers.
 
 Anything that touches Apollo proto internals (`apolloCompile.ts`,
 `getApolloEditPoints`, etc.) flows **only** through `entityOps`. UI code
-imports from `@/lib/entityOps`, never directly from `@/core/geometry/apolloCompile`.
+imports from `@/core/entityOps`, never directly from `@/core/geometry/apolloCompile`.
 
 Audit before each refactor:
 
 ```
-git grep "from '@/core/geometry/apolloCompile'" -- 'src/components/**' 'src/hooks/**'
+git grep "from '@/core/geometry/apolloCompile'" -- 'src/features/**' 'src/hooks/**'
 ```
 
 A non-empty result means a new leak — fix it before merging.
@@ -74,7 +113,7 @@ A non-empty result means a new leak — fix it before merging.
 sends `CANCEL` to the FSM **before** invoking `temporal.undo()`. Without
 this, mid-draw Ctrl+Z left FSM `drawPoints` stale while `mapStore.entities`
 rolled back, corrupting the next CONFIRM. Regression test:
-`src/hooks/__tests__/undoCancel.test.ts`.
+`src/features/editor/hooks/__tests__/undoCancel.test.ts`.
 
 ### FSM (XState 5)
 
@@ -194,38 +233,37 @@ on changed CSS, `prettier --write` on JSON/MD/YAML).
 
 ## Critical files (single-glance reference)
 
-| Concern              | File                                                  |
-| -------------------- | ----------------------------------------------------- |
-| FSM source of truth  | `src/core/fsm/editorMachine.ts`                       |
-| Action registry      | `src/core/actions/registry.ts`                        |
-| Apollo proto adapter | `src/lib/entityOps.ts`                                |
-| Undo CANCEL closure  | `src/hooks/useActionDispatcher.ts:76-82`              |
-| Cold layer worker    | `src/core/workers/spatial.worker.ts`                  |
-| Junction dep graph   | `src/core/workers/laneJunctionGraph.ts`               |
-| Junction stitching   | `src/core/geometry/laneJunctions.ts`                  |
-| Worker protocol      | `src/core/workers/protocol.ts`                        |
-| dblclick dedup       | `src/hooks/useMapEventRouter.ts` (`isDuplicateInput`) |
-| Icon registry        | `src/components/ui/icon-registry.ts`                  |
-| Workspace layout     | `src/components/layout/WorkspaceLayout.tsx`           |
-| Cold layer hook      | `src/hooks/useColdLayer.ts`                           |
-| Hot layer hook       | `src/hooks/useHotLayer.ts`                            |
-| Map event router     | `src/hooks/useMapEventRouter.ts`                      |
-| Inspector forms      | `src/components/layout/panels/InspectorForms.tsx`     |
-| ToolStrip            | `src/components/layout/ToolStrip.tsx`                 |
-| Perf budget script   | `scripts/check-bench-budget.mjs`                      |
-| CI workflow          | `.github/workflows/ci.yml`                            |
+| Concern              | File                                                               |
+| -------------------- | ------------------------------------------------------------------ |
+| FSM source of truth  | `src/core/fsm/editorMachine.ts`                                    |
+| Action registry      | `src/core/actions/registry.ts`                                     |
+| Apollo proto adapter | `src/core/entityOps.ts`                                            |
+| Undo CANCEL closure  | `src/features/editor/hooks/useActionDispatcher.ts:76-82`           |
+| Cold layer worker    | `src/core/workers/spatial.worker.ts`                               |
+| Junction dep graph   | `src/core/workers/laneJunctionGraph.ts`                            |
+| Junction stitching   | `src/core/geometry/laneJunctions.ts`                               |
+| Worker protocol      | `src/core/workers/protocol.ts`                                     |
+| dblclick dedup       | `src/features/map/hooks/useMapEventRouter.ts` (`isDuplicateInput`) |
+| Workspace layout     | `src/layouts/WorkspaceLayout.tsx`                                  |
+| Cold layer hook      | `src/features/map/hooks/useColdLayer.ts`                           |
+| Hot layer hook       | `src/features/map/hooks/useHotLayer.ts`                            |
+| Map event router     | `src/features/map/hooks/useMapEventRouter.ts`                      |
+| Inspector forms      | `src/features/editor/components/panels/InspectorForms.tsx`         |
+| ToolStrip            | `src/layouts/ToolStrip.tsx`                                        |
+| Perf budget script   | `scripts/check-bench-budget.mjs`                                   |
+| CI workflow          | `.github/workflows/ci.yml`                                         |
 
 ## Design tokens (ams-\*)
 
 Visual styling routes through semantic Tailwind 4 tokens defined in
-`src/index.css` under `@theme`. The PoC catalogue (11 tokens) covers
+`src/styles/index.css` under `@theme`. The PoC catalogue (11 tokens) covers
 backgrounds, surfaces, borders, four text tiers, and the cyan accent.
 Tokens are emitted as `--color-ams-{semantic}`, which Tailwind 4
 automatically exposes as utility classes — `bg-ams-bg-base`,
 `text-ams-text-primary`, `border-ams-border-subtle`, etc.
 
 **Add a token**: append a `--color-ams-{semantic}: <value>;` line inside
-the `@theme` block in `src/index.css`. Update the catalogue comment at
+the `@theme` block in `src/styles/index.css`. Update the catalogue comment at
 the top of that file with the new entry. Keep names _semantic_
 (`surface-hover`, `text-muted`) rather than _hue-based_ (`zinc-700`,
 `gray-400`) so future palette swaps don't ripple into component code.

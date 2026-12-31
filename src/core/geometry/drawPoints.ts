@@ -1,4 +1,4 @@
-import { haversineMeters } from '@/lib/geo';
+import { haversineMeters } from '@/utils/geo';
 import type { LngLat } from './interpolate';
 
 const NEAR_DUPLICATE_DRAW_POINT_METERS = 0.5;

@@ -1,11 +1,11 @@
 import { t } from '@/i18n';
 import { areProjectionsEquivalent, makeProjection } from '@/io/proto/projection';
-import { useApolloMapStore, type ApolloMapHeaderBounds } from '@/store/apolloMapStore';
-import { useProjDialogStore } from '@/store/projDialogStore';
-import { useScenarioStore } from '@/store/scenarioStore';
-import { useOpenDriveStore } from '@/store/openDriveStore';
+import { useApolloMapStore, type ApolloMapHeaderBounds } from '@/stores/apolloMapStore';
+import { useProjDialogStore } from '@/stores/projDialogStore';
+import { useScenarioStore } from '@/stores/scenarioStore';
+import { useOpenDriveStore } from '@/stores/openDriveStore';
 import { reprojectResolver } from '@/io/opendrive/resolver';
-import { isTaskEditingBlocked } from '@/lib/editable-guard';
+import { isTaskEditingBlocked } from '@/stores/editableGuard';
 import type { ApolloMapBounds } from '@/types/apollo';
 
 export interface SwitchMapProjectionOptions {

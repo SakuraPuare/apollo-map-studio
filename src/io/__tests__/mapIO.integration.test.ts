@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UTM_PRESETS } from '../proto/projection';
-import { useApolloMapStore } from '@/store/apolloMapStore';
-import { useMapStore } from '@/store/mapStore';
-import { useProjDialogStore } from '@/store/projDialogStore';
-import { useTaskProgressStore } from '@/store/taskProgressStore';
+import { useApolloMapStore } from '@/stores/apolloMapStore';
+import { useMapStore } from '@/stores/mapStore';
+import { useProjDialogStore } from '@/stores/projDialogStore';
+import { useTaskProgressStore } from '@/stores/taskProgressStore';
 import type { ApolloImportWorkerResult } from '../apolloIOBridge';
 import type { ApolloExportBaseMapSource, ApolloIOProgress } from '../apolloIOProtocol';
 import type { ApolloMapBounds, ApolloMapHeader, ApolloMapImportInfo } from '@/types/apollo';

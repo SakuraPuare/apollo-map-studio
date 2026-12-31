@@ -1,5 +1,5 @@
 import { setLocale } from '@/i18n';
-import { useLicenseStore } from '@/store/licenseStore';
+import { useLicenseStore } from '@/stores/licenseStore';
 
 setLocale('en');
 

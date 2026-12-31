@@ -13,7 +13,12 @@ import type {
   PosedScenario,
   TrafficLightPose,
 } from './simulation/types';
-import { lineFeature, pointFeature, handleLineFeature, polygonFeature } from '@/lib/geoJsonHelpers';
+import {
+  lineFeature,
+  pointFeature,
+  handleLineFeature,
+  polygonFeature,
+} from '@/core/geometry/geoJsonHelpers';
 import { planEgoLaneRoute } from './simulation/laneNetwork';
 import {
   obstacleHeadingArrowLength,

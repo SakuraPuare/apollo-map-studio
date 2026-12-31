@@ -3,14 +3,14 @@
   "ignore": {
     "overrides": [
       {
-        "files": ["src/components/layout/workspaceContributions/**"],
+        "files": ["src/features/editor/components/workspaceContributions/**"],
         "rules": ["deslop/unused-export", "react-doctor/only-export-components"]
       },
       {
         "files": [
-          "src/components/layout/panels/InspectorForms.tsx",
-          "src/components/layout/panels/InspectorForms/**",
-          "src/components/layout/WorkspaceLayout/lazyPanels.tsx"
+          "src/features/editor/components/panels/InspectorForms.tsx",
+          "src/features/editor/components/panels/InspectorForms/**",
+          "src/layouts/WorkspaceLayout/lazyPanels.tsx"
         ],
         "rules": ["react-doctor/only-export-components"]
       },
@@ -23,7 +23,10 @@
         "rules": ["deslop/unused-file"]
       },
       {
-        "files": ["src/hooks/useHotLayer.ts", "src/hooks/useOverlayLayer.ts"],
+        "files": [
+          "src/features/map/hooks/useHotLayer.ts",
+          "src/features/map/hooks/useOverlayLayer.ts"
+        ],
         "rules": ["deslop/unused-export"]
       },
       {

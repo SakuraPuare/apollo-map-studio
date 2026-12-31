@@ -1,6 +1,6 @@
 import type { Curve, CurveSegment, LineSegment, ApolloPolygon } from '@/types/apollo';
 import type { GeoPoint } from '@/types/entities';
-import { polylineLengthMeters } from '@/lib/geo';
+import { polylineLengthMeters } from '@/utils/geo';
 import { DEG_TO_M } from './projection';
 
 const MIN_HEADING_DELTA_M = 1e-9;

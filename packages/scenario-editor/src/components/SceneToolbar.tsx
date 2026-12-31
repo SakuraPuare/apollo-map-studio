@@ -13,10 +13,10 @@ import {
   FaTrafficLight,
 } from 'react-icons/fa6';
 import { clsx } from 'clsx';
-import { commitTrajectory } from '@/hooks/scenarioAuthoring/toolActions';
+import { commitTrajectory } from '@/features/scenario/hooks/scenarioAuthoring/toolActions';
 import { readScenarioTrafficFlow } from '@/io/scenario/trafficFlow';
-import { useScenarioStore } from '@/store/scenarioStore';
-import { useSceneToolStore, type SceneTool } from '@/store/sceneToolStore';
+import { useScenarioStore } from '@/stores/scenarioStore';
+import { useSceneToolStore, type SceneTool } from '@/stores/sceneToolStore';
 import type { EditorStrings } from '../strings';
 
 interface ToolDef {

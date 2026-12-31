@@ -1,6 +1,6 @@
 import { useFormContext, Controller } from 'react-hook-form';
 import { clsx } from 'clsx';
-import { getEnumLabel, type EnumCategory } from '@/lib/enumLabels';
+import { getEnumLabel, type EnumCategory } from '@/utils/enumLabels';
 import { useTranslation } from '@/i18n';
 
 // ─── Form Field Wrapper ────────────────────────────────────

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useDesktopWindowState } from '../useDesktopWindowState';
-import type * as AppBridgeModule from '@/lib/app-bridge';
+import type * as AppBridgeModule from '@/api/app-bridge';
 import type * as ReactModule from 'react';
-import type { DesktopWindowState } from '@/lib/app-bridge';
+import type { DesktopWindowState } from '@/api/app-bridge';
 
 const reactMocks = vi.hoisted(() => {
   const cleanups: unknown[] = [];
@@ -39,7 +39,7 @@ vi.mock('react', async (importActual) => {
   };
 });
 
-vi.mock('@/lib/app-bridge', async (importActual) => {
+vi.mock('@/api/app-bridge', async (importActual) => {
   const actual = await importActual<typeof AppBridgeModule>();
   return {
     ...actual,

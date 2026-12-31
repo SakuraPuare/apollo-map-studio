@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UTM_PRESETS } from '../proto/projection';
-import { useApolloMapStore } from '@/store/apolloMapStore';
-import { useMapStore } from '@/store/mapStore';
-import { useOpenDriveStore } from '@/store/openDriveStore';
-import { useProjDialogStore } from '@/store/projDialogStore';
-import { useScenarioStore } from '@/store/scenarioStore';
-import { useTaskProgressStore } from '@/store/taskProgressStore';
+import { useApolloMapStore } from '@/stores/apolloMapStore';
+import { useMapStore } from '@/stores/mapStore';
+import { useOpenDriveStore } from '@/stores/openDriveStore';
+import { useProjDialogStore } from '@/stores/projDialogStore';
+import { useScenarioStore } from '@/stores/scenarioStore';
+import { useTaskProgressStore } from '@/stores/taskProgressStore';
 import { convertOpenDriveText } from '../opendriveImport/client';
 import type { OpenDriveImportPort } from '../mapIO';
 

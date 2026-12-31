@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeProjection, utmProjString } from '@/io/proto/projection';
-import { buildTimelineTracks } from '@/components/layout/panels/timelineTracks';
+import { buildTimelineTracks } from '@/features/scenario/components/timelineTracks';
 import type {
   ScenarioDoc,
   ScenarioEvent,

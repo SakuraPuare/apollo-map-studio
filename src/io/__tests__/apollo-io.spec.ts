@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { useApolloMapStore } from '@/store/apolloMapStore';
+import { useApolloMapStore } from '@/stores/apolloMapStore';
 import type { ApolloMapBounds } from '@/types/apollo';
-import { useMapStore } from '@/store/mapStore';
-import { useProjDialogStore } from '@/store/projDialogStore';
-import { useTaskProgressStore } from '@/store/taskProgressStore';
+import { useMapStore } from '@/stores/mapStore';
+import { useProjDialogStore } from '@/stores/projDialogStore';
+import { useTaskProgressStore } from '@/stores/taskProgressStore';
 import { decodeMapBin, encodeMapBin } from '../proto/binCodec';
 import { decodeMapText, encodeMapText } from '../proto/textCodec';
 import {

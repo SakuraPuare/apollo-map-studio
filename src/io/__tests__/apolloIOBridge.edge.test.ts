@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApolloIOBridge, type ApolloIOWorkerPort } from '../apolloIOBridge';
 import type { ApolloIORequest, ApolloIOResponse } from '../apolloIOProtocol';
 import { UTM_PRESETS } from '../proto/projection';
-import { useProjDialogStore } from '@/store/projDialogStore';
+import { useProjDialogStore } from '@/stores/projDialogStore';
 
 class FakeWorker implements ApolloIOWorkerPort {
   onmessage: ((event: MessageEvent<ApolloIOResponse>) => void) | null = null;

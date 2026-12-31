@@ -4,8 +4,8 @@ import type * as JsxRuntime from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseScenario } from '@/io/scenario/parse';
-import { useScenarioStore } from '@/store/scenarioStore';
-import { useSceneToolStore } from '@/store/sceneToolStore';
+import { useScenarioStore } from '@/stores/scenarioStore';
+import { useSceneToolStore } from '@/stores/sceneToolStore';
 import { SceneToolbar } from '../components/SceneToolbar';
 import { editorStrings } from '../strings';
 

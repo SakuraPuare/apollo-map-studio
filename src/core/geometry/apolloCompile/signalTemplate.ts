@@ -47,7 +47,7 @@ import type {
   Subsignal,
   SubsignalType,
 } from '@/types/apollo';
-import { metersToDegLat, metersToDegLng } from '@/lib/geo';
+import { metersToDegLat, metersToDegLng } from '@/utils/geo';
 import { curvePoints } from '@/core/geometry/primitives';
 
 /** Mount bottom height of the signal head above the road surface (m). */

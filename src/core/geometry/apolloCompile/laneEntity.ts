@@ -4,8 +4,8 @@ import {
   DEFAULT_LANE_SPEED_LIMIT_MPS,
 } from '@/config/mapConstants';
 import type { LaneTemplateSlot } from '@/core/geometry/laneTemplates';
-import { nextEntityId } from '@/lib/idGenerator';
-import { polylineLengthMeters } from '@/lib/geo';
+import { nextEntityId } from '@/utils/idGenerator';
+import { polylineLengthMeters } from '@/utils/geo';
 import type { BoundaryLineType, LaneEntity, SourceDrawInfo } from '@/types/apollo';
 import type { GeoPoint, MapEntity } from '@/types/entities';
 import { pointsToCurve } from './conversions';

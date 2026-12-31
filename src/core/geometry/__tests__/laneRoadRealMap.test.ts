@@ -21,14 +21,14 @@ import { reconcileRoadBoundaryById } from '@/core/elements/roadBoundary';
 import {
   LaneInspectorSchema,
   applyFormValuesToEntity,
-} from '@/components/layout/panels/inspectorSchema';
+} from '@/features/editor/components/panels/inspectorSchema';
 import { apolloMapToEntities } from '@/io/proto/entityBridge';
 import { apolloMapToLonLat } from '@/io/proto/adapter';
 import { decodeMapBin } from '@/io/proto/binCodec';
 import { tmercProjString, utmProjString } from '@/io/proto/projection';
 import { curvePoints } from '@/core/geometry/apolloCompile/laneBoundaryGeometry';
 import { setAllApolloEditPoints } from '@/core/geometry/apolloCompile/editPoints';
-import { haversineMeters, polylineLengthMeters } from '@/lib/geo';
+import { haversineMeters, polylineLengthMeters } from '@/utils/geo';
 
 const MAP_ROOT = path.resolve(import.meta.dirname, '../../../../assets/map_data');
 

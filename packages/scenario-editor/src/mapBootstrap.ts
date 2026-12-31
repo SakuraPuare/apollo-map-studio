@@ -2,12 +2,12 @@ import { apolloIOBridge, setDefaultProjectionPrompt } from '@/io/apolloIOBridge'
 import type { ApolloImportWorkerResult } from '@/io/apolloIOBridge';
 import type { ApolloIOProgress } from '@/io/apolloIOProtocol';
 import type { ApolloMapImportInfo } from '@/types/apollo';
-import { useApolloMapStore } from '@/store/apolloMapStore';
-import { useMapStore } from '@/store/mapStore';
-import { useOpenDriveStore } from '@/store/openDriveStore';
-import { usePlaybackStore } from '@/store/playbackStore';
-import { useScenarioStore } from '@/store/scenarioStore';
-import { useSceneToolStore } from '@/store/sceneToolStore';
+import { useApolloMapStore } from '@/stores/apolloMapStore';
+import { useMapStore } from '@/stores/mapStore';
+import { useOpenDriveStore } from '@/stores/openDriveStore';
+import { usePlaybackStore } from '@/stores/playbackStore';
+import { useScenarioStore } from '@/stores/scenarioStore';
+import { useSceneToolStore } from '@/stores/sceneToolStore';
 import type { ScenarioEditorMap } from './public-api';
 import { copyMapBytes, mapImportFilename } from './model';
 

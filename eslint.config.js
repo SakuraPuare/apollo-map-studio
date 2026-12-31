@@ -170,12 +170,12 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['@/store', '@/store/*'],
-              message: 'core/ must not import store/. Keep domain logic pure.',
+              group: ['@/stores', '@/stores/*'],
+              message: 'core/ must not import stores/. Keep domain logic pure.',
             },
             {
-              group: ['@/components', '@/components/*'],
-              message: 'core/ must not import components/. Move UI wiring to hooks/components.',
+              group: ['@/components', '@/components/*', '@/layouts', '@/layouts/*'],
+              message: 'core/ must not import UI components/layouts/. Move UI wiring to features.',
             },
             {
               group: ['../../../*', '../../../../*'],
@@ -197,12 +197,19 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ['@/store', '@/store/*'],
-              message: 'io/ must not import store/. Use an application controller.',
+              group: ['@/stores', '@/stores/*'],
+              message: 'io/ must not import stores/. Use an application controller.',
             },
             {
-              group: ['@/components', '@/components/*'],
-              message: 'io/ must not import components/. Use an application controller.',
+              group: [
+                '@/components',
+                '@/components/*',
+                '@/layouts',
+                '@/layouts/*',
+                '@/features',
+                '@/features/*',
+              ],
+              message: 'io/ must not import UI layers. Use an application controller.',
             },
             {
               group: ['../../../*', '../../../../*'],
@@ -231,7 +238,7 @@ export default tseslint.config(
   // Splitting this component only to satisfy the generic function cap creates
   // prop plumbing without improving ownership, so keep the cap scoped.
   {
-    files: ['src/components/layout/WorkspaceLayout.tsx'],
+    files: ['src/layouts/WorkspaceLayout.tsx'],
     rules: {
       'max-lines-per-function': ['warn', { max: 140, skipBlankLines: true, skipComments: true }],
     },
@@ -240,7 +247,7 @@ export default tseslint.config(
   // next to the registrar function. They are plugin descriptors, not refreshable
   // component modules.
   {
-    files: ['src/components/layout/workspaceContributions/**/*.{ts,tsx}'],
+    files: ['src/features/editor/components/workspaceContributions/**/*.{ts,tsx}'],
     rules: {
       'react-refresh/only-export-components': 'off',
     },
@@ -249,13 +256,13 @@ export default tseslint.config(
   // targeted ways. Keep the global caps strict and scope larger thresholds to
   // the current ownership units instead of disabling the rules repo-wide.
   {
-    files: ['src/components/layout/panels/InspectorForms/ScenarioObstacleForm.tsx'],
+    files: ['src/features/editor/components/panels/InspectorForms/ScenarioObstacleForm.tsx'],
     rules: {
       'max-lines-per-function': ['warn', { max: 90, skipBlankLines: true, skipComments: true }],
     },
   },
   {
-    files: ['src/components/layout/panels/LayerTree.tsx'],
+    files: ['src/features/editor/components/panels/LayerTree.tsx'],
     rules: {
       'max-lines-per-function': ['warn', { max: 100, skipBlankLines: true, skipComments: true }],
     },
@@ -268,13 +275,13 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/hooks/mapEventRouter/selectionDrag.ts'],
+    files: ['src/features/map/hooks/mapEventRouter/selectionDrag.ts'],
     rules: {
       complexity: ['warn', 20],
     },
   },
   {
-    files: ['src/hooks/useColdLayer.ts'],
+    files: ['src/features/map/hooks/useColdLayer.ts'],
     rules: {
       'max-lines': ['warn', { max: 420, skipBlankLines: true, skipComments: true }],
     },
@@ -311,7 +318,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/store/scenarioStore.ts'],
+    files: ['src/stores/scenarioStore.ts'],
     rules: {
       'max-lines-per-function': ['warn', { max: 110, skipBlankLines: true, skipComments: true }],
     },

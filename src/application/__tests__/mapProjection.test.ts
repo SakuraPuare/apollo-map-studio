@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { applyMapProjection, switchMapProjection } from '../mapProjection';
-import { useApolloMapStore } from '@/store/apolloMapStore';
-import { useScenarioStore } from '@/store/scenarioStore';
-import { useTaskProgressStore } from '@/store/taskProgressStore';
-import { useOpenDriveStore } from '@/store/openDriveStore';
+import { useApolloMapStore } from '@/stores/apolloMapStore';
+import { useScenarioStore } from '@/stores/scenarioStore';
+import { useTaskProgressStore } from '@/stores/taskProgressStore';
+import { useOpenDriveStore } from '@/stores/openDriveStore';
 import { makeBlankScenario, makeObstacle, nextApolloId } from '@/io/scenario/factory';
 import { makeProjection, UTM_PRESETS } from '@/io/proto/projection';
 import { serializeScenario } from '@/io/scenario/serialize';

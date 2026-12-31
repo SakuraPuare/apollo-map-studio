@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useApolloMapStore } from '@/store/apolloMapStore';
-import { useMapStore } from '@/store/mapStore';
-import { useScenarioStore } from '@/store/scenarioStore';
+import { useApolloMapStore } from '@/stores/apolloMapStore';
+import { useMapStore } from '@/stores/mapStore';
+import { useScenarioStore } from '@/stores/scenarioStore';
 import { makeBlankScenario } from '../factory';
 import { parseScenario } from '../parse';
 import { saveCurrentScenario } from '../scenarioController';

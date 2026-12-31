@@ -1,7 +1,7 @@
 import type * as maplibregl from 'maplibre-gl';
 import { CLICK_THRESHOLD_PX } from '@/config/mapConstants';
-import { hitBbox } from '@/hooks/mapEventRouter/hitTest';
-import { isTextEditingTarget } from '@/hooks/textEditingTarget';
+import { hitBbox } from '@/features/map/hooks/mapEventRouter/hitTest';
+import { isTextEditingTarget } from '@/utils/textEditingTarget';
 
 /**
  * Mode-specific selection adapter plugged into [[installSelectionRouter]].

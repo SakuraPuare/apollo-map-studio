@@ -7,7 +7,7 @@ import { pointsToCurve } from '@/core/geometry/apolloCompile/conversions';
 import { DEG_TO_M } from '@/core/geometry/apolloCompile/projection';
 import { cumulativeS, sameLaneSamples, widthsAtPoints } from '@/core/elements/laneSamples';
 import { samePointsStrict3D } from '@/core/geometry/pointEquality';
-import { polylineLengthMeters } from '@/lib/geo';
+import { polylineLengthMeters } from '@/utils/geo';
 
 /** Max perpendicular deviation (m) from the chord still treated as straight. */
 const STRAIGHT_TOLERANCE_M = 0.05;

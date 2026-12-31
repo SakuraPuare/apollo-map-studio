@@ -23,7 +23,7 @@ import {
   setAllApolloEditPoints,
 } from '@/core/geometry/apolloCompile';
 import type { MapElementType } from '@/core/elements';
-import { entityToHotFeatures } from '@/lib/geoJsonHelpers';
+import { entityToHotFeatures } from '@/core/geometry/geoJsonHelpers';
 import {
   getSource,
   getSourceRect,

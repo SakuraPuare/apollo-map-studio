@@ -4,7 +4,7 @@ import { deriveLaneBoundaryGeometry } from '@/core/elements/derive/rules/laneGeo
 import { closePolygonRing, openPolygonRing, type LngLat } from '@/core/geometry/interpolate';
 import { pointsToCoords } from '@/core/geometry/coords';
 import { samePoints3D } from '@/core/geometry/pointEquality';
-import { polylineLengthMeters } from '@/lib/geo';
+import { polylineLengthMeters } from '@/utils/geo';
 import type { ApolloEntity, Curve, CurveSegment } from '@/types/apollo';
 import type { GeoPoint } from '@/types/entities';
 import { curvePoints, explicitLaneBoundaryEdges } from './laneBoundaryGeometry';
