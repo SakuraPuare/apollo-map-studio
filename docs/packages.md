@@ -95,21 +95,23 @@ tag 下的绝对 tarball URL。
 
 ## 发版流程
 
-构建只能在 develop 构建机（`192.168.100.162`）上做，不要在 Mac 上跑 pnpm/npm。
+构建只能在 develop 构建机（`${BUILD_HOST}`）上做，不要在 Mac 上跑 pnpm/npm。
+下文命令中的 `${BUILD_USER}` / `${BUILD_HOST}` 请按实际环境设置，例如：
+`export BUILD_USER=<user> BUILD_HOST=<build-host>`。
 
 1. 确认三个包的 `packages/core/package.json`、`packages/viewer/package.json`、
    `packages/scenario-editor/package.json` 版本号与本次 tag 匹配（见下节「版本与 tag 联动」）。
 2. 在 develop 上构建三个包：
 
    ```bash
-   ssh -i ~/.ssh/id_ed25519 sakurapuare@192.168.100.162 \
+   ssh -i ~/.ssh/id_ed25519 ${BUILD_USER}@${BUILD_HOST} \
      'bash -lc "cd ~/apollo-map-studio && pnpm install --frozen-lockfile && pnpm --filter @apollo-map-studio/core build && pnpm --filter @apollo-map-studio/viewer build && pnpm --filter @apollo-map-studio/scenario-editor build"'
    ```
 
 3. 在 develop 上打包（脚本会再按顺序执行三个 build，然后校验 tarball 内容）：
 
    ```bash
-   ssh -i ~/.ssh/id_ed25519 sakurapuare@192.168.100.162 \
+   ssh -i ~/.ssh/id_ed25519 ${BUILD_USER}@${BUILD_HOST} \
      'bash -lc "cd ~/apollo-map-studio && node scripts/pack-map-packages.mjs"'
    ```
 
@@ -132,7 +134,7 @@ tag 下的绝对 tarball URL。
 
    ```bash
    scp -i ~/.ssh/id_ed25519 \
-     'sakurapuare@192.168.100.162:~/apollo-map-studio/dist-packages/*.tgz' \
+     '${BUILD_USER}@${BUILD_HOST}:~/apollo-map-studio/dist-packages/*.tgz' \
      ./dist-packages/
    ```
 

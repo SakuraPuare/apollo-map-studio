@@ -1,8 +1,11 @@
 import type * as maplibregl from 'maplibre-gl';
 import type { LngLat } from '@/core/geometry/interpolate';
+import { makeHitBbox } from '@/core/selection/hitBbox';
 import type { SpatialWorkerBridge } from '@/core/workers/spatialBridge';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { isEntityTypeInteractive, useUIStore } from '@/stores/uiStore';
+
+export { makeHitBbox };
 
 export type HitFilter = (entityType: string) => boolean;
 
@@ -11,12 +14,7 @@ export function toLngLat(e: maplibregl.MapMouseEvent): LngLat {
 }
 
 export function hitBbox(point: maplibregl.PointLike): [maplibregl.PointLike, maplibregl.PointLike] {
-  const p = point as maplibregl.Point;
-  const pad = useSettingsStore.getState().hitBboxPadding;
-  return [
-    [p.x - pad, p.y - pad],
-    [p.x + pad, p.y + pad],
-  ];
+  return makeHitBbox(point, useSettingsStore.getState().hitBboxPadding);
 }
 
 export function pixelToRadius(map: maplibregl.Map, px: number): number {

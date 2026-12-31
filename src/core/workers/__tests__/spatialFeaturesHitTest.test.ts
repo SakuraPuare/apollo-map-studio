@@ -323,4 +323,19 @@ describe('spatialHitTest', () => {
 
     expect(hits).toEqual([{ id: 'lane_1', entityType: 'lane', distance: 0 }]);
   });
+
+  it('groupFeaturesByEntity skips non-included entities when includeIds is provided', () => {
+    const features = [
+      lineFeature('f1', 'lane_a', 0),
+      lineFeature('f1', 'lane_a', 1),
+      lineFeature('f2', 'lane_helper', 2),
+      lineFeature(undefined, null, 3),
+    ];
+
+    const filtered = groupFeaturesByEntity(features, new Set(['lane_a']));
+
+    expect(filtered).toHaveLength(1);
+    expect(filtered[0]?.id).toBe('lane_a');
+    expect(filtered[0]?.features.map((f) => f.id)).toEqual(['f1', 'f1:1']);
+  });
 });

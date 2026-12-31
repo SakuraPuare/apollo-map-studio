@@ -130,6 +130,7 @@ export function useScenarioSelection(
     if (!map || appMode !== 'scene') return undefined;
     const uninstall = installSelectionRouter(map, createScenarioSelectionAdapter(map), {
       getClickThreshold: () => useSettingsStore.getState().clickThreshold,
+      getHitBboxPadding: () => useSettingsStore.getState().hitBboxPadding,
     });
     const onEnter = () => {
       if (useSceneToolStore.getState().tool === 'select') setInteractionCursor(map, 'pointer');

@@ -18,6 +18,7 @@ import {
 import { anchorToRuntime } from '@/core/geometry/anchorConvert';
 import { pointsToCoords, toLngLat } from '@/core/geometry/coords';
 import { polygonGeometry } from '@/core/geometry/polygonGeometry';
+import { lineFeature, pointFeature, handleLineFeature } from '@apollo-frontend/map-geo';
 import { getEditPoints, isPolygonEditEntity } from '@/core/entityOps';
 import type {
   ArcEntity,
@@ -28,36 +29,7 @@ import type {
   RectEntity,
 } from '@/types/entities';
 
-export function lineFeature(
-  coords: LngLat[],
-  props: Record<string, unknown> = {},
-): GeoJSON.Feature {
-  return {
-    type: 'Feature',
-    properties: { ...props },
-    geometry: { type: 'LineString', coordinates: coords },
-  };
-}
-
-export function pointFeature(
-  coord: LngLat,
-  role: string,
-  props: Record<string, unknown> = {},
-): GeoJSON.Feature {
-  return {
-    type: 'Feature',
-    properties: { role, ...props },
-    geometry: { type: 'Point', coordinates: coord },
-  };
-}
-
-export function handleLineFeature(from: LngLat, to: LngLat): GeoJSON.Feature {
-  return {
-    type: 'Feature',
-    properties: { role: 'handleLine' },
-    geometry: { type: 'LineString', coordinates: [from, to] },
-  };
-}
+export { lineFeature, pointFeature, handleLineFeature };
 
 export function polygonFeature(
   coords: LngLat[],

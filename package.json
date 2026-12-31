@@ -71,6 +71,7 @@
     "gallery:retrace": "node scripts/build-retrace-gallery.mjs"
   },
   "dependencies": {
+    "@apollo-frontend/map-geo": "file:vendor/apollo-frontend/apollo-frontend-map-geo-0.3.1.tgz",
     "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.11.2",
     "@codemirror/lang-json": "^6.0.2",
@@ -108,7 +109,7 @@
     "zustand": "^5.1.1"
   },
   "devDependencies": {
-    "@apollo-frontend/config": "file:vendor/apollo-frontend/apollo-frontend-config-0.2.1.tgz",
+    "@apollo-frontend/config": "file:vendor/apollo-frontend/apollo-frontend-config-0.3.1.tgz",
     "@eslint/js": "^10.0.1",
     "@nolebase/vitepress-plugin-git-changelog": "^2.21.1",
     "@playwright/test": "^1.66.1",

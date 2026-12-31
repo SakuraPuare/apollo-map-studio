@@ -33,12 +33,18 @@ function withUniqueFeatureIds(features: GeoJSON.Feature[]): GeoJSON.Feature[] {
 /**
  * Group features by `properties.id` for the delta encoding path.
  * Features without a string id are bucketed into `__unkeyed` so they still
- * make it to the main thread.
+ * make it to the main thread. When `includeIds` is provided, features for
+ * non-included entities (e.g. neighbor stitching helpers) are skipped before
+ * bucketing and ID deduplication.
  */
-export function groupFeaturesByEntity(features: GeoJSON.Feature[]): EntityFeatureGroup[] {
+export function groupFeaturesByEntity(
+  features: GeoJSON.Feature[],
+  includeIds?: ReadonlySet<string>,
+): EntityFeatureGroup[] {
   const buckets = new Map<string, GeoJSON.Feature[]>();
   for (const f of features) {
     const id = typeof f.properties?.id === 'string' ? (f.properties.id as string) : '__unkeyed';
+    if (includeIds && !includeIds.has(id)) continue;
     let bucket = buckets.get(id);
     if (!bucket) {
       bucket = [];
@@ -146,7 +152,7 @@ export function buildIncrementalFeatureGroups(
   resetDecorationCache(state, affectedLaneIds);
   cacheDecorations(state, stitched, affectedLaneIds);
 
-  return groupFeaturesByEntity(stitched).filter((group) => affectedIds.has(group.id));
+  return groupFeaturesByEntity(stitched, affectedIds);
 }
 
 /**

@@ -72,9 +72,6 @@ src/
 
 Notes:
 
-- `core/selection/selectionRouter.ts` has a pre-existing import of
-  `features/map/hooks/mapEventRouter/hitTest` (`hitBbox`); ESLint's core
-  boundary currently enforces `stores/` and `components/`/`layouts/` only.
 - `packages/{core,viewer,scenario-editor}` are independent workspace
   packages with their own build/release chain (`packages-v*` tarballs).
   They resolve the repo root `@/` alias to `src/` and are not moved.
@@ -117,10 +114,8 @@ rolled back, corrupting the next CONFIRM. Regression test:
 
 ### FSM (XState 5)
 
-`src/core/fsm/editorMachine.ts` is the source of truth for editor state.
-Currently `// @ts-nocheck` due to XState 5 generic inference bugs (fix
-deferred until either upstream lands the fix or we migrate to the
-typed `setup({}).createMachine(...)` pattern).
+`src/core/fsm/editorMachine.ts` is the source of truth for editor state,
+implemented with XState 5's typed `setup({}).createMachine(...)` pattern.
 
 Drawing states: `drawPolyline`, `drawCatmullRom`, `drawBezier`, `drawArc`,
 `drawRotatedRect`, `drawPolygon`. Each transitions to `idle` on

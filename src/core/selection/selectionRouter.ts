@@ -1,6 +1,6 @@
 import type * as maplibregl from 'maplibre-gl';
-import { CLICK_THRESHOLD_PX } from '@/config/mapConstants';
-import { hitBbox } from '@/features/map/hooks/mapEventRouter/hitTest';
+import { CLICK_THRESHOLD_PX, HIT_BBOX_PADDING_PX } from '@/config/mapConstants';
+import { makeHitBbox } from './hitBbox';
 import { isTextEditingTarget } from '@/utils/textEditingTarget';
 
 /**
@@ -34,6 +34,8 @@ function isPromiseLike(value: unknown): value is Promise<string | null> {
 export interface SelectionRouterOptions {
   /** Current click-vs-drag threshold in CSS px (defaults to the map constant). */
   getClickThreshold?: () => number;
+  /** Current hit-test bbox padding in CSS px (defaults to the map constant). */
+  getHitBboxPadding?: () => number;
 }
 
 /**
@@ -47,6 +49,7 @@ export function installSelectionRouter(
   options: SelectionRouterOptions = {},
 ): () => void {
   const getClickThreshold = options.getClickThreshold ?? (() => CLICK_THRESHOLD_PX);
+  const getHitBboxPadding = options.getHitBboxPadding ?? (() => HIT_BBOX_PADDING_PX);
   let mouseDownPos: { x: number; y: number; interactive: boolean } | null = null;
   let generation = 0;
 
@@ -79,7 +82,9 @@ export function installSelectionRouter(
     // select a different entity nor clear the current one.
     const ignoreLayers = (adapter.ignoreLayers ?? []).filter((id) => Boolean(map.getLayer(id)));
     if (ignoreLayers.length > 0) {
-      const hits = map.queryRenderedFeatures(hitBbox(e.point), { layers: ignoreLayers });
+      const hits = map.queryRenderedFeatures(makeHitBbox(e.point, getHitBboxPadding()), {
+        layers: ignoreLayers,
+      });
       if (hits.length > 0) return;
     }
 

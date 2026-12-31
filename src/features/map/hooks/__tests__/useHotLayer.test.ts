@@ -15,6 +15,7 @@ import type { LngLat } from '@/core/geometry/interpolate';
 import type { DragPointType } from '@/types/editor';
 import type { MapEntity, PolylineEntity } from '@/types/entities';
 import {
+  createHotSourceTracker,
   hotDisplayEntity,
   hotRenderStateFromSnapshot,
   installHotLayer,
@@ -448,6 +449,101 @@ describe('hot layer frame rendering', () => {
 
     expect(skipped).toBe(rendered);
     expect(source.setData).not.toHaveBeenCalled();
+  });
+
+  it('skips redundant empty -> empty source writes', () => {
+    const source = new FakeGeoJSONSource();
+    const map = mapWithSource(source) as never;
+    const tracker = createHotSourceTracker();
+
+    const first = renderHotFrame({
+      map,
+      mapLoaded: true,
+      actorRef: actorRef(snapshot({ selectedEntityId: null })) as never,
+      lastRenderState: null,
+      tracker,
+    });
+    expect(source.setData).toHaveBeenCalledTimes(1);
+
+    renderHotFrame({
+      map,
+      mapLoaded: true,
+      actorRef: actorRef(snapshot({ selectedEntityId: 'missing' })) as never,
+      lastRenderState: first,
+      tracker,
+    });
+    expect(source.setData).toHaveBeenCalledTimes(1);
+  });
+
+  it('updates the source for non-empty -> empty -> non-empty transitions', () => {
+    const entity = polyline();
+    useMapStore.setState({ entities: new Map([[entity.id, entity]]) });
+    const source = new FakeGeoJSONSource();
+    const map = mapWithSource(source) as never;
+    const tracker = createHotSourceTracker();
+
+    const nonEmpty = renderHotFrame({
+      map,
+      mapLoaded: true,
+      actorRef: actorRef(snapshot()) as never,
+      lastRenderState: null,
+      tracker,
+    });
+    expect(source.setData).toHaveBeenCalledTimes(1);
+    expect(source.setData.mock.calls[0]![0]).toMatchObject({
+      features: expect.arrayContaining([
+        expect.objectContaining({ geometry: expect.objectContaining({ type: 'LineString' }) }),
+      ]),
+    });
+
+    const empty = renderHotFrame({
+      map,
+      mapLoaded: true,
+      actorRef: actorRef(snapshot({ selectedEntityId: null })) as never,
+      lastRenderState: nonEmpty,
+      tracker,
+    });
+    expect(source.setData).toHaveBeenCalledTimes(2);
+    expect(source.setData).toHaveBeenLastCalledWith({ type: 'FeatureCollection', features: [] });
+
+    renderHotFrame({
+      map,
+      mapLoaded: true,
+      actorRef: actorRef(snapshot()) as never,
+      lastRenderState: empty,
+      tracker,
+    });
+    expect(source.setData).toHaveBeenCalledTimes(3);
+    expect(source.setData.mock.calls[2]![0]).toMatchObject({
+      features: expect.arrayContaining([
+        expect.objectContaining({ geometry: expect.objectContaining({ type: 'LineString' }) }),
+      ]),
+    });
+  });
+
+  it('resets empty tracking when the source instance changes', () => {
+    const tracker = createHotSourceTracker();
+    const firstSource = new FakeGeoJSONSource();
+    const firstMap = mapWithSource(firstSource) as never;
+
+    renderHotFrame({
+      map: firstMap,
+      mapLoaded: true,
+      actorRef: actorRef(snapshot({ selectedEntityId: null })) as never,
+      lastRenderState: null,
+      tracker,
+    });
+    expect(firstSource.setData).toHaveBeenCalledTimes(1);
+
+    const nextSource = new FakeGeoJSONSource();
+    renderHotFrame({
+      map: mapWithSource(nextSource) as never,
+      mapLoaded: true,
+      actorRef: actorRef(snapshot({ selectedEntityId: null })) as never,
+      lastRenderState: null,
+      tracker,
+    });
+    expect(nextSource.setData).toHaveBeenCalledTimes(1);
   });
 });
 

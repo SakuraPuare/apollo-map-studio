@@ -18,6 +18,17 @@ export { samePoint };
 
 const EMPTY_FC: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 
+export type HotSourceTracker = {
+  map: maplibregl.Map | null;
+  source: maplibregl.GeoJSONSource | null;
+  isEmpty: boolean;
+  lastFeatures: GeoJSON.Feature[] | null;
+};
+
+export function createHotSourceTracker(): HotSourceTracker {
+  return { map: null, source: null, isEmpty: false, lastFeatures: null };
+}
+
 export type HotRenderState = {
   selectedEntityId: string | null;
   entity: MapEntity | null;
@@ -105,23 +116,37 @@ export function renderHotFrame({
   mapLoaded,
   actorRef,
   lastRenderState,
+  tracker,
 }: {
   map: maplibregl.Map;
   mapLoaded: boolean;
   actorRef: ActorRefFrom<typeof editorMachine>;
   lastRenderState: HotRenderState | null;
+  tracker?: HotSourceTracker;
 }): HotRenderState | null {
   if (!mapLoaded) return lastRenderState;
 
   const src = map.getSource('hot') as maplibregl.GeoJSONSource | undefined;
   if (!src) return lastRenderState;
 
+  const activeTracker = tracker ?? createHotSourceTracker();
+  if (activeTracker.map !== map || activeTracker.source !== src) {
+    activeTracker.map = map;
+    activeTracker.source = src;
+    activeTracker.isEmpty = false;
+    activeTracker.lastFeatures = null;
+  }
+
   const nextState = hotRenderStateFromSnapshot(actorRef.getSnapshot());
 
   if (sameHotRenderState(lastRenderState, nextState)) return lastRenderState;
 
   if (!nextState.selectedEntityId || !nextState.entity || !nextState.canRenderEntity) {
-    void src.setData(EMPTY_FC);
+    if (!activeTracker.isEmpty) {
+      void src.setData(EMPTY_FC);
+      activeTracker.isEmpty = true;
+      activeTracker.lastFeatures = null;
+    }
     return nextState;
   }
 
@@ -134,7 +159,11 @@ export function renderHotFrame({
     if (coords.length < 2) continue;
     features.push(isAreaEntity(secondary) ? polygonFeature(coords) : lineFeature(coords));
   }
-  void src.setData({ type: 'FeatureCollection', features });
+  if (activeTracker.isEmpty || activeTracker.lastFeatures !== features) {
+    void src.setData({ type: 'FeatureCollection', features });
+  }
+  activeTracker.isEmpty = features.length === 0;
+  activeTracker.lastFeatures = features;
   return nextState;
 }
 
@@ -145,6 +174,7 @@ export function installHotLayer(
 ): () => void {
   let frameId: number | null = null;
   let lastRenderState: HotRenderState | null = null;
+  const tracker = createHotSourceTracker();
 
   const renderHotLayer = () => {
     frameId = null;
@@ -153,6 +183,7 @@ export function installHotLayer(
       mapLoaded: mapLoadedRef.current,
       actorRef,
       lastRenderState,
+      tracker,
     });
   };
 
